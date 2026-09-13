@@ -1,0 +1,20 @@
+{
+  "name": "@fideleo/database",
+  "version": "0.0.0",
+  "private": true,
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "migrate": "pnpm build && node --env-file=../../.env.example --env-file-if-exists=../../.env dist/cli.js up",
+    "migrate:status": "pnpm build && node --env-file=../../.env.example --env-file-if-exists=../../.env dist/cli.js status"
+  },
+  "dependencies": {
+    "@fideleo/config": "workspace:*",
+    "pg": "8.17.1"
+  },
+  "devDependencies": {
+    "@types/pg": "8.15.6"
+  }
+}

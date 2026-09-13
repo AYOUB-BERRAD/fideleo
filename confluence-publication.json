@@ -1,0 +1,1080 @@
+{
+  "00-governance": {
+    "content": {
+      "authorId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "baseUrl": "https://qliktable.atlassian.net/wiki",
+      "id": "3244034",
+      "ownerId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "parentId": "3276973",
+      "spaceId": "3276802",
+      "title": "00 — Référentiel Fideleo et audit",
+      "type": "page",
+      "version": {
+        "createdAt": "2026-09-13T15:06:36.424Z",
+        "number": 1
+      },
+      "webUrl": "/spaces/FID/pages/3244034/00+R+f+rentiel+Fideleo+et+audit"
+    },
+    "contentType": "page",
+    "ok": true,
+    "snapshot": {
+      "token": "v:1"
+    }
+  },
+  "01-vision": {
+    "content": {
+      "authorId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "baseUrl": "https://qliktable.atlassian.net/wiki",
+      "id": "3375105",
+      "ownerId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "parentId": "3276973",
+      "spaceId": "3276802",
+      "title": "01 — Vision produit",
+      "type": "page",
+      "version": {
+        "createdAt": "2026-09-13T15:06:37.930Z",
+        "number": 1
+      },
+      "webUrl": "/spaces/FID/pages/3375105/01+Vision+produit"
+    },
+    "contentType": "page",
+    "ok": true,
+    "snapshot": {
+      "token": "v:1"
+    }
+  },
+  "02-scope": {
+    "content": {
+      "authorId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "baseUrl": "https://qliktable.atlassian.net/wiki",
+      "id": "3407873",
+      "ownerId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "parentId": "3276973",
+      "spaceId": "3276802",
+      "title": "02 — Scope V1 et règles produit",
+      "type": "page",
+      "version": {
+        "createdAt": "2026-09-13T15:06:39.148Z",
+        "number": 1
+      },
+      "webUrl": "/spaces/FID/pages/3407873/02+Scope+V1+et+r+gles+produit"
+    },
+    "contentType": "page",
+    "ok": true,
+    "snapshot": {
+      "token": "v:1"
+    }
+  },
+  "03-architecture": {
+    "content": {
+      "authorId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "baseUrl": "https://qliktable.atlassian.net/wiki",
+      "id": "3407885",
+      "ownerId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "parentId": "3276973",
+      "spaceId": "3276802",
+      "title": "03 — Architecture technique",
+      "type": "page",
+      "version": {
+        "createdAt": "2026-09-13T15:06:39.994Z",
+        "number": 1
+      },
+      "webUrl": "/spaces/FID/pages/3407885/03+Architecture+technique"
+    },
+    "contentType": "page",
+    "ok": true,
+    "snapshot": {
+      "token": "v:1"
+    }
+  },
+  "04-domain": {
+    "content": {
+      "authorId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "baseUrl": "https://qliktable.atlassian.net/wiki",
+      "id": "3407899",
+      "ownerId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "parentId": "3276973",
+      "spaceId": "3276802",
+      "title": "04 — Domain Model et invariants",
+      "type": "page",
+      "version": {
+        "createdAt": "2026-09-13T15:06:40.908Z",
+        "number": 1
+      },
+      "webUrl": "/spaces/FID/pages/3407899/04+Domain+Model+et+invariants"
+    },
+    "contentType": "page",
+    "ok": true,
+    "snapshot": {
+      "token": "v:1"
+    }
+  },
+  "05-data": {
+    "content": {
+      "authorId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "baseUrl": "https://qliktable.atlassian.net/wiki",
+      "id": "3375137",
+      "ownerId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "parentId": "3276973",
+      "spaceId": "3276802",
+      "title": "05 — Data Model et ERD complet",
+      "type": "page",
+      "version": {
+        "createdAt": "2026-09-13T15:06:47.871Z",
+        "number": 2
+      },
+      "webUrl": "/spaces/FID/pages/3375137/05+Data+Model+et+ERD+complet"
+    },
+    "contentType": "page",
+    "ok": true,
+    "snapshot": {
+      "token": "v:2"
+    }
+  },
+  "06-security": {
+    "content": {
+      "authorId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "baseUrl": "https://qliktable.atlassian.net/wiki",
+      "id": "3342338",
+      "ownerId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "parentId": "3276973",
+      "spaceId": "3276802",
+      "title": "06 — Security et protection des données",
+      "type": "page",
+      "version": {
+        "createdAt": "2026-09-13T15:06:41.892Z",
+        "number": 1
+      },
+      "webUrl": "/spaces/FID/pages/3342338/06+Security+et+protection+des+donn+es"
+    },
+    "contentType": "page",
+    "ok": true,
+    "snapshot": {
+      "token": "v:1"
+    }
+  },
+  "07-api": {
+    "content": {
+      "authorId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "baseUrl": "https://qliktable.atlassian.net/wiki",
+      "id": "3244051",
+      "ownerId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "parentId": "3276973",
+      "spaceId": "3276802",
+      "title": "07 — API Guidelines",
+      "type": "page",
+      "version": {
+        "createdAt": "2026-09-13T15:06:43.296Z",
+        "number": 1
+      },
+      "webUrl": "/spaces/FID/pages/3244051/07+API+Guidelines"
+    },
+    "contentType": "page",
+    "ok": true,
+    "snapshot": {
+      "token": "v:1"
+    }
+  },
+  "08-adrs": {
+    "content": {
+      "authorId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "baseUrl": "https://qliktable.atlassian.net/wiki",
+      "id": "3473409",
+      "ownerId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "parentId": "3276973",
+      "spaceId": "3276802",
+      "title": "08 — Registre des ADR",
+      "type": "page",
+      "version": {
+        "createdAt": "2026-09-13T15:06:45.556Z",
+        "number": 1
+      },
+      "webUrl": "/spaces/FID/pages/3473409/08+Registre+des+ADR"
+    },
+    "contentType": "page",
+    "ok": true,
+    "snapshot": {
+      "token": "v:1"
+    }
+  },
+  "09-screens": {
+    "content": {
+      "authorId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "baseUrl": "https://qliktable.atlassian.net/wiki",
+      "id": "3407909",
+      "ownerId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "parentId": "3276973",
+      "spaceId": "3276802",
+      "title": "09 — Écrans Client et Business",
+      "type": "page",
+      "version": {
+        "createdAt": "2026-09-13T15:06:46.747Z",
+        "number": 1
+      },
+      "webUrl": "/spaces/FID/pages/3407909/09+crans+Client+et+Business"
+    },
+    "contentType": "page",
+    "ok": true,
+    "snapshot": {
+      "token": "v:1"
+    }
+  },
+  "10-lots": {
+    "content": {
+      "authorId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "baseUrl": "https://qliktable.atlassian.net/wiki",
+      "id": "3375121",
+      "ownerId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "parentId": "3276973",
+      "spaceId": "3276802",
+      "title": "10 — Lots de réalisation et gates",
+      "type": "page",
+      "version": {
+        "createdAt": "2026-09-13T15:06:44.435Z",
+        "number": 1
+      },
+      "webUrl": "/spaces/FID/pages/3375121/10+Lots+de+r+alisation+et+gates"
+    },
+    "contentType": "page",
+    "ok": true,
+    "snapshot": {
+      "token": "v:1"
+    }
+  },
+  "11-backlog": {
+    "content": {
+      "authorId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "baseUrl": "https://qliktable.atlassian.net/wiki",
+      "id": "3506177",
+      "ownerId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "parentId": "3276973",
+      "spaceId": "3276802",
+      "title": "11 — Backlog V1 prêt pour Jira",
+      "type": "page",
+      "version": {
+        "createdAt": "2026-09-13T15:06:49.079Z",
+        "number": 2
+      },
+      "webUrl": "/spaces/FID/pages/3506177/11+Backlog+V1+pr+t+pour+Jira"
+    },
+    "contentType": "page",
+    "ok": true,
+    "snapshot": {
+      "token": "v:2"
+    }
+  },
+  "12-handoff": {
+    "content": {
+      "authorId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "baseUrl": "https://qliktable.atlassian.net/wiki",
+      "id": "3407968",
+      "ownerId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "parentId": "3276973",
+      "spaceId": "3276802",
+      "title": "12 — Handoff Codex et monorepo",
+      "type": "page",
+      "version": {
+        "createdAt": "2026-09-13T15:16:15.027Z",
+        "number": 2
+      },
+      "webUrl": "/spaces/FID/pages/3407968/12+Handoff+Codex+et+monorepo"
+    },
+    "contentType": "page",
+    "ok": true,
+    "snapshot": {
+      "token": "v:2"
+    }
+  },
+  "adr-001": {
+    "content": {
+      "authorId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "baseUrl": "https://qliktable.atlassian.net/wiki",
+      "id": "3473425",
+      "ownerId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "parentId": "3473409",
+      "spaceId": "3276802",
+      "title": "ADR-001 — Stack et monolithe modulaire",
+      "type": "page",
+      "version": {
+        "createdAt": "2026-09-13T15:07:06.010Z",
+        "number": 1
+      },
+      "webUrl": "/spaces/FID/pages/3473425/ADR-001+Stack+et+monolithe+modulaire"
+    },
+    "contentType": "page",
+    "ok": true,
+    "snapshot": {
+      "token": "v:1"
+    }
+  },
+  "adr-002": {
+    "content": {
+      "authorId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "baseUrl": "https://qliktable.atlassian.net/wiki",
+      "id": "3407919",
+      "ownerId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "parentId": "3473409",
+      "spaceId": "3276802",
+      "title": "ADR-002 — Customer global et Membership séparée",
+      "type": "page",
+      "version": {
+        "createdAt": "2026-09-13T15:07:07.118Z",
+        "number": 1
+      },
+      "webUrl": "/spaces/FID/pages/3407919/ADR-002+Customer+global+et+Membership+s+par+e"
+    },
+    "contentType": "page",
+    "ok": true,
+    "snapshot": {
+      "token": "v:1"
+    }
+  },
+  "adr-003": {
+    "content": {
+      "authorId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "baseUrl": "https://qliktable.atlassian.net/wiki",
+      "id": "3473441",
+      "ownerId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "parentId": "3473409",
+      "spaceId": "3276802",
+      "title": "ADR-003 — Périmètre sans paiement ni wallet",
+      "type": "page",
+      "version": {
+        "createdAt": "2026-09-13T15:07:07.748Z",
+        "number": 1
+      },
+      "webUrl": "/spaces/FID/pages/3473441/ADR-003+P+rim+tre+sans+paiement+ni+wallet"
+    },
+    "contentType": "page",
+    "ok": true,
+    "snapshot": {
+      "token": "v:1"
+    }
+  },
+  "adr-004": {
+    "content": {
+      "authorId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "baseUrl": "https://qliktable.atlassian.net/wiki",
+      "id": "3244067",
+      "ownerId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "parentId": "3473409",
+      "spaceId": "3276802",
+      "title": "ADR-004 — Ledger immuable et événements durables",
+      "type": "page",
+      "version": {
+        "createdAt": "2026-09-13T15:07:08.846Z",
+        "number": 1
+      },
+      "webUrl": "/spaces/FID/pages/3244067/ADR-004+Ledger+immuable+et+v+nements+durables"
+    },
+    "contentType": "page",
+    "ok": true,
+    "snapshot": {
+      "token": "v:1"
+    }
+  },
+  "adr-005": {
+    "content": {
+      "authorId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "baseUrl": "https://qliktable.atlassian.net/wiki",
+      "id": "3276993",
+      "ownerId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "parentId": "3473409",
+      "spaceId": "3276802",
+      "title": "ADR-005 — Isolation multi-tenant PostgreSQL",
+      "type": "page",
+      "version": {
+        "createdAt": "2026-09-13T15:07:10.304Z",
+        "number": 1
+      },
+      "webUrl": "/spaces/FID/pages/3276993/ADR-005+Isolation+multi-tenant+PostgreSQL"
+    },
+    "contentType": "page",
+    "ok": true,
+    "snapshot": {
+      "token": "v:1"
+    }
+  },
+  "adr-006": {
+    "content": {
+      "authorId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "baseUrl": "https://qliktable.atlassian.net/wiki",
+      "id": "3538945",
+      "ownerId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "parentId": "3473409",
+      "spaceId": "3276802",
+      "title": "ADR-006 — Unités, retours et expiration",
+      "type": "page",
+      "version": {
+        "createdAt": "2026-09-13T15:07:11.376Z",
+        "number": 1
+      },
+      "webUrl": "/spaces/FID/pages/3538945/ADR-006+Unit+s+retours+et+expiration"
+    },
+    "contentType": "page",
+    "ok": true,
+    "snapshot": {
+      "token": "v:1"
+    }
+  },
+  "adr-007": {
+    "content": {
+      "authorId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "baseUrl": "https://qliktable.atlassian.net/wiki",
+      "id": "3571713",
+      "ownerId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "parentId": "3473409",
+      "spaceId": "3276802",
+      "title": "ADR-007 — Réservation et remise des rewards",
+      "type": "page",
+      "version": {
+        "createdAt": "2026-09-13T15:07:12.484Z",
+        "number": 1
+      },
+      "webUrl": "/spaces/FID/pages/3571713/ADR-007+R+servation+et+remise+des+rewards"
+    },
+    "contentType": "page",
+    "ok": true,
+    "snapshot": {
+      "token": "v:1"
+    }
+  },
+  "adr-008": {
+    "content": {
+      "authorId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "baseUrl": "https://qliktable.atlassian.net/wiki",
+      "id": "3244083",
+      "ownerId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "parentId": "3473409",
+      "spaceId": "3276802",
+      "title": "ADR-008 — Tiers, challenges et streaks",
+      "type": "page",
+      "version": {
+        "createdAt": "2026-09-13T15:07:13.609Z",
+        "number": 1
+      },
+      "webUrl": "/spaces/FID/pages/3244083/ADR-008+Tiers+challenges+et+streaks"
+    },
+    "contentType": "page",
+    "ok": true,
+    "snapshot": {
+      "token": "v:1"
+    }
+  },
+  "adr-009": {
+    "content": {
+      "authorId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "baseUrl": "https://qliktable.atlassian.net/wiki",
+      "id": "3342356",
+      "ownerId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "parentId": "3473409",
+      "spaceId": "3276802",
+      "title": "ADR-009 — Campagnes, consentements et avis",
+      "type": "page",
+      "version": {
+        "createdAt": "2026-09-13T15:07:14.746Z",
+        "number": 1
+      },
+      "webUrl": "/spaces/FID/pages/3342356/ADR-009+Campagnes+consentements+et+avis"
+    },
+    "contentType": "page",
+    "ok": true,
+    "snapshot": {
+      "token": "v:1"
+    }
+  },
+  "adr-010": {
+    "content": {
+      "authorId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "baseUrl": "https://qliktable.atlassian.net/wiki",
+      "id": "3571729",
+      "ownerId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "parentId": "3473409",
+      "spaceId": "3276802",
+      "title": "ADR-010 — Churn et Copilot assistif",
+      "type": "page",
+      "version": {
+        "createdAt": "2026-09-13T15:07:15.803Z",
+        "number": 2
+      },
+      "webUrl": "/spaces/FID/pages/3571729/ADR-010+Churn+et+Copilot+assistif"
+    },
+    "contentType": "page",
+    "ok": true,
+    "snapshot": {
+      "token": "v:2"
+    }
+  },
+  "adr-011": {
+    "content": {
+      "authorId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "baseUrl": "https://qliktable.atlassian.net/wiki",
+      "id": "3571745",
+      "ownerId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "parentId": "3473409",
+      "spaceId": "3276802",
+      "title": "ADR-011 — Authentification et fournisseurs externes",
+      "type": "page",
+      "version": {
+        "createdAt": "2026-09-13T15:07:16.885Z",
+        "number": 1
+      },
+      "webUrl": "/spaces/FID/pages/3571745/ADR-011+Authentification+et+fournisseurs+externes"
+    },
+    "contentType": "page",
+    "ok": true,
+    "snapshot": {
+      "token": "v:1"
+    }
+  },
+  "adr-012": {
+    "content": {
+      "authorId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "baseUrl": "https://qliktable.atlassian.net/wiki",
+      "id": "3244099",
+      "ownerId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "parentId": "3473409",
+      "spaceId": "3276802",
+      "title": "ADR-012 — Hébergement, versions et exploitation",
+      "type": "page",
+      "version": {
+        "createdAt": "2026-09-13T15:07:18.098Z",
+        "number": 1
+      },
+      "webUrl": "/spaces/FID/pages/3244099/ADR-012+H+bergement+versions+et+exploitation"
+    },
+    "contentType": "page",
+    "ok": true,
+    "snapshot": {
+      "token": "v:1"
+    }
+  },
+  "adr-013": {
+    "content": {
+      "authorId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "baseUrl": "https://qliktable.atlassian.net/wiki",
+      "id": "3277009",
+      "ownerId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "parentId": "3473409",
+      "spaceId": "3276802",
+      "title": "ADR-013 — Gouvernance dédiée Fideleo",
+      "type": "page",
+      "version": {
+        "createdAt": "2026-09-13T15:07:19.275Z",
+        "number": 1
+      },
+      "webUrl": "/spaces/FID/pages/3277009/ADR-013+Gouvernance+d+di+e+Fideleo"
+    },
+    "contentType": "page",
+    "ok": true,
+    "snapshot": {
+      "token": "v:1"
+    }
+  },
+  "backlog-ep-01": {
+    "content": {
+      "authorId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "baseUrl": "https://qliktable.atlassian.net/wiki",
+      "id": "3506193",
+      "ownerId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "parentId": "3506177",
+      "spaceId": "3276802",
+      "title": "EP-01 — Fondations, monorepo et delivery",
+      "type": "page",
+      "version": {
+        "createdAt": "2026-09-13T15:08:56.251Z",
+        "number": 1
+      },
+      "webUrl": "/spaces/FID/pages/3506193/EP-01+Fondations+monorepo+et+delivery"
+    },
+    "contentType": "page",
+    "ok": true,
+    "snapshot": {
+      "token": "v:1"
+    }
+  },
+  "backlog-ep-02": {
+    "content": {
+      "authorId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "baseUrl": "https://qliktable.atlassian.net/wiki",
+      "id": "3539012",
+      "ownerId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "parentId": "3506177",
+      "spaceId": "3276802",
+      "title": "EP-02 — Tenants, magasins et accès Business",
+      "type": "page",
+      "version": {
+        "createdAt": "2026-09-13T15:08:57.463Z",
+        "number": 1
+      },
+      "webUrl": "/spaces/FID/pages/3539012/EP-02+Tenants+magasins+et+acc+s+Business"
+    },
+    "contentType": "page",
+    "ok": true,
+    "snapshot": {
+      "token": "v:1"
+    }
+  },
+  "backlog-ep-03": {
+    "content": {
+      "authorId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "baseUrl": "https://qliktable.atlassian.net/wiki",
+      "id": "3539032",
+      "ownerId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "parentId": "3506177",
+      "spaceId": "3276802",
+      "title": "EP-03 — Customer global, memberships et QR",
+      "type": "page",
+      "version": {
+        "createdAt": "2026-09-13T15:08:58.706Z",
+        "number": 1
+      },
+      "webUrl": "/spaces/FID/pages/3539032/EP-03+Customer+global+memberships+et+QR"
+    },
+    "contentType": "page",
+    "ok": true,
+    "snapshot": {
+      "token": "v:1"
+    }
+  },
+  "backlog-ep-04": {
+    "content": {
+      "authorId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "baseUrl": "https://qliktable.atlassian.net/wiki",
+      "id": "3244116",
+      "ownerId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "parentId": "3506177",
+      "spaceId": "3276802",
+      "title": "EP-04 — Moteur de fidélité et ledger",
+      "type": "page",
+      "version": {
+        "createdAt": "2026-09-13T15:08:59.855Z",
+        "number": 1
+      },
+      "webUrl": "/spaces/FID/pages/3244116/EP-04+Moteur+de+fid+lit+et+ledger"
+    },
+    "contentType": "page",
+    "ok": true,
+    "snapshot": {
+      "token": "v:1"
+    }
+  },
+  "backlog-ep-05": {
+    "content": {
+      "authorId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "baseUrl": "https://qliktable.atlassian.net/wiki",
+      "id": "3506219",
+      "ownerId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "parentId": "3506177",
+      "spaceId": "3276802",
+      "title": "EP-05 — Rewards, stocks et remises",
+      "type": "page",
+      "version": {
+        "createdAt": "2026-09-13T15:09:00.950Z",
+        "number": 1
+      },
+      "webUrl": "/spaces/FID/pages/3506219/EP-05+Rewards+stocks+et+remises"
+    },
+    "contentType": "page",
+    "ok": true,
+    "snapshot": {
+      "token": "v:1"
+    }
+  },
+  "backlog-ep-06": {
+    "content": {
+      "authorId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "baseUrl": "https://qliktable.atlassian.net/wiki",
+      "id": "3571761",
+      "ownerId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "parentId": "3506177",
+      "spaceId": "3276802",
+      "title": "EP-06 — Parcours premium Client et Business",
+      "type": "page",
+      "version": {
+        "createdAt": "2026-09-13T15:09:02.881Z",
+        "number": 1
+      },
+      "webUrl": "/spaces/FID/pages/3571761/EP-06+Parcours+premium+Client+et+Business"
+    },
+    "contentType": "page",
+    "ok": true,
+    "snapshot": {
+      "token": "v:1"
+    }
+  },
+  "backlog-ep-07": {
+    "content": {
+      "authorId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "baseUrl": "https://qliktable.atlassian.net/wiki",
+      "id": "3244138",
+      "ownerId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "parentId": "3506177",
+      "spaceId": "3276802",
+      "title": "EP-07 — Tiers, challenges et streaks",
+      "type": "page",
+      "version": {
+        "createdAt": "2026-09-13T15:09:04.004Z",
+        "number": 1
+      },
+      "webUrl": "/spaces/FID/pages/3244138/EP-07+Tiers+challenges+et+streaks"
+    },
+    "contentType": "page",
+    "ok": true,
+    "snapshot": {
+      "token": "v:1"
+    }
+  },
+  "backlog-ep-08": {
+    "content": {
+      "authorId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "baseUrl": "https://qliktable.atlassian.net/wiki",
+      "id": "3539054",
+      "ownerId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "parentId": "3506177",
+      "spaceId": "3276802",
+      "title": "EP-08 — Customer 360 et segmentation",
+      "type": "page",
+      "version": {
+        "createdAt": "2026-09-13T15:09:05.276Z",
+        "number": 1
+      },
+      "webUrl": "/spaces/FID/pages/3539054/EP-08+Customer+360+et+segmentation"
+    },
+    "contentType": "page",
+    "ok": true,
+    "snapshot": {
+      "token": "v:1"
+    }
+  },
+  "backlog-ep-09": {
+    "content": {
+      "authorId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "baseUrl": "https://qliktable.atlassian.net/wiki",
+      "id": "3244158",
+      "ownerId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "parentId": "3506177",
+      "spaceId": "3276802",
+      "title": "EP-09 — Campagnes, automations et avis Google",
+      "type": "page",
+      "version": {
+        "createdAt": "2026-09-13T15:09:06.967Z",
+        "number": 1
+      },
+      "webUrl": "/spaces/FID/pages/3244158/EP-09+Campagnes+automations+et+avis+Google"
+    },
+    "contentType": "page",
+    "ok": true,
+    "snapshot": {
+      "token": "v:1"
+    }
+  },
+  "backlog-ep-10": {
+    "content": {
+      "authorId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "baseUrl": "https://qliktable.atlassian.net/wiki",
+      "id": "3375170",
+      "ownerId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "parentId": "3506177",
+      "spaceId": "3276802",
+      "title": "EP-10 — Intégrations POS et rapprochement",
+      "type": "page",
+      "version": {
+        "createdAt": "2026-09-13T15:09:08.012Z",
+        "number": 1
+      },
+      "webUrl": "/spaces/FID/pages/3375170/EP-10+Int+grations+POS+et+rapprochement"
+    },
+    "contentType": "page",
+    "ok": true,
+    "snapshot": {
+      "token": "v:1"
+    }
+  },
+  "backlog-ep-11": {
+    "content": {
+      "authorId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "baseUrl": "https://qliktable.atlassian.net/wiki",
+      "id": "3473457",
+      "ownerId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "parentId": "3506177",
+      "spaceId": "3276802",
+      "title": "EP-11 — Analytics et churn explicable",
+      "type": "page",
+      "version": {
+        "createdAt": "2026-09-13T15:09:09.163Z",
+        "number": 1
+      },
+      "webUrl": "/spaces/FID/pages/3473457/EP-11+Analytics+et+churn+explicable"
+    },
+    "contentType": "page",
+    "ok": true,
+    "snapshot": {
+      "token": "v:1"
+    }
+  },
+  "backlog-ep-12": {
+    "content": {
+      "authorId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "baseUrl": "https://qliktable.atlassian.net/wiki",
+      "id": "3375194",
+      "ownerId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "parentId": "3506177",
+      "spaceId": "3276802",
+      "title": "EP-12 — AI Copilot et actions validées",
+      "type": "page",
+      "version": {
+        "createdAt": "2026-09-13T15:09:10.206Z",
+        "number": 1
+      },
+      "webUrl": "/spaces/FID/pages/3375194/EP-12+AI+Copilot+et+actions+valid+es"
+    },
+    "contentType": "page",
+    "ok": true,
+    "snapshot": {
+      "token": "v:1"
+    }
+  },
+  "backlog-ep-13": {
+    "content": {
+      "authorId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "baseUrl": "https://qliktable.atlassian.net/wiki",
+      "id": "3539076",
+      "ownerId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "parentId": "3506177",
+      "spaceId": "3276802",
+      "title": "EP-13 — Qualification, exploitation et release V1",
+      "type": "page",
+      "version": {
+        "createdAt": "2026-09-13T15:09:11.368Z",
+        "number": 2
+      },
+      "webUrl": "/spaces/FID/pages/3539076/EP-13+Qualification+exploitation+et+release+V1"
+    },
+    "contentType": "page",
+    "ok": true,
+    "snapshot": {
+      "token": "v:2"
+    }
+  },
+  "erd-campaigns": {
+    "content": {
+      "authorId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "baseUrl": "https://qliktable.atlassian.net/wiki",
+      "id": "3375153",
+      "ownerId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "parentId": "3375137",
+      "spaceId": "3276802",
+      "title": "ERD — Campaigns",
+      "type": "page",
+      "version": {
+        "createdAt": "2026-09-13T15:07:42.125Z",
+        "number": 1
+      },
+      "webUrl": "/spaces/FID/pages/3375153/ERD+Campaigns"
+    },
+    "contentType": "page",
+    "ok": true,
+    "snapshot": {
+      "token": "v:1"
+    }
+  },
+  "erd-engagement": {
+    "content": {
+      "authorId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "baseUrl": "https://qliktable.atlassian.net/wiki",
+      "id": "3277042",
+      "ownerId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "parentId": "3375137",
+      "spaceId": "3276802",
+      "title": "ERD — Engagement",
+      "type": "page",
+      "version": {
+        "createdAt": "2026-09-13T15:07:40.864Z",
+        "number": 1
+      },
+      "webUrl": "/spaces/FID/pages/3277042/ERD+Engagement"
+    },
+    "contentType": "page",
+    "ok": true,
+    "snapshot": {
+      "token": "v:1"
+    }
+  },
+  "erd-identity": {
+    "content": {
+      "authorId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "baseUrl": "https://qliktable.atlassian.net/wiki",
+      "id": "3538961",
+      "ownerId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "parentId": "3375137",
+      "spaceId": "3276802",
+      "title": "ERD — Identity",
+      "type": "page",
+      "version": {
+        "createdAt": "2026-09-13T15:07:31.715Z",
+        "number": 1
+      },
+      "webUrl": "/spaces/FID/pages/3538961/ERD+Identity"
+    },
+    "contentType": "page",
+    "ok": true,
+    "snapshot": {
+      "token": "v:1"
+    }
+  },
+  "erd-insights": {
+    "content": {
+      "authorId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "baseUrl": "https://qliktable.atlassian.net/wiki",
+      "id": "3538995",
+      "ownerId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "parentId": "3375137",
+      "spaceId": "3276802",
+      "title": "ERD — Insights",
+      "type": "page",
+      "version": {
+        "createdAt": "2026-09-13T15:07:45.010Z",
+        "number": 1
+      },
+      "webUrl": "/spaces/FID/pages/3538995/ERD+Insights"
+    },
+    "contentType": "page",
+    "ok": true,
+    "snapshot": {
+      "token": "v:1"
+    }
+  },
+  "erd-integrations": {
+    "content": {
+      "authorId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "baseUrl": "https://qliktable.atlassian.net/wiki",
+      "id": "3407939",
+      "ownerId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "parentId": "3375137",
+      "spaceId": "3276802",
+      "title": "ERD — Integrations",
+      "type": "page",
+      "version": {
+        "createdAt": "2026-09-13T15:07:43.484Z",
+        "number": 1
+      },
+      "webUrl": "/spaces/FID/pages/3407939/ERD+Integrations"
+    },
+    "contentType": "page",
+    "ok": true,
+    "snapshot": {
+      "token": "v:1"
+    }
+  },
+  "erd-loyalty": {
+    "content": {
+      "authorId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "baseUrl": "https://qliktable.atlassian.net/wiki",
+      "id": "3277025",
+      "ownerId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "parentId": "3375137",
+      "spaceId": "3276802",
+      "title": "ERD — Loyalty",
+      "type": "page",
+      "version": {
+        "createdAt": "2026-09-13T15:07:35.703Z",
+        "number": 1
+      },
+      "webUrl": "/spaces/FID/pages/3277025/ERD+Loyalty"
+    },
+    "contentType": "page",
+    "ok": true,
+    "snapshot": {
+      "token": "v:1"
+    }
+  },
+  "erd-memberships": {
+    "content": {
+      "authorId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "baseUrl": "https://qliktable.atlassian.net/wiki",
+      "id": "3407929",
+      "ownerId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "parentId": "3375137",
+      "spaceId": "3276802",
+      "title": "ERD — Memberships",
+      "type": "page",
+      "version": {
+        "createdAt": "2026-09-13T15:07:34.653Z",
+        "number": 1
+      },
+      "webUrl": "/spaces/FID/pages/3407929/ERD+Memberships"
+    },
+    "contentType": "page",
+    "ok": true,
+    "snapshot": {
+      "token": "v:1"
+    }
+  },
+  "erd-platform": {
+    "content": {
+      "authorId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "baseUrl": "https://qliktable.atlassian.net/wiki",
+      "id": "3407949",
+      "ownerId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "parentId": "3375137",
+      "spaceId": "3276802",
+      "title": "ERD — Platform",
+      "type": "page",
+      "version": {
+        "createdAt": "2026-09-13T15:07:44.240Z",
+        "number": 1
+      },
+      "webUrl": "/spaces/FID/pages/3407949/ERD+Platform"
+    },
+    "contentType": "page",
+    "ok": true,
+    "snapshot": {
+      "token": "v:1"
+    }
+  },
+  "erd-rewards": {
+    "content": {
+      "authorId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "baseUrl": "https://qliktable.atlassian.net/wiki",
+      "id": "3342372",
+      "ownerId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "parentId": "3375137",
+      "spaceId": "3276802",
+      "title": "ERD — Rewards",
+      "type": "page",
+      "version": {
+        "createdAt": "2026-09-13T15:07:39.684Z",
+        "number": 1
+      },
+      "webUrl": "/spaces/FID/pages/3342372/ERD+Rewards"
+    },
+    "contentType": "page",
+    "ok": true,
+    "snapshot": {
+      "token": "v:1"
+    }
+  },
+  "erd-tenancy": {
+    "content": {
+      "authorId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "baseUrl": "https://qliktable.atlassian.net/wiki",
+      "id": "3538978",
+      "ownerId": "557058:7bc46531-dfbc-49b3-ad01-4e5c36e49638",
+      "parentId": "3375137",
+      "spaceId": "3276802",
+      "title": "ERD — Tenancy",
+      "type": "page",
+      "version": {
+        "createdAt": "2026-09-13T15:07:33.222Z",
+        "number": 1
+      },
+      "webUrl": "/spaces/FID/pages/3538978/ERD+Tenancy"
+    },
+    "contentType": "page",
+    "ok": true,
+    "snapshot": {
+      "token": "v:1"
+    }
+  }
+}

@@ -1,0 +1,41 @@
+# 04 — Domain Model et invariants
+
+## Langage commun
+| Agrégat | Sens | Invariant principal |
+|---|---|---|
+| Customer | Personne reconnue au niveau Fideleo | Identité globale indépendante de tout commerçant |
+| Tenant | Commerçant / enseigne propriétaire des programmes et données | Aucun partage implicite avec d’autres tenants |
+| Store | Point de vente d’un tenant | Ne change pas de tenant par simple update |
+| Membership | Relation consentie Customer ↔ Tenant | UNIQUE(tenant_id, customer_id) |
+| LoyaltyProgram / ProgramVersion | Politique de fidélité et version publiée | Une version publiée n’est plus éditable |
+| Activity | Visite ou observation POS validée | Identité source unique et version de règle figée |
+| LoyaltyAccount | Unités d’un membre dans un programme | Une unité POINTS ou VISITS, jamais devise |
+| LedgerEntry | Gain, consommation, expiration ou compensation | Append-only ; provenance et motif |
+| Reward / RewardGrant | Définition d’un avantage / droit individuel | Conditions historiques préservées |
+| Redemption | Réservation puis remise d’un avantage | Une seule confirmation réussie |
+| TierAssignment | Niveau d’un membre dans une période | Historique explicable et reconstituable |
+| ChallengeProgress | Progression vers un objectif daté | Une contribution par activité et objectif |
+| StreakPeriod | Succès d’une période dans un calendrier | Une ligne par membre/règle/période |
+| Campaign | Exécution marketing sur audience figée | Consentement recontrôlé à l’envoi |
+| Automation | Règle trigger/filter/action bornée | Pas de boucle ni effets illimités |
+| ChurnScore | Indicateur explicable de risque | As_of, version, facteurs ; UNKNOWN si insuffisant |
+
+## Machine d’états des opérations
+Membership : active ↔ suspended ; active/suspended → closed ; réactivation explicite conserve l’historique autorisé.
+ProgramVersion : draft → published → retired. Publier invalide les nouveaux gains sur l’ancienne version mais conserve les engagements passés.
+Activity : received → accepted ou rejected ; accepted → partially_reversed ou reversed via événements et écritures de compensation.
+Redemption : reserved → fulfilled, cancelled ou expired. Les trois états terminaux sont mutuellement exclusifs. Un retour après fulfilled ouvre un rapprochement ; il n’efface pas l’action.
+Campaign : draft → approved → scheduled → running → completed ; pause/cancel bloquent les nouveaux envois, pas ceux déjà acceptés par le fournisseur.
+AutomationVersion : draft → active → paused → retired. Chaque run fige la version.
+
+## Événements métier
+CustomerRegistered v1 ; MembershipJoined v1 ; ActivityAccepted v1 ; ActivityReversed v1 ; LoyaltyEntryPosted v1 ; RewardGranted v1 ; RedemptionReserved v1 ; RedemptionFulfilled v1 ; TierChanged v1 ; ChallengeCompleted v1 ; StreakChanged v1 ; CampaignApproved v1 ; CommunicationRequested v1.
+Enveloppe : event_id UUID, type, schema_version, tenant_id (sauf identité), aggregate_type/id/version, occurred_at, recorded_at, correlation_id, causation_id, actor_ref, payload minimal. Aucune adresse email ou téléphone par défaut. Les payloads sont validés à l’entrée du consommateur.
+Un changement d’état métier et l’événement associé sont atomiques. Un événement bonus ne se qualifie pas automatiquement comme nouvelle visite. L’ordre par agrégat s’appuie sur aggregate_version ; les projections ignorent les versions appliquées ou reconstruisent une séquence lacunaire.
+
+## Frontière identité / CRM
+Le client peut lire ses memberships via un endpoint « me ». Le personnel ne peut lire que les membres de son tenant et les champs consentis nécessaires. Le QR est résolu côté serveur sans exposer l’UUID global au personnel ; il retourne membership_id et profil minimal, ou un parcours de consentement client.
+Les coordonnées vérifiées servent à l’identité ; les préférences et autorisations marketing sont tenant-scoped. Une adresse seule ne donne jamais accès à la liste des enseignes fréquentées. Les notes Business restent propres au tenant, avec auteurs et audit.
+
+
+Source Confluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407899

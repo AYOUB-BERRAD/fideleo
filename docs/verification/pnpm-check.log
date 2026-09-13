@@ -1,0 +1,51 @@
+
+> fideleo@0.0.0 check /workspace/scratch/b83eac975f26/fideleo
+> pnpm check:architecture && pnpm typecheck
+
+$ node scripts/check-boundaries.mjs
+Domain import boundary checked. Extend this gate as modules are implemented.
+$ turbo run typecheck
+
+Attention:
+Turborepo now collects completely anonymous telemetry regarding usage.
+This information is used to shape the Turborepo roadmap and prioritize features.
+You can learn more, including how to opt-out if you'd not like to participate in this anonymous program, by visiting the following URL:
+https://turborepo.dev/docs/telemetry
+
+• turbo 2.10.12
+
+   • Packages in scope: @fideleo/api, @fideleo/api-client, @fideleo/application, @fideleo/business, @fideleo/contracts, @fideleo/customer, @fideleo/database, @fideleo/design-tokens, @fideleo/domain, @fideleo/ui-native, @fideleo/ui-web, @fideleo/worker
+   • Running typecheck in 12 packages
+   • Remote caching disabled
+
+ WARNING  failed to get git status for dirty hash: Git error: fatal: not a git repository (or any of the parent directories): .git
+
+@fideleo/application:typecheck: cache miss, executing 46583b40fcba70d0
+@fideleo/contracts:typecheck: cache miss, executing e8be242a56754dfc
+@fideleo/design-tokens:typecheck: cache miss, executing 3a34d26852b78d21
+@fideleo/domain:typecheck: cache miss, executing b7e83ff24d64ebba
+@fideleo/worker:typecheck: cache miss, executing 6ee01b204530eaad
+@fideleo/api:typecheck: cache miss, executing 666c9c568af9ff96
+@fideleo/api-client:typecheck: cache miss, executing 1d04d50f5e2ae3ba
+@fideleo/ui-web:typecheck: cache miss, executing 8a877e232eba21d5
+@fideleo/database:typecheck: cache miss, executing 6d08d9f14e2b4a10
+@fideleo/customer:typecheck: cache miss, executing 21f88eb4033b0e32
+@fideleo/api:typecheck: $ tsc --noEmit -p tsconfig.json
+@fideleo/domain:typecheck: $ tsc --noEmit -p tsconfig.json
+@fideleo/contracts:typecheck: $ tsc --noEmit -p tsconfig.json
+@fideleo/customer:typecheck: $ tsc --noEmit
+@fideleo/api-client:typecheck: $ tsc --noEmit -p tsconfig.json
+@fideleo/design-tokens:typecheck: $ tsc --noEmit -p tsconfig.json
+@fideleo/application:typecheck: $ tsc --noEmit -p tsconfig.json
+@fideleo/ui-web:typecheck: $ tsc --noEmit -p tsconfig.json
+@fideleo/database:typecheck: $ tsc --noEmit -p tsconfig.json
+@fideleo/worker:typecheck: $ tsc --noEmit -p tsconfig.json
+@fideleo/business:typecheck: cache miss, executing 4e7d4beb3999a268
+@fideleo/ui-native:typecheck: cache miss, executing 111a339ba18821c5
+@fideleo/business:typecheck: $ tsc --noEmit
+@fideleo/ui-native:typecheck: $ tsc --noEmit -p tsconfig.json
+
+ Tasks:    12 successful, 12 total
+Cached:    0 cached, 12 total
+  Time:    4.505s 
+

@@ -1,0 +1,318 @@
+[
+  {
+    "screen": "C01",
+    "name": "Bienvenue / connexion",
+    "items": [
+      "US-010",
+      "US-025"
+    ]
+  },
+  {
+    "screen": "C02",
+    "name": "Accueil",
+    "items": [
+      "US-025"
+    ]
+  },
+  {
+    "screen": "C03",
+    "name": "Mon QR",
+    "items": [
+      "US-013",
+      "US-025"
+    ]
+  },
+  {
+    "screen": "C04",
+    "name": "Découvrir une enseigne",
+    "items": [
+      "US-011",
+      "US-025"
+    ]
+  },
+  {
+    "screen": "C05",
+    "name": "Adhésion",
+    "items": [
+      "US-011",
+      "US-012",
+      "US-025"
+    ]
+  },
+  {
+    "screen": "C06",
+    "name": "Ma fidélité enseigne",
+    "items": [
+      "US-011",
+      "US-026"
+    ]
+  },
+  {
+    "screen": "C07",
+    "name": "Historique",
+    "items": [
+      "US-019",
+      "US-026"
+    ]
+  },
+  {
+    "screen": "C08",
+    "name": "Catalogue rewards",
+    "items": [
+      "US-021",
+      "US-026"
+    ]
+  },
+  {
+    "screen": "C09",
+    "name": "Reward et réservation",
+    "items": [
+      "US-023",
+      "US-026"
+    ]
+  },
+  {
+    "screen": "C10",
+    "name": "Mes avantages",
+    "items": [
+      "US-022",
+      "US-024",
+      "US-026"
+    ]
+  },
+  {
+    "screen": "C11",
+    "name": "Niveaux",
+    "items": [
+      "US-029",
+      "US-032"
+    ]
+  },
+  {
+    "screen": "C12",
+    "name": "Challenges",
+    "items": [
+      "US-030",
+      "US-032"
+    ]
+  },
+  {
+    "screen": "C13",
+    "name": "Streak",
+    "items": [
+      "US-031",
+      "US-032"
+    ]
+  },
+  {
+    "screen": "C14",
+    "name": "Notifications",
+    "items": [
+      "US-028",
+      "US-037"
+    ]
+  },
+  {
+    "screen": "C15",
+    "name": "Profil et confidentialité",
+    "items": [
+      "US-010",
+      "US-012",
+      "US-014",
+      "US-028"
+    ]
+  },
+  {
+    "screen": "C16",
+    "name": "Donner un avis",
+    "items": [
+      "US-040"
+    ]
+  },
+  {
+    "screen": "B01",
+    "name": "Connexion / tenant",
+    "items": [
+      "US-006",
+      "US-008",
+      "US-027"
+    ]
+  },
+  {
+    "screen": "B02",
+    "name": "Dashboard",
+    "items": [
+      "US-048"
+    ]
+  },
+  {
+    "screen": "B03",
+    "name": "Scanner un client",
+    "items": [
+      "US-013",
+      "US-027"
+    ]
+  },
+  {
+    "screen": "B04",
+    "name": "Enregistrer une activité",
+    "items": [
+      "US-016",
+      "US-027"
+    ]
+  },
+  {
+    "screen": "B05",
+    "name": "Remettre une reward",
+    "items": [
+      "US-024",
+      "US-027"
+    ]
+  },
+  {
+    "screen": "B06",
+    "name": "Clients",
+    "items": [
+      "US-033"
+    ]
+  },
+  {
+    "screen": "B07",
+    "name": "Customer 360",
+    "items": [
+      "US-012",
+      "US-033",
+      "US-035",
+      "US-047"
+    ]
+  },
+  {
+    "screen": "B08",
+    "name": "Ajustement fidélité",
+    "items": [
+      "US-019"
+    ]
+  },
+  {
+    "screen": "B09",
+    "name": "Programme",
+    "items": [
+      "US-015"
+    ]
+  },
+  {
+    "screen": "B10",
+    "name": "Rewards et stocks",
+    "items": [
+      "US-021"
+    ]
+  },
+  {
+    "screen": "B11",
+    "name": "Tiers",
+    "items": [
+      "US-029",
+      "US-032"
+    ]
+  },
+  {
+    "screen": "B12",
+    "name": "Challenges et streaks",
+    "items": [
+      "US-030",
+      "US-031",
+      "US-032"
+    ]
+  },
+  {
+    "screen": "B13",
+    "name": "Segments",
+    "items": [
+      "US-034"
+    ]
+  },
+  {
+    "screen": "B14",
+    "name": "Campagnes",
+    "items": [
+      "US-036",
+      "US-051"
+    ]
+  },
+  {
+    "screen": "B15",
+    "name": "Résultats campagne",
+    "items": [
+      "US-037",
+      "US-041"
+    ]
+  },
+  {
+    "screen": "B16",
+    "name": "Automations",
+    "items": [
+      "US-038",
+      "US-039"
+    ]
+  },
+  {
+    "screen": "B17",
+    "name": "Avis Google",
+    "items": [
+      "US-040"
+    ]
+  },
+  {
+    "screen": "B18",
+    "name": "Analytics",
+    "items": [
+      "US-048"
+    ]
+  },
+  {
+    "screen": "B19",
+    "name": "AI Copilot",
+    "items": [
+      "US-050",
+      "US-051"
+    ]
+  },
+  {
+    "screen": "B20",
+    "name": "Magasins et marque",
+    "items": [
+      "US-006",
+      "US-007"
+    ]
+  },
+  {
+    "screen": "B21",
+    "name": "Équipe et rôles",
+    "items": [
+      "US-008"
+    ]
+  },
+  {
+    "screen": "B22",
+    "name": "Intégrations POS",
+    "items": [
+      "US-044",
+      "US-045"
+    ]
+  },
+  {
+    "screen": "B23",
+    "name": "Audit et exports",
+    "items": [
+      "US-014",
+      "US-035"
+    ]
+  },
+  {
+    "screen": "B24",
+    "name": "Paramètres et confidentialité",
+    "items": [
+      "US-028"
+    ]
+  }
+]

@@ -1,0 +1,771 @@
+erDiagram
+  direction TB
+  customer {
+    uuid id PK
+    text display_name "nullable"
+    text locale
+    text status
+    timestamptz created_at
+    timestamptz anonymized_at "nullable"
+  }
+  customer_identity {
+    uuid id PK
+    uuid customer_id FK
+    text provider
+    text subject
+    timestamptz verified_at "nullable"
+  }
+  customer_contact {
+    uuid id PK
+    uuid customer_id FK
+    text kind
+    bytea encrypted_value
+    bytea lookup_hmac
+    timestamptz verified_at "nullable"
+  }
+  customer_session {
+    uuid id PK
+    uuid customer_id FK
+    bytea refresh_hash
+    timestamptz expires_at
+    timestamptz revoked_at "nullable"
+  }
+  qr_token {
+    uuid id PK
+    uuid customer_id FK
+    bytea token_hash
+    timestamptz expires_at
+    timestamptz revoked_at "nullable"
+  }
+  tenant {
+    uuid id PK
+    text name
+    text slug
+    text status
+    text locale
+    timestamptz created_at
+  }
+  store {
+    uuid id PK
+    uuid tenant_id FK
+    text name
+    text code
+    text timezone
+    text status
+    text google_review_url "nullable"
+    jsonb hours
+  }
+  staff_user {
+    uuid id PK
+    text provider
+    text subject
+    text display_name
+    text status
+  }
+  staff_membership {
+    uuid id PK
+    uuid tenant_id FK
+    uuid staff_user_id FK
+    text role
+    text status
+    boolean all_stores
+  }
+  staff_store_scope {
+    uuid id PK
+    uuid tenant_id FK
+    uuid staff_membership_id FK
+    uuid store_id FK
+  }
+  membership {
+    uuid id PK
+    uuid tenant_id FK
+    uuid customer_id FK
+    text status
+    timestamptz joined_at
+    timestamptz closed_at "nullable"
+  }
+  member_profile {
+    uuid id PK
+    uuid tenant_id FK
+    uuid membership_id FK
+    text display_name "nullable"
+    jsonb preferences
+  }
+  consent_event {
+    uuid id PK
+    uuid tenant_id FK
+    uuid membership_id FK
+    text channel
+    text purpose
+    text action
+    text policy_version
+    timestamptz occurred_at
+    text source
+  }
+  customer_note {
+    uuid id PK
+    uuid tenant_id FK
+    uuid membership_id FK
+    uuid author_id FK
+    text body
+    timestamptz created_at
+    timestamptz updated_at "nullable"
+  }
+  loyalty_program {
+    uuid id PK
+    uuid tenant_id FK
+    text name
+    text status
+  }
+  program_version {
+    uuid id PK
+    uuid tenant_id FK
+    uuid program_id FK
+    int version
+    text mode
+    text status
+    text timezone
+    timestamptz effective_from
+    int expires_after_days "nullable"
+  }
+  earning_rule {
+    uuid id PK
+    uuid tenant_id FK
+    uuid program_version_id FK
+    int priority
+    text trigger
+    jsonb config
+  }
+  loyalty_account {
+    uuid id PK
+    uuid tenant_id FK
+    uuid membership_id FK
+    uuid program_id FK
+    text unit
+    bigint version
+  }
+  activity {
+    uuid id PK
+    uuid tenant_id FK
+    uuid membership_id FK
+    uuid store_id FK
+    uuid program_version_id FK
+    text kind
+    text source
+    text source_ref
+    timestamptz occurred_at
+    timestamptz received_at
+    text status
+    bigint observed_minor "nullable"
+    text currency "nullable"
+  }
+  activity_reversal {
+    uuid id PK
+    uuid tenant_id FK
+    uuid activity_id FK
+    text source_ref
+    bigint quantity
+    text reason
+    timestamptz occurred_at
+  }
+  ledger_entry {
+    uuid id PK
+    uuid tenant_id FK
+    uuid account_id FK
+    uuid activity_id FK "nullable"
+    uuid reversal_id FK "nullable"
+    text entry_kind
+    bigint quantity
+    text source_key
+    uuid reversal_of FK "nullable"
+    text actor_ref
+    text reason
+    timestamptz occurred_at
+    timestamptz recorded_at
+  }
+  point_lot {
+    uuid id PK
+    uuid tenant_id FK
+    uuid credit_entry_id FK
+    timestamptz expires_at "nullable"
+    bigint granted_quantity
+  }
+  ledger_allocation {
+    uuid id PK
+    uuid tenant_id FK
+    uuid debit_entry_id FK
+    uuid point_lot_id FK
+    bigint quantity
+  }
+  reward {
+    uuid id PK
+    uuid tenant_id FK
+    text name
+    text status
+  }
+  reward_version {
+    uuid id PK
+    uuid tenant_id FK
+    uuid reward_id FK
+    int version
+    text description
+    bigint cost_units
+    text status
+    jsonb conditions
+    timestamptz valid_from
+    timestamptz valid_to "nullable"
+  }
+  reward_store_stock {
+    uuid id PK
+    uuid tenant_id FK
+    uuid reward_version_id FK
+    uuid store_id FK
+    int capacity "nullable"
+    int reserved
+    int fulfilled
+    bigint version
+  }
+  reward_grant {
+    uuid id PK
+    uuid tenant_id FK
+    uuid membership_id FK
+    uuid reward_version_id FK
+    text source_type
+    text source_ref
+    timestamptz granted_at
+    timestamptz expires_at "nullable"
+    text status
+  }
+  redemption {
+    uuid id PK
+    uuid tenant_id FK
+    uuid membership_id FK
+    uuid account_id FK
+    uuid reward_version_id FK
+    uuid grant_id FK "nullable"
+    uuid stock_id FK
+    text status
+    bigint units
+    bytea token_hash
+    timestamptz expires_at
+    timestamptz fulfilled_at "nullable"
+    uuid fulfilled_by FK "nullable"
+    uuid debit_entry_id FK "nullable"
+  }
+  reservation_allocation {
+    uuid id PK
+    uuid tenant_id FK
+    uuid redemption_id FK
+    uuid point_lot_id FK
+    bigint quantity
+  }
+  tier_definition {
+    uuid id PK
+    uuid tenant_id FK
+    uuid program_version_id FK
+    int rank
+    text name
+    bigint threshold
+    int window_days
+    jsonb benefits
+  }
+  tier_assignment {
+    uuid id PK
+    uuid tenant_id FK
+    uuid membership_id FK
+    uuid tier_definition_id FK
+    timestamptz starts_at
+    timestamptz ends_at "nullable"
+    bigint qualifying_units
+  }
+  challenge {
+    uuid id PK
+    uuid tenant_id FK
+    uuid program_version_id FK
+    int version
+    text name
+    text metric
+    bigint target
+    timestamptz starts_at
+    timestamptz ends_at
+    uuid reward_version_id FK "nullable"
+    bigint bonus_units
+    text status
+  }
+  challenge_progress {
+    uuid id PK
+    uuid tenant_id FK
+    uuid challenge_id FK
+    uuid membership_id FK
+    bigint progress
+    timestamptz completed_at "nullable"
+    bigint version
+  }
+  challenge_contribution {
+    uuid id PK
+    uuid tenant_id FK
+    uuid progress_id FK
+    uuid activity_id FK
+    bigint quantity
+    uuid reversal_id FK "nullable"
+  }
+  streak_rule {
+    uuid id PK
+    uuid tenant_id FK
+    uuid program_version_id FK
+    int version
+    text period
+    text timezone
+    int target_periods
+    bigint bonus_units
+    text status
+  }
+  streak_period {
+    uuid id PK
+    uuid tenant_id FK
+    uuid streak_rule_id FK
+    uuid membership_id FK
+    date period_start
+    text status
+  }
+  streak_contribution {
+    uuid id PK
+    uuid tenant_id FK
+    uuid streak_period_id FK
+    uuid activity_id FK
+    uuid reversal_id FK "nullable"
+  }
+  segment {
+    uuid id PK
+    uuid tenant_id FK
+    text name
+    int version
+    jsonb filter
+    uuid created_by FK
+  }
+  campaign {
+    uuid id PK
+    uuid tenant_id FK
+    text name
+    text status
+    uuid created_by FK
+  }
+  campaign_version {
+    uuid id PK
+    uuid tenant_id FK
+    uuid campaign_id FK
+    int version
+    uuid segment_id FK
+    text channel
+    jsonb content
+    timestamptz scheduled_at "nullable"
+    uuid approved_by FK "nullable"
+    timestamptz approved_at "nullable"
+  }
+  campaign_recipient {
+    uuid id PK
+    uuid tenant_id FK
+    uuid campaign_version_id FK
+    uuid membership_id FK
+    timestamptz selected_at
+    text exclusion_reason "nullable"
+  }
+  automation {
+    uuid id PK
+    uuid tenant_id FK
+    text name
+    text status
+  }
+  automation_version {
+    uuid id PK
+    uuid tenant_id FK
+    uuid automation_id FK
+    int version
+    text trigger
+    jsonb filter
+    text status
+  }
+  automation_step {
+    uuid id PK
+    uuid tenant_id FK
+    uuid automation_version_id FK
+    int position
+    int delay_seconds
+    text action
+    jsonb config
+  }
+  automation_run {
+    uuid id PK
+    uuid tenant_id FK
+    uuid automation_version_id FK
+    uuid membership_id FK
+    uuid event_id
+    text status
+    int depth
+  }
+  automation_step_run {
+    uuid id PK
+    uuid tenant_id FK
+    uuid automation_run_id FK
+    uuid automation_step_id FK
+    timestamptz due_at
+    text status
+    int attempts
+  }
+  communication_delivery {
+    uuid id PK
+    uuid tenant_id FK
+    uuid membership_id FK
+    uuid campaign_recipient_id FK "nullable"
+    uuid step_run_id FK "nullable"
+    uuid review_request_id FK "nullable"
+    text channel
+    text status
+    text dedup_key
+    text provider_ref "nullable"
+    timestamptz scheduled_at
+    timestamptz sent_at "nullable"
+    text last_error_code "nullable"
+  }
+  communication_event {
+    uuid id PK
+    uuid tenant_id FK
+    uuid delivery_id FK
+    text provider_event_id
+    text event_type
+    timestamptz occurred_at
+  }
+  review_request {
+    uuid id PK
+    uuid tenant_id FK
+    uuid membership_id FK
+    uuid store_id FK
+    uuid activity_id FK
+    timestamptz requested_at
+    timestamptz clicked_at "nullable"
+  }
+  pos_connection {
+    uuid id PK
+    uuid tenant_id FK
+    text provider
+    text name
+    text secret_ref
+    text status
+  }
+  pos_store_mapping {
+    uuid id PK
+    uuid tenant_id FK
+    uuid connection_id FK
+    text external_store_id
+    uuid store_id FK
+  }
+  pos_member_mapping {
+    uuid id PK
+    uuid tenant_id FK
+    uuid connection_id FK
+    text external_customer_id
+    uuid membership_id FK
+  }
+  pos_inbox {
+    uuid id PK
+    uuid tenant_id FK
+    uuid connection_id FK
+    text external_event_id
+    text event_type
+    text payload_hash
+    text payload_ref "nullable"
+    timestamptz received_at
+    text status
+    uuid activity_id FK "nullable"
+  }
+  reconciliation_case {
+    uuid id PK
+    uuid tenant_id FK
+    uuid inbox_id FK "nullable"
+    uuid redemption_id FK "nullable"
+    text reason
+    text status
+    uuid resolved_by FK "nullable"
+    text resolution "nullable"
+  }
+  outbox_event {
+    uuid id PK
+    uuid tenant_id FK "nullable"
+    text event_type
+    int schema_version
+    text aggregate_type
+    uuid aggregate_id
+    bigint aggregate_version
+    jsonb payload
+    timestamptz occurred_at
+    uuid correlation_id
+    uuid causation_id "nullable"
+  }
+  outbox_delivery {
+    uuid id PK
+    uuid event_id FK
+    text consumer
+    text status
+    timestamptz lease_until "nullable"
+    int attempts
+    timestamptz next_attempt_at
+  }
+  consumer_receipt {
+    uuid id PK
+    uuid event_id FK
+    text consumer
+    timestamptz processed_at
+  }
+  idempotency_record {
+    uuid id PK
+    uuid tenant_id FK "nullable"
+    text principal_ref
+    text operation
+    text key
+    text request_hash
+    text state
+    jsonb response "nullable"
+    timestamptz expires_at
+  }
+  audit_event {
+    uuid id PK
+    uuid tenant_id FK "nullable"
+    text actor_ref
+    text action
+    text resource_type
+    uuid resource_id
+    text outcome
+    uuid request_id
+    timestamptz occurred_at
+    jsonb details
+  }
+  export_job {
+    uuid id PK
+    uuid tenant_id FK "nullable"
+    uuid customer_id FK "nullable"
+    text requester_ref
+    jsonb scope
+    text status
+    text object_ref "nullable"
+    timestamptz expires_at "nullable"
+  }
+  erasure_request {
+    uuid id PK
+    uuid customer_id FK
+    timestamptz requested_at
+    timestamptz verified_at "nullable"
+    text status
+    timestamptz completed_at "nullable"
+  }
+  member_metric_snapshot {
+    uuid id PK
+    uuid tenant_id FK
+    uuid membership_id FK
+    timestamptz as_of
+    int visits_30d
+    int visits_prev_30d
+    timestamptz last_activity_at "nullable"
+    bigint qualifying_units
+    timestamptz source_watermark
+  }
+  daily_store_metric {
+    uuid id PK
+    uuid tenant_id FK
+    uuid store_id FK
+    date local_date
+    text metric
+    numeric value
+    timestamptz as_of
+  }
+  churn_score {
+    uuid id PK
+    uuid tenant_id FK
+    uuid membership_id FK
+    text model_version
+    int score "nullable"
+    text band
+    jsonb reasons
+    timestamptz as_of
+  }
+  copilot_conversation {
+    uuid id PK
+    uuid tenant_id FK
+    uuid staff_membership_id FK
+    timestamptz created_at
+    text status
+  }
+  copilot_message {
+    uuid id PK
+    uuid tenant_id FK
+    uuid conversation_id FK
+    text role
+    text content
+    jsonb evidence
+    timestamptz created_at
+  }
+  copilot_action {
+    uuid id PK
+    uuid tenant_id FK
+    uuid conversation_id FK
+    text action_type
+    jsonb draft
+    text status
+    uuid approved_by FK "nullable"
+    timestamptz approved_at "nullable"
+    text result_ref "nullable"
+  }
+  customer ||--o{ customer_identity : "customer_id"
+  customer ||--o{ customer_contact : "customer_id"
+  customer ||--o{ customer_session : "customer_id"
+  customer ||--o{ qr_token : "customer_id"
+  tenant ||--o{ store : "tenant_id"
+  tenant ||--o{ staff_membership : "tenant_id"
+  staff_user ||--o{ staff_membership : "staff_user_id"
+  tenant ||--o{ staff_store_scope : "tenant_id"
+  staff_membership ||--o{ staff_store_scope : "staff_membership_id"
+  store ||--o{ staff_store_scope : "store_id"
+  tenant ||--o{ membership : "tenant_id"
+  customer ||--o{ membership : "customer_id"
+  tenant ||--o{ member_profile : "tenant_id"
+  membership ||--o{ member_profile : "membership_id"
+  tenant ||--o{ consent_event : "tenant_id"
+  membership ||--o{ consent_event : "membership_id"
+  tenant ||--o{ customer_note : "tenant_id"
+  membership ||--o{ customer_note : "membership_id"
+  staff_membership ||--o{ customer_note : "author_id"
+  tenant ||--o{ loyalty_program : "tenant_id"
+  tenant ||--o{ program_version : "tenant_id"
+  loyalty_program ||--o{ program_version : "program_id"
+  tenant ||--o{ earning_rule : "tenant_id"
+  program_version ||--o{ earning_rule : "program_version_id"
+  tenant ||--o{ loyalty_account : "tenant_id"
+  membership ||--o{ loyalty_account : "membership_id"
+  loyalty_program ||--o{ loyalty_account : "program_id"
+  tenant ||--o{ activity : "tenant_id"
+  membership ||--o{ activity : "membership_id"
+  store ||--o{ activity : "store_id"
+  program_version ||--o{ activity : "program_version_id"
+  tenant ||--o{ activity_reversal : "tenant_id"
+  activity ||--o{ activity_reversal : "activity_id"
+  tenant ||--o{ ledger_entry : "tenant_id"
+  loyalty_account ||--o{ ledger_entry : "account_id"
+  activity |o--o{ ledger_entry : "activity_id"
+  activity_reversal |o--o{ ledger_entry : "reversal_id"
+  ledger_entry |o--o{ ledger_entry : "reversal_of"
+  tenant ||--o{ point_lot : "tenant_id"
+  ledger_entry ||--o{ point_lot : "credit_entry_id"
+  tenant ||--o{ ledger_allocation : "tenant_id"
+  ledger_entry ||--o{ ledger_allocation : "debit_entry_id"
+  point_lot ||--o{ ledger_allocation : "point_lot_id"
+  tenant ||--o{ reward : "tenant_id"
+  tenant ||--o{ reward_version : "tenant_id"
+  reward ||--o{ reward_version : "reward_id"
+  tenant ||--o{ reward_store_stock : "tenant_id"
+  reward_version ||--o{ reward_store_stock : "reward_version_id"
+  store ||--o{ reward_store_stock : "store_id"
+  tenant ||--o{ reward_grant : "tenant_id"
+  membership ||--o{ reward_grant : "membership_id"
+  reward_version ||--o{ reward_grant : "reward_version_id"
+  tenant ||--o{ redemption : "tenant_id"
+  membership ||--o{ redemption : "membership_id"
+  loyalty_account ||--o{ redemption : "account_id"
+  reward_version ||--o{ redemption : "reward_version_id"
+  reward_grant |o--o{ redemption : "grant_id"
+  reward_store_stock ||--o{ redemption : "stock_id"
+  staff_membership |o--o{ redemption : "fulfilled_by"
+  ledger_entry |o--o{ redemption : "debit_entry_id"
+  tenant ||--o{ reservation_allocation : "tenant_id"
+  redemption ||--o{ reservation_allocation : "redemption_id"
+  point_lot ||--o{ reservation_allocation : "point_lot_id"
+  tenant ||--o{ tier_definition : "tenant_id"
+  program_version ||--o{ tier_definition : "program_version_id"
+  tenant ||--o{ tier_assignment : "tenant_id"
+  membership ||--o{ tier_assignment : "membership_id"
+  tier_definition ||--o{ tier_assignment : "tier_definition_id"
+  tenant ||--o{ challenge : "tenant_id"
+  program_version ||--o{ challenge : "program_version_id"
+  reward_version |o--o{ challenge : "reward_version_id"
+  tenant ||--o{ challenge_progress : "tenant_id"
+  challenge ||--o{ challenge_progress : "challenge_id"
+  membership ||--o{ challenge_progress : "membership_id"
+  tenant ||--o{ challenge_contribution : "tenant_id"
+  challenge_progress ||--o{ challenge_contribution : "progress_id"
+  activity ||--o{ challenge_contribution : "activity_id"
+  activity_reversal |o--o{ challenge_contribution : "reversal_id"
+  tenant ||--o{ streak_rule : "tenant_id"
+  program_version ||--o{ streak_rule : "program_version_id"
+  tenant ||--o{ streak_period : "tenant_id"
+  streak_rule ||--o{ streak_period : "streak_rule_id"
+  membership ||--o{ streak_period : "membership_id"
+  tenant ||--o{ streak_contribution : "tenant_id"
+  streak_period ||--o{ streak_contribution : "streak_period_id"
+  activity ||--o{ streak_contribution : "activity_id"
+  activity_reversal |o--o{ streak_contribution : "reversal_id"
+  tenant ||--o{ segment : "tenant_id"
+  staff_membership ||--o{ segment : "created_by"
+  tenant ||--o{ campaign : "tenant_id"
+  staff_membership ||--o{ campaign : "created_by"
+  tenant ||--o{ campaign_version : "tenant_id"
+  campaign ||--o{ campaign_version : "campaign_id"
+  segment ||--o{ campaign_version : "segment_id"
+  staff_membership |o--o{ campaign_version : "approved_by"
+  tenant ||--o{ campaign_recipient : "tenant_id"
+  campaign_version ||--o{ campaign_recipient : "campaign_version_id"
+  membership ||--o{ campaign_recipient : "membership_id"
+  tenant ||--o{ automation : "tenant_id"
+  tenant ||--o{ automation_version : "tenant_id"
+  automation ||--o{ automation_version : "automation_id"
+  tenant ||--o{ automation_step : "tenant_id"
+  automation_version ||--o{ automation_step : "automation_version_id"
+  tenant ||--o{ automation_run : "tenant_id"
+  automation_version ||--o{ automation_run : "automation_version_id"
+  membership ||--o{ automation_run : "membership_id"
+  tenant ||--o{ automation_step_run : "tenant_id"
+  automation_run ||--o{ automation_step_run : "automation_run_id"
+  automation_step ||--o{ automation_step_run : "automation_step_id"
+  tenant ||--o{ communication_delivery : "tenant_id"
+  membership ||--o{ communication_delivery : "membership_id"
+  campaign_recipient |o--o{ communication_delivery : "campaign_recipient_id"
+  automation_step_run |o--o{ communication_delivery : "step_run_id"
+  review_request |o--o{ communication_delivery : "review_request_id"
+  tenant ||--o{ communication_event : "tenant_id"
+  communication_delivery ||--o{ communication_event : "delivery_id"
+  tenant ||--o{ review_request : "tenant_id"
+  membership ||--o{ review_request : "membership_id"
+  store ||--o{ review_request : "store_id"
+  activity ||--o{ review_request : "activity_id"
+  tenant ||--o{ pos_connection : "tenant_id"
+  tenant ||--o{ pos_store_mapping : "tenant_id"
+  pos_connection ||--o{ pos_store_mapping : "connection_id"
+  store ||--o{ pos_store_mapping : "store_id"
+  tenant ||--o{ pos_member_mapping : "tenant_id"
+  pos_connection ||--o{ pos_member_mapping : "connection_id"
+  membership ||--o{ pos_member_mapping : "membership_id"
+  tenant ||--o{ pos_inbox : "tenant_id"
+  pos_connection ||--o{ pos_inbox : "connection_id"
+  activity |o--o{ pos_inbox : "activity_id"
+  tenant ||--o{ reconciliation_case : "tenant_id"
+  pos_inbox |o--o{ reconciliation_case : "inbox_id"
+  redemption |o--o{ reconciliation_case : "redemption_id"
+  staff_membership |o--o{ reconciliation_case : "resolved_by"
+  tenant |o--o{ outbox_event : "tenant_id"
+  outbox_event ||--o{ outbox_delivery : "event_id"
+  outbox_event ||--o{ consumer_receipt : "event_id"
+  tenant |o--o{ idempotency_record : "tenant_id"
+  tenant |o--o{ audit_event : "tenant_id"
+  tenant |o--o{ export_job : "tenant_id"
+  customer |o--o{ export_job : "customer_id"
+  customer ||--o{ erasure_request : "customer_id"
+  tenant ||--o{ member_metric_snapshot : "tenant_id"
+  membership ||--o{ member_metric_snapshot : "membership_id"
+  tenant ||--o{ daily_store_metric : "tenant_id"
+  store ||--o{ daily_store_metric : "store_id"
+  tenant ||--o{ churn_score : "tenant_id"
+  membership ||--o{ churn_score : "membership_id"
+  tenant ||--o{ copilot_conversation : "tenant_id"
+  staff_membership ||--o{ copilot_conversation : "staff_membership_id"
+  tenant ||--o{ copilot_message : "tenant_id"
+  copilot_conversation ||--o{ copilot_message : "conversation_id"
+  tenant ||--o{ copilot_action : "tenant_id"
+  copilot_conversation ||--o{ copilot_action : "conversation_id"
+  staff_membership |o--o{ copilot_action : "approved_by"

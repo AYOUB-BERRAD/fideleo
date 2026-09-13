@@ -1,0 +1,13 @@
+node_modules
+dist
+.next
+.turbo
+.expo
+coverage
+apps/business/next-env.d.ts
+docs
+backlog.json
+confluence-publication.json
+screens.json
+spec-validation.json
+pnpm-lock.yaml

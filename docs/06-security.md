@@ -1,0 +1,43 @@
+# 06 — Security et protection des données
+
+## Modèle de menace et contrôles
+| Menace | Contrôle requis | Preuve de recette |
+|---|---|---|
+| Accès horizontal tenant B depuis A | Autorisation serveur, tenant_context et RLS, FK composites | Lecture/écriture/export/worker/QR croisés refusés |
+| Usurpation d’un rôle Business | Claims validés, rôle actif relu aux commandes sensibles | Révocation effective et tests de portée magasin |
+| Replay QR / webhook | Token court opaque, expiration, one-time context et signature | Rejeu refusé ou réponse idempotente sans nouveau gain |
+| Double dépense / stock négatif | Transactions et verrous, unicité source | Deux appels concurrents : un effet maximum |
+| Vol de session | OIDC proposé, PKCE mobile, cookies HttpOnly web, rotation/révocation | Logout, expiration, CSRF et contrôle d’audience |
+| Injection / upload malveillant | Validation whitelist, SQL paramétré, limites taille/type, scan | Corps inconnus rejetés ; aucun contenu exécuté |
+| Fuite via IA | Données agrégées autorisées, outils allowlist, pas de SQL libre | Prompt hostile incapable de lire autre tenant ou publier |
+| Fuite export / logs | Minimisation, URLs signées courtes, droits recontrôlés | Export expiré inaccessible, PII absente des logs |
+
+## Autorisation proposée
+| Rôle | Portée | Capacités |
+|---|---|---|
+| Customer | Soi-même | QR, memberships, historique, droits et consentements |
+| Owner | Tenant | Paramètres, magasins, staff, programme, audit, validations |
+| Manager | Magasins attribués ou tenant explicite | Opérations fidélité, ajustements motivés, rewards, CRM autorisé |
+| Cashier | Magasins attribués | Scan, visite et redemption ; profil minimal |
+| Marketing | Tenant, magasins autorisés | Segments, campagnes, automations, Copilot ; aucun ajustement ledger |
+| Analyst | Périmètre attribué | Analytics agrégées ; export nominatif interdit par défaut |
+| Support plateforme | Accès exceptionnel temporaire | Motif, approbation, durée bornée et audit ; pas de bypass permanent |
+
+Permissions nommées : loyalty.earn, loyalty.adjust, rewards.fulfill, programs.publish, campaigns.approve, campaigns.send, customers.read, customers.export, staff.manage. Tester les actions et les champs, pas seulement les pages.
+Identité proposée : fournisseur OIDC managé à choisir par ADR, Authorization Code + PKCE mobile ; échange web via session serveur. MFA requis pour Owner/support. Aucun fournisseur ni compte payant créé dans cette préparation.
+
+## Défense PostgreSQL
+Toutes les tables tenant-owned portent tenant_id NOT NULL. Le rôle applicatif n’est ni propriétaire, ni superuser, ni BYPASSRLS ; rôle de migration séparé. ENABLE et FORCE ROW LEVEL SECURITY, USING et WITH CHECK selon le tenant authentifié. `set_config('app.tenant_id', value, true)` est posé dans chaque transaction, jamais un SET de session qui fuit dans le pool.
+RLS ne remplace pas les contrôles rôle/magasin et identité ; les tables globales sont accessibles via ports dédiés. FK composites (tenant_id,id) empêchent les liens croisés ; erreurs d’unicité normalisées pour éviter l’énumération. PostgreSQL documente les exceptions propriétaires/superusers et les contrôles de FK : [Row Security Policies](https://www.postgresql.org/docs/current/ddl-rowsecurity.html).
+REVOKE UPDATE/DELETE/TRUNCATE sur ledger pour le rôle applicatif ; trigger de refus en défense additionnelle et procédures d’écriture contrôlées. Cela protège les usages applicatifs, pas d’un administrateur DB malveillant ; sauvegardes, séparation des rôles et audit couvrent cette limite.
+
+## QR et antifraude
+Token aléatoire à forte entropie, stocké haché, TTL proposé 60 s. Le scan crée un contexte d’opération lié au staff, tenant, store, client et nonce ; le QR n’est pas un ordre de crédit. Chaque crédit/remise exige une commande idempotente distincte. Limiter scans, cumuls par jour, ajustements et comptes nouveaux ; pas d’identifiant personnel lisible dans le QR. Hors réseau : QR non garanti utilisable, aucun crédit confirmé offline.
+
+## Cycle des données
+Inventaire par champ : finalité, sensibilité, scope et durée. Coordonnées chiffrées au repos, index de recherche par HMAC normalisé avec rotation, secrets en coffre serveur. Exports asynchrones bornés et journalisés. Historique de consentement append-only avec texte/version et source de collecte ; retrait effectif avant tout nouvel envoi marketing.
+Proposition de rétention technique : logs 30 jours, payloads POS bruts 30 jours, exports 24h, idempotence HTTP 7 jours, déduplication des sources aussi longtemps que l’historique concerné. Durées de conservation métier et localisation à valider avant production selon marchés et contrats ; aucune conformité juridique déjà acquise n’est revendiquée.
+Effacement : vérifier identité, retirer PII et sessions, fermer les memberships, anonymiser les projections. Les lignes du ledger portent des identifiants opaques sans PII et restent cohérentes ; la dissociation d’identité est documentée et restaurée après récupération d’une sauvegarde via journal d’effacement. Durées et exceptions doivent être validées avant go-live.
+
+
+Source Confluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3342338

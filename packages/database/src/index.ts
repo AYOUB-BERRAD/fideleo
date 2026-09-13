@@ -1,0 +1,2 @@
+export { discoverMigrations, runMigrations } from './migrations';
+export type { Migration, MigrationResult } from './migrations';

@@ -1,0 +1,91 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Fideleo API",
+    "version": "0.1.0"
+  },
+  "servers": [{ "url": "/v1" }],
+  "paths": {
+    "/health/live": {
+      "get": {
+        "operationId": "getLiveness",
+        "summary": "Vérifie que le processus API répond",
+        "responses": {
+          "200": {
+            "description": "Processus vivant",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Liveness" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health/ready": {
+      "get": {
+        "operationId": "getReadiness",
+        "summary": "Vérifie PostgreSQL et Redis",
+        "responses": {
+          "200": {
+            "description": "Dépendances disponibles",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Readiness" }
+              }
+            }
+          },
+          "503": {
+            "description": "Au moins une dépendance est indisponible",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ReadinessError" }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Liveness": {
+        "type": "object",
+        "required": ["status", "service", "stage"],
+        "properties": {
+          "status": { "const": "ok" },
+          "service": { "const": "fideleo-api" },
+          "stage": { "const": "scaffold" }
+        },
+        "additionalProperties": false
+      },
+      "DependencyChecks": {
+        "type": "object",
+        "required": ["postgres", "redis"],
+        "properties": {
+          "postgres": { "enum": ["up", "down"] },
+          "redis": { "enum": ["up", "down"] }
+        },
+        "additionalProperties": false
+      },
+      "Readiness": {
+        "type": "object",
+        "required": ["status", "checks"],
+        "properties": {
+          "status": { "const": "ready" },
+          "checks": { "$ref": "#/components/schemas/DependencyChecks" }
+        },
+        "additionalProperties": false
+      },
+      "ReadinessError": {
+        "type": "object",
+        "required": ["status", "checks"],
+        "properties": {
+          "status": { "const": "not_ready" },
+          "checks": { "$ref": "#/components/schemas/DependencyChecks" }
+        },
+        "additionalProperties": false
+      }
+    }
+  }
+}

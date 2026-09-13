@@ -1,0 +1,253 @@
+# ERD — Loyalty
+
+## ERD du domaine
+```mermaid
+erDiagram
+  direction TB
+  loyalty_program {
+    uuid id PK
+    uuid tenant_id FK
+    text name
+    text status
+  }
+  program_version {
+    uuid id PK
+    uuid tenant_id FK
+    uuid program_id FK
+    int version
+    text mode
+    text status
+    text timezone
+    timestamptz effective_from
+    int expires_after_days "nullable"
+  }
+  earning_rule {
+    uuid id PK
+    uuid tenant_id FK
+    uuid program_version_id FK
+    int priority
+    text trigger
+    jsonb config
+  }
+  loyalty_account {
+    uuid id PK
+    uuid tenant_id FK
+    uuid membership_id FK
+    uuid program_id FK
+    text unit
+    bigint version
+  }
+  activity {
+    uuid id PK
+    uuid tenant_id FK
+    uuid membership_id FK
+    uuid store_id FK
+    uuid program_version_id FK
+    text kind
+    text source
+    text source_ref
+    timestamptz occurred_at
+    timestamptz received_at
+    text status
+    bigint observed_minor "nullable"
+    text currency "nullable"
+  }
+  activity_reversal {
+    uuid id PK
+    uuid tenant_id FK
+    uuid activity_id FK
+    text source_ref
+    bigint quantity
+    text reason
+    timestamptz occurred_at
+  }
+  ledger_entry {
+    uuid id PK
+    uuid tenant_id FK
+    uuid account_id FK
+    uuid activity_id FK "nullable"
+    uuid reversal_id FK "nullable"
+    text entry_kind
+    bigint quantity
+    text source_key
+    uuid reversal_of FK "nullable"
+    text actor_ref
+    text reason
+    timestamptz occurred_at
+    timestamptz recorded_at
+  }
+  point_lot {
+    uuid id PK
+    uuid tenant_id FK
+    uuid credit_entry_id FK
+    timestamptz expires_at "nullable"
+    bigint granted_quantity
+  }
+  ledger_allocation {
+    uuid id PK
+    uuid tenant_id FK
+    uuid debit_entry_id FK
+    uuid point_lot_id FK
+    bigint quantity
+  }
+  tenant ||--o{ loyalty_program : "tenant_id"
+  tenant ||--o{ program_version : "tenant_id"
+  loyalty_program ||--o{ program_version : "program_id"
+  tenant ||--o{ earning_rule : "tenant_id"
+  program_version ||--o{ earning_rule : "program_version_id"
+  tenant ||--o{ loyalty_account : "tenant_id"
+  membership ||--o{ loyalty_account : "membership_id"
+  loyalty_program ||--o{ loyalty_account : "program_id"
+  tenant ||--o{ activity : "tenant_id"
+  membership ||--o{ activity : "membership_id"
+  store ||--o{ activity : "store_id"
+  program_version ||--o{ activity : "program_version_id"
+  tenant ||--o{ activity_reversal : "tenant_id"
+  activity ||--o{ activity_reversal : "activity_id"
+  tenant ||--o{ ledger_entry : "tenant_id"
+  loyalty_account ||--o{ ledger_entry : "account_id"
+  activity |o--o{ ledger_entry : "activity_id"
+  activity_reversal |o--o{ ledger_entry : "reversal_id"
+  ledger_entry |o--o{ ledger_entry : "reversal_of"
+  tenant ||--o{ point_lot : "tenant_id"
+  ledger_entry ||--o{ point_lot : "credit_entry_id"
+  tenant ||--o{ ledger_allocation : "tenant_id"
+  ledger_entry ||--o{ ledger_allocation : "debit_entry_id"
+  point_lot ||--o{ ledger_allocation : "point_lot_id"
+```
+
+## Dictionnaire
+
+### loyalty_program
+
+| Champ | Type | Nullable | Référence |
+|---|---|---|---|
+| id | uuid | Non | PK |
+| tenant_id | uuid | Non | tenant |
+| name | text | Non | — |
+| status | text | Non | — |
+
+Unicité : PK ; autres index dans migration détaillée. Index partiel unique par tenant sur programme actif V1.
+
+### program_version
+
+| Champ | Type | Nullable | Référence |
+|---|---|---|---|
+| id | uuid | Non | PK |
+| tenant_id | uuid | Non | tenant |
+| program_id | uuid | Non | loyalty_program |
+| version | int | Non | — |
+| mode | text | Non | — |
+| status | text | Non | — |
+| timezone | text | Non | — |
+| effective_from | timestamptz | Non | — |
+| expires_after_days | int | Oui | — |
+
+Unicité : tenant_id,program_id,version. Une version publiée est immuable ; POINTS ou VISITS.
+
+### earning_rule
+
+| Champ | Type | Nullable | Référence |
+|---|---|---|---|
+| id | uuid | Non | PK |
+| tenant_id | uuid | Non | tenant |
+| program_version_id | uuid | Non | program_version |
+| priority | int | Non | — |
+| trigger | text | Non | — |
+| config | jsonb | Non | — |
+
+Unicité : tenant_id,program_version_id,priority. Schéma JSON typé ; arrondis, cap et éligibilité explicites.
+
+### loyalty_account
+
+| Champ | Type | Nullable | Référence |
+|---|---|---|---|
+| id | uuid | Non | PK |
+| tenant_id | uuid | Non | tenant |
+| membership_id | uuid | Non | membership |
+| program_id | uuid | Non | loyalty_program |
+| unit | text | Non | — |
+| version | bigint | Non | — |
+
+Unicité : tenant_id,membership_id,program_id. Verrou d’agrégat ; solde dérivé du ledger ; mode stable.
+
+### activity
+
+| Champ | Type | Nullable | Référence |
+|---|---|---|---|
+| id | uuid | Non | PK |
+| tenant_id | uuid | Non | tenant |
+| membership_id | uuid | Non | membership |
+| store_id | uuid | Non | store |
+| program_version_id | uuid | Non | program_version |
+| kind | text | Non | — |
+| source | text | Non | — |
+| source_ref | text | Non | — |
+| occurred_at | timestamptz | Non | — |
+| received_at | timestamptz | Non | — |
+| status | text | Non | — |
+| observed_minor | bigint | Oui | — |
+| currency | text | Oui | — |
+
+Unicité : tenant_id,source,source_ref. Aucune donnée de carte ni opération de paiement ; source POS inclut connexion stable.
+
+### activity_reversal
+
+| Champ | Type | Nullable | Référence |
+|---|---|---|---|
+| id | uuid | Non | PK |
+| tenant_id | uuid | Non | tenant |
+| activity_id | uuid | Non | activity |
+| source_ref | text | Non | — |
+| quantity | bigint | Non | — |
+| reason | text | Non | — |
+| occurred_at | timestamptz | Non | — |
+
+Unicité : tenant_id,source_ref. Somme des retours bornée à la source ; quantité strictement positive.
+
+### ledger_entry
+
+| Champ | Type | Nullable | Référence |
+|---|---|---|---|
+| id | uuid | Non | PK |
+| tenant_id | uuid | Non | tenant |
+| account_id | uuid | Non | loyalty_account |
+| activity_id | uuid | Oui | activity |
+| reversal_id | uuid | Oui | activity_reversal |
+| entry_kind | text | Non | — |
+| quantity | bigint | Non | — |
+| source_key | text | Non | — |
+| reversal_of | uuid | Oui | ledger_entry |
+| actor_ref | text | Non | — |
+| reason | text | Non | — |
+| occurred_at | timestamptz | Non | — |
+| recorded_at | timestamptz | Non | — |
+
+Unicité : tenant_id,account_id,source_key. Append-only ; quantity non nulle ; FK compte et scope ; signe selon entry_kind ; compensation même compte/unité.
+
+### point_lot
+
+| Champ | Type | Nullable | Référence |
+|---|---|---|---|
+| id | uuid | Non | PK |
+| tenant_id | uuid | Non | tenant |
+| credit_entry_id | uuid | Non | ledger_entry |
+| expires_at | timestamptz | Oui | — |
+| granted_quantity | bigint | Non | — |
+
+Unicité : tenant_id,credit_entry_id. Quantité initiale positive, inchangée ; restant reconstruit depuis allocations et holds.
+
+### ledger_allocation
+
+| Champ | Type | Nullable | Référence |
+|---|---|---|---|
+| id | uuid | Non | PK |
+| tenant_id | uuid | Non | tenant |
+| debit_entry_id | uuid | Non | ledger_entry |
+| point_lot_id | uuid | Non | point_lot |
+| quantity | bigint | Non | — |
+
+Unicité : tenant_id,debit_entry_id,point_lot_id. Allocation append-only positive ; annulation représentée par nouvelle compensation, pas update.
+
+
+Source Confluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3277025

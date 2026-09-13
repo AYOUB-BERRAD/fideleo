@@ -1,0 +1,3421 @@
+{
+  "status": "Logical design proposed; not SQL migrations",
+  "tables": [
+    {
+      "group": "Identity",
+      "name": "customer",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "display_name",
+          "type": "text",
+          "nullable": true,
+          "ref": null
+        },
+        {
+          "name": "locale",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "anonymized_at",
+          "type": "timestamptz",
+          "nullable": true,
+          "ref": null
+        }
+      ],
+      "unique": "",
+      "rules": ""
+    },
+    {
+      "group": "Identity",
+      "name": "customer_identity",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "customer_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "customer"
+        },
+        {
+          "name": "provider",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "subject",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "verified_at",
+          "type": "timestamptz",
+          "nullable": true,
+          "ref": null
+        }
+      ],
+      "unique": "provider,subject",
+      "rules": "Identifiant fournisseur ; aucune gestion de mot de passe maison."
+    },
+    {
+      "group": "Identity",
+      "name": "customer_contact",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "customer_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "customer"
+        },
+        {
+          "name": "kind",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "encrypted_value",
+          "type": "bytea",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "lookup_hmac",
+          "type": "bytea",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "verified_at",
+          "type": "timestamptz",
+          "nullable": true,
+          "ref": null
+        }
+      ],
+      "unique": "kind,lookup_hmac",
+      "rules": "Unicité des contacts actifs vérifiés via index partiel ; suppression cryptographique possible."
+    },
+    {
+      "group": "Identity",
+      "name": "customer_session",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "customer_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "customer"
+        },
+        {
+          "name": "refresh_hash",
+          "type": "bytea",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "expires_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "revoked_at",
+          "type": "timestamptz",
+          "nullable": true,
+          "ref": null
+        }
+      ],
+      "unique": "",
+      "rules": ""
+    },
+    {
+      "group": "Identity",
+      "name": "qr_token",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "customer_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "customer"
+        },
+        {
+          "name": "token_hash",
+          "type": "bytea",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "expires_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "revoked_at",
+          "type": "timestamptz",
+          "nullable": true,
+          "ref": null
+        }
+      ],
+      "unique": "token_hash",
+      "rules": "TTL court ; résolution et commande séparées."
+    },
+    {
+      "group": "Tenancy",
+      "name": "tenant",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "slug",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "locale",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "ref": null
+        }
+      ],
+      "unique": "slug",
+      "rules": ""
+    },
+    {
+      "group": "Tenancy",
+      "name": "store",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "tenant"
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "code",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "timezone",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "google_review_url",
+          "type": "text",
+          "nullable": true,
+          "ref": null
+        },
+        {
+          "name": "hours",
+          "type": "jsonb",
+          "nullable": false,
+          "ref": null
+        }
+      ],
+      "unique": "tenant_id,code",
+      "rules": "URL Google validée ; horaires schéma typé."
+    },
+    {
+      "group": "Tenancy",
+      "name": "staff_user",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "provider",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "subject",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "display_name",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        }
+      ],
+      "unique": "provider,subject",
+      "rules": "Identité personnel distincte du Customer."
+    },
+    {
+      "group": "Tenancy",
+      "name": "staff_membership",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "tenant"
+        },
+        {
+          "name": "staff_user_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "staff_user"
+        },
+        {
+          "name": "role",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "all_stores",
+          "type": "boolean",
+          "nullable": false,
+          "ref": null
+        }
+      ],
+      "unique": "tenant_id,staff_user_id",
+      "rules": ""
+    },
+    {
+      "group": "Tenancy",
+      "name": "staff_store_scope",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "tenant"
+        },
+        {
+          "name": "staff_membership_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "staff_membership"
+        },
+        {
+          "name": "store_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "store"
+        }
+      ],
+      "unique": "tenant_id,staff_membership_id,store_id",
+      "rules": ""
+    },
+    {
+      "group": "Memberships",
+      "name": "membership",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "tenant"
+        },
+        {
+          "name": "customer_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "customer"
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "joined_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "closed_at",
+          "type": "timestamptz",
+          "nullable": true,
+          "ref": null
+        }
+      ],
+      "unique": "tenant_id,customer_id",
+      "rules": ""
+    },
+    {
+      "group": "Memberships",
+      "name": "member_profile",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "tenant"
+        },
+        {
+          "name": "membership_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "membership"
+        },
+        {
+          "name": "display_name",
+          "type": "text",
+          "nullable": true,
+          "ref": null
+        },
+        {
+          "name": "preferences",
+          "type": "jsonb",
+          "nullable": false,
+          "ref": null
+        }
+      ],
+      "unique": "tenant_id,membership_id",
+      "rules": "Champs autorisés au commerçant uniquement ; aucun historique inter-tenant."
+    },
+    {
+      "group": "Memberships",
+      "name": "consent_event",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "tenant"
+        },
+        {
+          "name": "membership_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "membership"
+        },
+        {
+          "name": "channel",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "purpose",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "action",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "policy_version",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "occurred_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "source",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        }
+      ],
+      "unique": "",
+      "rules": "Append-only ; dernier événement applicable détermine le consentement courant."
+    },
+    {
+      "group": "Memberships",
+      "name": "customer_note",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "tenant"
+        },
+        {
+          "name": "membership_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "membership"
+        },
+        {
+          "name": "author_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "staff_membership"
+        },
+        {
+          "name": "body",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz",
+          "nullable": true,
+          "ref": null
+        }
+      ],
+      "unique": "",
+      "rules": "Notes tenant-scoped, PII minimisée."
+    },
+    {
+      "group": "Loyalty",
+      "name": "loyalty_program",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "tenant"
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        }
+      ],
+      "unique": "",
+      "rules": "Index partiel unique par tenant sur programme actif V1."
+    },
+    {
+      "group": "Loyalty",
+      "name": "program_version",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "tenant"
+        },
+        {
+          "name": "program_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "loyalty_program"
+        },
+        {
+          "name": "version",
+          "type": "int",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "mode",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "timezone",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "effective_from",
+          "type": "timestamptz",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "expires_after_days",
+          "type": "int",
+          "nullable": true,
+          "ref": null
+        }
+      ],
+      "unique": "tenant_id,program_id,version",
+      "rules": "Une version publiée est immuable ; POINTS ou VISITS."
+    },
+    {
+      "group": "Loyalty",
+      "name": "earning_rule",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "tenant"
+        },
+        {
+          "name": "program_version_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "program_version"
+        },
+        {
+          "name": "priority",
+          "type": "int",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "trigger",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "config",
+          "type": "jsonb",
+          "nullable": false,
+          "ref": null
+        }
+      ],
+      "unique": "tenant_id,program_version_id,priority",
+      "rules": "Schéma JSON typé ; arrondis, cap et éligibilité explicites."
+    },
+    {
+      "group": "Loyalty",
+      "name": "loyalty_account",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "tenant"
+        },
+        {
+          "name": "membership_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "membership"
+        },
+        {
+          "name": "program_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "loyalty_program"
+        },
+        {
+          "name": "unit",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "version",
+          "type": "bigint",
+          "nullable": false,
+          "ref": null
+        }
+      ],
+      "unique": "tenant_id,membership_id,program_id",
+      "rules": "Verrou d’agrégat ; solde dérivé du ledger ; mode stable."
+    },
+    {
+      "group": "Loyalty",
+      "name": "activity",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "tenant"
+        },
+        {
+          "name": "membership_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "membership"
+        },
+        {
+          "name": "store_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "store"
+        },
+        {
+          "name": "program_version_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "program_version"
+        },
+        {
+          "name": "kind",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "source",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "source_ref",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "occurred_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "received_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "observed_minor",
+          "type": "bigint",
+          "nullable": true,
+          "ref": null
+        },
+        {
+          "name": "currency",
+          "type": "text",
+          "nullable": true,
+          "ref": null
+        }
+      ],
+      "unique": "tenant_id,source,source_ref",
+      "rules": "Aucune donnée de carte ni opération de paiement ; source POS inclut connexion stable."
+    },
+    {
+      "group": "Loyalty",
+      "name": "activity_reversal",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "tenant"
+        },
+        {
+          "name": "activity_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "activity"
+        },
+        {
+          "name": "source_ref",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "quantity",
+          "type": "bigint",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "reason",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "occurred_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "ref": null
+        }
+      ],
+      "unique": "tenant_id,source_ref",
+      "rules": "Somme des retours bornée à la source ; quantité strictement positive."
+    },
+    {
+      "group": "Loyalty",
+      "name": "ledger_entry",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "tenant"
+        },
+        {
+          "name": "account_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "loyalty_account"
+        },
+        {
+          "name": "activity_id",
+          "type": "uuid",
+          "nullable": true,
+          "ref": "activity"
+        },
+        {
+          "name": "reversal_id",
+          "type": "uuid",
+          "nullable": true,
+          "ref": "activity_reversal"
+        },
+        {
+          "name": "entry_kind",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "quantity",
+          "type": "bigint",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "source_key",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "reversal_of",
+          "type": "uuid",
+          "nullable": true,
+          "ref": "ledger_entry"
+        },
+        {
+          "name": "actor_ref",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "reason",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "occurred_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "recorded_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "ref": null
+        }
+      ],
+      "unique": "tenant_id,account_id,source_key",
+      "rules": "Append-only ; quantity non nulle ; FK compte et scope ; signe selon entry_kind ; compensation même compte/unité."
+    },
+    {
+      "group": "Loyalty",
+      "name": "point_lot",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "tenant"
+        },
+        {
+          "name": "credit_entry_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "ledger_entry"
+        },
+        {
+          "name": "expires_at",
+          "type": "timestamptz",
+          "nullable": true,
+          "ref": null
+        },
+        {
+          "name": "granted_quantity",
+          "type": "bigint",
+          "nullable": false,
+          "ref": null
+        }
+      ],
+      "unique": "tenant_id,credit_entry_id",
+      "rules": "Quantité initiale positive, inchangée ; restant reconstruit depuis allocations et holds."
+    },
+    {
+      "group": "Loyalty",
+      "name": "ledger_allocation",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "tenant"
+        },
+        {
+          "name": "debit_entry_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "ledger_entry"
+        },
+        {
+          "name": "point_lot_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "point_lot"
+        },
+        {
+          "name": "quantity",
+          "type": "bigint",
+          "nullable": false,
+          "ref": null
+        }
+      ],
+      "unique": "tenant_id,debit_entry_id,point_lot_id",
+      "rules": "Allocation append-only positive ; annulation représentée par nouvelle compensation, pas update."
+    },
+    {
+      "group": "Rewards",
+      "name": "reward",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "tenant"
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        }
+      ],
+      "unique": "",
+      "rules": ""
+    },
+    {
+      "group": "Rewards",
+      "name": "reward_version",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "tenant"
+        },
+        {
+          "name": "reward_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "reward"
+        },
+        {
+          "name": "version",
+          "type": "int",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "description",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "cost_units",
+          "type": "bigint",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "conditions",
+          "type": "jsonb",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "valid_from",
+          "type": "timestamptz",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "valid_to",
+          "type": "timestamptz",
+          "nullable": true,
+          "ref": null
+        }
+      ],
+      "unique": "tenant_id,reward_id,version",
+      "rules": "Conditions typées ; version publiée immuable ; coût >=0."
+    },
+    {
+      "group": "Rewards",
+      "name": "reward_store_stock",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "tenant"
+        },
+        {
+          "name": "reward_version_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "reward_version"
+        },
+        {
+          "name": "store_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "store"
+        },
+        {
+          "name": "capacity",
+          "type": "int",
+          "nullable": true,
+          "ref": null
+        },
+        {
+          "name": "reserved",
+          "type": "int",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "fulfilled",
+          "type": "int",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "version",
+          "type": "bigint",
+          "nullable": false,
+          "ref": null
+        }
+      ],
+      "unique": "tenant_id,reward_version_id,store_id",
+      "rules": "capacity NULL = illimité ; reserved+fulfilled<=capacity sinon ; scope autorise magasin."
+    },
+    {
+      "group": "Rewards",
+      "name": "reward_grant",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "tenant"
+        },
+        {
+          "name": "membership_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "membership"
+        },
+        {
+          "name": "reward_version_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "reward_version"
+        },
+        {
+          "name": "source_type",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "source_ref",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "granted_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "expires_at",
+          "type": "timestamptz",
+          "nullable": true,
+          "ref": null
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        }
+      ],
+      "unique": "tenant_id,membership_id,source_type,source_ref",
+      "rules": "Droit individuel ; même challenge/tier ne réattribue pas en replay."
+    },
+    {
+      "group": "Rewards",
+      "name": "redemption",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "tenant"
+        },
+        {
+          "name": "membership_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "membership"
+        },
+        {
+          "name": "account_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "loyalty_account"
+        },
+        {
+          "name": "reward_version_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "reward_version"
+        },
+        {
+          "name": "grant_id",
+          "type": "uuid",
+          "nullable": true,
+          "ref": "reward_grant"
+        },
+        {
+          "name": "stock_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "reward_store_stock"
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "units",
+          "type": "bigint",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "token_hash",
+          "type": "bytea",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "expires_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "fulfilled_at",
+          "type": "timestamptz",
+          "nullable": true,
+          "ref": null
+        },
+        {
+          "name": "fulfilled_by",
+          "type": "uuid",
+          "nullable": true,
+          "ref": "staff_membership"
+        },
+        {
+          "name": "debit_entry_id",
+          "type": "uuid",
+          "nullable": true,
+          "ref": "ledger_entry"
+        }
+      ],
+      "unique": "token_hash",
+      "rules": "Index partiel empêche deux utilisations actives du même grant ; compte/grant du même membre."
+    },
+    {
+      "group": "Rewards",
+      "name": "reservation_allocation",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "tenant"
+        },
+        {
+          "name": "redemption_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "redemption"
+        },
+        {
+          "name": "point_lot_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "point_lot"
+        },
+        {
+          "name": "quantity",
+          "type": "bigint",
+          "nullable": false,
+          "ref": null
+        }
+      ],
+      "unique": "tenant_id,redemption_id,point_lot_id",
+      "rules": "Hold durable ; libération dérivée état redemption ; FIFO sous lock compte."
+    },
+    {
+      "group": "Engagement",
+      "name": "tier_definition",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "tenant"
+        },
+        {
+          "name": "program_version_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "program_version"
+        },
+        {
+          "name": "rank",
+          "type": "int",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "threshold",
+          "type": "bigint",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "window_days",
+          "type": "int",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "benefits",
+          "type": "jsonb",
+          "nullable": false,
+          "ref": null
+        }
+      ],
+      "unique": "tenant_id,program_version_id,rank",
+      "rules": "Seuils strictement croissants à publication."
+    },
+    {
+      "group": "Engagement",
+      "name": "tier_assignment",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "tenant"
+        },
+        {
+          "name": "membership_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "membership"
+        },
+        {
+          "name": "tier_definition_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "tier_definition"
+        },
+        {
+          "name": "starts_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "ends_at",
+          "type": "timestamptz",
+          "nullable": true,
+          "ref": null
+        },
+        {
+          "name": "qualifying_units",
+          "type": "bigint",
+          "nullable": false,
+          "ref": null
+        }
+      ],
+      "unique": "",
+      "rules": "Exclusion des périodes qui se chevauchent par membre/programme ; historique conservé."
+    },
+    {
+      "group": "Engagement",
+      "name": "challenge",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "tenant"
+        },
+        {
+          "name": "program_version_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "program_version"
+        },
+        {
+          "name": "version",
+          "type": "int",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "metric",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "target",
+          "type": "bigint",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "starts_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "ends_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "reward_version_id",
+          "type": "uuid",
+          "nullable": true,
+          "ref": "reward_version"
+        },
+        {
+          "name": "bonus_units",
+          "type": "bigint",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        }
+      ],
+      "unique": "",
+      "rules": "Objectif daté sur visites/activité seulement ; version publiée immuable."
+    },
+    {
+      "group": "Engagement",
+      "name": "challenge_progress",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "tenant"
+        },
+        {
+          "name": "challenge_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "challenge"
+        },
+        {
+          "name": "membership_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "membership"
+        },
+        {
+          "name": "progress",
+          "type": "bigint",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "completed_at",
+          "type": "timestamptz",
+          "nullable": true,
+          "ref": null
+        },
+        {
+          "name": "version",
+          "type": "bigint",
+          "nullable": false,
+          "ref": null
+        }
+      ],
+      "unique": "tenant_id,challenge_id,membership_id",
+      "rules": "Projection reconstruisible ; complétion compensable selon droits consommés."
+    },
+    {
+      "group": "Engagement",
+      "name": "challenge_contribution",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "tenant"
+        },
+        {
+          "name": "progress_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "challenge_progress"
+        },
+        {
+          "name": "activity_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "activity"
+        },
+        {
+          "name": "quantity",
+          "type": "bigint",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "reversal_id",
+          "type": "uuid",
+          "nullable": true,
+          "ref": "activity_reversal"
+        }
+      ],
+      "unique": "tenant_id,progress_id,activity_id,reversal_id",
+      "rules": "Deux indexes partiels distinguent contribution initiale et annulations ; bonus exclus."
+    },
+    {
+      "group": "Engagement",
+      "name": "streak_rule",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "tenant"
+        },
+        {
+          "name": "program_version_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "program_version"
+        },
+        {
+          "name": "version",
+          "type": "int",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "period",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "timezone",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "target_periods",
+          "type": "int",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "bonus_units",
+          "type": "bigint",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        }
+      ],
+      "unique": "",
+      "rules": ""
+    },
+    {
+      "group": "Engagement",
+      "name": "streak_period",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "tenant"
+        },
+        {
+          "name": "streak_rule_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "streak_rule"
+        },
+        {
+          "name": "membership_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "membership"
+        },
+        {
+          "name": "period_start",
+          "type": "date",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        }
+      ],
+      "unique": "tenant_id,streak_rule_id,membership_id,period_start",
+      "rules": ""
+    },
+    {
+      "group": "Engagement",
+      "name": "streak_contribution",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "tenant"
+        },
+        {
+          "name": "streak_period_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "streak_period"
+        },
+        {
+          "name": "activity_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "activity"
+        },
+        {
+          "name": "reversal_id",
+          "type": "uuid",
+          "nullable": true,
+          "ref": "activity_reversal"
+        }
+      ],
+      "unique": "tenant_id,streak_period_id,activity_id,reversal_id",
+      "rules": "Indexes partiels avec NULL explicites comme challenge_contribution."
+    },
+    {
+      "group": "Campaigns",
+      "name": "segment",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "tenant"
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "version",
+          "type": "int",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "filter",
+          "type": "jsonb",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "staff_membership"
+        }
+      ],
+      "unique": "tenant_id,name,version",
+      "rules": "DSL typée et scope magasin ; pas de SQL libre."
+    },
+    {
+      "group": "Campaigns",
+      "name": "campaign",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "tenant"
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "staff_membership"
+        }
+      ],
+      "unique": "",
+      "rules": ""
+    },
+    {
+      "group": "Campaigns",
+      "name": "campaign_version",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "tenant"
+        },
+        {
+          "name": "campaign_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "campaign"
+        },
+        {
+          "name": "version",
+          "type": "int",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "segment_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "segment"
+        },
+        {
+          "name": "channel",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "content",
+          "type": "jsonb",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "scheduled_at",
+          "type": "timestamptz",
+          "nullable": true,
+          "ref": null
+        },
+        {
+          "name": "approved_by",
+          "type": "uuid",
+          "nullable": true,
+          "ref": "staff_membership"
+        },
+        {
+          "name": "approved_at",
+          "type": "timestamptz",
+          "nullable": true,
+          "ref": null
+        }
+      ],
+      "unique": "tenant_id,campaign_id,version",
+      "rules": "Contenu et segment figés après approbation ; modification annule approbation."
+    },
+    {
+      "group": "Campaigns",
+      "name": "campaign_recipient",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "tenant"
+        },
+        {
+          "name": "campaign_version_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "campaign_version"
+        },
+        {
+          "name": "membership_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "membership"
+        },
+        {
+          "name": "selected_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "exclusion_reason",
+          "type": "text",
+          "nullable": true,
+          "ref": null
+        }
+      ],
+      "unique": "tenant_id,campaign_version_id,membership_id",
+      "rules": "Audience figée mais consentement revérifié à envoi."
+    },
+    {
+      "group": "Campaigns",
+      "name": "automation",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "tenant"
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        }
+      ],
+      "unique": "",
+      "rules": ""
+    },
+    {
+      "group": "Campaigns",
+      "name": "automation_version",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "tenant"
+        },
+        {
+          "name": "automation_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "automation"
+        },
+        {
+          "name": "version",
+          "type": "int",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "trigger",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "filter",
+          "type": "jsonb",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        }
+      ],
+      "unique": "tenant_id,automation_id,version",
+      "rules": ""
+    },
+    {
+      "group": "Campaigns",
+      "name": "automation_step",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "tenant"
+        },
+        {
+          "name": "automation_version_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "automation_version"
+        },
+        {
+          "name": "position",
+          "type": "int",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "delay_seconds",
+          "type": "int",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "action",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "config",
+          "type": "jsonb",
+          "nullable": false,
+          "ref": null
+        }
+      ],
+      "unique": "tenant_id,automation_version_id,position",
+      "rules": "Séquence bornée V1 ; pas de graphe cyclique ou script utilisateur."
+    },
+    {
+      "group": "Campaigns",
+      "name": "automation_run",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "tenant"
+        },
+        {
+          "name": "automation_version_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "automation_version"
+        },
+        {
+          "name": "membership_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "membership"
+        },
+        {
+          "name": "event_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "depth",
+          "type": "int",
+          "nullable": false,
+          "ref": null
+        }
+      ],
+      "unique": "tenant_id,automation_version_id,event_id,membership_id",
+      "rules": "Profondeur et cap anti-boucle ; run lié à événement durable."
+    },
+    {
+      "group": "Campaigns",
+      "name": "automation_step_run",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "tenant"
+        },
+        {
+          "name": "automation_run_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "automation_run"
+        },
+        {
+          "name": "automation_step_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "automation_step"
+        },
+        {
+          "name": "due_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "attempts",
+          "type": "int",
+          "nullable": false,
+          "ref": null
+        }
+      ],
+      "unique": "tenant_id,automation_run_id,automation_step_id",
+      "rules": ""
+    },
+    {
+      "group": "Campaigns",
+      "name": "communication_delivery",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "tenant"
+        },
+        {
+          "name": "membership_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "membership"
+        },
+        {
+          "name": "campaign_recipient_id",
+          "type": "uuid",
+          "nullable": true,
+          "ref": "campaign_recipient"
+        },
+        {
+          "name": "step_run_id",
+          "type": "uuid",
+          "nullable": true,
+          "ref": "automation_step_run"
+        },
+        {
+          "name": "review_request_id",
+          "type": "uuid",
+          "nullable": true,
+          "ref": "review_request"
+        },
+        {
+          "name": "channel",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "dedup_key",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "provider_ref",
+          "type": "text",
+          "nullable": true,
+          "ref": null
+        },
+        {
+          "name": "scheduled_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "sent_at",
+          "type": "timestamptz",
+          "nullable": true,
+          "ref": null
+        },
+        {
+          "name": "last_error_code",
+          "type": "text",
+          "nullable": true,
+          "ref": null
+        }
+      ],
+      "unique": "tenant_id,dedup_key",
+      "rules": "Au plus une origine ; états unknown/failed/suppressed ; minimiser données fournisseur."
+    },
+    {
+      "group": "Campaigns",
+      "name": "communication_event",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "tenant"
+        },
+        {
+          "name": "delivery_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "communication_delivery"
+        },
+        {
+          "name": "provider_event_id",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "event_type",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "occurred_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "ref": null
+        }
+      ],
+      "unique": "tenant_id,provider_event_id",
+      "rules": "Callbacks append-only ; pas de clic inventé."
+    },
+    {
+      "group": "Campaigns",
+      "name": "review_request",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "tenant"
+        },
+        {
+          "name": "membership_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "membership"
+        },
+        {
+          "name": "store_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "store"
+        },
+        {
+          "name": "activity_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "activity"
+        },
+        {
+          "name": "requested_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "clicked_at",
+          "type": "timestamptz",
+          "nullable": true,
+          "ref": null
+        }
+      ],
+      "unique": "tenant_id,activity_id",
+      "rules": "Aucune récompense, note ou preuve de publication déduite du clic."
+    },
+    {
+      "group": "Integrations",
+      "name": "pos_connection",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "tenant"
+        },
+        {
+          "name": "provider",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "secret_ref",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        }
+      ],
+      "unique": "tenant_id,provider,name",
+      "rules": "Secrets en coffre ; aucune valeur secrète persistée ici."
+    },
+    {
+      "group": "Integrations",
+      "name": "pos_store_mapping",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "tenant"
+        },
+        {
+          "name": "connection_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "pos_connection"
+        },
+        {
+          "name": "external_store_id",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "store_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "store"
+        }
+      ],
+      "unique": "tenant_id,connection_id,external_store_id",
+      "rules": ""
+    },
+    {
+      "group": "Integrations",
+      "name": "pos_member_mapping",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "tenant"
+        },
+        {
+          "name": "connection_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "pos_connection"
+        },
+        {
+          "name": "external_customer_id",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "membership_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "membership"
+        }
+      ],
+      "unique": "tenant_id,connection_id,external_customer_id",
+      "rules": "Liaison validée, jamais via rapprochement email non consenti automatique."
+    },
+    {
+      "group": "Integrations",
+      "name": "pos_inbox",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "tenant"
+        },
+        {
+          "name": "connection_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "pos_connection"
+        },
+        {
+          "name": "external_event_id",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "event_type",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "payload_hash",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "payload_ref",
+          "type": "text",
+          "nullable": true,
+          "ref": null
+        },
+        {
+          "name": "received_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "activity_id",
+          "type": "uuid",
+          "nullable": true,
+          "ref": "activity"
+        }
+      ],
+      "unique": "tenant_id,connection_id,external_event_id",
+      "rules": "Même ID/corps différent en quarantaine ; source reste unique après purge brute."
+    },
+    {
+      "group": "Integrations",
+      "name": "reconciliation_case",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "tenant"
+        },
+        {
+          "name": "inbox_id",
+          "type": "uuid",
+          "nullable": true,
+          "ref": "pos_inbox"
+        },
+        {
+          "name": "redemption_id",
+          "type": "uuid",
+          "nullable": true,
+          "ref": "redemption"
+        },
+        {
+          "name": "reason",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "resolved_by",
+          "type": "uuid",
+          "nullable": true,
+          "ref": "staff_membership"
+        },
+        {
+          "name": "resolution",
+          "type": "text",
+          "nullable": true,
+          "ref": null
+        }
+      ],
+      "unique": "",
+      "rules": "Cas POS/stock/retour ambigus ; résolution auditée et idempotente."
+    },
+    {
+      "group": "Platform",
+      "name": "outbox_event",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": true,
+          "ref": "tenant"
+        },
+        {
+          "name": "event_type",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "schema_version",
+          "type": "int",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "aggregate_type",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "aggregate_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "aggregate_version",
+          "type": "bigint",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "payload",
+          "type": "jsonb",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "occurred_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "correlation_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "causation_id",
+          "type": "uuid",
+          "nullable": true,
+          "ref": null
+        }
+      ],
+      "unique": "aggregate_type,aggregate_id,aggregate_version,event_type",
+      "rules": "tenant NULL uniquement événements identité autorisés ; payload sans PII."
+    },
+    {
+      "group": "Platform",
+      "name": "outbox_delivery",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "event_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "outbox_event"
+        },
+        {
+          "name": "consumer",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "lease_until",
+          "type": "timestamptz",
+          "nullable": true,
+          "ref": null
+        },
+        {
+          "name": "attempts",
+          "type": "int",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "next_attempt_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "ref": null
+        }
+      ],
+      "unique": "event_id,consumer",
+      "rules": "Rôle dispatcher borné ; payload métier non modifié."
+    },
+    {
+      "group": "Platform",
+      "name": "consumer_receipt",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "event_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "outbox_event"
+        },
+        {
+          "name": "consumer",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "processed_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "ref": null
+        }
+      ],
+      "unique": "event_id,consumer",
+      "rules": "Receipt et effet métier dans la même transaction."
+    },
+    {
+      "group": "Platform",
+      "name": "idempotency_record",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": true,
+          "ref": "tenant"
+        },
+        {
+          "name": "principal_ref",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "operation",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "key",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "request_hash",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "response",
+          "type": "jsonb",
+          "nullable": true,
+          "ref": null
+        },
+        {
+          "name": "expires_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "ref": null
+        }
+      ],
+      "unique": "tenant_id,principal_ref,operation,key",
+      "rules": "Unicité NULLS NOT DISTINCT pour scope global ; références sources plus durables."
+    },
+    {
+      "group": "Platform",
+      "name": "audit_event",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": true,
+          "ref": "tenant"
+        },
+        {
+          "name": "actor_ref",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "action",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "resource_type",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "resource_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "outcome",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "request_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "occurred_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "details",
+          "type": "jsonb",
+          "nullable": false,
+          "ref": null
+        }
+      ],
+      "unique": "",
+      "rules": "Append-only, valeurs masquées ; global seulement identité/administration plateforme."
+    },
+    {
+      "group": "Platform",
+      "name": "export_job",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": true,
+          "ref": "tenant"
+        },
+        {
+          "name": "customer_id",
+          "type": "uuid",
+          "nullable": true,
+          "ref": "customer"
+        },
+        {
+          "name": "requester_ref",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "scope",
+          "type": "jsonb",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "object_ref",
+          "type": "text",
+          "nullable": true,
+          "ref": null
+        },
+        {
+          "name": "expires_at",
+          "type": "timestamptz",
+          "nullable": true,
+          "ref": null
+        }
+      ],
+      "unique": "",
+      "rules": "Exactly one scope tenant or self ; droits revérifiés au téléchargement."
+    },
+    {
+      "group": "Platform",
+      "name": "erasure_request",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "customer_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "customer"
+        },
+        {
+          "name": "requested_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "verified_at",
+          "type": "timestamptz",
+          "nullable": true,
+          "ref": null
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "completed_at",
+          "type": "timestamptz",
+          "nullable": true,
+          "ref": null
+        }
+      ],
+      "unique": "",
+      "rules": "Identifiant opaque conservé selon politique validée, journal de purge pour restore."
+    },
+    {
+      "group": "Insights",
+      "name": "member_metric_snapshot",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "tenant"
+        },
+        {
+          "name": "membership_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "membership"
+        },
+        {
+          "name": "as_of",
+          "type": "timestamptz",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "visits_30d",
+          "type": "int",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "visits_prev_30d",
+          "type": "int",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "last_activity_at",
+          "type": "timestamptz",
+          "nullable": true,
+          "ref": null
+        },
+        {
+          "name": "qualifying_units",
+          "type": "bigint",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "source_watermark",
+          "type": "timestamptz",
+          "nullable": false,
+          "ref": null
+        }
+      ],
+      "unique": "tenant_id,membership_id,as_of",
+      "rules": ""
+    },
+    {
+      "group": "Insights",
+      "name": "daily_store_metric",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "tenant"
+        },
+        {
+          "name": "store_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "store"
+        },
+        {
+          "name": "local_date",
+          "type": "date",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "metric",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "value",
+          "type": "numeric",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "as_of",
+          "type": "timestamptz",
+          "nullable": false,
+          "ref": null
+        }
+      ],
+      "unique": "tenant_id,store_id,local_date,metric",
+      "rules": "Définitions et retard visibles ; pas de double comptage des membres uniques."
+    },
+    {
+      "group": "Insights",
+      "name": "churn_score",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "tenant"
+        },
+        {
+          "name": "membership_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "membership"
+        },
+        {
+          "name": "model_version",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "score",
+          "type": "int",
+          "nullable": true,
+          "ref": null
+        },
+        {
+          "name": "band",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "reasons",
+          "type": "jsonb",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "as_of",
+          "type": "timestamptz",
+          "nullable": false,
+          "ref": null
+        }
+      ],
+      "unique": "tenant_id,membership_id,model_version,as_of",
+      "rules": "score 0..100 ; NULL/UNKNOWN à froid ; pas probabilité."
+    },
+    {
+      "group": "Insights",
+      "name": "copilot_conversation",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "tenant"
+        },
+        {
+          "name": "staff_membership_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "staff_membership"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        }
+      ],
+      "unique": "",
+      "rules": ""
+    },
+    {
+      "group": "Insights",
+      "name": "copilot_message",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "tenant"
+        },
+        {
+          "name": "conversation_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "copilot_conversation"
+        },
+        {
+          "name": "role",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "content",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "evidence",
+          "type": "jsonb",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "ref": null
+        }
+      ],
+      "unique": "",
+      "rules": "Pas de PII envoyée au modèle par défaut ; rétention limitée."
+    },
+    {
+      "group": "Insights",
+      "name": "copilot_action",
+      "fields": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "tenant"
+        },
+        {
+          "name": "conversation_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "copilot_conversation"
+        },
+        {
+          "name": "action_type",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "draft",
+          "type": "jsonb",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "approved_by",
+          "type": "uuid",
+          "nullable": true,
+          "ref": "staff_membership"
+        },
+        {
+          "name": "approved_at",
+          "type": "timestamptz",
+          "nullable": true,
+          "ref": null
+        },
+        {
+          "name": "result_ref",
+          "type": "text",
+          "nullable": true,
+          "ref": null
+        }
+      ],
+      "unique": "",
+      "rules": "Proposé → approuvé → exécuté ; droits revalidés ; aucun envoi automatique."
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "name": "@fideleo/worker",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "tsc --watch",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "start": "node --env-file=../../.env.example --env-file-if-exists=../../.env dist/main.js"
+  },
+  "dependencies": {
+    "@fideleo/config": "workspace:*",
+    "@nestjs/common": "11.2.3",
+    "@nestjs/core": "11.2.3",
+    "reflect-metadata": "0.2.2",
+    "rxjs": "7.8.2",
+    "bullmq": "5.81.5",
+    "ioredis": "5.11.1"
+  }
+}

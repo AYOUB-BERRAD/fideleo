@@ -1,0 +1,67 @@
+# Développement local
+
+## Prérequis
+
+- Node.js 24.19.0 (`nvm use` lit `.nvmrc`)
+- pnpm 10.34.5
+- Docker avec Compose pour PostgreSQL et Redis
+
+Installer et vérifier le socle depuis la racine du monorepo :
+
+```bash
+pnpm install --frozen-lockfile
+pnpm check
+pnpm build
+```
+
+`pnpm check` contrôle les frontières, le contrat OpenAPI, ESLint, TypeScript, les tests Vitest et le
+format Prettier. `pnpm format` applique uniquement le formatage des sources et configurations.
+
+## Variables d’environnement
+
+Les scripts API, worker et migrations chargent `.env.example`, puis un éventuel `.env` local qui le
+surcharge. `.env` n’est jamais versionné. Les valeurs d’exemple sont réservées au Compose local.
+L’API et le worker refusent de démarrer si leurs URLs PostgreSQL/Redis sont invalides. Les migrations
+utilisent `DATABASE_MIGRATION_URL`, distinct de `DATABASE_URL` du rôle runtime.
+
+## PostgreSQL et Redis
+
+```bash
+docker compose -f infra/compose.yaml up -d --wait
+docker compose -f infra/compose.yaml ps
+pnpm --filter @fideleo/database migrate:status
+pnpm --filter @fideleo/database migrate
+```
+
+Le fichier d’initialisation des rôles ne s’exécute que lors de la création initiale du volume
+PostgreSQL. Ne supprimer le volume local que volontairement : cela efface toutes ses données.
+
+## API et sondes
+
+Après `pnpm build`, démarrer l’API :
+
+```bash
+pnpm --filter @fideleo/api start
+curl --fail http://127.0.0.1:3001/v1/health/live
+curl --fail http://127.0.0.1:3001/v1/health/ready
+```
+
+La liveness répond si le processus vit. La readiness répond `200` uniquement lorsque PostgreSQL et
+Redis répondent; sinon elle répond `503` avec les états `up`/`down`, sans message de connexion ni
+secret. Arrêter l’API avec `Ctrl+C`.
+
+Le worker L0 valide son environnement, initialise Nest puis s’arrête proprement sans ouvrir de file :
+
+```bash
+pnpm --filter @fideleo/worker start
+```
+
+Il ne consommera des jobs qu’avec l’implémentation métier durable prévue par US-018.
+
+## Arrêt de l’infrastructure
+
+```bash
+docker compose -f infra/compose.yaml down
+```
+
+Cette commande conserve les volumes locaux.

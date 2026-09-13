@@ -1,0 +1,45 @@
+# 07 — API Guidelines
+
+## Contrat
+REST JSON sur HTTPS, préfixe /v1 ; OpenAPI versionné dans GitHub et lié au référentiel. NestJS est l’autorité métier ; aucun calcul de solde faisant foi dans Next.js/Expo. Les clients sont générés depuis le contrat après validation.
+UUID opaques, dates ISO-8601 UTC, fuseaux IANA séparés. Noms JSON camelCase, SQL snake_case. Quantités du ledger : entiers sérialisés en chaînes décimales pour éviter les pertes bigint JavaScript ; code de domaine BigInt. Montants POS observés : unités mineures + currency explicite, sans endpoint d’encaissement.
+Pagination curseur stable (created_at,id), limite par défaut 25 et maximale 100. Tri whitelist, filtres documentés, aucun SQL libre. Les endpoints de liste ne renvoient pas toute la Customer globale.
+
+## Familles d’endpoints proposées
+| Public | Endpoint | Objet |
+|---|---|---|
+| Client | GET /v1/me ; PATCH /v1/me | Profil et préférences autorisées |
+| Client | GET /v1/me/memberships | Fidélités du Customer connecté |
+| Client | POST /v1/me/qr-tokens | Générer un QR court |
+| Client | POST /v1/tenants/{tenantId}/memberships | Adhésion volontaire ; identité issue de la session |
+| Client | GET /v1/me/memberships/{id}/loyalty | Soldes, ledger paginé, tiers, challenges, streaks |
+| Client | POST /v1/me/memberships/{id}/redemptions | Réserver une récompense |
+| Client | PUT /v1/me/memberships/{id}/consents/{channel} | Consentement versionné |
+| Business | POST /v1/business/qr-resolutions | Résolution bornée au tenant et magasin autorisés |
+| Business | POST /v1/business/activities | Valider visite ou observation autorisée |
+| Business | POST /v1/business/loyalty-adjustments | Correction compensatoire avec motif |
+| Business | POST /v1/business/redemptions/{id}/fulfill | Remise atomique |
+| Business | GET /v1/business/memberships/{id} | Customer 360 tenant-scoped |
+| Business | /v1/business/programs ; /rewards ; /segments | Ressources configurables versionnées |
+| Business | /v1/business/campaigns ; /automations | Brouillons et exécution contrôlée |
+| Business | GET /v1/business/analytics | Agrégats avec asOf et définition des métriques |
+| Business | /v1/business/copilot/conversations | Analyse et propositions ; approbation séparée |
+| POS | POST /v1/integrations/pos/{connectionId}/events | Signature, déduplication, 202 après persistance |
+
+Le tenant Business est dérivé de l’adhésion staff active et du tenant sélectionné vérifié ; un tenantId de corps, chemin ou en-tête n’accorde jamais de droit. Côté Client, tout membershipId est vérifié contre le Customer courant. Le POS déduit tenant/store de la connexion authentifiée, jamais du payload libre.
+
+## Idempotence et concurrence
+Idempotency-Key exigée sur crédits, ajustements, réservations, fulfill et création d’activités. Portée = tenant + principal + route/cas d’usage + clé. Stocker request_hash, état, ressource/réponse et expiration dans PostgreSQL.
+Même clé/même corps : même résultat métier. Même clé/corps différent : 409 IDEMPOTENCY_CONFLICT. Requête en cours : 409 OPERATION_IN_PROGRESS avec délai de retry. Une expiration de clé HTTP ne supprime pas l’unicité longue durée des références POS.
+GET renvoie ETag pour configurations ; PATCH/PUT requiert If-Match ; conflit version → 412. Les opérations ledger et stock utilisent les verrous DB, pas seulement ETag.
+
+## Codes et erreurs
+200 lecture/modification ; 201 création ; 202 travail asynchrone avec operationId ; 204 suppression autorisée d’un brouillon ; 400 format ; 401 session ; 403 permission ; 404 ressource absente ou hors scope ; 409 conflit métier ; 412 version ; 422 validation sémantique ; 429 quota avec Retry-After ; 503 dépendance indisponible.
+Format application/problem+json : type, title, status, code stable, detail non sensible, instance, requestId, errors[{path,code}]. Pas de stack, SQL, email ou secret. Les réponses de succès contiennent la ressource utile ; une opération async expose GET /v1/operations/{id}, lui-même protégé.
+
+## Intégrations et notifications
+Webhook signé sur les octets bruts, timestamp et tolérance bornée, secret rotatif, limitation de taille. Enregistrement durable inbox avant accusé, statut reçu/traité/rejeté, retries et rapprochement. Aucun appel fournisseur sous verrou de ledger.
+Les événements sortants ont une clé stable, schéma versionné et retries bornés. Un consommateur ne déduit pas l’ordre global des horodatages. Toute rupture de contrat utilise une nouvelle version et un plan de coexistence.
+
+
+Source Confluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3244051

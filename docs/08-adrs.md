@@ -1,0 +1,22 @@
+# 08 — Registre des ADR
+
+Chaque ADR a un statut explicite. Les ADR acceptés reflètent la demande utilisateur ; les autres sont des propositions conçues pour être décidées avant leur implémentation. Publier ce registre ne les accepte pas automatiquement.
+
+| ID | Décision | Statut |
+|---|---|---|
+| ADR-001 | Stack et monolithe modulaire | Accepté — décision utilisateur |
+| ADR-002 | Customer global et Membership séparée | Accepté — décision utilisateur |
+| ADR-003 | Périmètre sans paiement ni wallet | Accepté — décision utilisateur |
+| ADR-004 | Ledger immuable et événements durables | Accepté pour append-only et event-ready ; outbox proposée |
+| ADR-005 | Isolation multi-tenant PostgreSQL | Proposé — validation Mahir |
+| ADR-006 | Unités, retours et expiration | Proposé — validation Mahir |
+| ADR-007 | Réservation et remise des rewards | Proposé — validation Mahir |
+| ADR-008 | Tiers, challenges et streaks | Proposé — validation Mahir |
+| ADR-009 | Campagnes, consentements et avis | Proposé — validation Mahir |
+| ADR-010 | Churn et Copilot assistif | Proposé — validation Mahir |
+| ADR-011 | Authentification et fournisseurs externes | Proposé — décision bloquante avant intégration |
+| ADR-012 | Hébergement, versions et exploitation | Proposé — décision bloquante avant production |
+| ADR-013 | Gouvernance dédiée Fideleo | Proposé — espace Confluence créé sur demande |
+
+
+Source Confluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3473409

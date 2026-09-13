@@ -1,0 +1,63 @@
+
+> fideleo@0.0.0 build /workspace/scratch/b83eac975f26/fideleo
+> turbo run build
+
+• turbo 2.10.12
+
+   • Packages in scope: @fideleo/api, @fideleo/api-client, @fideleo/application, @fideleo/business, @fideleo/contracts, @fideleo/customer, @fideleo/database, @fideleo/design-tokens, @fideleo/domain, @fideleo/ui-native, @fideleo/ui-web, @fideleo/worker
+   • Running build in 12 packages
+   • Remote caching disabled
+
+ WARNING  failed to get git status for dirty hash: Git error: fatal: not a git repository (or any of the parent directories): .git
+
+@fideleo/api-client:build: cache miss, executing ae952bbf4cf2cf8c
+@fideleo/contracts:build: cache miss, executing d2dcaf1c6e486c26
+@fideleo/ui-web:build: cache miss, executing 0cca875b6a4c247e
+@fideleo/api:build: cache miss, executing 80515d351099ef63
+@fideleo/domain:build: cache miss, executing a9d23fa21ed1a344
+@fideleo/design-tokens:build: cache miss, executing 6c03b91aac2e2656
+@fideleo/application:build: cache miss, executing 0becd056ed72e8c1
+@fideleo/database:build: cache miss, executing 9e8cbe729219c49e
+@fideleo/worker:build: cache miss, executing 3aecf470d35b06be
+@fideleo/ui-native:build: cache miss, executing 4ece638ba62ba34f
+@fideleo/contracts:build: $ tsc -p tsconfig.json
+@fideleo/api:build: $ tsc -p tsconfig.json
+@fideleo/api-client:build: $ tsc -p tsconfig.json
+@fideleo/application:build: $ tsc -p tsconfig.json
+@fideleo/worker:build: $ tsc -p tsconfig.json
+@fideleo/design-tokens:build: $ tsc -p tsconfig.json
+@fideleo/ui-native:build: $ tsc -p tsconfig.json
+@fideleo/domain:build: $ tsc -p tsconfig.json
+@fideleo/database:build: $ tsc -p tsconfig.json
+@fideleo/ui-web:build: $ tsc -p tsconfig.json
+@fideleo/business:build: cache miss, executing 65b429dd1609d6ea
+@fideleo/business:build: $ next build
+@fideleo/business:build: ▲ Next.js 16.3.5 (Turbopack)
+@fideleo/business:build: ✓ Running next.config took 9ms
+@fideleo/business:build: Attention: Next.js now collects completely anonymous telemetry regarding usage.
+@fideleo/business:build: This information is used to shape Next.js' roadmap and prioritize features.
+@fideleo/business:build: You can learn more, including how to opt-out if you'd not like to participate in this anonymous program, by visiting the following URL:
+@fideleo/business:build: https://nextjs.org/telemetry
+@fideleo/business:build: 
+@fideleo/business:build: 
+@fideleo/business:build:   Creating an optimized production build ...
+@fideleo/business:build: ✓ Compiled successfully in 2.3s
+@fideleo/business:build:   Running TypeScript ...
+@fideleo/business:build:   Finished TypeScript in 1101ms ...
+@fideleo/business:build:   Collecting page data using 4 workers ...
+@fideleo/business:build:   Generating static pages using 4 workers (0/3) ...
+@fideleo/business:build: ✓ Generating static pages using 4 workers (3/3) in 373ms
+@fideleo/business:build:   Finalizing page optimization ...
+@fideleo/business:build: 
+@fideleo/business:build: Route (app)
+@fideleo/business:build: ┌ ○ /
+@fideleo/business:build: └ ○ /_not-found
+@fideleo/business:build: 
+@fideleo/business:build: 
+@fideleo/business:build: ○  (Static)  prerendered as static content
+@fideleo/business:build: 
+
+ Tasks:    11 successful, 11 total
+Cached:    0 cached, 11 total
+  Time:    8.563s 
+

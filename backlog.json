@@ -1,0 +1,1605 @@
+{
+  "status": "Prepared; Jira project unavailable; zero Jira issues created",
+  "epics": [
+    {
+      "id": "EP-01",
+      "title": "Fondations, monorepo et delivery",
+      "lot": "L0",
+      "goal": "Un socle reproductible et gouverné permet les lots sans divergence technique."
+    },
+    {
+      "id": "EP-02",
+      "title": "Tenants, magasins et accès Business",
+      "lot": "L1",
+      "goal": "L’enseigne et ses magasins sont administrables avec une isolation démontrée."
+    },
+    {
+      "id": "EP-03",
+      "title": "Customer global, memberships et QR",
+      "lot": "L1",
+      "goal": "Un client utilise un compte global et consent séparément à chaque fidélité."
+    },
+    {
+      "id": "EP-04",
+      "title": "Moteur de fidélité et ledger",
+      "lot": "L2",
+      "goal": "Les points/visites sont exacts, auditables et robustes aux retries."
+    },
+    {
+      "id": "EP-05",
+      "title": "Rewards, stocks et remises",
+      "lot": "L2",
+      "goal": "Les récompenses sont compréhensibles et utilisables une seule fois."
+    },
+    {
+      "id": "EP-06",
+      "title": "Parcours premium Client et Business",
+      "lot": "L3",
+      "goal": "Les parcours de fidélité complets sont utilisables et accessibles."
+    },
+    {
+      "id": "EP-07",
+      "title": "Tiers, challenges et streaks",
+      "lot": "L4",
+      "goal": "Les mécanismes d’engagement récompensent des activités validées sans Missions."
+    },
+    {
+      "id": "EP-08",
+      "title": "Customer 360 et segmentation",
+      "lot": "L5",
+      "goal": "Le commerçant comprend ses clients dans son périmètre autorisé."
+    },
+    {
+      "id": "EP-09",
+      "title": "Campagnes, automations et avis Google",
+      "lot": "L5",
+      "goal": "Les communications sont utiles, consenties, contrôlées et mesurables."
+    },
+    {
+      "id": "EP-10",
+      "title": "Intégrations POS et rapprochement",
+      "lot": "L6",
+      "goal": "Les événements d’un premier POS réel alimentent la fidélité sans paiement Fideleo."
+    },
+    {
+      "id": "EP-11",
+      "title": "Analytics et churn explicable",
+      "lot": "L6",
+      "goal": "Les indicateurs sont définis, datés et reproductibles à partir des données du tenant."
+    },
+    {
+      "id": "EP-12",
+      "title": "AI Copilot et actions validées",
+      "lot": "L6",
+      "goal": "Le Copilot aide le commerçant à analyser et rédiger, avec accès borné et validation."
+    },
+    {
+      "id": "EP-13",
+      "title": "Qualification, exploitation et release V1",
+      "lot": "L7",
+      "goal": "La V1 complète peut être exploitée avec preuves de qualité et procédure de reprise."
+    }
+  ],
+  "items": [
+    {
+      "id": "US-001",
+      "epic": "EP-01",
+      "title": "Initialiser le workspace TypeScript et verrouiller les versions",
+      "type": "Task",
+      "dependencies": [],
+      "requirements": [
+        "Créer apps et packages de l’architecture",
+        "Choisir versions compatibles documentées et lockfile",
+        "Scripts dev, build, typecheck par workspace"
+      ],
+      "acceptance": [
+        "Un clone propre installe avec frozen-lockfile",
+        "API et worker compilent ; Next et Expo passent typecheck",
+        "Aucune dépendance runtime interdite introduite"
+      ],
+      "source": "03-architecture",
+      "screens": [],
+      "description": "## Identifiant de reprise\nUS-001 — Fideleo V1. Référence préparatoire, pas une clé Jira. Parent EP-01.\n\n## Contexte et résultat\nUn socle reproductible et gouverné permet les lots sans divergence technique.\n\n## Exigences\n- Créer apps et packages de l’architecture\n- Choisir versions compatibles documentées et lockfile\n- Scripts dev, build, typecheck par workspace\n\n## Critères d’acceptation\n- [ ] Un clone propre installe avec frozen-lockfile\n- [ ] API et worker compilent ; Next et Expo passent typecheck\n- [ ] Aucune dépendance runtime interdite introduite\n\n## Dépendances bloquantes\nAucune dépendance de réalisation ; accès et ADR applicables requis.\n\n## Références\nConfluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407885. Écrans : Transverse / technique.\nLes règles complémentaires proposées exigent l’ADR accepté avant implémentation. Definition of Done commune : revue, tests pertinents, documentation, autorisations et observabilité. Estimation à raffiner ; aucune affectation automatique.\n",
+      "confluence_url": "https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407885"
+    },
+    {
+      "id": "US-002",
+      "epic": "EP-01",
+      "title": "Installer PostgreSQL et Redis locaux avec rôles séparés",
+      "type": "Task",
+      "dependencies": [
+        "US-001"
+      ],
+      "requirements": [
+        "Configuration locale et env.example sans secret réel",
+        "Rôle app séparé du propriétaire et migrations",
+        "Healthchecks et volumes de développement"
+      ],
+      "acceptance": [
+        "Démarrage local documenté reproductible",
+        "Rôle app ne peut pas désactiver RLS ni tronquer le ledger",
+        "Aucun port de base de production exposé"
+      ],
+      "source": "06-security",
+      "screens": [],
+      "description": "## Identifiant de reprise\nUS-002 — Fideleo V1. Référence préparatoire, pas une clé Jira. Parent EP-01.\n\n## Contexte et résultat\nUn socle reproductible et gouverné permet les lots sans divergence technique.\n\n## Exigences\n- Configuration locale et env.example sans secret réel\n- Rôle app séparé du propriétaire et migrations\n- Healthchecks et volumes de développement\n\n## Critères d’acceptation\n- [ ] Démarrage local documenté reproductible\n- [ ] Rôle app ne peut pas désactiver RLS ni tronquer le ledger\n- [ ] Aucun port de base de production exposé\n\n## Dépendances bloquantes\nUS-001\n\n## Références\nConfluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3342338. Écrans : Transverse / technique.\nLes règles complémentaires proposées exigent l’ADR accepté avant implémentation. Definition of Done commune : revue, tests pertinents, documentation, autorisations et observabilité. Estimation à raffiner ; aucune affectation automatique.\n",
+      "confluence_url": "https://qliktable.atlassian.net/wiki/spaces/FID/pages/3342338"
+    },
+    {
+      "id": "US-003",
+      "epic": "EP-01",
+      "title": "Configurer les gates GitHub et la qualité des PR",
+      "type": "Task",
+      "dependencies": [
+        "US-001"
+      ],
+      "requirements": [
+        "CI install, typecheck, tests et build",
+        "PR liée à Jira et ADR",
+        "Interdire imports entre repositories de modules"
+      ],
+      "acceptance": [
+        "Une PR avec erreur de type échoue",
+        "Un import interdit Domain vers infrastructure est détecté",
+        "Aucun secret dans logs CI ou artefacts"
+      ],
+      "source": "00-governance",
+      "screens": [],
+      "description": "## Identifiant de reprise\nUS-003 — Fideleo V1. Référence préparatoire, pas une clé Jira. Parent EP-01.\n\n## Contexte et résultat\nUn socle reproductible et gouverné permet les lots sans divergence technique.\n\n## Exigences\n- CI install, typecheck, tests et build\n- PR liée à Jira et ADR\n- Interdire imports entre repositories de modules\n\n## Critères d’acceptation\n- [ ] Une PR avec erreur de type échoue\n- [ ] Un import interdit Domain vers infrastructure est détecté\n- [ ] Aucun secret dans logs CI ou artefacts\n\n## Dépendances bloquantes\nUS-001\n\n## Références\nConfluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3244034. Écrans : Transverse / technique.\nLes règles complémentaires proposées exigent l’ADR accepté avant implémentation. Definition of Done commune : revue, tests pertinents, documentation, autorisations et observabilité. Estimation à raffiner ; aucune affectation automatique.\n",
+      "confluence_url": "https://qliktable.atlassian.net/wiki/spaces/FID/pages/3244034"
+    },
+    {
+      "id": "US-004",
+      "epic": "EP-01",
+      "title": "Formaliser OpenAPI et les enveloppes d’événements",
+      "type": "Task",
+      "dependencies": [
+        "US-001"
+      ],
+      "requirements": [
+        "Contrats versionnés et client générable",
+        "Schémas événements et codes erreurs",
+        "Vérification des ruptures"
+      ],
+      "acceptance": [
+        "Une rupture non versionnée échoue au contrôle",
+        "Bigint sérialisé sans perte",
+        "Un payload événement invalide est rejeté"
+      ],
+      "source": "07-api",
+      "screens": [],
+      "description": "## Identifiant de reprise\nUS-004 — Fideleo V1. Référence préparatoire, pas une clé Jira. Parent EP-01.\n\n## Contexte et résultat\nUn socle reproductible et gouverné permet les lots sans divergence technique.\n\n## Exigences\n- Contrats versionnés et client générable\n- Schémas événements et codes erreurs\n- Vérification des ruptures\n\n## Critères d’acceptation\n- [ ] Une rupture non versionnée échoue au contrôle\n- [ ] Bigint sérialisé sans perte\n- [ ] Un payload événement invalide est rejeté\n\n## Dépendances bloquantes\nUS-001\n\n## Références\nConfluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3244051. Écrans : Transverse / technique.\nLes règles complémentaires proposées exigent l’ADR accepté avant implémentation. Definition of Done commune : revue, tests pertinents, documentation, autorisations et observabilité. Estimation à raffiner ; aucune affectation automatique.\n",
+      "confluence_url": "https://qliktable.atlassian.net/wiki/spaces/FID/pages/3244051"
+    },
+    {
+      "id": "US-005",
+      "epic": "EP-01",
+      "title": "Construire le design system web et mobile",
+      "type": "Task",
+      "dependencies": [
+        "US-001"
+      ],
+      "requirements": [
+        "Tokens premium et composants adaptés",
+        "Accessibilité et i18n extensible",
+        "États loading, empty, error, forbidden"
+      ],
+      "acceptance": [
+        "Navigation clavier et focus visibles sur web",
+        "Composants lisibles mobile et en RTL de test",
+        "États de formulaire ne perdent pas la saisie en erreur"
+      ],
+      "source": "09-screens",
+      "screens": [],
+      "description": "## Identifiant de reprise\nUS-005 — Fideleo V1. Référence préparatoire, pas une clé Jira. Parent EP-01.\n\n## Contexte et résultat\nUn socle reproductible et gouverné permet les lots sans divergence technique.\n\n## Exigences\n- Tokens premium et composants adaptés\n- Accessibilité et i18n extensible\n- États loading, empty, error, forbidden\n\n## Critères d’acceptation\n- [ ] Navigation clavier et focus visibles sur web\n- [ ] Composants lisibles mobile et en RTL de test\n- [ ] États de formulaire ne perdent pas la saisie en erreur\n\n## Dépendances bloquantes\nUS-001\n\n## Références\nConfluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407909. Écrans : Transverse / technique.\nLes règles complémentaires proposées exigent l’ADR accepté avant implémentation. Definition of Done commune : revue, tests pertinents, documentation, autorisations et observabilité. Estimation à raffiner ; aucune affectation automatique.\n",
+      "confluence_url": "https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407909"
+    },
+    {
+      "id": "US-006",
+      "epic": "EP-02",
+      "title": "Créer les tenants et leur onboarding",
+      "type": "Story",
+      "dependencies": [
+        "US-002",
+        "US-004"
+      ],
+      "requirements": [
+        "Créer tenant et statut",
+        "Unicité slug et configuration marque",
+        "Audit création et suspension"
+      ],
+      "acceptance": [
+        "Deux slugs identiques sont refusés sans créer deux tenants",
+        "Un tenant suspendu ne reçoit plus de nouvelles opérations staff",
+        "Les autres tenants restent opérationnels"
+      ],
+      "source": "06-security",
+      "screens": [
+        "B01",
+        "B20"
+      ],
+      "description": "## Identifiant de reprise\nUS-006 — Fideleo V1. Référence préparatoire, pas une clé Jira. Parent EP-02.\n\n## Contexte et résultat\nL’enseigne et ses magasins sont administrables avec une isolation démontrée.\n\n## Exigences\n- Créer tenant et statut\n- Unicité slug et configuration marque\n- Audit création et suspension\n\n## Critères d’acceptation\n- [ ] Deux slugs identiques sont refusés sans créer deux tenants\n- [ ] Un tenant suspendu ne reçoit plus de nouvelles opérations staff\n- [ ] Les autres tenants restent opérationnels\n\n## Dépendances bloquantes\nUS-002, US-004\n\n## Références\nConfluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3342338. Écrans : B01, B20.\nLes règles complémentaires proposées exigent l’ADR accepté avant implémentation. Definition of Done commune : revue, tests pertinents, documentation, autorisations et observabilité. Estimation à raffiner ; aucune affectation automatique.\n",
+      "confluence_url": "https://qliktable.atlassian.net/wiki/spaces/FID/pages/3342338"
+    },
+    {
+      "id": "US-007",
+      "epic": "EP-02",
+      "title": "Gérer les magasins et leur configuration",
+      "type": "Story",
+      "dependencies": [
+        "US-006"
+      ],
+      "requirements": [
+        "Stores tenant-scoped",
+        "Fuseau IANA, horaires, marque et état",
+        "Portée magasins explicite"
+      ],
+      "acceptance": [
+        "Une FK store d’un autre tenant est rejetée",
+        "Fuseau invalide refusé",
+        "Cashier ne peut pas changer la configuration"
+      ],
+      "source": "05-data",
+      "screens": [
+        "B20"
+      ],
+      "description": "## Identifiant de reprise\nUS-007 — Fideleo V1. Référence préparatoire, pas une clé Jira. Parent EP-02.\n\n## Contexte et résultat\nL’enseigne et ses magasins sont administrables avec une isolation démontrée.\n\n## Exigences\n- Stores tenant-scoped\n- Fuseau IANA, horaires, marque et état\n- Portée magasins explicite\n\n## Critères d’acceptation\n- [ ] Une FK store d’un autre tenant est rejetée\n- [ ] Fuseau invalide refusé\n- [ ] Cashier ne peut pas changer la configuration\n\n## Dépendances bloquantes\nUS-006\n\n## Références\nConfluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3375137. Écrans : B20.\nLes règles complémentaires proposées exigent l’ADR accepté avant implémentation. Definition of Done commune : revue, tests pertinents, documentation, autorisations et observabilité. Estimation à raffiner ; aucune affectation automatique.\n",
+      "confluence_url": "https://qliktable.atlassian.net/wiki/spaces/FID/pages/3375137"
+    },
+    {
+      "id": "US-008",
+      "epic": "EP-02",
+      "title": "Authentifier le staff et appliquer rôles et scopes",
+      "type": "Story",
+      "dependencies": [
+        "US-006",
+        "US-007"
+      ],
+      "requirements": [
+        "Intégrer fournisseur OIDC décidé",
+        "Sessions, MFA privilégiés et révocation",
+        "Owner, manager, cashier, marketing, analyst"
+      ],
+      "acceptance": [
+        "Staff A ne peut sélectionner tenant B sans adhésion active",
+        "Révocation coupe les commandes sensibles",
+        "Cashier reçoit refus sur ajustement et export nominatif"
+      ],
+      "source": "06-security",
+      "screens": [
+        "B01",
+        "B21"
+      ],
+      "description": "## Identifiant de reprise\nUS-008 — Fideleo V1. Référence préparatoire, pas une clé Jira. Parent EP-02.\n\n## Contexte et résultat\nL’enseigne et ses magasins sont administrables avec une isolation démontrée.\n\n## Exigences\n- Intégrer fournisseur OIDC décidé\n- Sessions, MFA privilégiés et révocation\n- Owner, manager, cashier, marketing, analyst\n\n## Critères d’acceptation\n- [ ] Staff A ne peut sélectionner tenant B sans adhésion active\n- [ ] Révocation coupe les commandes sensibles\n- [ ] Cashier reçoit refus sur ajustement et export nominatif\n\n## Dépendances bloquantes\nUS-006, US-007\n\n## Références\nConfluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3342338. Écrans : B01, B21.\nLes règles complémentaires proposées exigent l’ADR accepté avant implémentation. Definition of Done commune : revue, tests pertinents, documentation, autorisations et observabilité. Estimation à raffiner ; aucune affectation automatique.\n",
+      "confluence_url": "https://qliktable.atlassian.net/wiki/spaces/FID/pages/3342338"
+    },
+    {
+      "id": "US-009",
+      "epic": "EP-02",
+      "title": "Appliquer RLS et tester les accès croisés",
+      "type": "Task",
+      "dependencies": [
+        "US-002",
+        "US-006",
+        "US-008"
+      ],
+      "requirements": [
+        "Politiques RLS et FK composites",
+        "Contexte transactionnel sans fuite pool",
+        "Matrice API, jobs et exports"
+      ],
+      "acceptance": [
+        "Une connexion réutilisée de A vers B ne conserve pas A",
+        "Sans contexte tenant aucune table métier lisible",
+        "ID valide de B ne permet aucune modification depuis A"
+      ],
+      "source": "06-security",
+      "screens": [],
+      "description": "## Identifiant de reprise\nUS-009 — Fideleo V1. Référence préparatoire, pas une clé Jira. Parent EP-02.\n\n## Contexte et résultat\nL’enseigne et ses magasins sont administrables avec une isolation démontrée.\n\n## Exigences\n- Politiques RLS et FK composites\n- Contexte transactionnel sans fuite pool\n- Matrice API, jobs et exports\n\n## Critères d’acceptation\n- [ ] Une connexion réutilisée de A vers B ne conserve pas A\n- [ ] Sans contexte tenant aucune table métier lisible\n- [ ] ID valide de B ne permet aucune modification depuis A\n\n## Dépendances bloquantes\nUS-002, US-006, US-008\n\n## Références\nConfluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3342338. Écrans : Transverse / technique.\nLes règles complémentaires proposées exigent l’ADR accepté avant implémentation. Definition of Done commune : revue, tests pertinents, documentation, autorisations et observabilité. Estimation à raffiner ; aucune affectation automatique.\n",
+      "confluence_url": "https://qliktable.atlassian.net/wiki/spaces/FID/pages/3342338"
+    },
+    {
+      "id": "US-010",
+      "epic": "EP-03",
+      "title": "Créer l’identité Customer et ses sessions",
+      "type": "Story",
+      "dependencies": [
+        "US-004",
+        "US-006"
+      ],
+      "requirements": [
+        "OIDC décidé, vérification coordonnées",
+        "Compte global et récupération",
+        "Sessions mobiles sécurisées"
+      ],
+      "acceptance": [
+        "Deux adhésions commerçant utilisent le même Customer",
+        "Code ou session expiré refusé",
+        "Récupération ne révèle pas l’existence d’un compte"
+      ],
+      "source": "04-domain",
+      "screens": [
+        "C01",
+        "C15"
+      ],
+      "description": "## Identifiant de reprise\nUS-010 — Fideleo V1. Référence préparatoire, pas une clé Jira. Parent EP-03.\n\n## Contexte et résultat\nUn client utilise un compte global et consent séparément à chaque fidélité.\n\n## Exigences\n- OIDC décidé, vérification coordonnées\n- Compte global et récupération\n- Sessions mobiles sécurisées\n\n## Critères d’acceptation\n- [ ] Deux adhésions commerçant utilisent le même Customer\n- [ ] Code ou session expiré refusé\n- [ ] Récupération ne révèle pas l’existence d’un compte\n\n## Dépendances bloquantes\nUS-004, US-006\n\n## Références\nConfluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407899. Écrans : C01, C15.\nLes règles complémentaires proposées exigent l’ADR accepté avant implémentation. Definition of Done commune : revue, tests pertinents, documentation, autorisations et observabilité. Estimation à raffiner ; aucune affectation automatique.\n",
+      "confluence_url": "https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407899"
+    },
+    {
+      "id": "US-011",
+      "epic": "EP-03",
+      "title": "Créer et administrer les memberships consenties",
+      "type": "Story",
+      "dependencies": [
+        "US-009",
+        "US-010"
+      ],
+      "requirements": [
+        "Adhésion volontaire",
+        "Unicité tenant/customer et réactivation",
+        "Profil minimum partagé"
+      ],
+      "acceptance": [
+        "Double requête rejoindre crée une seule Membership",
+        "QR seul ne crée pas d’adhésion",
+        "Tenant B ne voit pas les memberships de A"
+      ],
+      "source": "04-domain",
+      "screens": [
+        "C04",
+        "C05",
+        "C06"
+      ],
+      "description": "## Identifiant de reprise\nUS-011 — Fideleo V1. Référence préparatoire, pas une clé Jira. Parent EP-03.\n\n## Contexte et résultat\nUn client utilise un compte global et consent séparément à chaque fidélité.\n\n## Exigences\n- Adhésion volontaire\n- Unicité tenant/customer et réactivation\n- Profil minimum partagé\n\n## Critères d’acceptation\n- [ ] Double requête rejoindre crée une seule Membership\n- [ ] QR seul ne crée pas d’adhésion\n- [ ] Tenant B ne voit pas les memberships de A\n\n## Dépendances bloquantes\nUS-009, US-010\n\n## Références\nConfluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407899. Écrans : C04, C05, C06.\nLes règles complémentaires proposées exigent l’ADR accepté avant implémentation. Definition of Done commune : revue, tests pertinents, documentation, autorisations et observabilité. Estimation à raffiner ; aucune affectation automatique.\n",
+      "confluence_url": "https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407899"
+    },
+    {
+      "id": "US-012",
+      "epic": "EP-03",
+      "title": "Gérer les consentements et préférences par canal",
+      "type": "Story",
+      "dependencies": [
+        "US-011"
+      ],
+      "requirements": [
+        "Événements consentement append-only",
+        "Texte/version/source enregistrés",
+        "Marketing distinct de l’adhésion"
+      ],
+      "acceptance": [
+        "Refus marketing n’empêche pas rejoindre",
+        "Retrait apparaît dans la dernière décision applicable",
+        "Consentement chez A ne vaut pas consentement chez B"
+      ],
+      "source": "02-scope",
+      "screens": [
+        "C05",
+        "C15",
+        "B07"
+      ],
+      "description": "## Identifiant de reprise\nUS-012 — Fideleo V1. Référence préparatoire, pas une clé Jira. Parent EP-03.\n\n## Contexte et résultat\nUn client utilise un compte global et consent séparément à chaque fidélité.\n\n## Exigences\n- Événements consentement append-only\n- Texte/version/source enregistrés\n- Marketing distinct de l’adhésion\n\n## Critères d’acceptation\n- [ ] Refus marketing n’empêche pas rejoindre\n- [ ] Retrait apparaît dans la dernière décision applicable\n- [ ] Consentement chez A ne vaut pas consentement chez B\n\n## Dépendances bloquantes\nUS-011\n\n## Références\nConfluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407873. Écrans : C05, C15, B07.\nLes règles complémentaires proposées exigent l’ADR accepté avant implémentation. Definition of Done commune : revue, tests pertinents, documentation, autorisations et observabilité. Estimation à raffiner ; aucune affectation automatique.\n",
+      "confluence_url": "https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407873"
+    },
+    {
+      "id": "US-013",
+      "epic": "EP-03",
+      "title": "Émettre et résoudre le QR sécurisé",
+      "type": "Story",
+      "dependencies": [
+        "US-008",
+        "US-011"
+      ],
+      "requirements": [
+        "Token opaque haché court",
+        "Résolution liée à tenant/store/staff",
+        "Contexte opération sécurisé"
+      ],
+      "acceptance": [
+        "QR expiré/revoqué inutilisable",
+        "Scan ne crédite aucune unité",
+        "Personnel ne reçoit ni UUID global ni liste des autres fidélités"
+      ],
+      "source": "06-security",
+      "screens": [
+        "C03",
+        "B03"
+      ],
+      "description": "## Identifiant de reprise\nUS-013 — Fideleo V1. Référence préparatoire, pas une clé Jira. Parent EP-03.\n\n## Contexte et résultat\nUn client utilise un compte global et consent séparément à chaque fidélité.\n\n## Exigences\n- Token opaque haché court\n- Résolution liée à tenant/store/staff\n- Contexte opération sécurisé\n\n## Critères d’acceptation\n- [ ] QR expiré/revoqué inutilisable\n- [ ] Scan ne crédite aucune unité\n- [ ] Personnel ne reçoit ni UUID global ni liste des autres fidélités\n\n## Dépendances bloquantes\nUS-008, US-011\n\n## Références\nConfluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3342338. Écrans : C03, B03.\nLes règles complémentaires proposées exigent l’ADR accepté avant implémentation. Definition of Done commune : revue, tests pertinents, documentation, autorisations et observabilité. Estimation à raffiner ; aucune affectation automatique.\n",
+      "confluence_url": "https://qliktable.atlassian.net/wiki/spaces/FID/pages/3342338"
+    },
+    {
+      "id": "US-014",
+      "epic": "EP-03",
+      "title": "Gérer export, fermeture et effacement client",
+      "type": "Story",
+      "dependencies": [
+        "US-010",
+        "US-011",
+        "US-012"
+      ],
+      "requirements": [
+        "Vérification identité",
+        "Exports bornés et purge PII",
+        "Préserver cohérence ledger et journal d’effacement"
+      ],
+      "acceptance": [
+        "Export de soi ne contient aucun autre Customer",
+        "Lien expiré inaccessible",
+        "Reprise d’une sauvegarde réapplique le journal d’effacement"
+      ],
+      "source": "06-security",
+      "screens": [
+        "C15",
+        "B23"
+      ],
+      "description": "## Identifiant de reprise\nUS-014 — Fideleo V1. Référence préparatoire, pas une clé Jira. Parent EP-03.\n\n## Contexte et résultat\nUn client utilise un compte global et consent séparément à chaque fidélité.\n\n## Exigences\n- Vérification identité\n- Exports bornés et purge PII\n- Préserver cohérence ledger et journal d’effacement\n\n## Critères d’acceptation\n- [ ] Export de soi ne contient aucun autre Customer\n- [ ] Lien expiré inaccessible\n- [ ] Reprise d’une sauvegarde réapplique le journal d’effacement\n\n## Dépendances bloquantes\nUS-010, US-011, US-012\n\n## Références\nConfluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3342338. Écrans : C15, B23.\nLes règles complémentaires proposées exigent l’ADR accepté avant implémentation. Definition of Done commune : revue, tests pertinents, documentation, autorisations et observabilité. Estimation à raffiner ; aucune affectation automatique.\n",
+      "confluence_url": "https://qliktable.atlassian.net/wiki/spaces/FID/pages/3342338"
+    },
+    {
+      "id": "US-015",
+      "epic": "EP-04",
+      "title": "Versionner et publier les programmes",
+      "type": "Story",
+      "dependencies": [
+        "US-009",
+        "US-011"
+      ],
+      "requirements": [
+        "Mode points ou visites",
+        "Règles typées avec preview",
+        "Protection des versions publiées"
+      ],
+      "acceptance": [
+        "Une version publiée ne peut pas être modifiée",
+        "Un tenant n’a qu’un programme actif V1",
+        "Publication concurrente contrôlée par version"
+      ],
+      "source": "02-scope",
+      "screens": [
+        "B09"
+      ],
+      "description": "## Identifiant de reprise\nUS-015 — Fideleo V1. Référence préparatoire, pas une clé Jira. Parent EP-04.\n\n## Contexte et résultat\nLes points/visites sont exacts, auditables et robustes aux retries.\n\n## Exigences\n- Mode points ou visites\n- Règles typées avec preview\n- Protection des versions publiées\n\n## Critères d’acceptation\n- [ ] Une version publiée ne peut pas être modifiée\n- [ ] Un tenant n’a qu’un programme actif V1\n- [ ] Publication concurrente contrôlée par version\n\n## Dépendances bloquantes\nUS-009, US-011\n\n## Références\nConfluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407873. Écrans : B09.\nLes règles complémentaires proposées exigent l’ADR accepté avant implémentation. Definition of Done commune : revue, tests pertinents, documentation, autorisations et observabilité. Estimation à raffiner ; aucune affectation automatique.\n",
+      "confluence_url": "https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407873"
+    },
+    {
+      "id": "US-016",
+      "epic": "EP-04",
+      "title": "Enregistrer une activité et calculer les gains",
+      "type": "Story",
+      "dependencies": [
+        "US-013",
+        "US-015",
+        "US-017",
+        "US-018"
+      ],
+      "requirements": [
+        "Visite staff ou source POS normalisée",
+        "Calcul règle versionnée et arrondi",
+        "Source unique longue durée"
+      ],
+      "acceptance": [
+        "Même source répétée crédite une seule fois",
+        "Calcul identique sur replay de règle historique",
+        "Quantité et devise POS invalides refusées"
+      ],
+      "source": "02-scope",
+      "screens": [
+        "B04"
+      ],
+      "description": "## Identifiant de reprise\nUS-016 — Fideleo V1. Référence préparatoire, pas une clé Jira. Parent EP-04.\n\n## Contexte et résultat\nLes points/visites sont exacts, auditables et robustes aux retries.\n\n## Exigences\n- Visite staff ou source POS normalisée\n- Calcul règle versionnée et arrondi\n- Source unique longue durée\n\n## Critères d’acceptation\n- [ ] Même source répétée crédite une seule fois\n- [ ] Calcul identique sur replay de règle historique\n- [ ] Quantité et devise POS invalides refusées\n\n## Dépendances bloquantes\nUS-013, US-015, US-017, US-018\n\n## Références\nConfluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407873. Écrans : B04.\nLes règles complémentaires proposées exigent l’ADR accepté avant implémentation. Definition of Done commune : revue, tests pertinents, documentation, autorisations et observabilité. Estimation à raffiner ; aucune affectation automatique.\n",
+      "confluence_url": "https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407873"
+    },
+    {
+      "id": "US-017",
+      "epic": "EP-04",
+      "title": "Implémenter le ledger append-only et les soldes",
+      "type": "Task",
+      "dependencies": [
+        "US-002",
+        "US-009",
+        "US-015"
+      ],
+      "requirements": [
+        "Écritures source et comptes unitaires",
+        "Bigint et provenance",
+        "Projection reconstruisible"
+      ],
+      "acceptance": [
+        "UPDATE/DELETE/TRUNCATE du ledger par app échouent",
+        "Reconstruction égale somme du ledger",
+        "Opérations concurrentes ne perdent aucune écriture"
+      ],
+      "source": "05-data",
+      "screens": [],
+      "description": "## Identifiant de reprise\nUS-017 — Fideleo V1. Référence préparatoire, pas une clé Jira. Parent EP-04.\n\n## Contexte et résultat\nLes points/visites sont exacts, auditables et robustes aux retries.\n\n## Exigences\n- Écritures source et comptes unitaires\n- Bigint et provenance\n- Projection reconstruisible\n\n## Critères d’acceptation\n- [ ] UPDATE/DELETE/TRUNCATE du ledger par app échouent\n- [ ] Reconstruction égale somme du ledger\n- [ ] Opérations concurrentes ne perdent aucune écriture\n\n## Dépendances bloquantes\nUS-002, US-009, US-015\n\n## Références\nConfluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3375137. Écrans : Transverse / technique.\nLes règles complémentaires proposées exigent l’ADR accepté avant implémentation. Definition of Done commune : revue, tests pertinents, documentation, autorisations et observabilité. Estimation à raffiner ; aucune affectation automatique.\n",
+      "confluence_url": "https://qliktable.atlassian.net/wiki/spaces/FID/pages/3375137"
+    },
+    {
+      "id": "US-018",
+      "epic": "EP-04",
+      "title": "Garantir idempotence, outbox et reprise des jobs",
+      "type": "Task",
+      "dependencies": [
+        "US-004",
+        "US-017"
+      ],
+      "requirements": [
+        "Commande et outbox atomiques",
+        "Receipts consommateurs transactionnels",
+        "Retries et lease dispatcher"
+      ],
+      "acceptance": [
+        "Crash après commit avant enqueue est repris",
+        "Double livraison ne crée aucun effet métier supplémentaire",
+        "Même clé et corps différent retourne 409"
+      ],
+      "source": "03-architecture",
+      "screens": [],
+      "description": "## Identifiant de reprise\nUS-018 — Fideleo V1. Référence préparatoire, pas une clé Jira. Parent EP-04.\n\n## Contexte et résultat\nLes points/visites sont exacts, auditables et robustes aux retries.\n\n## Exigences\n- Commande et outbox atomiques\n- Receipts consommateurs transactionnels\n- Retries et lease dispatcher\n\n## Critères d’acceptation\n- [ ] Crash après commit avant enqueue est repris\n- [ ] Double livraison ne crée aucun effet métier supplémentaire\n- [ ] Même clé et corps différent retourne 409\n\n## Dépendances bloquantes\nUS-004, US-017\n\n## Références\nConfluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407885. Écrans : Transverse / technique.\nLes règles complémentaires proposées exigent l’ADR accepté avant implémentation. Definition of Done commune : revue, tests pertinents, documentation, autorisations et observabilité. Estimation à raffiner ; aucune affectation automatique.\n",
+      "confluence_url": "https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407885"
+    },
+    {
+      "id": "US-019",
+      "epic": "EP-04",
+      "title": "Traiter retours, corrections et dettes de points",
+      "type": "Story",
+      "dependencies": [
+        "US-016",
+        "US-017",
+        "US-018"
+      ],
+      "requirements": [
+        "Compensations liées et motif obligatoire",
+        "Retour partiel borné",
+        "Dette après consommation expliquée"
+      ],
+      "acceptance": [
+        "Deux retours cumulés ne dépassent pas la source",
+        "Manager seul peut ajuster",
+        "Retour après usage conserve l’historique et bloque dépense non couverte"
+      ],
+      "source": "02-scope",
+      "screens": [
+        "B08",
+        "C07"
+      ],
+      "description": "## Identifiant de reprise\nUS-019 — Fideleo V1. Référence préparatoire, pas une clé Jira. Parent EP-04.\n\n## Contexte et résultat\nLes points/visites sont exacts, auditables et robustes aux retries.\n\n## Exigences\n- Compensations liées et motif obligatoire\n- Retour partiel borné\n- Dette après consommation expliquée\n\n## Critères d’acceptation\n- [ ] Deux retours cumulés ne dépassent pas la source\n- [ ] Manager seul peut ajuster\n- [ ] Retour après usage conserve l’historique et bloque dépense non couverte\n\n## Dépendances bloquantes\nUS-016, US-017, US-018\n\n## Références\nConfluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407873. Écrans : B08, C07.\nLes règles complémentaires proposées exigent l’ADR accepté avant implémentation. Definition of Done commune : revue, tests pertinents, documentation, autorisations et observabilité. Estimation à raffiner ; aucune affectation automatique.\n",
+      "confluence_url": "https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407873"
+    },
+    {
+      "id": "US-020",
+      "epic": "EP-04",
+      "title": "Appliquer expiration FIFO et reconstruire les comptes",
+      "type": "Task",
+      "dependencies": [
+        "US-017",
+        "US-018",
+        "US-019"
+      ],
+      "requirements": [
+        "Lots de gains, allocations et échéances",
+        "Concurrence avec réservations",
+        "Job de rapprochement"
+      ],
+      "acceptance": [
+        "Un replay expiration ne double pas le débit",
+        "Quantités réservées protégées jusqu’à fin du hold",
+        "Reconstruction soldes et lots respecte retours partiels"
+      ],
+      "source": "05-data",
+      "screens": [],
+      "description": "## Identifiant de reprise\nUS-020 — Fideleo V1. Référence préparatoire, pas une clé Jira. Parent EP-04.\n\n## Contexte et résultat\nLes points/visites sont exacts, auditables et robustes aux retries.\n\n## Exigences\n- Lots de gains, allocations et échéances\n- Concurrence avec réservations\n- Job de rapprochement\n\n## Critères d’acceptation\n- [ ] Un replay expiration ne double pas le débit\n- [ ] Quantités réservées protégées jusqu’à fin du hold\n- [ ] Reconstruction soldes et lots respecte retours partiels\n\n## Dépendances bloquantes\nUS-017, US-018, US-019\n\n## Références\nConfluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3375137. Écrans : Transverse / technique.\nLes règles complémentaires proposées exigent l’ADR accepté avant implémentation. Definition of Done commune : revue, tests pertinents, documentation, autorisations et observabilité. Estimation à raffiner ; aucune affectation automatique.\n",
+      "confluence_url": "https://qliktable.atlassian.net/wiki/spaces/FID/pages/3375137"
+    },
+    {
+      "id": "US-021",
+      "epic": "EP-05",
+      "title": "Gérer catalogue, versions et stocks par magasin",
+      "type": "Story",
+      "dependencies": [
+        "US-007",
+        "US-015"
+      ],
+      "requirements": [
+        "Conditions et coûts entiers",
+        "Stocks bornés ou illimités",
+        "Versions historiques"
+      ],
+      "acceptance": [
+        "Prix points négatif refusé",
+        "Version utilisée non effaçable",
+        "Retrait de stock inférieur aux réservations refusé"
+      ],
+      "source": "05-data",
+      "screens": [
+        "B10",
+        "C08"
+      ],
+      "description": "## Identifiant de reprise\nUS-021 — Fideleo V1. Référence préparatoire, pas une clé Jira. Parent EP-05.\n\n## Contexte et résultat\nLes récompenses sont compréhensibles et utilisables une seule fois.\n\n## Exigences\n- Conditions et coûts entiers\n- Stocks bornés ou illimités\n- Versions historiques\n\n## Critères d’acceptation\n- [ ] Prix points négatif refusé\n- [ ] Version utilisée non effaçable\n- [ ] Retrait de stock inférieur aux réservations refusé\n\n## Dépendances bloquantes\nUS-007, US-015\n\n## Références\nConfluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3375137. Écrans : B10, C08.\nLes règles complémentaires proposées exigent l’ADR accepté avant implémentation. Definition of Done commune : revue, tests pertinents, documentation, autorisations et observabilité. Estimation à raffiner ; aucune affectation automatique.\n",
+      "confluence_url": "https://qliktable.atlassian.net/wiki/spaces/FID/pages/3375137"
+    },
+    {
+      "id": "US-022",
+      "epic": "EP-05",
+      "title": "Attribuer des droits à récompense idempotents",
+      "type": "Story",
+      "dependencies": [
+        "US-018",
+        "US-021"
+      ],
+      "requirements": [
+        "Grant source unique",
+        "Conditions/version figées",
+        "Dates et éligibilité membre"
+      ],
+      "acceptance": [
+        "Même source rejouée attribue un seul droit",
+        "Droit expiré n’est pas réservable",
+        "Un grant de A n’est pas utilisable chez B"
+      ],
+      "source": "04-domain",
+      "screens": [
+        "C10"
+      ],
+      "description": "## Identifiant de reprise\nUS-022 — Fideleo V1. Référence préparatoire, pas une clé Jira. Parent EP-05.\n\n## Contexte et résultat\nLes récompenses sont compréhensibles et utilisables une seule fois.\n\n## Exigences\n- Grant source unique\n- Conditions/version figées\n- Dates et éligibilité membre\n\n## Critères d’acceptation\n- [ ] Même source rejouée attribue un seul droit\n- [ ] Droit expiré n’est pas réservable\n- [ ] Un grant de A n’est pas utilisable chez B\n\n## Dépendances bloquantes\nUS-018, US-021\n\n## Références\nConfluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407899. Écrans : C10.\nLes règles complémentaires proposées exigent l’ADR accepté avant implémentation. Definition of Done commune : revue, tests pertinents, documentation, autorisations et observabilité. Estimation à raffiner ; aucune affectation automatique.\n",
+      "confluence_url": "https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407899"
+    },
+    {
+      "id": "US-023",
+      "epic": "EP-05",
+      "title": "Réserver et libérer unités et stock atomiquement",
+      "type": "Story",
+      "dependencies": [
+        "US-017",
+        "US-020",
+        "US-021",
+        "US-022"
+      ],
+      "requirements": [
+        "Hold durable et TTL proposé",
+        "Allocations FIFO",
+        "Expiration/annulation sous locks"
+      ],
+      "acceptance": [
+        "Deux réservations avec stock 1 produisent un succès maximum",
+        "Deux dépenses simultanées ne dépassent pas disponible",
+        "Annulation et expiration ne libèrent le stock qu’une fois"
+      ],
+      "source": "05-data",
+      "screens": [
+        "C09"
+      ],
+      "description": "## Identifiant de reprise\nUS-023 — Fideleo V1. Référence préparatoire, pas une clé Jira. Parent EP-05.\n\n## Contexte et résultat\nLes récompenses sont compréhensibles et utilisables une seule fois.\n\n## Exigences\n- Hold durable et TTL proposé\n- Allocations FIFO\n- Expiration/annulation sous locks\n\n## Critères d’acceptation\n- [ ] Deux réservations avec stock 1 produisent un succès maximum\n- [ ] Deux dépenses simultanées ne dépassent pas disponible\n- [ ] Annulation et expiration ne libèrent le stock qu’une fois\n\n## Dépendances bloquantes\nUS-017, US-020, US-021, US-022\n\n## Références\nConfluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3375137. Écrans : C09.\nLes règles complémentaires proposées exigent l’ADR accepté avant implémentation. Definition of Done commune : revue, tests pertinents, documentation, autorisations et observabilité. Estimation à raffiner ; aucune affectation automatique.\n",
+      "confluence_url": "https://qliktable.atlassian.net/wiki/spaces/FID/pages/3375137"
+    },
+    {
+      "id": "US-024",
+      "epic": "EP-05",
+      "title": "Confirmer la remise en magasin",
+      "type": "Story",
+      "dependencies": [
+        "US-008",
+        "US-013",
+        "US-023"
+      ],
+      "requirements": [
+        "Code réservation et permissions staff/store",
+        "Débit unique",
+        "Audit et état terminal"
+      ],
+      "acceptance": [
+        "Deux confirmations concurrentes honorent une seule fois",
+        "Magasin non autorisé refusé",
+        "Expiration en concurrence produit un seul état final cohérent"
+      ],
+      "source": "02-scope",
+      "screens": [
+        "B05",
+        "C10"
+      ],
+      "description": "## Identifiant de reprise\nUS-024 — Fideleo V1. Référence préparatoire, pas une clé Jira. Parent EP-05.\n\n## Contexte et résultat\nLes récompenses sont compréhensibles et utilisables une seule fois.\n\n## Exigences\n- Code réservation et permissions staff/store\n- Débit unique\n- Audit et état terminal\n\n## Critères d’acceptation\n- [ ] Deux confirmations concurrentes honorent une seule fois\n- [ ] Magasin non autorisé refusé\n- [ ] Expiration en concurrence produit un seul état final cohérent\n\n## Dépendances bloquantes\nUS-008, US-013, US-023\n\n## Références\nConfluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407873. Écrans : B05, C10.\nLes règles complémentaires proposées exigent l’ADR accepté avant implémentation. Definition of Done commune : revue, tests pertinents, documentation, autorisations et observabilité. Estimation à raffiner ; aucune affectation automatique.\n",
+      "confluence_url": "https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407873"
+    },
+    {
+      "id": "US-025",
+      "epic": "EP-06",
+      "title": "Intégrer l’accueil client et les fidélités",
+      "type": "Story",
+      "dependencies": [
+        "US-005",
+        "US-010",
+        "US-011",
+        "US-013"
+      ],
+      "requirements": [
+        "Navigation Expo",
+        "Pages commerces et adhésion",
+        "QR intégré"
+      ],
+      "acceptance": [
+        "Un compte neuf a un état vide utile",
+        "Changer d’enseigne ne mélange aucun solde",
+        "Retour réseau recharge les données sans double adhésion"
+      ],
+      "source": "09-screens",
+      "screens": [
+        "C01",
+        "C02",
+        "C03",
+        "C04",
+        "C05"
+      ],
+      "description": "## Identifiant de reprise\nUS-025 — Fideleo V1. Référence préparatoire, pas une clé Jira. Parent EP-06.\n\n## Contexte et résultat\nLes parcours de fidélité complets sont utilisables et accessibles.\n\n## Exigences\n- Navigation Expo\n- Pages commerces et adhésion\n- QR intégré\n\n## Critères d’acceptation\n- [ ] Un compte neuf a un état vide utile\n- [ ] Changer d’enseigne ne mélange aucun solde\n- [ ] Retour réseau recharge les données sans double adhésion\n\n## Dépendances bloquantes\nUS-005, US-010, US-011, US-013\n\n## Références\nConfluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407909. Écrans : C01, C02, C03, C04, C05.\nLes règles complémentaires proposées exigent l’ADR accepté avant implémentation. Definition of Done commune : revue, tests pertinents, documentation, autorisations et observabilité. Estimation à raffiner ; aucune affectation automatique.\n",
+      "confluence_url": "https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407909"
+    },
+    {
+      "id": "US-026",
+      "epic": "EP-06",
+      "title": "Intégrer progression, historique et rewards client",
+      "type": "Story",
+      "dependencies": [
+        "US-005",
+        "US-017",
+        "US-021",
+        "US-023",
+        "US-024"
+      ],
+      "requirements": [
+        "Carte de fidélité par enseigne",
+        "Historique paginé et détails",
+        "Réservation et code de remise"
+      ],
+      "acceptance": [
+        "Une compensation montre sa source",
+        "Solde après remise vient du serveur",
+        "Échec réseau n’affiche pas de remise réussie fictive"
+      ],
+      "source": "09-screens",
+      "screens": [
+        "C06",
+        "C07",
+        "C08",
+        "C09",
+        "C10"
+      ],
+      "description": "## Identifiant de reprise\nUS-026 — Fideleo V1. Référence préparatoire, pas une clé Jira. Parent EP-06.\n\n## Contexte et résultat\nLes parcours de fidélité complets sont utilisables et accessibles.\n\n## Exigences\n- Carte de fidélité par enseigne\n- Historique paginé et détails\n- Réservation et code de remise\n\n## Critères d’acceptation\n- [ ] Une compensation montre sa source\n- [ ] Solde après remise vient du serveur\n- [ ] Échec réseau n’affiche pas de remise réussie fictive\n\n## Dépendances bloquantes\nUS-005, US-017, US-021, US-023, US-024\n\n## Références\nConfluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407909. Écrans : C06, C07, C08, C09, C10.\nLes règles complémentaires proposées exigent l’ADR accepté avant implémentation. Definition of Done commune : revue, tests pertinents, documentation, autorisations et observabilité. Estimation à raffiner ; aucune affectation automatique.\n",
+      "confluence_url": "https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407909"
+    },
+    {
+      "id": "US-027",
+      "epic": "EP-06",
+      "title": "Intégrer le poste d’opérations Business",
+      "type": "Story",
+      "dependencies": [
+        "US-005",
+        "US-008",
+        "US-013",
+        "US-016",
+        "US-024"
+      ],
+      "requirements": [
+        "Scan caméra et alternative code",
+        "Gain et remise guidés",
+        "Contexte magasin persistant"
+      ],
+      "acceptance": [
+        "Caméra refusée propose l’alternative sécurisée",
+        "Double clic n’émet pas deux opérations distinctes",
+        "Rôle révoqué perd accès sans rechargement manuel nécessaire"
+      ],
+      "source": "09-screens",
+      "screens": [
+        "B01",
+        "B03",
+        "B04",
+        "B05"
+      ],
+      "description": "## Identifiant de reprise\nUS-027 — Fideleo V1. Référence préparatoire, pas une clé Jira. Parent EP-06.\n\n## Contexte et résultat\nLes parcours de fidélité complets sont utilisables et accessibles.\n\n## Exigences\n- Scan caméra et alternative code\n- Gain et remise guidés\n- Contexte magasin persistant\n\n## Critères d’acceptation\n- [ ] Caméra refusée propose l’alternative sécurisée\n- [ ] Double clic n’émet pas deux opérations distinctes\n- [ ] Rôle révoqué perd accès sans rechargement manuel nécessaire\n\n## Dépendances bloquantes\nUS-005, US-008, US-013, US-016, US-024\n\n## Références\nConfluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407909. Écrans : B01, B03, B04, B05.\nLes règles complémentaires proposées exigent l’ADR accepté avant implémentation. Definition of Done commune : revue, tests pertinents, documentation, autorisations et observabilité. Estimation à raffiner ; aucune affectation automatique.\n",
+      "confluence_url": "https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407909"
+    },
+    {
+      "id": "US-028",
+      "epic": "EP-06",
+      "title": "Intégrer profil, consentements et états transverses",
+      "type": "Story",
+      "dependencies": [
+        "US-005",
+        "US-012",
+        "US-014",
+        "US-025"
+      ],
+      "requirements": [
+        "Profil et paramètres par tenant",
+        "Accessibilité, i18n et deep links",
+        "États permission/réseau"
+      ],
+      "acceptance": [
+        "Retrait canal visible après reconnexion",
+        "Deep link vers ressource tierce refusé",
+        "Navigation clavier web et lecteur d’écran mobile sur parcours critique"
+      ],
+      "source": "09-screens",
+      "screens": [
+        "C14",
+        "C15",
+        "B24"
+      ],
+      "description": "## Identifiant de reprise\nUS-028 — Fideleo V1. Référence préparatoire, pas une clé Jira. Parent EP-06.\n\n## Contexte et résultat\nLes parcours de fidélité complets sont utilisables et accessibles.\n\n## Exigences\n- Profil et paramètres par tenant\n- Accessibilité, i18n et deep links\n- États permission/réseau\n\n## Critères d’acceptation\n- [ ] Retrait canal visible après reconnexion\n- [ ] Deep link vers ressource tierce refusé\n- [ ] Navigation clavier web et lecteur d’écran mobile sur parcours critique\n\n## Dépendances bloquantes\nUS-005, US-012, US-014, US-025\n\n## Références\nConfluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407909. Écrans : C14, C15, B24.\nLes règles complémentaires proposées exigent l’ADR accepté avant implémentation. Definition of Done commune : revue, tests pertinents, documentation, autorisations et observabilité. Estimation à raffiner ; aucune affectation automatique.\n",
+      "confluence_url": "https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407909"
+    },
+    {
+      "id": "US-029",
+      "epic": "EP-07",
+      "title": "Calculer et afficher les tiers historisés",
+      "type": "Story",
+      "dependencies": [
+        "US-015",
+        "US-018",
+        "US-019",
+        "US-022"
+      ],
+      "requirements": [
+        "Seuils/fenêtres versionnés",
+        "Unités qualifiantes distinctes du solde disponible",
+        "Réévaluation et droits"
+      ],
+      "acceptance": [
+        "Consommer une reward ne réduit pas unités qualifiantes",
+        "Retour corrige l’éligibilité selon règle",
+        "Replay du changement de tier ne double pas le grant"
+      ],
+      "source": "02-scope",
+      "screens": [
+        "C11",
+        "B11"
+      ],
+      "description": "## Identifiant de reprise\nUS-029 — Fideleo V1. Référence préparatoire, pas une clé Jira. Parent EP-07.\n\n## Contexte et résultat\nLes mécanismes d’engagement récompensent des activités validées sans Missions.\n\n## Exigences\n- Seuils/fenêtres versionnés\n- Unités qualifiantes distinctes du solde disponible\n- Réévaluation et droits\n\n## Critères d’acceptation\n- [ ] Consommer une reward ne réduit pas unités qualifiantes\n- [ ] Retour corrige l’éligibilité selon règle\n- [ ] Replay du changement de tier ne double pas le grant\n\n## Dépendances bloquantes\nUS-015, US-018, US-019, US-022\n\n## Références\nConfluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407873. Écrans : C11, B11.\nLes règles complémentaires proposées exigent l’ADR accepté avant implémentation. Definition of Done commune : revue, tests pertinents, documentation, autorisations et observabilité. Estimation à raffiner ; aucune affectation automatique.\n",
+      "confluence_url": "https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407873"
+    },
+    {
+      "id": "US-030",
+      "epic": "EP-07",
+      "title": "Configurer et calculer les challenges datés",
+      "type": "Story",
+      "dependencies": [
+        "US-015",
+        "US-018",
+        "US-019",
+        "US-022"
+      ],
+      "requirements": [
+        "Objectifs sur activités valides",
+        "Contributions dédupliquées",
+        "Bonus non récursif"
+      ],
+      "acceptance": [
+        "Une activité contribue une seule fois",
+        "Gain bonus ne se qualifie pas comme visite",
+        "Challenge hors période n’accorde pas de droit"
+      ],
+      "source": "02-scope",
+      "screens": [
+        "C12",
+        "B12"
+      ],
+      "description": "## Identifiant de reprise\nUS-030 — Fideleo V1. Référence préparatoire, pas une clé Jira. Parent EP-07.\n\n## Contexte et résultat\nLes mécanismes d’engagement récompensent des activités validées sans Missions.\n\n## Exigences\n- Objectifs sur activités valides\n- Contributions dédupliquées\n- Bonus non récursif\n\n## Critères d’acceptation\n- [ ] Une activité contribue une seule fois\n- [ ] Gain bonus ne se qualifie pas comme visite\n- [ ] Challenge hors période n’accorde pas de droit\n\n## Dépendances bloquantes\nUS-015, US-018, US-019, US-022\n\n## Références\nConfluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407873. Écrans : C12, B12.\nLes règles complémentaires proposées exigent l’ADR accepté avant implémentation. Definition of Done commune : revue, tests pertinents, documentation, autorisations et observabilité. Estimation à raffiner ; aucune affectation automatique.\n",
+      "confluence_url": "https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407873"
+    },
+    {
+      "id": "US-031",
+      "epic": "EP-07",
+      "title": "Calculer les streaks en calendrier local",
+      "type": "Story",
+      "dependencies": [
+        "US-015",
+        "US-018",
+        "US-019",
+        "US-022"
+      ],
+      "requirements": [
+        "Périodes jour/semaine et timezone",
+        "Retard toléré versionné",
+        "Historique et ruptures"
+      ],
+      "acceptance": [
+        "Deux visites dans une période comptent un succès",
+        "Tests passage DST et semaine lundi passent",
+        "Retour et événement tardif recalculent sans double bonus"
+      ],
+      "source": "02-scope",
+      "screens": [
+        "C13",
+        "B12"
+      ],
+      "description": "## Identifiant de reprise\nUS-031 — Fideleo V1. Référence préparatoire, pas une clé Jira. Parent EP-07.\n\n## Contexte et résultat\nLes mécanismes d’engagement récompensent des activités validées sans Missions.\n\n## Exigences\n- Périodes jour/semaine et timezone\n- Retard toléré versionné\n- Historique et ruptures\n\n## Critères d’acceptation\n- [ ] Deux visites dans une période comptent un succès\n- [ ] Tests passage DST et semaine lundi passent\n- [ ] Retour et événement tardif recalculent sans double bonus\n\n## Dépendances bloquantes\nUS-015, US-018, US-019, US-022\n\n## Références\nConfluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407873. Écrans : C13, B12.\nLes règles complémentaires proposées exigent l’ADR accepté avant implémentation. Definition of Done commune : revue, tests pertinents, documentation, autorisations et observabilité. Estimation à raffiner ; aucune affectation automatique.\n",
+      "confluence_url": "https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407873"
+    },
+    {
+      "id": "US-032",
+      "epic": "EP-07",
+      "title": "Intégrer les vues d’engagement et simulations",
+      "type": "Story",
+      "dependencies": [
+        "US-005",
+        "US-029",
+        "US-030",
+        "US-031"
+      ],
+      "requirements": [
+        "Vues client explicables",
+        "Business preview des règles",
+        "Publication versionnée"
+      ],
+      "acceptance": [
+        "Conditions et échéances affichées avant participation",
+        "Simulation ne crédite pas le ledger",
+        "Aucune section Missions, Collections ou Parrainage introduite"
+      ],
+      "source": "09-screens",
+      "screens": [
+        "C11",
+        "C12",
+        "C13",
+        "B11",
+        "B12"
+      ],
+      "description": "## Identifiant de reprise\nUS-032 — Fideleo V1. Référence préparatoire, pas une clé Jira. Parent EP-07.\n\n## Contexte et résultat\nLes mécanismes d’engagement récompensent des activités validées sans Missions.\n\n## Exigences\n- Vues client explicables\n- Business preview des règles\n- Publication versionnée\n\n## Critères d’acceptation\n- [ ] Conditions et échéances affichées avant participation\n- [ ] Simulation ne crédite pas le ledger\n- [ ] Aucune section Missions, Collections ou Parrainage introduite\n\n## Dépendances bloquantes\nUS-005, US-029, US-030, US-031\n\n## Références\nConfluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407909. Écrans : C11, C12, C13, B11, B12.\nLes règles complémentaires proposées exigent l’ADR accepté avant implémentation. Definition of Done commune : revue, tests pertinents, documentation, autorisations et observabilité. Estimation à raffiner ; aucune affectation automatique.\n",
+      "confluence_url": "https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407909"
+    },
+    {
+      "id": "US-033",
+      "epic": "EP-08",
+      "title": "Construire Customer 360 avec projection tenant",
+      "type": "Story",
+      "dependencies": [
+        "US-009",
+        "US-012",
+        "US-018",
+        "US-026"
+      ],
+      "requirements": [
+        "Profil minimal, timeline, soldes et niveaux",
+        "Notes staff autorisées",
+        "AsOf sur projections"
+      ],
+      "acceptance": [
+        "B ne peut pas trouver un membre exclusif de A",
+        "Cashier voit uniquement champs minimum",
+        "Projection en retard est signalée et jamais utilisée pour débit"
+      ],
+      "source": "04-domain",
+      "screens": [
+        "B06",
+        "B07"
+      ],
+      "description": "## Identifiant de reprise\nUS-033 — Fideleo V1. Référence préparatoire, pas une clé Jira. Parent EP-08.\n\n## Contexte et résultat\nLe commerçant comprend ses clients dans son périmètre autorisé.\n\n## Exigences\n- Profil minimal, timeline, soldes et niveaux\n- Notes staff autorisées\n- AsOf sur projections\n\n## Critères d’acceptation\n- [ ] B ne peut pas trouver un membre exclusif de A\n- [ ] Cashier voit uniquement champs minimum\n- [ ] Projection en retard est signalée et jamais utilisée pour débit\n\n## Dépendances bloquantes\nUS-009, US-012, US-018, US-026\n\n## Références\nConfluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407899. Écrans : B06, B07.\nLes règles complémentaires proposées exigent l’ADR accepté avant implémentation. Definition of Done commune : revue, tests pertinents, documentation, autorisations et observabilité. Estimation à raffiner ; aucune affectation automatique.\n",
+      "confluence_url": "https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407899"
+    },
+    {
+      "id": "US-034",
+      "epic": "EP-08",
+      "title": "Créer les segments et leurs prévisualisations",
+      "type": "Story",
+      "dependencies": [
+        "US-033"
+      ],
+      "requirements": [
+        "DSL typée et filtres autorisés",
+        "Taille estimée et preview paginée",
+        "Scope magasins"
+      ],
+      "acceptance": [
+        "Filtre SQL arbitraire rejeté",
+        "Preview ne retourne aucun membre hors scope",
+        "Segment vide accepté sans envoi fictif"
+      ],
+      "source": "07-api",
+      "screens": [
+        "B13"
+      ],
+      "description": "## Identifiant de reprise\nUS-034 — Fideleo V1. Référence préparatoire, pas une clé Jira. Parent EP-08.\n\n## Contexte et résultat\nLe commerçant comprend ses clients dans son périmètre autorisé.\n\n## Exigences\n- DSL typée et filtres autorisés\n- Taille estimée et preview paginée\n- Scope magasins\n\n## Critères d’acceptation\n- [ ] Filtre SQL arbitraire rejeté\n- [ ] Preview ne retourne aucun membre hors scope\n- [ ] Segment vide accepté sans envoi fictif\n\n## Dépendances bloquantes\nUS-033\n\n## Références\nConfluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3244051. Écrans : B13.\nLes règles complémentaires proposées exigent l’ADR accepté avant implémentation. Definition of Done commune : revue, tests pertinents, documentation, autorisations et observabilité. Estimation à raffiner ; aucune affectation automatique.\n",
+      "confluence_url": "https://qliktable.atlassian.net/wiki/spaces/FID/pages/3244051"
+    },
+    {
+      "id": "US-035",
+      "epic": "EP-08",
+      "title": "Sécuriser notes, exports et historique CRM",
+      "type": "Story",
+      "dependencies": [
+        "US-014",
+        "US-033",
+        "US-034"
+      ],
+      "requirements": [
+        "Audit lecture/export sensible",
+        "Exports async avec permission",
+        "Rétention et minimisation"
+      ],
+      "acceptance": [
+        "Analyst ne peut exporter des contacts nominativement",
+        "Permissions retirées empêchent téléchargement en attente",
+        "Les URLs et logs ne contiennent pas de PII"
+      ],
+      "source": "06-security",
+      "screens": [
+        "B07",
+        "B23"
+      ],
+      "description": "## Identifiant de reprise\nUS-035 — Fideleo V1. Référence préparatoire, pas une clé Jira. Parent EP-08.\n\n## Contexte et résultat\nLe commerçant comprend ses clients dans son périmètre autorisé.\n\n## Exigences\n- Audit lecture/export sensible\n- Exports async avec permission\n- Rétention et minimisation\n\n## Critères d’acceptation\n- [ ] Analyst ne peut exporter des contacts nominativement\n- [ ] Permissions retirées empêchent téléchargement en attente\n- [ ] Les URLs et logs ne contiennent pas de PII\n\n## Dépendances bloquantes\nUS-014, US-033, US-034\n\n## Références\nConfluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3342338. Écrans : B07, B23.\nLes règles complémentaires proposées exigent l’ADR accepté avant implémentation. Definition of Done commune : revue, tests pertinents, documentation, autorisations et observabilité. Estimation à raffiner ; aucune affectation automatique.\n",
+      "confluence_url": "https://qliktable.atlassian.net/wiki/spaces/FID/pages/3342338"
+    },
+    {
+      "id": "US-036",
+      "epic": "EP-09",
+      "title": "Composer, approuver et planifier les campagnes",
+      "type": "Story",
+      "dependencies": [
+        "US-005",
+        "US-012",
+        "US-034"
+      ],
+      "requirements": [
+        "Contenu/version et audience figée",
+        "Preview sans envoi",
+        "Approbation et programmation"
+      ],
+      "acceptance": [
+        "Modifier contenu annule l’approbation précédente",
+        "Campagne non approuvée ne démarre pas",
+        "Audience figée ne contourne pas retrait consentement"
+      ],
+      "source": "02-scope",
+      "screens": [
+        "B14"
+      ],
+      "description": "## Identifiant de reprise\nUS-036 — Fideleo V1. Référence préparatoire, pas une clé Jira. Parent EP-09.\n\n## Contexte et résultat\nLes communications sont utiles, consenties, contrôlées et mesurables.\n\n## Exigences\n- Contenu/version et audience figée\n- Preview sans envoi\n- Approbation et programmation\n\n## Critères d’acceptation\n- [ ] Modifier contenu annule l’approbation précédente\n- [ ] Campagne non approuvée ne démarre pas\n- [ ] Audience figée ne contourne pas retrait consentement\n\n## Dépendances bloquantes\nUS-005, US-012, US-034\n\n## Références\nConfluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407873. Écrans : B14.\nLes règles complémentaires proposées exigent l’ADR accepté avant implémentation. Definition of Done commune : revue, tests pertinents, documentation, autorisations et observabilité. Estimation à raffiner ; aucune affectation automatique.\n",
+      "confluence_url": "https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407873"
+    },
+    {
+      "id": "US-037",
+      "epic": "EP-09",
+      "title": "Livrer les communications avec quotas et consentements",
+      "type": "Story",
+      "dependencies": [
+        "US-018",
+        "US-028",
+        "US-036"
+      ],
+      "requirements": [
+        "Adaptateur canal décidé",
+        "Caps transverses et heures silencieuses",
+        "Delivery durable et callbacks"
+      ],
+      "acceptance": [
+        "Retrait après scheduling bloque envoi",
+        "Deux campagnes concurrentes respectent le cap",
+        "Timeout ambigu est rapproché sans renvoi aveugle"
+      ],
+      "source": "06-security",
+      "screens": [
+        "C14",
+        "B15"
+      ],
+      "description": "## Identifiant de reprise\nUS-037 — Fideleo V1. Référence préparatoire, pas une clé Jira. Parent EP-09.\n\n## Contexte et résultat\nLes communications sont utiles, consenties, contrôlées et mesurables.\n\n## Exigences\n- Adaptateur canal décidé\n- Caps transverses et heures silencieuses\n- Delivery durable et callbacks\n\n## Critères d’acceptation\n- [ ] Retrait après scheduling bloque envoi\n- [ ] Deux campagnes concurrentes respectent le cap\n- [ ] Timeout ambigu est rapproché sans renvoi aveugle\n\n## Dépendances bloquantes\nUS-018, US-028, US-036\n\n## Références\nConfluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3342338. Écrans : C14, B15.\nLes règles complémentaires proposées exigent l’ADR accepté avant implémentation. Definition of Done commune : revue, tests pertinents, documentation, autorisations et observabilité. Estimation à raffiner ; aucune affectation automatique.\n",
+      "confluence_url": "https://qliktable.atlassian.net/wiki/spaces/FID/pages/3342338"
+    },
+    {
+      "id": "US-038",
+      "epic": "EP-09",
+      "title": "Configurer des automations bornées et simulables",
+      "type": "Story",
+      "dependencies": [
+        "US-018",
+        "US-030",
+        "US-031",
+        "US-034",
+        "US-037"
+      ],
+      "requirements": [
+        "Trigger/filter/delay/action typés",
+        "Version, pause et simulation",
+        "Protection boucles et profondeur"
+      ],
+      "acceptance": [
+        "Simulation ne produit aucun effet externe",
+        "Activation d’un cycle interdite",
+        "Même événement ne lance pas deux runs de même version/membre"
+      ],
+      "source": "03-architecture",
+      "screens": [
+        "B16"
+      ],
+      "description": "## Identifiant de reprise\nUS-038 — Fideleo V1. Référence préparatoire, pas une clé Jira. Parent EP-09.\n\n## Contexte et résultat\nLes communications sont utiles, consenties, contrôlées et mesurables.\n\n## Exigences\n- Trigger/filter/delay/action typés\n- Version, pause et simulation\n- Protection boucles et profondeur\n\n## Critères d’acceptation\n- [ ] Simulation ne produit aucun effet externe\n- [ ] Activation d’un cycle interdite\n- [ ] Même événement ne lance pas deux runs de même version/membre\n\n## Dépendances bloquantes\nUS-018, US-030, US-031, US-034, US-037\n\n## Références\nConfluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407885. Écrans : B16.\nLes règles complémentaires proposées exigent l’ADR accepté avant implémentation. Definition of Done commune : revue, tests pertinents, documentation, autorisations et observabilité. Estimation à raffiner ; aucune affectation automatique.\n",
+      "confluence_url": "https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407885"
+    },
+    {
+      "id": "US-039",
+      "epic": "EP-09",
+      "title": "Exécuter et superviser les runs d’automation",
+      "type": "Story",
+      "dependencies": [
+        "US-038"
+      ],
+      "requirements": [
+        "Step runs durables et échéances",
+        "Retry idempotent",
+        "Pause/annulation et reprise"
+      ],
+      "acceptance": [
+        "Restart worker reprend étapes échues une fois",
+        "Pause empêche nouvelles étapes à effets",
+        "Les erreurs exposent code/action sans secret"
+      ],
+      "source": "03-architecture",
+      "screens": [
+        "B16"
+      ],
+      "description": "## Identifiant de reprise\nUS-039 — Fideleo V1. Référence préparatoire, pas une clé Jira. Parent EP-09.\n\n## Contexte et résultat\nLes communications sont utiles, consenties, contrôlées et mesurables.\n\n## Exigences\n- Step runs durables et échéances\n- Retry idempotent\n- Pause/annulation et reprise\n\n## Critères d’acceptation\n- [ ] Restart worker reprend étapes échues une fois\n- [ ] Pause empêche nouvelles étapes à effets\n- [ ] Les erreurs exposent code/action sans secret\n\n## Dépendances bloquantes\nUS-038\n\n## Références\nConfluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407885. Écrans : B16.\nLes règles complémentaires proposées exigent l’ADR accepté avant implémentation. Definition of Done commune : revue, tests pertinents, documentation, autorisations et observabilité. Estimation à raffiner ; aucune affectation automatique.\n",
+      "confluence_url": "https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407885"
+    },
+    {
+      "id": "US-040",
+      "epic": "EP-09",
+      "title": "Configurer les demandes neutres d’avis Google",
+      "type": "Story",
+      "dependencies": [
+        "US-007",
+        "US-012",
+        "US-016",
+        "US-037"
+      ],
+      "requirements": [
+        "Lien Google par magasin",
+        "Invitation neutre",
+        "Statistiques invitations et clics"
+      ],
+      "acceptance": [
+        "Aucun critère satisfaction ne filtre les destinataires",
+        "Aucun point ou reward contre note/avis",
+        "Clic affiche clic, pas avis publié"
+      ],
+      "source": "02-scope",
+      "screens": [
+        "C16",
+        "B17"
+      ],
+      "description": "## Identifiant de reprise\nUS-040 — Fideleo V1. Référence préparatoire, pas une clé Jira. Parent EP-09.\n\n## Contexte et résultat\nLes communications sont utiles, consenties, contrôlées et mesurables.\n\n## Exigences\n- Lien Google par magasin\n- Invitation neutre\n- Statistiques invitations et clics\n\n## Critères d’acceptation\n- [ ] Aucun critère satisfaction ne filtre les destinataires\n- [ ] Aucun point ou reward contre note/avis\n- [ ] Clic affiche clic, pas avis publié\n\n## Dépendances bloquantes\nUS-007, US-012, US-016, US-037\n\n## Références\nConfluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407873. Écrans : C16, B17.\nLes règles complémentaires proposées exigent l’ADR accepté avant implémentation. Definition of Done commune : revue, tests pertinents, documentation, autorisations et observabilité. Estimation à raffiner ; aucune affectation automatique.\n",
+      "confluence_url": "https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407873"
+    },
+    {
+      "id": "US-041",
+      "epic": "EP-09",
+      "title": "Mesurer et afficher les résultats de campagne",
+      "type": "Story",
+      "dependencies": [
+        "US-018",
+        "US-036",
+        "US-037",
+        "US-040"
+      ],
+      "requirements": [
+        "Statuts fournisseur documentés",
+        "Déduplication callbacks",
+        "Filtres campagne/store"
+      ],
+      "acceptance": [
+        "Callback dupliqué ne gonfle pas les compteurs",
+        "Délivré absent si fournisseur ne le confirme pas",
+        "Attribution observée distinguée de causalité"
+      ],
+      "source": "09-screens",
+      "screens": [
+        "B15"
+      ],
+      "description": "## Identifiant de reprise\nUS-041 — Fideleo V1. Référence préparatoire, pas une clé Jira. Parent EP-09.\n\n## Contexte et résultat\nLes communications sont utiles, consenties, contrôlées et mesurables.\n\n## Exigences\n- Statuts fournisseur documentés\n- Déduplication callbacks\n- Filtres campagne/store\n\n## Critères d’acceptation\n- [ ] Callback dupliqué ne gonfle pas les compteurs\n- [ ] Délivré absent si fournisseur ne le confirme pas\n- [ ] Attribution observée distinguée de causalité\n\n## Dépendances bloquantes\nUS-018, US-036, US-037, US-040\n\n## Références\nConfluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407909. Écrans : B15.\nLes règles complémentaires proposées exigent l’ADR accepté avant implémentation. Definition of Done commune : revue, tests pertinents, documentation, autorisations et observabilité. Estimation à raffiner ; aucune affectation automatique.\n",
+      "confluence_url": "https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407909"
+    },
+    {
+      "id": "US-042",
+      "epic": "EP-10",
+      "title": "Définir le port POS et le simulateur contractuel",
+      "type": "Task",
+      "dependencies": [
+        "US-004",
+        "US-015"
+      ],
+      "requirements": [
+        "SaleObserved, VisitObserved, SaleReversed",
+        "Payload typé et références",
+        "Simulateur identifié comme tel"
+      ],
+      "acceptance": [
+        "Contrat ne contient pas d’opération d’encaissement",
+        "Jeux vente/retour/duplicata couvrent le port",
+        "Aucun nom fournisseur réel annoncé supporté par simulateur"
+      ],
+      "source": "07-api",
+      "screens": [],
+      "description": "## Identifiant de reprise\nUS-042 — Fideleo V1. Référence préparatoire, pas une clé Jira. Parent EP-10.\n\n## Contexte et résultat\nLes événements d’un premier POS réel alimentent la fidélité sans paiement Fideleo.\n\n## Exigences\n- SaleObserved, VisitObserved, SaleReversed\n- Payload typé et références\n- Simulateur identifié comme tel\n\n## Critères d’acceptation\n- [ ] Contrat ne contient pas d’opération d’encaissement\n- [ ] Jeux vente/retour/duplicata couvrent le port\n- [ ] Aucun nom fournisseur réel annoncé supporté par simulateur\n\n## Dépendances bloquantes\nUS-004, US-015\n\n## Références\nConfluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3244051. Écrans : Transverse / technique.\nLes règles complémentaires proposées exigent l’ADR accepté avant implémentation. Definition of Done commune : revue, tests pertinents, documentation, autorisations et observabilité. Estimation à raffiner ; aucune affectation automatique.\n",
+      "confluence_url": "https://qliktable.atlassian.net/wiki/spaces/FID/pages/3244051"
+    },
+    {
+      "id": "US-043",
+      "epic": "EP-10",
+      "title": "Recevoir les webhooks POS signés et dédupliqués",
+      "type": "Task",
+      "dependencies": [
+        "US-009",
+        "US-018",
+        "US-042"
+      ],
+      "requirements": [
+        "Signature bytes bruts, timestamp, secret rotation",
+        "Inbox durable et status",
+        "Protection quotas/taille"
+      ],
+      "acceptance": [
+        "Signature invalide n’enregistre aucune activité",
+        "202 seulement après inbox durable",
+        "Même event ID et hash différent part en quarantaine"
+      ],
+      "source": "06-security",
+      "screens": [],
+      "description": "## Identifiant de reprise\nUS-043 — Fideleo V1. Référence préparatoire, pas une clé Jira. Parent EP-10.\n\n## Contexte et résultat\nLes événements d’un premier POS réel alimentent la fidélité sans paiement Fideleo.\n\n## Exigences\n- Signature bytes bruts, timestamp, secret rotation\n- Inbox durable et status\n- Protection quotas/taille\n\n## Critères d’acceptation\n- [ ] Signature invalide n’enregistre aucune activité\n- [ ] 202 seulement après inbox durable\n- [ ] Même event ID et hash différent part en quarantaine\n\n## Dépendances bloquantes\nUS-009, US-018, US-042\n\n## Références\nConfluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3342338. Écrans : Transverse / technique.\nLes règles complémentaires proposées exigent l’ADR accepté avant implémentation. Definition of Done commune : revue, tests pertinents, documentation, autorisations et observabilité. Estimation à raffiner ; aucune affectation automatique.\n",
+      "confluence_url": "https://qliktable.atlassian.net/wiki/spaces/FID/pages/3342338"
+    },
+    {
+      "id": "US-044",
+      "epic": "EP-10",
+      "title": "Mapper magasins et membres puis traiter les retours",
+      "type": "Story",
+      "dependencies": [
+        "US-007",
+        "US-011",
+        "US-019",
+        "US-043"
+      ],
+      "requirements": [
+        "Mapping externe sous contrôle",
+        "Liaison membre validée",
+        "Retours orphelins et désordonnés"
+      ],
+      "acceptance": [
+        "Store externe non mappé mis en attente explicite",
+        "Email seul ne lie pas un membre sans validation",
+        "Retour avant vente est rapproché sans crédit net indu"
+      ],
+      "source": "05-data",
+      "screens": [
+        "B22"
+      ],
+      "description": "## Identifiant de reprise\nUS-044 — Fideleo V1. Référence préparatoire, pas une clé Jira. Parent EP-10.\n\n## Contexte et résultat\nLes événements d’un premier POS réel alimentent la fidélité sans paiement Fideleo.\n\n## Exigences\n- Mapping externe sous contrôle\n- Liaison membre validée\n- Retours orphelins et désordonnés\n\n## Critères d’acceptation\n- [ ] Store externe non mappé mis en attente explicite\n- [ ] Email seul ne lie pas un membre sans validation\n- [ ] Retour avant vente est rapproché sans crédit net indu\n\n## Dépendances bloquantes\nUS-007, US-011, US-019, US-043\n\n## Références\nConfluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3375137. Écrans : B22.\nLes règles complémentaires proposées exigent l’ADR accepté avant implémentation. Definition of Done commune : revue, tests pertinents, documentation, autorisations et observabilité. Estimation à raffiner ; aucune affectation automatique.\n",
+      "confluence_url": "https://qliktable.atlassian.net/wiki/spaces/FID/pages/3375137"
+    },
+    {
+      "id": "US-045",
+      "epic": "EP-10",
+      "title": "Qualifier le premier adaptateur POS réel",
+      "type": "Story",
+      "dependencies": [
+        "US-042",
+        "US-043",
+        "US-044"
+      ],
+      "requirements": [
+        "Fournisseur et sandbox validés par ADR",
+        "Adapter, contrat, diagnostics et runbook",
+        "Jeu réel anonymisé et limites"
+      ],
+      "acceptance": [
+        "Vente et retour partiel sandbox rapprochent le ledger",
+        "Rejeu batch fournisseur ne double rien",
+        "Support annoncé limité aux scénarios testés sur ce fournisseur"
+      ],
+      "source": "02-scope",
+      "screens": [
+        "B22"
+      ],
+      "description": "## Identifiant de reprise\nUS-045 — Fideleo V1. Référence préparatoire, pas une clé Jira. Parent EP-10.\n\n## Contexte et résultat\nLes événements d’un premier POS réel alimentent la fidélité sans paiement Fideleo.\n\n## Exigences\n- Fournisseur et sandbox validés par ADR\n- Adapter, contrat, diagnostics et runbook\n- Jeu réel anonymisé et limites\n\n## Critères d’acceptation\n- [ ] Vente et retour partiel sandbox rapprochent le ledger\n- [ ] Rejeu batch fournisseur ne double rien\n- [ ] Support annoncé limité aux scénarios testés sur ce fournisseur\n\n## Dépendances bloquantes\nUS-042, US-043, US-044\n\n## Références\nConfluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407873. Écrans : B22.\nLes règles complémentaires proposées exigent l’ADR accepté avant implémentation. Definition of Done commune : revue, tests pertinents, documentation, autorisations et observabilité. Estimation à raffiner ; aucune affectation automatique.\n",
+      "confluence_url": "https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407873"
+    },
+    {
+      "id": "US-046",
+      "epic": "EP-11",
+      "title": "Construire les agrégats et définitions KPI",
+      "type": "Task",
+      "dependencies": [
+        "US-018",
+        "US-019",
+        "US-033",
+        "US-041"
+      ],
+      "requirements": [
+        "Agrégats PostgreSQL et watermarks",
+        "Membres uniques et cohorte mature",
+        "Reconstruction après replay"
+      ],
+      "acceptance": [
+        "Retour 30j exclut cohortes non matures",
+        "Somme de magasins n’est pas présentée comme unique tenant sans déduplication",
+        "Rebuild reproduit mêmes KPI sur fixture"
+      ],
+      "source": "01-vision",
+      "screens": [],
+      "description": "## Identifiant de reprise\nUS-046 — Fideleo V1. Référence préparatoire, pas une clé Jira. Parent EP-11.\n\n## Contexte et résultat\nLes indicateurs sont définis, datés et reproductibles à partir des données du tenant.\n\n## Exigences\n- Agrégats PostgreSQL et watermarks\n- Membres uniques et cohorte mature\n- Reconstruction après replay\n\n## Critères d’acceptation\n- [ ] Retour 30j exclut cohortes non matures\n- [ ] Somme de magasins n’est pas présentée comme unique tenant sans déduplication\n- [ ] Rebuild reproduit mêmes KPI sur fixture\n\n## Dépendances bloquantes\nUS-018, US-019, US-033, US-041\n\n## Références\nConfluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3375105. Écrans : Transverse / technique.\nLes règles complémentaires proposées exigent l’ADR accepté avant implémentation. Definition of Done commune : revue, tests pertinents, documentation, autorisations et observabilité. Estimation à raffiner ; aucune affectation automatique.\n",
+      "confluence_url": "https://qliktable.atlassian.net/wiki/spaces/FID/pages/3375105"
+    },
+    {
+      "id": "US-047",
+      "epic": "EP-11",
+      "title": "Calculer le score churn et expliquer ses facteurs",
+      "type": "Story",
+      "dependencies": [
+        "US-046"
+      ],
+      "requirements": [
+        "Heuristique documentée et versionnée",
+        "Seuil de données suffisant",
+        "Reasons, asOf, UNKNOWN"
+      ],
+      "acceptance": [
+        "Membre sans historique affiche UNKNOWN",
+        "Score calculé avec données postérieures à asOf interdit",
+        "Facteurs exposés reconstruisent le score sans prétendre probabilité"
+      ],
+      "source": "04-domain",
+      "screens": [
+        "B07"
+      ],
+      "description": "## Identifiant de reprise\nUS-047 — Fideleo V1. Référence préparatoire, pas une clé Jira. Parent EP-11.\n\n## Contexte et résultat\nLes indicateurs sont définis, datés et reproductibles à partir des données du tenant.\n\n## Exigences\n- Heuristique documentée et versionnée\n- Seuil de données suffisant\n- Reasons, asOf, UNKNOWN\n\n## Critères d’acceptation\n- [ ] Membre sans historique affiche UNKNOWN\n- [ ] Score calculé avec données postérieures à asOf interdit\n- [ ] Facteurs exposés reconstruisent le score sans prétendre probabilité\n\n## Dépendances bloquantes\nUS-046\n\n## Références\nConfluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407899. Écrans : B07.\nLes règles complémentaires proposées exigent l’ADR accepté avant implémentation. Definition of Done commune : revue, tests pertinents, documentation, autorisations et observabilité. Estimation à raffiner ; aucune affectation automatique.\n",
+      "confluence_url": "https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407899"
+    },
+    {
+      "id": "US-048",
+      "epic": "EP-11",
+      "title": "Livrer dashboards Business et analytics multi-store",
+      "type": "Story",
+      "dependencies": [
+        "US-005",
+        "US-046",
+        "US-047"
+      ],
+      "requirements": [
+        "Filtre date/store et définitions",
+        "Cohortes, rewards, fidélité et risque",
+        "Export agrégé"
+      ],
+      "acceptance": [
+        "Store non autorisé exclu des graphes et exports",
+        "AsOf/retard et formule visibles",
+        "Graphes n’affichent pas des données de démonstration comme réelles"
+      ],
+      "source": "09-screens",
+      "screens": [
+        "B02",
+        "B18"
+      ],
+      "description": "## Identifiant de reprise\nUS-048 — Fideleo V1. Référence préparatoire, pas une clé Jira. Parent EP-11.\n\n## Contexte et résultat\nLes indicateurs sont définis, datés et reproductibles à partir des données du tenant.\n\n## Exigences\n- Filtre date/store et définitions\n- Cohortes, rewards, fidélité et risque\n- Export agrégé\n\n## Critères d’acceptation\n- [ ] Store non autorisé exclu des graphes et exports\n- [ ] AsOf/retard et formule visibles\n- [ ] Graphes n’affichent pas des données de démonstration comme réelles\n\n## Dépendances bloquantes\nUS-005, US-046, US-047\n\n## Références\nConfluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407909. Écrans : B02, B18.\nLes règles complémentaires proposées exigent l’ADR accepté avant implémentation. Definition of Done commune : revue, tests pertinents, documentation, autorisations et observabilité. Estimation à raffiner ; aucune affectation automatique.\n",
+      "confluence_url": "https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407909"
+    },
+    {
+      "id": "US-049",
+      "epic": "EP-12",
+      "title": "Installer les outils IA autorisés et la minimisation",
+      "type": "Task",
+      "dependencies": [
+        "US-009",
+        "US-034",
+        "US-046",
+        "US-047"
+      ],
+      "requirements": [
+        "Ports fournisseur LLM à décider",
+        "Outils statistiques typés et scope staff",
+        "Quotas et données agrégées"
+      ],
+      "acceptance": [
+        "Demande tenant tiers refusée par outil indépendamment du prompt",
+        "Aucune requête SQL libre exécutée",
+        "PII absente des requêtes modèle par défaut"
+      ],
+      "source": "06-security",
+      "screens": [],
+      "description": "## Identifiant de reprise\nUS-049 — Fideleo V1. Référence préparatoire, pas une clé Jira. Parent EP-12.\n\n## Contexte et résultat\nLe Copilot aide le commerçant à analyser et rédiger, avec accès borné et validation.\n\n## Exigences\n- Ports fournisseur LLM à décider\n- Outils statistiques typés et scope staff\n- Quotas et données agrégées\n\n## Critères d’acceptation\n- [ ] Demande tenant tiers refusée par outil indépendamment du prompt\n- [ ] Aucune requête SQL libre exécutée\n- [ ] PII absente des requêtes modèle par défaut\n\n## Dépendances bloquantes\nUS-009, US-034, US-046, US-047\n\n## Références\nConfluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3342338. Écrans : Transverse / technique.\nLes règles complémentaires proposées exigent l’ADR accepté avant implémentation. Definition of Done commune : revue, tests pertinents, documentation, autorisations et observabilité. Estimation à raffiner ; aucune affectation automatique.\n",
+      "confluence_url": "https://qliktable.atlassian.net/wiki/spaces/FID/pages/3342338"
+    },
+    {
+      "id": "US-050",
+      "epic": "EP-12",
+      "title": "Fournir des réponses Copilot sourcées et datées",
+      "type": "Story",
+      "dependencies": [
+        "US-049"
+      ],
+      "requirements": [
+        "Conversation Business",
+        "Références aux KPI effectivement consultés",
+        "Gestion inconnus et indisponibilité"
+      ],
+      "acceptance": [
+        "Réponse cite période/filtres des données",
+        "Absence de données produit réponse insuffisante explicite",
+        "Injection dans une note CRM ne change pas les permissions"
+      ],
+      "source": "09-screens",
+      "screens": [
+        "B19"
+      ],
+      "description": "## Identifiant de reprise\nUS-050 — Fideleo V1. Référence préparatoire, pas une clé Jira. Parent EP-12.\n\n## Contexte et résultat\nLe Copilot aide le commerçant à analyser et rédiger, avec accès borné et validation.\n\n## Exigences\n- Conversation Business\n- Références aux KPI effectivement consultés\n- Gestion inconnus et indisponibilité\n\n## Critères d’acceptation\n- [ ] Réponse cite période/filtres des données\n- [ ] Absence de données produit réponse insuffisante explicite\n- [ ] Injection dans une note CRM ne change pas les permissions\n\n## Dépendances bloquantes\nUS-049\n\n## Références\nConfluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407909. Écrans : B19.\nLes règles complémentaires proposées exigent l’ADR accepté avant implémentation. Definition of Done commune : revue, tests pertinents, documentation, autorisations et observabilité. Estimation à raffiner ; aucune affectation automatique.\n",
+      "confluence_url": "https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407909"
+    },
+    {
+      "id": "US-051",
+      "epic": "EP-12",
+      "title": "Transformer un brouillon IA en action approuvée",
+      "type": "Story",
+      "dependencies": [
+        "US-036",
+        "US-050"
+      ],
+      "requirements": [
+        "Draft campagne/segment",
+        "Preview, approbation utilisateur et contrôle de version",
+        "Audit de la décision"
+      ],
+      "acceptance": [
+        "Texte généré seul n’envoie aucune communication",
+        "Changement de contenu après approbation invalide action",
+        "Permission retirée avant exécution empêche publication"
+      ],
+      "source": "06-security",
+      "screens": [
+        "B19",
+        "B14"
+      ],
+      "description": "## Identifiant de reprise\nUS-051 — Fideleo V1. Référence préparatoire, pas une clé Jira. Parent EP-12.\n\n## Contexte et résultat\nLe Copilot aide le commerçant à analyser et rédiger, avec accès borné et validation.\n\n## Exigences\n- Draft campagne/segment\n- Preview, approbation utilisateur et contrôle de version\n- Audit de la décision\n\n## Critères d’acceptation\n- [ ] Texte généré seul n’envoie aucune communication\n- [ ] Changement de contenu après approbation invalide action\n- [ ] Permission retirée avant exécution empêche publication\n\n## Dépendances bloquantes\nUS-036, US-050\n\n## Références\nConfluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3342338. Écrans : B19, B14.\nLes règles complémentaires proposées exigent l’ADR accepté avant implémentation. Definition of Done commune : revue, tests pertinents, documentation, autorisations et observabilité. Estimation à raffiner ; aucune affectation automatique.\n",
+      "confluence_url": "https://qliktable.atlassian.net/wiki/spaces/FID/pages/3342338"
+    },
+    {
+      "id": "US-052",
+      "epic": "EP-13",
+      "title": "Instrumenter logs, métriques et alertes utiles",
+      "type": "Task",
+      "dependencies": [
+        "US-018",
+        "US-024",
+        "US-039",
+        "US-043"
+      ],
+      "requirements": [
+        "Request/correlation IDs",
+        "Retards, erreurs, contention, quotas",
+        "Redaction PII et runbooks"
+      ],
+      "acceptance": [
+        "Crash dispatcher déclenche alerte retard",
+        "Échec provider identifié sans secret",
+        "Alerte pointe vers procédure de reprise testable"
+      ],
+      "source": "03-architecture",
+      "screens": [],
+      "description": "## Identifiant de reprise\nUS-052 — Fideleo V1. Référence préparatoire, pas une clé Jira. Parent EP-13.\n\n## Contexte et résultat\nLa V1 complète peut être exploitée avec preuves de qualité et procédure de reprise.\n\n## Exigences\n- Request/correlation IDs\n- Retards, erreurs, contention, quotas\n- Redaction PII et runbooks\n\n## Critères d’acceptation\n- [ ] Crash dispatcher déclenche alerte retard\n- [ ] Échec provider identifié sans secret\n- [ ] Alerte pointe vers procédure de reprise testable\n\n## Dépendances bloquantes\nUS-018, US-024, US-039, US-043\n\n## Références\nConfluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407885. Écrans : Transverse / technique.\nLes règles complémentaires proposées exigent l’ADR accepté avant implémentation. Definition of Done commune : revue, tests pertinents, documentation, autorisations et observabilité. Estimation à raffiner ; aucune affectation automatique.\n",
+      "confluence_url": "https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407885"
+    },
+    {
+      "id": "US-053",
+      "epic": "EP-13",
+      "title": "Qualifier sécurité, isolation et concurrence",
+      "type": "Task",
+      "dependencies": [
+        "US-009",
+        "US-014",
+        "US-020",
+        "US-024",
+        "US-037",
+        "US-049"
+      ],
+      "requirements": [
+        "Tests croisés API/jobs/export/IA",
+        "Concurrence stock, points et expiration",
+        "Tests session/QR/webhooks"
+      ],
+      "acceptance": [
+        "Deux tenants et trois rôles testés en négatif",
+        "100 tentatives sur stock 1 : une remise maximum",
+        "Retrait consentement et envois concurrents respectent la décision"
+      ],
+      "source": "06-security",
+      "screens": [],
+      "description": "## Identifiant de reprise\nUS-053 — Fideleo V1. Référence préparatoire, pas une clé Jira. Parent EP-13.\n\n## Contexte et résultat\nLa V1 complète peut être exploitée avec preuves de qualité et procédure de reprise.\n\n## Exigences\n- Tests croisés API/jobs/export/IA\n- Concurrence stock, points et expiration\n- Tests session/QR/webhooks\n\n## Critères d’acceptation\n- [ ] Deux tenants et trois rôles testés en négatif\n- [ ] 100 tentatives sur stock 1 : une remise maximum\n- [ ] Retrait consentement et envois concurrents respectent la décision\n\n## Dépendances bloquantes\nUS-009, US-014, US-020, US-024, US-037, US-049\n\n## Références\nConfluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3342338. Écrans : Transverse / technique.\nLes règles complémentaires proposées exigent l’ADR accepté avant implémentation. Definition of Done commune : revue, tests pertinents, documentation, autorisations et observabilité. Estimation à raffiner ; aucune affectation automatique.\n",
+      "confluence_url": "https://qliktable.atlassian.net/wiki/spaces/FID/pages/3342338"
+    },
+    {
+      "id": "US-054",
+      "epic": "EP-13",
+      "title": "Qualifier les parcours complets Client et Business",
+      "type": "Task",
+      "dependencies": [
+        "US-026",
+        "US-027",
+        "US-028",
+        "US-032",
+        "US-035",
+        "US-040",
+        "US-045",
+        "US-048",
+        "US-051"
+      ],
+      "requirements": [
+        "Recette V1 et accessibilité",
+        "Réseau dégradé et reprise",
+        "Preuves par critère"
+      ],
+      "acceptance": [
+        "P1 à P5 du catalogue passent",
+        "Aucun bouton sensible n’affiche succès simulé",
+        "POS réel et canal réel sont distingués de leurs mocks"
+      ],
+      "source": "09-screens",
+      "screens": [],
+      "description": "## Identifiant de reprise\nUS-054 — Fideleo V1. Référence préparatoire, pas une clé Jira. Parent EP-13.\n\n## Contexte et résultat\nLa V1 complète peut être exploitée avec preuves de qualité et procédure de reprise.\n\n## Exigences\n- Recette V1 et accessibilité\n- Réseau dégradé et reprise\n- Preuves par critère\n\n## Critères d’acceptation\n- [ ] P1 à P5 du catalogue passent\n- [ ] Aucun bouton sensible n’affiche succès simulé\n- [ ] POS réel et canal réel sont distingués de leurs mocks\n\n## Dépendances bloquantes\nUS-026, US-027, US-028, US-032, US-035, US-040, US-045, US-048, US-051\n\n## Références\nConfluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407909. Écrans : Transverse / technique.\nLes règles complémentaires proposées exigent l’ADR accepté avant implémentation. Definition of Done commune : revue, tests pertinents, documentation, autorisations et observabilité. Estimation à raffiner ; aucune affectation automatique.\n",
+      "confluence_url": "https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407909"
+    },
+    {
+      "id": "US-055",
+      "epic": "EP-13",
+      "title": "Tester sauvegarde, restore, performance et rollback",
+      "type": "Task",
+      "dependencies": [
+        "US-020",
+        "US-045",
+        "US-052",
+        "US-053"
+      ],
+      "requirements": [
+        "RPO/RTO proposés mesurés",
+        "Charge multi-tenant et contention",
+        "Migration avant/arrière par stratégie documentée"
+      ],
+      "acceptance": [
+        "Restore sur environnement isolé reconstruit ledger/projections",
+        "Journal effacement réappliqué après restauration",
+        "Rapport mesure p95 et limites sans inventer SLA tenu"
+      ],
+      "source": "03-architecture",
+      "screens": [],
+      "description": "## Identifiant de reprise\nUS-055 — Fideleo V1. Référence préparatoire, pas une clé Jira. Parent EP-13.\n\n## Contexte et résultat\nLa V1 complète peut être exploitée avec preuves de qualité et procédure de reprise.\n\n## Exigences\n- RPO/RTO proposés mesurés\n- Charge multi-tenant et contention\n- Migration avant/arrière par stratégie documentée\n\n## Critères d’acceptation\n- [ ] Restore sur environnement isolé reconstruit ledger/projections\n- [ ] Journal effacement réappliqué après restauration\n- [ ] Rapport mesure p95 et limites sans inventer SLA tenu\n\n## Dépendances bloquantes\nUS-020, US-045, US-052, US-053\n\n## Références\nConfluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407885. Écrans : Transverse / technique.\nLes règles complémentaires proposées exigent l’ADR accepté avant implémentation. Definition of Done commune : revue, tests pertinents, documentation, autorisations et observabilité. Estimation à raffiner ; aucune affectation automatique.\n",
+      "confluence_url": "https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407885"
+    },
+    {
+      "id": "US-056",
+      "epic": "EP-13",
+      "title": "Préparer le dossier de release et handoff exploitation",
+      "type": "Task",
+      "dependencies": [
+        "US-003",
+        "US-054",
+        "US-055"
+      ],
+      "requirements": [
+        "Checklist gates, ADR et configurations",
+        "Runbooks incidents et limites POS",
+        "Revue Mahir et trace acceptation"
+      ],
+      "acceptance": [
+        "Chaque exigence V1 possède item et preuve",
+        "Aucun secret réel dans le dossier",
+        "ADR bloquants résolus ou release explicitement bloquée"
+      ],
+      "source": "12-handoff",
+      "screens": [],
+      "description": "## Identifiant de reprise\nUS-056 — Fideleo V1. Référence préparatoire, pas une clé Jira. Parent EP-13.\n\n## Contexte et résultat\nLa V1 complète peut être exploitée avec preuves de qualité et procédure de reprise.\n\n## Exigences\n- Checklist gates, ADR et configurations\n- Runbooks incidents et limites POS\n- Revue Mahir et trace acceptation\n\n## Critères d’acceptation\n- [ ] Chaque exigence V1 possède item et preuve\n- [ ] Aucun secret réel dans le dossier\n- [ ] ADR bloquants résolus ou release explicitement bloquée\n\n## Dépendances bloquantes\nUS-003, US-054, US-055\n\n## Références\nConfluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407968. Écrans : Transverse / technique.\nLes règles complémentaires proposées exigent l’ADR accepté avant implémentation. Definition of Done commune : revue, tests pertinents, documentation, autorisations et observabilité. Estimation à raffiner ; aucune affectation automatique.\n",
+      "confluence_url": "https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407968"
+    }
+  ],
+  "jira_mapping": {},
+  "publication_blockers": [
+    "Jira Software Fideleo project not accessible; only QLIK visible",
+    "No GitHub repositories returned by connected account"
+  ],
+  "prepared_counts": {
+    "epics": 13,
+    "items": 56,
+    "dependencies": 165
+  }
+}

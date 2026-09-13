@@ -1,0 +1,10 @@
+{
+  "tables": 67,
+  "foreign_keys": 155,
+  "rendered_svgs": 11,
+  "screens": 40,
+  "all_screens_covered": true,
+  "epics": 13,
+  "items": 56,
+  "dependency_links": 165
+}
