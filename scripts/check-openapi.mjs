@@ -13,9 +13,11 @@ const expectedPaths = [
   '/health/ready',
   '/tenants',
   '/tenants/{tenantId}/suspension',
+  '/tenants/{tenantId}/stores',
+  '/tenants/{tenantId}/stores/{storeId}',
 ];
 if (paths.length !== expectedPaths.length || expectedPaths.some((item) => !paths.includes(item))) {
-  throw new Error('OpenAPI paths must match the implemented FID-19 surface.');
+  throw new Error('OpenAPI paths must match the implemented FID-19/FID-20 surface.');
 }
 
 console.log('OpenAPI contract checked.');

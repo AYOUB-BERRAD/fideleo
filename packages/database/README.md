@@ -28,3 +28,16 @@ Les migrations appliquées sont immuables et il n'existe pas de commande `down`.
 le rollback consiste à ne pas déployer la version. Après application, toute correction ou retrait
 doit être une nouvelle migration forward-only qui préserve d'abord les tenants et audits existants ;
 les tables ne doivent pas être supprimées automatiquement.
+
+## FID-20 — store management
+
+`0003_fid_20_store_management.sql` ajoute la table `store`, la contrainte unique
+`(tenant_id, code)`, les contraintes d'état, de marque et d'horaires, puis étend les valeurs autorisées
+de l'audit pour les mutations magasin. La fonction immuable `fideleo_store_hours_valid` protège la
+structure des sept jours, le format des heures et l'absence de chevauchement en complément des
+validations domaine/API. Le rôle runtime ne peut ni supprimer un magasin, ni modifier son code ou
+son tenant, ni altérer l'historique d'audit.
+
+La migration ne met pas en place de RLS : celle-ci appartient explicitement à FID-22 et dépend de
+l'acceptation de l'ADR correspondant. Avant application, le rollback reste l'absence de déploiement ;
+après application, toute correction doit prendre la forme d'une nouvelle migration forward-only.

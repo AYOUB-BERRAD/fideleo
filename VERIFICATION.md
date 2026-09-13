@@ -77,3 +77,37 @@ La session initiale n'avait pas rafraîchi l'appartenance déjà déclarée de `
 `sg docker`. Le premier essai d'installation figée, exécuté avant la mise à jour mécanique du
 lockfile pour les nouveaux liens workspace, a échoué avec `ERR_PNPM_OUTDATED_LOCKFILE`; la validation
 finale figée ci-dessus a ensuite réussi.
+
+## Vérifications FID-20 — store management
+
+| Commande exécutée | Résultat observé |
+|---|---|
+| `git fetch origin` puis contrôle des révisions | Exit 0 ; `origin/main`, la branche FID-20 et leur merge-base pointaient sur `436961d46abe2d18f85cdc231245853c8db9783c` avant développement |
+| `node --version` | Exit 0 ; `v24.19.0` |
+| `pnpm --version` | Exit 0 ; `10.34.5` |
+| `CI=true pnpm install --frozen-lockfile` | Exit 0 ; lockfile à jour, workspace déjà à jour |
+| `sg docker -c 'docker compose -f infra/compose.yaml up -d --wait'` | Exit 0 ; PostgreSQL et Redis déclarés `Healthy` |
+| `pnpm --filter @fideleo/database migrate` lors de la première application | Exit 0 ; `0003_fid_20_store_management.sql` appliquée, aucune migration en attente |
+| `pnpm --filter @fideleo/database migrate` puis `migrate:status` lors de la validation finale | Exit 0 ; deux résultats `{"applied":[],"pending":[]}` |
+| `pnpm check` | Exit 0 ; frontières et OpenAPI FID-19/FID-20 validés, ESLint et TypeScript verts, Vitest 11 fichiers / 36 tests, Prettier vert |
+| `pnpm test` | Exit 0 ; Vitest 11 fichiers / 36 tests, dont 4 tests PostgreSQL et 3 tests API propres aux stores |
+| `pnpm build` | Exit 0 ; Turborepo 12/12 tâches, packages TypeScript, API, worker et Next compilés |
+| `POST /v1/tenants/{tenantId}/stores` sur le processus API compilé | HTTP 201 ; code normalisé, statut `ACTIVE`, marque héritée du tenant et ETag `"1"` |
+| Même endpoint avec timezone `Mars/Olympus` | HTTP 422 ; problème stable `VALIDATION_FAILED`, aucun store créé |
+| `GET /v1/tenants/{tenantId}/stores/{storeId}` sur le processus API compilé | HTTP 200 ; portée tenant explicite, configuration effective et ETag `"1"` |
+| `PATCH /v1/tenants/{tenantId}/stores/{storeId}` avec `If-Match: "1"` | HTTP 200 ; store `SUSPENDED`, override de marque appliqué, version/ETag `"2"` |
+| Requêtes SQL directes sur `store`, `audit_event` et les migrations | Exit 0 ; ligne store en version 2 et trois audits attendus observés ; migrations `0001`, `0002`, `0003` enregistrées |
+| Contrôle SQL de `fideleo_store_hours_valid` | Exit 0 ; horaires à sept jours valides = `true`, intervalle inversé = `false` |
+| Contrôle SQL des privilèges `fideleo_app` | Exit 0 ; suppression store = `false`, modification code = `false`, modification horaires = `true` |
+| `sg docker -c 'docker compose -f infra/compose.yaml down'` puis `ps` | Exit 0 ; données du test réseau supprimées, conteneurs et réseau supprimés, aucun service restant |
+
+Les tests PostgreSQL FID-20 utilisent le rôle runtime pour les cas d'usage et le rôle de migration
+pour le nettoyage et les assertions. Ils démontrent que la contrainte unique admet un seul code
+normalisé concurrent dans un tenant, autorise ce même code dans un autre tenant, refuse les horaires
+invalides au niveau SQL et préserve les audits transactionnels. Les tests application/API rejettent
+les lectures et modifications avec un couple tenant/store croisé et montrent qu'un tenant suspendu
+n'empêche pas les mutations d'un autre tenant.
+
+FID-20 ne simule ni identité Staff ni rôle caisse : FID-21 devra authentifier l'acteur et autoriser
+les commandes avant leur exécution. FID-20 n'ajoute pas de RLS : le contexte transactionnel et les
+politiques PostgreSQL restent explicitement à réaliser dans FID-22 après acceptation de l'ADR.
