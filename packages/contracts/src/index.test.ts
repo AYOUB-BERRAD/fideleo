@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseDomainEvent } from './index';
+import { parseCreateTenantRequest, parseDomainEvent } from './index';
 
 const envelope = {
   eventId: '318d3f88-9349-4d8e-aee4-d1514c1431e8',
@@ -28,5 +28,28 @@ describe('parseDomainEvent', () => {
 
   it('rejects an unsafe bigint representation', () => {
     expect(() => parseDomainEvent({ ...envelope, aggregateVersion: 1 })).toThrow();
+  });
+});
+
+describe('parseCreateTenantRequest', () => {
+  const request = {
+    name: 'Maison Délice',
+    slug: 'maison-delice',
+    locale: 'fr-FR',
+    brandConfiguration: { primaryColor: '#1a2b3c', logoUrl: 'https://cdn.example/logo.png' },
+  };
+
+  it('validates and normalizes the strictly typed brand payload', () => {
+    expect(parseCreateTenantRequest(request).brandConfiguration.primaryColor).toBe('#1A2B3C');
+  });
+
+  it('rejects unknown fields and unsafe logo URLs', () => {
+    expect(() => parseCreateTenantRequest({ ...request, unexpected: true })).toThrow();
+    expect(() =>
+      parseCreateTenantRequest({
+        ...request,
+        brandConfiguration: { primaryColor: '#1A2B3C', logoUrl: 'http://example.com/logo.png' },
+      }),
+    ).toThrow();
   });
 });

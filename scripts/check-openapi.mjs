@@ -8,9 +8,14 @@ if (document.openapi !== '3.1.0' || document.servers?.[0]?.url !== '/v1') {
 }
 
 const paths = Object.keys(document.paths ?? {});
-const expectedPaths = ['/health/live', '/health/ready'];
+const expectedPaths = [
+  '/health/live',
+  '/health/ready',
+  '/tenants',
+  '/tenants/{tenantId}/suspension',
+];
 if (paths.length !== expectedPaths.length || expectedPaths.some((item) => !paths.includes(item))) {
-  throw new Error('The L0 OpenAPI contract may expose only liveness and readiness.');
+  throw new Error('OpenAPI paths must match the implemented FID-19 surface.');
 }
 
-console.log('OpenAPI L0 contract checked.');
+console.log('OpenAPI contract checked.');

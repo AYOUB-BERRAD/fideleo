@@ -1,5 +1,6 @@
 import { Controller, Get, Module, ServiceUnavailableException } from '@nestjs/common';
 import { checkRuntimeDependencies } from './dependency-probes';
+import { TenantDependencies, TenantsController } from './tenants.controller';
 
 @Controller('health')
 class HealthController {
@@ -19,5 +20,5 @@ class HealthController {
 }
 
 // Add domain modules in Jira order. Health endpoints remain infrastructure-only.
-@Module({ controllers: [HealthController] })
+@Module({ controllers: [HealthController, TenantsController], providers: [TenantDependencies] })
 export class AppModule {}

@@ -47,3 +47,33 @@ utilise l’API compilateur TypeScript intégrée à Next. Le build complet séq
 
 L’addon optionnel `msgpackr-extract@3.0.4` n’a pas exécuté son script natif, conformément à la liste
 pnpm des dépendances autorisées. Aucun consommateur BullMQ réel n’existe en L0.
+
+## Vérifications FID-19 — tenant onboarding
+
+| Commande exécutée | Résultat observé |
+|---|---|
+| `node --version` | Exit 0 ; `v24.19.0` |
+| `pnpm --version` | Exit 0 ; `10.34.5` |
+| `CI=true pnpm install --frozen-lockfile` | Exit 0 ; lockfile à jour, aucune modification nécessaire |
+| `sg docker -c 'docker compose -f infra/compose.yaml up -d --wait'` | Exit 0 ; PostgreSQL et Redis `Healthy` |
+| `pnpm --filter @fideleo/database migrate` lors de la première application | Exit 0 ; `0002_fid_19_tenant_onboarding.sql` appliquée, aucune migration en attente |
+| `pnpm --filter @fideleo/database migrate` lors de la validation finale | Exit 0 ; `{"applied":[],"pending":[]}` |
+| Requête SQL sur `pg_tables`, `fideleo_schema_migrations` et `pg_roles` | Exit 0 ; seules les tables `audit_event`, `fideleo_schema_migrations`, `tenant` existent ; migrations `0001` et `0002` enregistrées ; `fideleo_app` n'est ni superuser ni `BYPASSRLS` |
+| `pnpm check` | Exit 0 ; frontières et OpenAPI FID-19 validés, ESLint et TypeScript verts, Vitest 8 fichiers / 22 tests, Prettier vert |
+| `pnpm test` | Exit 0 ; Vitest 8 fichiers / 22 tests, dont 4 tests d'intégration PostgreSQL et 2 tests API FID-19 |
+| `pnpm build` | Exit 0 ; Turborepo 12/12 tâches, packages TypeScript, API, worker et Next compilés |
+| `POST /v1/tenants` sur le processus API compilé | HTTP 201 ; slug normalisé, statut `ACTIVE`, marque normalisée et timestamps retournés |
+| Second `POST /v1/tenants` avec le même slug normalisé | HTTP 409 ; code stable `TENANT_SLUG_CONFLICT`, aucun code ni nom de contrainte PostgreSQL exposé |
+| `POST /v1/tenants/{tenantId}/suspension` sur le processus API compilé | HTTP 200 ; même tenant retourné avec statut `SUSPENDED` et `suspendedAt` renseigné |
+| `sg docker -c 'docker compose -f infra/compose.yaml down'` puis `ps` | Exit 0 ; conteneurs et réseau supprimés, aucun service restant |
+
+Les tests PostgreSQL utilisent le rôle runtime pour les cas d'usage et le rôle de migration pour le
+nettoyage et les assertions. Ils démontrent qu'une création concurrente de deux variantes du même
+slug produit un tenant et un audit seulement, que la suspension et son audit restent propres au
+tenant ciblé, et que le rôle runtime ne peut ni modifier ni supprimer `audit_event`.
+
+La session initiale n'avait pas rafraîchi l'appartenance déjà déclarée de `attar` au groupe
+`docker` : l'appel Compose direct a échoué sur le socket, puis le même démarrage a réussi via
+`sg docker`. Le premier essai d'installation figée, exécuté avant la mise à jour mécanique du
+lockfile pour les nouveaux liens workspace, a échoué avec `ERR_PNPM_OUTDATED_LOCKFILE`; la validation
+finale figée ci-dessus a ensuite réussi.
