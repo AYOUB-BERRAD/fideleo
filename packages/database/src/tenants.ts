@@ -10,7 +10,7 @@ import {
 } from '@fideleo/domain';
 import type { Pool, PoolClient } from 'pg';
 
-interface TenantRow {
+export interface TenantRow {
   id: string;
   name: string;
   slug: string;
@@ -22,7 +22,7 @@ interface TenantRow {
   suspended_at: Date | null;
 }
 
-function toTenant(row: TenantRow): Tenant {
+export function toTenant(row: TenantRow): Tenant {
   return reconstituteTenant({
     id: row.id,
     name: row.name,

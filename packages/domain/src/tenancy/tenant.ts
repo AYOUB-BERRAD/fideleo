@@ -59,7 +59,7 @@ export function normalizeTenantSlug(value: string): string {
   return normalized;
 }
 
-function validateBrandConfiguration(value: BrandConfiguration): BrandConfiguration {
+export function validateBrandConfiguration(value: BrandConfiguration): BrandConfiguration {
   const keys = Object.keys(value);
   if (keys.some((key) => !['primaryColor', 'secondaryColor', 'logoUrl'].includes(key))) {
     return invalid('Brand configuration contains an unsupported property.');
@@ -153,8 +153,8 @@ export interface AuditEvent {
   id: string;
   tenantId: string;
   actorRef: string;
-  action: 'tenant.created' | 'tenant.suspended';
-  resourceType: 'tenant';
+  action: 'tenant.created' | 'tenant.suspended' | 'store.created' | 'store.updated';
+  resourceType: 'tenant' | 'store';
   resourceId: string;
   outcome: 'success';
   requestId: string;

@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { parseCreateTenantRequest, parseDomainEvent } from './index';
+import {
+  parseCreateStoreRequest,
+  parseCreateTenantRequest,
+  parseDomainEvent,
+  parseUpdateStoreRequest,
+} from './index';
 
 const envelope = {
   eventId: '318d3f88-9349-4d8e-aee4-d1514c1431e8',
@@ -51,5 +56,62 @@ describe('parseCreateTenantRequest', () => {
         brandConfiguration: { primaryColor: '#1A2B3C', logoUrl: 'http://example.com/logo.png' },
       }),
     ).toThrow();
+  });
+});
+
+const hours = {
+  monday: [{ opensAt: '09:00', closesAt: '18:00' }],
+  tuesday: [{ opensAt: '09:00', closesAt: '18:00' }],
+  wednesday: [{ opensAt: '09:00', closesAt: '18:00' }],
+  thursday: [{ opensAt: '09:00', closesAt: '18:00' }],
+  friday: [{ opensAt: '09:00', closesAt: '18:00' }],
+  saturday: [],
+  sunday: [],
+};
+
+describe('store request contracts', () => {
+  const request = {
+    name: 'Boutique Centre',
+    code: 'centre',
+    timezone: 'Africa/Nouakchott',
+    hours,
+  };
+
+  it('accepts structured hours and defaults to tenant brand inheritance', () => {
+    expect(parseCreateStoreRequest(request)).toMatchObject({
+      timezone: 'Africa/Nouakchott',
+      brandConfiguration: null,
+    });
+    expect(
+      parseCreateStoreRequest({
+        ...request,
+        brandConfiguration: { primaryColor: '#abcdef' },
+      }).brandConfiguration,
+    ).toEqual({ primaryColor: '#ABCDEF' });
+  });
+
+  it('rejects invalid timezones, overlapping hours, and unknown fields', () => {
+    expect(() => parseCreateStoreRequest({ ...request, timezone: 'Mars/Olympus' })).toThrow();
+    expect(() =>
+      parseCreateStoreRequest({
+        ...request,
+        hours: {
+          ...hours,
+          monday: [
+            { opensAt: '09:00', closesAt: '12:00' },
+            { opensAt: '11:00', closesAt: '14:00' },
+          ],
+        },
+      }),
+    ).toThrow();
+    expect(() => parseCreateStoreRequest({ ...request, secret: true })).toThrow();
+  });
+
+  it('accepts explicit override removal and rejects empty or unknown updates', () => {
+    expect(parseUpdateStoreRequest({ brandConfiguration: null })).toEqual({
+      brandConfiguration: null,
+    });
+    expect(() => parseUpdateStoreRequest({})).toThrow();
+    expect(() => parseUpdateStoreRequest({ managerRole: 'CASHIER' })).toThrow();
   });
 });

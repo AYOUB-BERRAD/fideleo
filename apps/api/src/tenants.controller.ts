@@ -16,7 +16,7 @@ import {
 } from '@nestjs/common';
 import { parseApiEnvironment } from '@fideleo/config';
 import { Pool } from 'pg';
-import { ProblemException, type ProblemDetail } from './problem';
+import { asValidationErrors, isUuid, problem, requestId } from './problem';
 
 function toResponse(tenant: Tenant): TenantResponse {
   return {
@@ -30,53 +30,6 @@ function toResponse(tenant: Tenant): TenantResponse {
     updatedAt: tenant.updatedAt.toISOString(),
     suspendedAt: tenant.suspendedAt?.toISOString() ?? null,
   };
-}
-
-function requestId(header: string | undefined): string {
-  return header &&
-    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(header)
-    ? header
-    : randomUUID();
-}
-
-function problem(
-  status: number,
-  code: string,
-  title: string,
-  detail: string,
-  currentRequestId: string,
-  errors?: ProblemDetail['errors'],
-): ProblemException {
-  return new ProblemException({
-    type: `https://fideleo.dev/problems/${code.toLowerCase().replaceAll('_', '-')}`,
-    title,
-    status,
-    code,
-    detail,
-    instance: '',
-    requestId: currentRequestId,
-    ...(errors ? { errors } : {}),
-  });
-}
-
-function asValidationErrors(error: unknown): ProblemDetail['errors'] {
-  if (
-    typeof error !== 'object' ||
-    error === null ||
-    !('issues' in error) ||
-    !Array.isArray(error.issues)
-  ) {
-    return [{ path: '$', code: 'INVALID_VALUE' }];
-  }
-  return error.issues.map((issue: unknown) => {
-    if (typeof issue !== 'object' || issue === null) return { path: '$', code: 'INVALID_VALUE' };
-    const path = 'path' in issue && Array.isArray(issue.path) ? issue.path.join('.') : '$';
-    const code =
-      'code' in issue && typeof issue.code === 'string'
-        ? issue.code.toUpperCase()
-        : 'INVALID_VALUE';
-    return { path: path || '$', code };
-  });
 }
 
 function mapTenantError(error: unknown, currentRequestId: string): never {
@@ -157,9 +110,7 @@ export class TenantsController {
     @Headers('x-request-id') requestIdHeader?: string,
   ): Promise<TenantResponse> {
     const currentRequestId = requestId(requestIdHeader);
-    if (
-      !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(tenantId)
-    ) {
+    if (!isUuid(tenantId)) {
       throw problem(
         422,
         'VALIDATION_FAILED',
