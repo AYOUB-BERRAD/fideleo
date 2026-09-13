@@ -45,6 +45,74 @@
           }
         }
       }
+    },
+    "/tenants": {
+      "post": {
+        "operationId": "createTenant",
+        "summary": "Crée et configure un tenant opérationnel",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CreateTenantRequest" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Tenant créé et création auditée",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Tenant" } }
+            }
+          },
+          "409": {
+            "description": "Slug déjà utilisé",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "422": {
+            "description": "Payload invalide",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          }
+        }
+      }
+    },
+    "/tenants/{tenantId}/suspension": {
+      "post": {
+        "operationId": "suspendTenant",
+        "summary": "Suspend un tenant et audite la suspension",
+        "parameters": [
+          {
+            "name": "tenantId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Tenant suspendu",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Tenant" } }
+            }
+          },
+          "404": {
+            "description": "Tenant absent",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "422": {
+            "description": "Identifiant invalide",
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -83,6 +151,80 @@
         "properties": {
           "status": { "const": "not_ready" },
           "checks": { "$ref": "#/components/schemas/DependencyChecks" }
+        },
+        "additionalProperties": false
+      },
+      "BrandConfiguration": {
+        "type": "object",
+        "required": ["primaryColor"],
+        "properties": {
+          "primaryColor": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+          "secondaryColor": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+          "logoUrl": { "type": "string", "format": "uri", "pattern": "^https://" }
+        },
+        "additionalProperties": false
+      },
+      "CreateTenantRequest": {
+        "type": "object",
+        "required": ["name", "slug", "locale", "brandConfiguration"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "slug": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "locale": { "type": "string", "pattern": "^[a-z]{2,3}(-[A-Z]{2})?$" },
+          "brandConfiguration": { "$ref": "#/components/schemas/BrandConfiguration" }
+        },
+        "additionalProperties": false
+      },
+      "Tenant": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "slug",
+          "status",
+          "locale",
+          "brandConfiguration",
+          "createdAt",
+          "updatedAt",
+          "suspendedAt"
+        ],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "name": { "type": "string" },
+          "slug": { "type": "string" },
+          "status": { "enum": ["ACTIVE", "SUSPENDED"] },
+          "locale": { "type": "string" },
+          "brandConfiguration": { "$ref": "#/components/schemas/BrandConfiguration" },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "updatedAt": { "type": "string", "format": "date-time" },
+          "suspendedAt": { "type": ["string", "null"], "format": "date-time" }
+        },
+        "additionalProperties": false
+      },
+      "ProblemError": {
+        "type": "object",
+        "required": ["path", "code"],
+        "properties": {
+          "path": { "type": "string" },
+          "code": { "type": "string" }
+        },
+        "additionalProperties": false
+      },
+      "Problem": {
+        "type": "object",
+        "required": ["type", "title", "status", "code", "detail", "instance", "requestId"],
+        "properties": {
+          "type": { "type": "string", "format": "uri" },
+          "title": { "type": "string" },
+          "status": { "type": "integer" },
+          "code": { "type": "string" },
+          "detail": { "type": "string" },
+          "instance": { "type": "string" },
+          "requestId": { "type": "string", "format": "uuid" },
+          "errors": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/ProblemError" }
+          }
         },
         "additionalProperties": false
       }

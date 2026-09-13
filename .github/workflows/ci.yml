@@ -5,6 +5,24 @@ permissions:
 jobs:
   checks:
     runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: postgresql://fideleo_app:local_dev_only@localhost:5432/fideleo
+      DATABASE_MIGRATION_URL: postgresql://fideleo_owner:local_owner_only@localhost:5432/fideleo
+      REDIS_URL: redis://localhost:6379
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_DB: fideleo
+          POSTGRES_USER: fideleo_owner
+          POSTGRES_PASSWORD: local_owner_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U fideleo_owner -d fideleo"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -15,7 +33,10 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Create runtime database role
+        run: psql "$DATABASE_MIGRATION_URL" -v ON_ERROR_STOP=1 -f infra/init/001-roles.sql
+      - run: pnpm --filter @fideleo/database migrate
       - run: pnpm check
       - run: pnpm build
-# L0 unit tests run in pnpm check. Add business and integration tests with their stories.
+# Unit and PostgreSQL integration tests run in pnpm check.
 # Pin action SHAs and deployment image digests before production release.

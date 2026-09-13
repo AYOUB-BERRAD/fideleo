@@ -9,10 +9,15 @@
     "start": "node --env-file=../../.env.example --env-file-if-exists=../../.env dist/main.js"
   },
   "dependencies": {
+    "@fideleo/application": "workspace:*",
     "@fideleo/config": "workspace:*",
+    "@fideleo/contracts": "workspace:*",
+    "@fideleo/database": "workspace:*",
+    "@fideleo/domain": "workspace:*",
     "@nestjs/common": "11.2.3",
     "@nestjs/core": "11.2.3",
     "@nestjs/platform-fastify": "11.2.3",
+    "fastify": "5.11.3",
     "ioredis": "5.11.1",
     "pg": "8.17.1",
     "reflect-metadata": "0.2.2",

@@ -1,2 +1,1 @@
-// domain: extension point for the corresponding Jira items.
-export {};
+export * from './tenancy/tenant';

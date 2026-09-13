@@ -7,11 +7,12 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "migrate": "pnpm build && node --env-file=../../.env.example --env-file-if-exists=../../.env dist/cli.js up",
-    "migrate:status": "pnpm build && node --env-file=../../.env.example --env-file-if-exists=../../.env dist/cli.js status"
+    "migrate": "pnpm --filter @fideleo/database... build && node --env-file=../../.env.example --env-file-if-exists=../../.env dist/cli.js up",
+    "migrate:status": "pnpm --filter @fideleo/database... build && node --env-file=../../.env.example --env-file-if-exists=../../.env dist/cli.js status"
   },
   "dependencies": {
     "@fideleo/config": "workspace:*",
+    "@fideleo/domain": "workspace:*",
     "pg": "8.17.1"
   },
   "devDependencies": {
