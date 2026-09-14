@@ -1,9 +1,10 @@
 # FID-22 — Task context
 
-Status: In Progress
+Status: Code Review
 Parent: FID-2
 Branch: `feature/FID-22-tenant-isolation`
 Base main SHA: `19b335708ed0ff43593b53403f8013b9067c5d1a`
+Pull request: https://github.com/mahirattar/fideleo/pull/5
 
 ## Goal
 
@@ -107,10 +108,18 @@ Also retain API/e2e regression coverage for FID-19/FID-20/FID-21.
 - clean Git tree and final diff review;
 - push branch and open PR, but do not merge it.
 
-Current verification: Node `24.19.0` and pnpm `10.34.5`; TypeScript, ESLint, formatting,
-architecture/contracts checks and build pass. Real PostgreSQL verification is pending because the
-local Docker socket is not accessible to the current user and no PostgreSQL server is listening;
-the GitHub Actions service database is the available real-PostgreSQL validation path.
+Verified on GitHub Actions run `34824583537` with PostgreSQL 18 and Redis 7: initial migration result
+applied 0001 through 0005 with no pending migration; rerun and final status both returned no applied
+or pending migration. `pnpm check` passed 16 files / 81 tests, including 5 dedicated real-PostgreSQL
+FID-22 adversarial tests and all FID-19/FID-20/FID-21 database/API regressions. Build passed 12/12
+tasks. Compiled API probes returned liveness 200, readiness 200 and unauthenticated tenant creation
+401. Local Docker execution remains unavailable to the current user because the Docker socket
+requires group membership or sudo.
+
+Known migration risk: the new store-audit composite FK intentionally rejects any pre-existing
+`audit_event` store target whose `resource_id` does not belong to the same tenant. Tested fresh and
+CI databases contain no such invalid rows; an existing deployed database should run a preflight
+query before applying 0005 and repair any invalid historical data with an explicit audited migration.
 
 ## Handoff
 
