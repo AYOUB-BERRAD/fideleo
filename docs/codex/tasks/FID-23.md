@@ -1,6 +1,6 @@
 # FID-23 — Créer l’identité Customer et ses sessions
 
-Status: In Progress
+Status: In Progress — pull request open for review
 Parent: FID-3
 Branch: `feature/FID-23-customer-identity-sessions`
 Base main: `8ab3dc9cbc3d57600b4e70529335d1bab47e48db`
@@ -60,13 +60,18 @@ Base main: `8ab3dc9cbc3d57600b4e70529335d1bab47e48db`
 ## Validation
 
 - Node `24.19.0`, pnpm `10.34.5`, frozen install effectué.
-- Tests ciblés domain/application/API/Expo/contracts verts; `pnpm check` atteint 123 tests verts.
+- Tests ciblés domain/application/database-adapter/API/Expo/contracts verts: 13 fichiers et 72 tests.
 - Secrets, frontières d’architecture, OpenAPI, client généré, lint, typecheck et build sont verts.
 - PostgreSQL local inaccessible dans le sandbox (`connect EPERM 127.0.0.1:5432`; socket Docker sans
-  permission, sudo avec mot de passe). Les 5 suites DB/RLS et migrations doivent être prouvées par
-  la CI GitHub avec ses services PostgreSQL/Redis.
-- SHA implémentation: `4d8b95a`. PR: https://github.com/mahirattar/fideleo/pull/8.
-  CI réelle: pending.
+  permission, sudo avec mot de passe). La preuve réelle est donc portée par la CI GitHub.
+- CI GitHub Actions verte: https://github.com/mahirattar/fideleo/actions/runs/34887494660 sur
+  `677538c`. PostgreSQL 18 et Redis 7 ont exécuté les migrations 0001..0006; le rerun et le status
+  finissent tous deux avec `applied=[]` et `pending=[]`.
+- `pnpm check` CI: 33 fichiers / 168 tests verts, dont les 5 tests PostgreSQL Customer, les 5 tests
+  RLS FID-22, les 17 e2e Staff et les 7 e2e Customer. `pnpm build`: 12/12 tâches. Sondes API
+  compilées: live 200, ready 200, création tenant sans bearer 401.
+- SHA implémentation: `4d8b95a`; isolation des harnais e2e Staff/Customer: `677538c`.
+  PR: https://github.com/mahirattar/fideleo/pull/8 — non mergée.
 
 ## Configuration WorkOS restante
 
