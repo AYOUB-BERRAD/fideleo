@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { FakeCustomerSessions } from '../test/fake-customer-sessions';
 import { createApiApplication } from './app';
 import { FakeSessionAuthenticator } from '../test/fake-session-authenticator';
 
@@ -32,7 +33,10 @@ describe('store management API', () => {
     process.env.DATABASE_URL = runtimeUrl;
     process.env.REDIS_URL ??= 'redis://localhost:6379';
     sessions.register('owner-token', `${testPrefix}-owner`, 'Store owner');
-    const application = await createApiApplication({ sessionAuthenticator: sessions });
+    const application = await createApiApplication({
+      sessionAuthenticator: sessions,
+      customerSessions: new FakeCustomerSessions(),
+    });
     await application.init();
     server = application.getHttpAdapter().getInstance() as FastifyInstance;
     await server.ready();
