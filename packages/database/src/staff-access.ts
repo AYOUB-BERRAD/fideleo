@@ -13,6 +13,7 @@ import {
   type StaffUserStatus,
 } from '@fideleo/domain';
 import type { Pool, PoolClient } from 'pg';
+import { withTenantTransaction } from './tenant-context';
 import { PostgresTenantTransaction } from './tenants';
 
 interface StaffUserRow {
@@ -126,8 +127,9 @@ export class PostgresStaffAccessRepository implements StaffAccessRepository {
   constructor(private readonly pool: Pool) {}
 
   async findAccess(identity: ExternalStaffIdentity, tenantId: string): Promise<StaffAccess | null> {
-    const result = await this.pool.query<StaffAccessRow>(
-      `SELECT
+    return withTenantTransaction(this.pool, tenantId, async (client) => {
+      const result = await client.query<StaffAccessRow>(
+        `SELECT
          staff_user.id, staff_user.provider, staff_user.subject, staff_user.display_name,
          staff_user.status, staff_user.created_at, staff_user.updated_at,
          staff_membership.id AS membership_id, staff_membership.tenant_id,
@@ -150,25 +152,26 @@ export class PostgresStaffAccessRepository implements StaffAccessRepository {
          AND staff_user.subject = $2
          AND staff_membership.tenant_id = $3
        GROUP BY staff_user.id, staff_membership.id`,
-      [identity.provider, identity.subject, tenantId],
-    );
-    const row = result.rows[0];
-    if (!row) return null;
-    return {
-      user: toStaffUser(row),
-      membership: toStaffMembership({
-        id: row.membership_id,
-        tenant_id: row.tenant_id,
-        staff_user_id: row.staff_user_id,
-        role: row.role,
-        status: row.membership_status,
-        all_stores: row.all_stores,
-        created_at: row.membership_created_at,
-        updated_at: row.membership_updated_at,
-        revoked_at: row.revoked_at,
-      }),
-      storeIds: row.store_ids,
-    };
+        [identity.provider, identity.subject, tenantId],
+      );
+      const row = result.rows[0];
+      if (!row) return null;
+      return {
+        user: toStaffUser(row),
+        membership: toStaffMembership({
+          id: row.membership_id,
+          tenant_id: row.tenant_id,
+          staff_user_id: row.staff_user_id,
+          role: row.role,
+          status: row.membership_status,
+          all_stores: row.all_stores,
+          created_at: row.membership_created_at,
+          updated_at: row.membership_updated_at,
+          revoked_at: row.revoked_at,
+        }),
+        storeIds: row.store_ids,
+      };
+    });
   }
 }
 
@@ -204,19 +207,11 @@ export class PostgresStaffTenantOnboardingRepository implements StaffTenantOnboa
   constructor(private readonly pool: Pool) {}
 
   async transaction<T>(
+    tenantId: string,
     operation: (transaction: StaffTenantOnboardingTransaction) => Promise<T>,
   ): Promise<T> {
-    const client = await this.pool.connect();
-    try {
-      await client.query('BEGIN');
-      const result = await operation(new PostgresStaffTenantOnboardingTransaction(client));
-      await client.query('COMMIT');
-      return result;
-    } catch (error) {
-      await client.query('ROLLBACK');
-      throw error;
-    } finally {
-      client.release();
-    }
+    return withTenantTransaction(this.pool, tenantId, (client) =>
+      operation(new PostgresStaffTenantOnboardingTransaction(client)),
+    );
   }
 }

@@ -12,8 +12,8 @@ libre n'est accepté dans ce JSONB.
 
 FID-21 protège désormais les routes d'onboarding avec l'authentification et les permissions Staff et
 attribue l'audit au membership Staff authentifié. Aucun faux utilisateur n'est créé par FID-19.
-FID-22 ajoutera séparément le contexte transactionnel et les politiques RLS après acceptation de
-l'ADR applicable.
+FID-22 impose désormais le contexte tenant transactionnel et les politiques RLS forcées en seconde
+barrière, sans remplacer les permissions Staff de FID-21.
 
 ## FID-20
 
@@ -28,9 +28,9 @@ constitue un remplacement complet, validé avec le même type strict que la marq
 expose l'override, la configuration effective et sa source afin d'éviter toute ambiguïté.
 
 FID-21 authentifie désormais l'acteur, attribue l'audit au membership Staff et interdit notamment la
-modification de configuration au rôle caisse avant d'appeler le cas d'usage. FID-22 devra établir le
-contexte transactionnel tenant et ajouter la RLS lorsque l'ADR proposé sera accepté ; le filtrage
-composite applicatif reste obligatoire.
+modification de configuration au rôle caisse avant d'appeler le cas d'usage. FID-22 établit en plus
+le contexte transactionnel tenant et la RLS forcée ; le filtrage composite applicatif reste
+obligatoire.
 
 ## FID-21
 

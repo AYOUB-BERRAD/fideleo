@@ -9,6 +9,7 @@ import {
   type TenantTransaction,
 } from '@fideleo/domain';
 import type { Pool, PoolClient } from 'pg';
+import { withTenantTransaction } from './tenant-context';
 
 export interface TenantRow {
   id: string;
@@ -120,27 +121,18 @@ export class PostgresTenantTransaction implements TenantTransaction {
 export class PostgresTenantRepository implements TenantRepository {
   constructor(private readonly pool: Pool) {}
 
-  async transaction<T>(operation: (transaction: TenantTransaction) => Promise<T>): Promise<T> {
-    const client = await this.pool.connect();
-    try {
-      await client.query('BEGIN');
-      const result = await operation(new PostgresTenantTransaction(client));
-      await client.query('COMMIT');
-      return result;
-    } catch (error) {
-      await client.query('ROLLBACK');
-      throw error;
-    } finally {
-      client.release();
-    }
+  transaction<T>(
+    tenantId: string,
+    operation: (transaction: TenantTransaction) => Promise<T>,
+  ): Promise<T> {
+    return withTenantTransaction(this.pool, tenantId, (client) =>
+      operation(new PostgresTenantTransaction(client)),
+    );
   }
 
-  async findTenantById(id: string): Promise<Tenant | null> {
-    const client = await this.pool.connect();
-    try {
-      return await new PostgresTenantTransaction(client).findTenantById(id);
-    } finally {
-      client.release();
-    }
+  findTenantById(id: string): Promise<Tenant | null> {
+    return withTenantTransaction(this.pool, id, (client) =>
+      new PostgresTenantTransaction(client).findTenantById(id),
+    );
   }
 }

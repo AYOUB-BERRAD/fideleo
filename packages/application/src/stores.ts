@@ -76,7 +76,7 @@ export class CreateStore {
   constructor(private readonly dependencies: StoreUseCaseDependencies) {}
 
   execute(command: CreateStoreCommand, context: OperationContext): Promise<StoreResult> {
-    return this.dependencies.repository.transaction(async (transaction) => {
+    return this.dependencies.repository.transaction(command.tenantId, async (transaction) => {
       const tenant = await transaction.findTenantById(command.tenantId, true);
       if (!tenant) throw new StoreError('STORE_NOT_FOUND', 'Tenant or store was not found.');
       assertTenantOperational(tenant);
@@ -102,7 +102,7 @@ export class GetStore {
   constructor(private readonly dependencies: StoreUseCaseDependencies) {}
 
   execute(tenantId: string, storeId: string): Promise<StoreResult> {
-    return this.dependencies.repository.transaction(async (transaction) => {
+    return this.dependencies.repository.transaction(tenantId, async (transaction) => {
       const [tenant, store] = await Promise.all([
         transaction.findTenantById(tenantId),
         transaction.findStoreById(tenantId, storeId),
@@ -118,7 +118,7 @@ export class UpdateStore {
   constructor(private readonly dependencies: StoreUseCaseDependencies) {}
 
   execute(command: UpdateStoreCommand, context: OperationContext): Promise<StoreResult> {
-    return this.dependencies.repository.transaction(async (transaction) => {
+    return this.dependencies.repository.transaction(command.tenantId, async (transaction) => {
       const tenant = await transaction.findTenantById(command.tenantId, true);
       if (!tenant) throw new StoreError('STORE_NOT_FOUND', 'Tenant or store was not found.');
       assertTenantOperational(tenant);

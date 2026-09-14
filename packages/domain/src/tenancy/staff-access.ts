@@ -219,6 +219,7 @@ export interface StaffTenantOnboardingTransaction {
 
 export interface StaffTenantOnboardingRepository {
   transaction<T>(
+    tenantId: string,
     operation: (transaction: StaffTenantOnboardingTransaction) => Promise<T>,
   ): Promise<T>;
 }

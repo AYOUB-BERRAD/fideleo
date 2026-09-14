@@ -10,6 +10,7 @@ import {
   type WeeklyHours,
 } from '@fideleo/domain';
 import type { Pool, PoolClient } from 'pg';
+import { withTenantTransaction } from './tenant-context';
 import { toTenant, type TenantRow } from './tenants';
 
 interface StoreRow {
@@ -161,18 +162,12 @@ class PostgresStoreTransaction implements StoreTransaction {
 export class PostgresStoreRepository implements StoreRepository {
   constructor(private readonly pool: Pool) {}
 
-  async transaction<T>(operation: (transaction: StoreTransaction) => Promise<T>): Promise<T> {
-    const client = await this.pool.connect();
-    try {
-      await client.query('BEGIN');
-      const result = await operation(new PostgresStoreTransaction(client));
-      await client.query('COMMIT');
-      return result;
-    } catch (error) {
-      await client.query('ROLLBACK');
-      throw error;
-    } finally {
-      client.release();
-    }
+  transaction<T>(
+    tenantId: string,
+    operation: (transaction: StoreTransaction) => Promise<T>,
+  ): Promise<T> {
+    return withTenantTransaction(this.pool, tenantId, (client) =>
+      operation(new PostgresStoreTransaction(client)),
+    );
   }
 }

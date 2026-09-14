@@ -40,6 +40,21 @@ FID-19/FID-20/FID-21 are merged on main. Application-level tenant/store scoping 
 
 Migration history is 0001 through 0004. FID-22 must use a new additive migration; never rewrite applied migrations.
 
+## Implemented state
+
+- Additive migration `0005_fid_22_tenant_isolation.sql` defines a safe current-tenant function,
+  reasserts `fideleo_app` as `NOSUPERUSER NOBYPASSRLS`, and enables plus forces RLS on every current
+  tenant-owned table: `tenant`, `audit_event`, `store`, `staff_membership` and
+  `staff_store_scope`. `staff_user` remains global.
+- One policy per tenant-owned table applies the same tenant predicate to reads and writes. Missing or
+  invalid `app.tenant_id` resolves to no tenant and therefore exposes no tenant-owned rows.
+- Store audit targets now have a composite `(tenant_id, store_resource_id)` FK. Existing composite
+  membership/store scope FKs remain active.
+- `withTenantTransaction` establishes `app.tenant_id` through transaction-local parameterized
+  `set_config`. Tenant, store, Staff authorization and atomic tenant/Owner onboarding repositories
+  all use this boundary; no runtime `pool.query` remains against tenant-owned tables.
+- Application RBAC, membership reloads, sensitive-session checks and store scopes remain unchanged.
+
 ## Implementation focus
 
 - Introduce one reusable database transaction/context mechanism for tenant-owned runtime access.
@@ -91,6 +106,11 @@ Also retain API/e2e regression coverage for FID-19/FID-20/FID-21.
 - stop local services;
 - clean Git tree and final diff review;
 - push branch and open PR, but do not merge it.
+
+Current verification: Node `24.19.0` and pnpm `10.34.5`; TypeScript, ESLint, formatting,
+architecture/contracts checks and build pass. Real PostgreSQL verification is pending because the
+local Docker socket is not accessible to the current user and no PostgreSQL server is listening;
+the GitHub Actions service database is the available real-PostgreSQL validation path.
 
 ## Handoff
 
