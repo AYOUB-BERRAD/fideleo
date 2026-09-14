@@ -60,20 +60,26 @@ nouvelle génération temporaire sans modifier le worktree.
 - Node 24.19.0, pnpm 10.34.5; `pnpm install --frozen-lockfile`: OK.
 - Double génération puis diff du client: aucun écart; checker temporaire: OK.
 - Compatibilité avec `origin/main` et fixtures compatible/breaking: OK.
-- Tests ciblés client/OpenAPI/erreurs/événements/bigint/workflow: OK.
+- Tests ciblés client/OpenAPI/erreurs/événements/bigint/workflow: 26/26 réussis.
 - ESLint et typecheck global: OK; `pnpm build`: 12/12 tâches réussies.
-- `pnpm check` local passe tous les contrôles et 76 tests non-DB, puis échoue uniquement sur PostgreSQL
-  indisponible (`ECONNREFUSED 127.0.0.1:5432`). Validation PostgreSQL/Redis CI en attente.
+- `pnpm check` local passe tous les contrôles puis termine avec 72 tests réussis, 34 ignorés et 4
+  échecs de setup exclusivement dus à PostgreSQL indisponible (`ECONNREFUSED 127.0.0.1:5432`).
+- GitHub Actions run `34858186515`: succès en 2 min 43 s du job stable `Fideleo quality gate`,
+  incluant métadonnées PR, secrets, compatibilité OpenAPI, PostgreSQL/Redis, migrations rejouables,
+  `pnpm check`, build et sondes API compilées.
+- Le SHA d'implémentation a exactement un workflow `pull_request`: run `34858186515`, conclusion
+  `success`.
 
 ## SHA et PR
 
 - Branche: `feature/FID-17-contracts-events`.
 - Base et merge-base: `2b67ad7ed4ce7028d8fa3760f19b8268491a72ca`.
-- SHA d'implémentation et PR vers `main`: en attente des validations finales.
+- SHA d'implémentation: `5b28a94c1a43e419fb3e2b047fd56c7fba0ec809`.
+- PR ouverte vers `main`, non mergée: `#7`, <https://github.com/mahirattar/fideleo/pull/7>.
 
 ## Risques et reprises
 
 - Le comparateur couvre le sous-ensemble OpenAPI 3.1 utilisé par Fideleo avec `$ref` locaux; étendre ses
   règles et fixtures avant d'introduire des constructions nouvelles comme des schémas récursifs.
-- Rejouer le quality gate réel avec PostgreSQL/Redis, vérifier l'unique run du HEAD et ne pas merger la
-  PR.
+- GitHub signale que les actions `checkout@v4`, `setup-node@v4` et `pnpm/action-setup@v4` ciblent
+  encore Node.js 20; leur mise à niveau est une reprise CI séparée, sans échec du gate FID-17.
