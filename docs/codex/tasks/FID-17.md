@@ -57,18 +57,18 @@ nouvelle génération temporaire sans modifier le worktree.
 
 ## Résultats de validation
 
-- Node 24.19.0, pnpm 10.34.5; `pnpm install --frozen-lockfile`: OK.
-- Double génération puis diff du client: aucun écart; checker temporaire: OK.
-- Compatibilité avec `origin/main` et fixtures compatible/breaking: OK.
-- Tests ciblés client/OpenAPI/erreurs/événements/bigint/workflow: 26/26 réussis.
-- ESLint et typecheck global: OK; `pnpm build`: 12/12 tâches réussies.
-- `pnpm check` local passe tous les contrôles puis termine avec 72 tests réussis, 34 ignorés et 4
-  échecs de setup exclusivement dus à PostgreSQL indisponible (`ECONNREFUSED 127.0.0.1:5432`).
-- GitHub Actions run `34858186515`: succès en 2 min 43 s du job stable `Fideleo quality gate`,
-  incluant métadonnées PR, secrets, compatibilité OpenAPI, PostgreSQL/Redis, migrations rejouables,
-  `pnpm check`, build et sondes API compilées.
-- Le SHA d'implémentation a exactement un workflow `pull_request`: run `34858186515`, conclusion
-  `success`.
+- Revue OpenAPI: 11/11 tests ciblés réussis, couvrant les trois transitions de `requestBody`, les
+  types nullable et les enums dans les deux directions input/response; toutes les fixtures passent.
+- Compatibilité du contrat courant avec `origin/main`: OK.
+- Double génération du client, contrôle temporaire et diff: aucun écart.
+- `pnpm build`: 12/12 tâches réussies; format global: OK.
+- `pnpm check` local passe secrets, frontières, contrats, lint et typecheck, puis termine avec 79 tests
+  réussis, 34 ignorés et 4 échecs exclusivement liés à PostgreSQL indisponible
+  (`ECONNREFUSED 127.0.0.1:5432`).
+- SHA du correctif `12de9117c255a31b40213f03d4f70156ac7bcfd7`: exactement un workflow
+  `pull_request`, run `34863106642`, conclusion `success` en 2 min 21 s.
+- Le job stable `Fideleo quality gate` valide avec PostgreSQL/Redis réels les métadonnées PR, secrets,
+  compatibilité OpenAPI, installation figée, migrations rejouables, 117 tests, build et sondes API.
 
 ## SHA et PR
 
