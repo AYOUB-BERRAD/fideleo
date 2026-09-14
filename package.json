@@ -14,9 +14,10 @@
     "format": "prettier --write \"{apps,packages,scripts}/**/*.{ts,tsx,mjs}\" \"{infra,.github}/**/*.{yaml,yml}\" \"*.{json,mjs,yaml,yml}\"",
     "format:check": "prettier --check \"{apps,packages,scripts}/**/*.{ts,tsx,mjs}\" \"{infra,.github}/**/*.{yaml,yml}\" \"*.{json,mjs,yaml,yml}\"",
     "test": "vitest run",
+    "check:secrets": "node scripts/check-secrets.mjs",
     "check:architecture": "node scripts/check-boundaries.mjs",
     "check:contracts": "node scripts/check-openapi.mjs",
-    "check": "pnpm check:architecture && pnpm check:contracts && pnpm lint && pnpm typecheck && pnpm test && pnpm format:check"
+    "check": "pnpm check:secrets && pnpm check:architecture && pnpm check:contracts && pnpm lint && pnpm typecheck && pnpm test && pnpm format:check"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
