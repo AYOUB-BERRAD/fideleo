@@ -60,4 +60,77 @@ describe('OpenAPI v1 semantic compatibility', () => {
       'POST /widgets parameter header:X-Required: required parameter added.',
     );
   });
+
+  it('rejects adding a required request body to an operation without one', async () => {
+    const baseline = await fixture('baseline');
+    const candidate = structuredClone(baseline);
+    delete baseline.paths['/widgets'].post.requestBody;
+
+    expect(findBreakingChanges(baseline, candidate)).toContain(
+      'POST /widgets: required request body was added.',
+    );
+  });
+
+  it('accepts adding an optional request body to an operation without one', async () => {
+    const baseline = await fixture('baseline');
+    const candidate = structuredClone(baseline);
+    delete baseline.paths['/widgets'].post.requestBody;
+    candidate.paths['/widgets'].post.requestBody.required = false;
+
+    expect(findBreakingChanges(baseline, candidate)).toEqual([]);
+  });
+
+  it('rejects changing an existing optional request body to required', async () => {
+    const baseline = await fixture('baseline');
+    const candidate = structuredClone(baseline);
+    baseline.paths['/widgets'].post.requestBody.required = false;
+
+    expect(findBreakingChanges(baseline, candidate)).toContain(
+      'POST /widgets: optional request body became required.',
+    );
+  });
+
+  it('rejects widening a response type and accepts the inverse narrowing', async () => {
+    const baseline = await fixture('baseline');
+    const candidate = structuredClone(baseline);
+    candidate.components.schemas.Widget.properties.note.type = ['string', 'null'];
+
+    expect(findBreakingChanges(baseline, candidate)).toContain(
+      'POST /widgets response 201 application/json.note: response type widened incompatibly.',
+    );
+    expect(findBreakingChanges(candidate, baseline)).toEqual([]);
+  });
+
+  it('rejects adding a response enum value and accepts removing one', async () => {
+    const baseline = await fixture('baseline');
+    const candidate = structuredClone(baseline);
+    candidate.components.schemas.Widget.properties.state.enum.push('ARCHIVED');
+
+    expect(findBreakingChanges(baseline, candidate)).toContain(
+      'POST /widgets response 201 application/json.state: response enum values were added.',
+    );
+    expect(findBreakingChanges(candidate, baseline)).toEqual([]);
+  });
+
+  it('accepts widening an input type and rejects the inverse narrowing', async () => {
+    const baseline = await fixture('baseline');
+    const candidate = structuredClone(baseline);
+    candidate.components.schemas.WidgetInput.properties.tag.type = ['string', 'null'];
+
+    expect(findBreakingChanges(baseline, candidate)).toEqual([]);
+    expect(findBreakingChanges(candidate, baseline)).toContain(
+      'POST /widgets request application/json.tag: type changed incompatibly.',
+    );
+  });
+
+  it('accepts adding an input enum value and rejects the inverse reduction', async () => {
+    const baseline = await fixture('baseline');
+    const candidate = structuredClone(baseline);
+    candidate.components.schemas.WidgetInput.properties.state.enum.push('ARCHIVED');
+
+    expect(findBreakingChanges(baseline, candidate)).toEqual([]);
+    expect(findBreakingChanges(candidate, baseline)).toContain(
+      'POST /widgets request application/json.state: enum values were removed.',
+    );
+  });
 });

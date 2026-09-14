@@ -78,16 +78,29 @@ function compareAlternatives(baseline, candidate, context) {
 
   const oldSchemas = Array.isArray(oldAlternatives) ? oldAlternatives : [baseline];
   const newSchemas = Array.isArray(newAlternatives) ? newAlternatives : [candidate];
+  const schemasToCheck = context.direction === 'input' ? oldSchemas : newSchemas;
+  const compatibleSchemas = context.direction === 'input' ? newSchemas : oldSchemas;
   const failures = [];
-  for (const oldSchema of oldSchemas) {
-    const compatible = newSchemas.some(
-      (newSchema) =>
+  for (const schemaToCheck of schemasToCheck) {
+    const compatible = compatibleSchemas.some((compatibleSchema) => {
+      const oldSchema = context.direction === 'input' ? schemaToCheck : compatibleSchema;
+      const newSchema = context.direction === 'input' ? compatibleSchema : schemaToCheck;
+      return (
         compareSchemas(context.baselineDocument, context.candidateDocument, oldSchema, newSchema, {
           ...context,
           path: `${context.path} alternative`,
-        }).length === 0,
-    );
-    if (!compatible) failures.push(`${context.path}: a supported schema alternative was removed.`);
+        }).length === 0
+      );
+    });
+    if (!compatible) {
+      failures.push(
+        `${context.path}: ${
+          context.direction === 'input'
+            ? 'a supported schema alternative was removed'
+            : 'a response schema alternative was added'
+        }.`,
+      );
+    }
   }
   return failures;
 }
@@ -108,10 +121,21 @@ function compareSchemas(
   const failures = [];
   const oldTypes = schemaTypes(baseline);
   const newTypes = schemaTypes(candidate);
-  if (oldTypes.size > 0 && [...oldTypes].some((type) => !newTypes.has(type))) {
-    failures.push(`${context.path}: type changed incompatibly.`);
-  } else if (oldTypes.size === 0 && newTypes.size > 0 && context.direction === 'input') {
-    failures.push(`${context.path}: an input type constraint was added.`);
+  if (context.direction === 'input') {
+    if (
+      oldTypes.size > 0 &&
+      newTypes.size > 0 &&
+      [...oldTypes].some((type) => !newTypes.has(type))
+    ) {
+      failures.push(`${context.path}: type changed incompatibly.`);
+    } else if (oldTypes.size === 0 && newTypes.size > 0) {
+      failures.push(`${context.path}: an input type constraint was added.`);
+    }
+  } else if (
+    oldTypes.size > 0 &&
+    (newTypes.size === 0 || [...newTypes].some((type) => !oldTypes.has(type)))
+  ) {
+    failures.push(`${context.path}: response type widened incompatibly.`);
   }
 
   if (
@@ -123,12 +147,16 @@ function compareSchemas(
 
   const oldEnum = enumValues(baseline);
   const newEnum = enumValues(candidate);
-  if (oldEnum && newEnum && oldEnum.some((value) => !newEnum.includes(value))) {
-    failures.push(`${context.path}: enum values were removed.`);
-  } else if (oldEnum && !newEnum && context.direction === 'response') {
+  if (context.direction === 'input') {
+    if (oldEnum && newEnum && oldEnum.some((value) => !newEnum.includes(value))) {
+      failures.push(`${context.path}: enum values were removed.`);
+    } else if (!oldEnum && newEnum) {
+      failures.push(`${context.path}: an input enum constraint was added.`);
+    }
+  } else if (oldEnum && newEnum && newEnum.some((value) => !oldEnum.includes(value))) {
+    failures.push(`${context.path}: response enum values were added.`);
+  } else if (oldEnum && !newEnum) {
     failures.push(`${context.path}: response enum constraint was removed.`);
-  } else if (!oldEnum && newEnum && context.direction === 'input') {
-    failures.push(`${context.path}: an input enum constraint was added.`);
   }
 
   const oldProperties = record(baseline.properties);
@@ -259,7 +287,9 @@ function compareRequestBodies(
   const newBody = newOperation.requestBody
     ? resolveLocalReference(candidateDocument, newOperation.requestBody)
     : null;
-  if (!oldBody) return [];
+  if (!oldBody) {
+    return newBody?.required === true ? [`${path}: required request body was added.`] : [];
+  }
   if (!newBody) return [`${path}: request body was removed.`];
 
   const failures = [];
