@@ -14,7 +14,7 @@ Chaque ADR a un statut explicite. Les ADR acceptés reflètent la demande utilis
 | ADR-008 | Tiers, challenges et streaks | Proposé — validation Mahir |
 | ADR-009 | Campagnes, consentements et avis | Proposé — validation Mahir |
 | ADR-010 | Churn et Copilot assistif | Proposé — validation Mahir |
-| ADR-011 | Authentification et fournisseurs externes | Proposé — décision bloquante avant intégration |
+| ADR-011 | Authentification et fournisseurs externes | Accepté — WorkOS AuthKit, décision Mahir du 14 septembre 2026 |
 | ADR-012 | Hébergement, versions et exploitation | Proposé — décision bloquante avant production |
 | ADR-013 | Gouvernance dédiée Fideleo | Proposé — espace Confluence créé sur demande |
 
