@@ -8,7 +8,7 @@ Chaque ADR a un statut explicite. Les ADR acceptés reflètent la demande utilis
 | ADR-002 | Customer global et Membership séparée | Accepté — décision utilisateur |
 | ADR-003 | Périmètre sans paiement ni wallet | Accepté — décision utilisateur |
 | ADR-004 | Ledger immuable et événements durables | Accepté pour append-only et event-ready ; outbox proposée |
-| ADR-005 | Isolation multi-tenant PostgreSQL | Proposé — validation Mahir |
+| ADR-005 | Isolation multi-tenant PostgreSQL | Accepté — RLS forcée et contexte tenant transactionnel, décision Mahir du 14 septembre 2026 |
 | ADR-006 | Unités, retours et expiration | Proposé — validation Mahir |
 | ADR-007 | Réservation et remise des rewards | Proposé — validation Mahir |
 | ADR-008 | Tiers, challenges et streaks | Proposé — validation Mahir |
@@ -17,6 +17,5 @@ Chaque ADR a un statut explicite. Les ADR acceptés reflètent la demande utilis
 | ADR-011 | Authentification et fournisseurs externes | Accepté — WorkOS AuthKit, décision Mahir du 14 septembre 2026 |
 | ADR-012 | Hébergement, versions et exploitation | Proposé — décision bloquante avant production |
 | ADR-013 | Gouvernance dédiée Fideleo | Proposé — espace Confluence créé sur demande |
-
 
 Source Confluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3473409
