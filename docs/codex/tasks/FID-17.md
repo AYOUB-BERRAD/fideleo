@@ -1,91 +1,79 @@
 # FID-17 — Task context
 
-## Statut et dépendances
+## Décisions durables
 
-- Jira : FID-17 — Formaliser OpenAPI et les enveloppes d’événements.
-- Statut : In Progress.
-- Dépendance Jira : FID-14 Done.
-- Bloque notamment FID-23.
-- Branche : `feature/FID-17-contracts-events`.
-- Base main : `2b67ad7ed4ce7028d8fa3760f19b8268491a72ca`.
+- `packages/contracts/openapi/v1.json` reste le contrat HTTP canonique sous `/v1`; le client généré
+  est un dérivé versionné et ne se modifie jamais à la main.
+- Les erreurs publiques utilisent un registre partagé de codes stables et de statuts HTTP; les codes
+  et comportements tenant/store/auth existants restent inchangés.
+- Tout entier pouvant dépasser `Number.MAX_SAFE_INTEGER` traverse JSON comme chaîne décimale, sans
+  notation exponentielle ni conversion intermédiaire en `number`; cette règle n'est pas monétaire.
+- ADR-004 autorise ici uniquement les contrats event-ready. Aucun outbox, inbox, broker, BullMQ de
+  publication, event sourcing ou microservice n'est introduit.
 
-## État déjà livré avant FID-17
+## Architecture retenue
 
-- OpenAPI 3.1 versionné dans `packages/contracts/openapi/v1.json`, serveur `/v1`.
-- Contrats Zod pour les surfaces tenant/store déjà utilisés en production.
-- `scripts/check-openapi.mjs` vérifie aujourd’hui la version OpenAPI, les routes attendues et la sécurité WorkOS.
-- `domainEventEnvelopeSchema` existe déjà avec `schemaVersion`, identifiants, timestamps, corrélation/causation, acteur et payload.
-- `aggregateVersion` traverse JSON comme chaîne décimale afin d’éviter la perte de précision JavaScript.
-- `packages/api-client` existe mais ne contient pas encore de client généré/utilisable.
-- FID-16 fournit désormais le quality gate CI stable et `pnpm check` doit rester la porte d’entrée des contrôles repo.
+- `openapi-typescript` 7.13.0 génère les types v1; `openapi-fetch` 0.17.0 fournit le runtime léger
+  exporté par `@fideleo/api-client`.
+- `scripts/check-generated-api-client.mjs` régénère en répertoire temporaire et compare exactement la
+  sortie attendue au fichier versionné.
+- `scripts/check-openapi.mjs` conserve les invariants `/v1`/WorkOS et compare sémantiquement le contrat
+  courant au SHA base Git de la PR. La CI récupère l'historique complet et utilise
+  `github.event.pull_request.base.sha`.
+- Zod porte les contrats d'erreur et d'événement exécutables; OpenAPI expose le même registre d'erreurs
+  de manière machine-readable et des tests vérifient leur cohérence.
 
-## Décisions durables applicables
+## Commandes de génération
 
-- Les contrats HTTP publics restent versionnés sous `/v1` pour ce ticket.
-- Une modification incompatible de v1 doit être détectée automatiquement et échouer ; une rupture assumée nécessite une nouvelle version de contrat et ne doit pas être maquillée comme un changement compatible.
-- Les entiers pouvant dépasser `Number.MAX_SAFE_INTEGER` traversent les frontières JSON sous forme de chaînes décimales ; aucune conversion intermédiaire en `number` n’est autorisée.
-- Les événements sont des contrats versionnés par type + version de schéma ; un payload inconnu, une version inconnue ou un payload invalide doit être rejeté.
-- ADR-004 s’applique uniquement au principe append-only/event-ready déjà accepté. L’outbox PostgreSQL reste proposée et est hors périmètre FID-17.
-- Ne pas introduire Kafka, autre broker, microservices ou event sourcing global.
-- Les erreurs API doivent conserver des codes machine-readable stables et être décrites de manière cohérente dans OpenAPI/contrats.
+```bash
+pnpm generate:api-client
+pnpm check:api-client
+node scripts/check-openapi.mjs --baseline <git-ref>
+```
 
-## Périmètre FID-17 à réaliser
+La première commande met à jour `packages/api-client/src/generated/v1.ts`; la seconde compare une
+nouvelle génération temporaire sans modifier le worktree.
 
-1. Rendre le contrat OpenAPI réellement exploitable pour générer le client Fideleo.
-   - La génération doit être déterministe et reproductible localement/CI.
-   - Le package `@fideleo/api-client` doit devenir utilisable par les applications sans duplication manuelle des types HTTP.
-   - Le code généré ne doit pas devenir la source de vérité ; OpenAPI/contrats restent canoniques.
-   - Documenter clairement la commande de génération et la politique de mise à jour.
+## Politique de compatibilité OpenAPI
 
-2. Ajouter un contrôle sémantique de compatibilité OpenAPI v1.
-   - Une suppression d’endpoint/opération, d’un champ de réponse requis, d’une valeur supportée ou un durcissement incompatible d’un input doit échouer.
-   - Les changements purement additifs compatibles doivent rester autorisés.
-   - Le contrôle doit être testable avec des fixtures et intégré au quality gate ; ne pas se limiter à un hash ou à une simple comparaison texte.
-   - La comparaison PR doit utiliser une baseline fiable de main/v1 sans dépendre d’un service externe fragile.
+- Refus: suppression d'endpoint/opération/status public/champ de réponse, ajout de paramètre ou champ
+  d'entrée obligatoire, optionnel devenu obligatoire, réduction d'enum, type/format incompatible,
+  media type ou header de réponse supprimé, et durcissement de contraintes d'entrée.
+- Accepté: nouvel endpoint/opération/status, nouveau champ de réponse, champ d'entrée optionnel,
+  élargissement d'enum ou relaxation de contrainte.
+- Les `$ref` doivent être locaux et résolus; un `$ref` externe, cyclique ou invalide échoue explicitement.
+- La baseline est l'OpenAPI lu depuis le commit base réel de `main`, pas un snapshot éditable. Une
+  rupture assumée nécessite une nouvelle version de contrat au lieu de modifier une baseline v1.
 
-3. Formaliser les contrats d’erreur.
-   - Centraliser/documenter le format machine-readable déjà utilisé par l’API.
-   - OpenAPI et les types partagés doivent refléter les codes réellement émis.
-   - Éviter de casser les comportements FID-19/FID-20/FID-21/FID-22.
+## Registre et versioning événement
 
-4. Formaliser les événements versionnés.
-   - Rendre l’enveloppe stricte.
-   - Introduire un registre explicite type + `schemaVersion` -> schéma de payload.
-   - Fournir au moins un ou plusieurs événements représentatifs utiles au socle actuel, sans inventer un bus ni un traitement asynchrone hors ticket.
-   - `parseDomainEvent` doit rejeter type/version inconnus et payload invalide.
-   - Les schémas de payload doivent être exportables/consommables par les futurs producteurs/consommateurs.
+- `tenant.created` + `schemaVersion: 1` -> payload strict `name`, `slug`, `locale`.
+- `store.created` + `schemaVersion: 1` -> payload strict `name`, `code`, `timezone`.
+- `type` fixe la sémantique; `schemaVersion` fixe le payload. Type/version inconnus, payload invalide,
+  champ payload ou enveloppe inattendu sont rejetés.
+- Une évolution additive reste dans la version seulement si les consommateurs déclarés la tolèrent;
+  toute suppression, réinterprétation ou contrainte incompatible crée une nouvelle `schemaVersion`.
+  Une version historique reste interprétée par son schéma tant qu'elle figure dans le registre.
 
-5. Prouver la sérialisation bigint sans perte.
-   - Ajouter des tests avec une valeur strictement supérieure à `Number.MAX_SAFE_INTEGER`.
-   - Prouver le round-trip exact sous forme de chaîne décimale.
-   - Rejeter les représentations JSON numériques dangereuses lorsqu’un entier potentiellement grand est attendu.
+## Résultats de validation
 
-## Tests obligatoires
+- Node 24.19.0, pnpm 10.34.5; `pnpm install --frozen-lockfile`: OK.
+- Double génération puis diff du client: aucun écart; checker temporaire: OK.
+- Compatibilité avec `origin/main` et fixtures compatible/breaking: OK.
+- Tests ciblés client/OpenAPI/erreurs/événements/bigint/workflow: OK.
+- ESLint et typecheck global: OK; `pnpm build`: 12/12 tâches réussies.
+- `pnpm check` local passe tous les contrôles et 76 tests non-DB, puis échoue uniquement sur PostgreSQL
+  indisponible (`ECONNREFUSED 127.0.0.1:5432`). Validation PostgreSQL/Redis CI en attente.
 
-- génération client reproductible/idempotente ;
-- client généré/typecheck utilisable depuis `packages/api-client` ;
-- changement OpenAPI compatible accepté ;
-- suppression/rupture v1 refusée ;
-- contrat d’erreur cohérent avec OpenAPI ;
-- enveloppe d’événement valide acceptée ;
-- payload invalide refusé ;
-- type d’événement inconnu refusé ;
-- version d’événement inconnue refusée ;
-- bigint > 2^53 conservé exactement sous forme décimale ;
-- bigint fourni en `number` rejeté lorsque la précision pourrait être perdue ;
-- régression des contrats tenant/store et de la sécurité WorkOS ;
-- `pnpm check` et `pnpm build` verts ;
-- quality gate GitHub vert sur la PR.
+## SHA et PR
 
-## Hors périmètre
+- Branche: `feature/FID-17-contracts-events`.
+- Base et merge-base: `2b67ad7ed4ce7028d8fa3760f19b8268491a72ca`.
+- SHA d'implémentation et PR vers `main`: en attente des validations finales.
 
-- outbox/inbox PostgreSQL ;
-- BullMQ pour publier/consommer les événements ;
-- Kafka ou autre broker ;
-- event sourcing global ;
-- nouveaux endpoints métier uniquement pour démontrer les contrats ;
-- nouvelle version `/v2` sans rupture réelle nécessitant cette décision.
+## Risques et reprises
 
-## Handoff
-
-Avant de coder, inspecter uniquement les fichiers liés aux contrats : `packages/contracts`, `packages/api-client`, `scripts/check-openapi.mjs`, les schémas d’erreur API et la CI. Maintenir ce fichier avec les décisions durables, validations réelles, SHA/PR et risques. Pousser la branche et ouvrir une PR vers `main` lorsque tout est vert. Ne pas merger la PR.
+- Le comparateur couvre le sous-ensemble OpenAPI 3.1 utilisé par Fideleo avec `$ref` locaux; étendre ses
+  règles et fixtures avant d'introduire des constructions nouvelles comme des schémas récursifs.
+- Rejouer le quality gate réel avec PostgreSQL/Redis, vérifier l'unique run du HEAD et ne pas merger la
+  PR.

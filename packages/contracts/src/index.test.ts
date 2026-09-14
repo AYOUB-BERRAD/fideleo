@@ -1,38 +1,116 @@
 import { describe, expect, it } from 'vitest';
 import {
+  apiErrorStatuses,
+  domainEventRegistry,
   parseCreateStoreRequest,
   parseCreateTenantRequest,
   parseDomainEvent,
   parseUpdateStoreRequest,
+  problemDetailSchema,
 } from './index';
 
 const envelope = {
   eventId: '318d3f88-9349-4d8e-aee4-d1514c1431e8',
-  type: 'TechnicalProbeCompleted',
+  type: 'tenant.created',
   schemaVersion: 1,
-  tenantId: null,
-  aggregateType: 'technical-probe',
+  tenantId: '7755b135-2f6a-448d-a1d9-dff079678913',
+  aggregateType: 'tenant',
   aggregateId: '5f6a3fc7-1ac3-4b2b-a8ca-3114378f48c8',
-  aggregateVersion: '1',
+  aggregateVersion: '9007199254740993',
   occurredAt: '2026-09-13T12:00:00Z',
   recordedAt: '2026-09-13T12:00:01Z',
   correlationId: '16abaf83-7a7f-4f1e-a0c4-a09647360eca',
   causationId: null,
   actorRef: 'system:l0-test',
-  payload: {},
-};
+  payload: { name: 'Maison Délice', slug: 'maison-delice', locale: 'fr-FR' },
+} as const;
 
 describe('parseDomainEvent', () => {
-  it('accepts a versioned envelope', () => {
+  it('accepts a known type, version, and valid payload', () => {
     expect(parseDomainEvent(envelope)).toEqual(envelope);
+    expect(
+      parseDomainEvent({
+        ...envelope,
+        type: 'store.created',
+        aggregateType: 'store',
+        payload: { name: 'Boutique Centre', code: 'centre', timezone: 'Africa/Nouakchott' },
+      }),
+    ).toMatchObject({ type: 'store.created', schemaVersion: 1 });
+    expect(domainEventRegistry['tenant.created'][1].payloadSchema.parse(envelope.payload)).toEqual(
+      envelope.payload,
+    );
   });
 
-  it('rejects an unversioned event', () => {
-    expect(() => parseDomainEvent({ ...envelope, schemaVersion: 0 })).toThrow();
+  it('rejects unknown event types and schema versions', () => {
+    expect(() => parseDomainEvent({ ...envelope, type: 'tenant.renamed' })).toThrow(
+      'Unknown domain event type',
+    );
+    expect(() => parseDomainEvent({ ...envelope, schemaVersion: 2 })).toThrow(
+      'Unknown schema version 2',
+    );
   });
 
-  it('rejects an unsafe bigint representation', () => {
-    expect(() => parseDomainEvent({ ...envelope, aggregateVersion: 1 })).toThrow();
+  it('rejects invalid and unexpected payload fields', () => {
+    expect(() => parseDomainEvent({ ...envelope, payload: { slug: 'missing-fields' } })).toThrow();
+    expect(() =>
+      parseDomainEvent({ ...envelope, payload: { ...envelope.payload, unexpected: true } }),
+    ).toThrow();
+  });
+
+  it('rejects unexpected envelope fields', () => {
+    expect(() =>
+      parseDomainEvent({ ...envelope, transport: 'not-part-of-the-contract' }),
+    ).toThrow();
+  });
+
+  it('round-trips an integer above Number.MAX_SAFE_INTEGER without precision loss', () => {
+    const serialized = JSON.stringify(envelope);
+    const parsed = parseDomainEvent(JSON.parse(serialized));
+
+    expect(envelope.aggregateVersion).toBe('9007199254740993');
+    expect(serialized).toContain('"aggregateVersion":"9007199254740993"');
+    expect(serialized).not.toContain('9.007199254740993e+15');
+    expect(parsed.aggregateVersion).toBe(envelope.aggregateVersion);
+  });
+
+  it('rejects an unsafe numeric representation for a potentially large integer', () => {
+    expect(() =>
+      parseDomainEvent({ ...envelope, aggregateVersion: Number(envelope.aggregateVersion) }),
+    ).toThrow();
+  });
+});
+
+describe('API problem contract', () => {
+  it('accepts a declared stable code with its actual HTTP status', () => {
+    const value = {
+      type: 'https://fideleo.dev/problems/store-version-conflict',
+      title: 'Store version conflict',
+      status: 412,
+      code: 'STORE_VERSION_CONFLICT',
+      detail: 'The supplied store version is stale.',
+      instance: '/v1/tenants/tenant-id/stores/store-id',
+      requestId: '16abaf83-7a7f-4f1e-a0c4-a09647360eca',
+    };
+
+    expect(problemDetailSchema.parse(value)).toEqual(value);
+    expect(apiErrorStatuses.STORE_VERSION_CONFLICT).toEqual([412]);
+  });
+
+  it('rejects an undeclared code or mismatched status', () => {
+    const base = {
+      type: 'https://fideleo.dev/problems/validation-failed',
+      title: 'Validation failed',
+      detail: 'Invalid request.',
+      instance: '/v1/tenants',
+      requestId: '16abaf83-7a7f-4f1e-a0c4-a09647360eca',
+    };
+
+    expect(() =>
+      problemDetailSchema.parse({ ...base, code: 'UNKNOWN_CODE', status: 422 }),
+    ).toThrow();
+    expect(() =>
+      problemDetailSchema.parse({ ...base, code: 'VALIDATION_FAILED', status: 409 }),
+    ).toThrow();
   });
 });
 

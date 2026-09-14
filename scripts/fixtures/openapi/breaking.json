@@ -1,0 +1,49 @@
+{
+  "openapi": "3.1.0",
+  "info": { "title": "Compatibility fixture", "version": "1.0.1" },
+  "paths": {
+    "/widgets": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/WidgetInput" } }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Widget" } }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "WidgetInput": {
+        "type": "object",
+        "required": ["name", "tag"],
+        "properties": {
+          "name": { "type": "string", "minLength": 5, "maxLength": 80 },
+          "externalId": { "type": "string", "format": "date-time" },
+          "state": { "type": "string", "enum": ["ACTIVE"] },
+          "tag": { "type": "string" }
+        },
+        "additionalProperties": false
+      },
+      "Widget": {
+        "type": "object",
+        "required": ["id", "state"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "state": { "type": "string", "enum": ["ACTIVE"] },
+          "note": { "type": "string" }
+        },
+        "additionalProperties": false
+      }
+    }
+  }
+}

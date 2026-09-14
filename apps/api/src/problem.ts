@@ -1,17 +1,7 @@
 import { Catch, type ArgumentsHost, type ExceptionFilter, HttpException } from '@nestjs/common';
+import { problemDetailSchema, type ApiErrorCode, type ProblemDetail } from '@fideleo/contracts';
 import { randomUUID } from 'node:crypto';
 import type { FastifyReply, FastifyRequest } from 'fastify';
-
-export interface ProblemDetail {
-  type: string;
-  title: string;
-  status: number;
-  code: string;
-  detail: string;
-  instance: string;
-  requestId: string;
-  errors?: Array<{ path: string; code: string }>;
-}
 
 export class ProblemException extends HttpException {
   constructor(readonly problem: ProblemDetail) {
@@ -29,22 +19,24 @@ export function isUuid(value: string): boolean {
 
 export function problem(
   status: number,
-  code: string,
+  code: ApiErrorCode,
   title: string,
   detail: string,
   currentRequestId: string,
   errors?: ProblemDetail['errors'],
 ): ProblemException {
-  return new ProblemException({
-    type: `https://fideleo.dev/problems/${code.toLowerCase().replaceAll('_', '-')}`,
-    title,
-    status,
-    code,
-    detail,
-    instance: '',
-    requestId: currentRequestId,
-    ...(errors ? { errors } : {}),
-  });
+  return new ProblemException(
+    problemDetailSchema.parse({
+      type: `https://fideleo.dev/problems/${code.toLowerCase().replaceAll('_', '-')}`,
+      title,
+      status,
+      code,
+      detail,
+      instance: '',
+      requestId: currentRequestId,
+      ...(errors ? { errors } : {}),
+    }),
+  );
 }
 
 export function asValidationErrors(error: unknown): ProblemDetail['errors'] {

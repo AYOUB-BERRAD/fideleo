@@ -1,9 +1,17 @@
 # Événements versionnés
 
-Chaque événement utilise l’enveloppe validée exportée par `@fideleo/contracts`. Un schéma métier
-sera ajouté dans un sous-dossier portant sa version (`v1`, `v2`, etc.) uniquement avec le lot qui
-introduit l’événement. Une rupture de payload impose une nouvelle version et une période de
-coexistence documentée.
+Chaque événement utilise l’enveloppe stricte et le registre exportés par `@fideleo/contracts`.
+`type` identifie sa sémantique et `schemaVersion` la forme exacte de son payload. Le registre initial
+déclare `tenant.created` v1 et `store.created` v1, événements représentatifs des agrégats déjà livrés.
 
-L’enveloppe L0 n’énumère aucun événement métier et les quantités entières traversent JSON sous
-forme de chaînes décimales.
+Une évolution additive ne change pas la signification d’un champ existant et reste dans la version
+courante uniquement si les consommateurs déclarés la tolèrent. Toute suppression, réinterprétation ou
+contrainte incompatible impose une nouvelle `schemaVersion`. Une ancienne version reste supportée tant
+qu’elle figure dans le registre; un événement historique n’est jamais réinterprété silencieusement.
+
+Les entiers pouvant dépasser `Number.MAX_SAFE_INTEGER` traversent JSON comme chaînes décimales sans
+notation exponentielle ni conversion intermédiaire en `number`. Cette règle ne leur confère aucune
+sémantique monétaire.
+
+Ce registre ne publie ni ne persiste les événements. Outbox, inbox, broker et event sourcing restent
+hors périmètre tant qu’une décision dédiée ne les accepte pas.

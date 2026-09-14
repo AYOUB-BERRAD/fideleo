@@ -41,6 +41,8 @@ describe('CI quality-gate contract', () => {
     expect(workflow).toContain('Probe compiled API');
     expect(workflow).toContain('node scripts/check-pr-metadata.mjs "$GITHUB_EVENT_PATH"');
     expect(workflow).toContain('node scripts/check-secrets.mjs');
+    expect(workflow).toContain('fetch-depth: 0');
+    expect(workflow).toContain('node scripts/check-openapi.mjs --baseline "$OPENAPI_BASELINE_REF"');
     expect(workflow).not.toMatch(/upload-artifact|printenv|set\s+-x/iu);
     expect(packageJson.scripts.check).toContain('pnpm check:secrets');
     expect(packageJson.scripts.check).toContain('pnpm typecheck');

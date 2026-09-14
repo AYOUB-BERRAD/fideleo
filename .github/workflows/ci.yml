@@ -41,6 +41,8 @@ jobs:
           --health-retries 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: pnpm/action-setup@v4
         with:
           version: 10.34.5
@@ -53,6 +55,11 @@ jobs:
         run: node scripts/check-pr-metadata.mjs "$GITHUB_EVENT_PATH"
       - name: Scan repository for secrets
         run: node scripts/check-secrets.mjs
+      - name: Check OpenAPI v1 compatibility with PR base
+        if: github.event_name == 'pull_request'
+        env:
+          OPENAPI_BASELINE_REF: ${{ github.event.pull_request.base.sha }}
+        run: node scripts/check-openapi.mjs --baseline "$OPENAPI_BASELINE_REF"
       - run: pnpm install --frozen-lockfile
       - name: Create runtime database role
         run: psql "$DATABASE_MIGRATION_URL" -v ON_ERROR_STOP=1 -f infra/init/001-roles.sql

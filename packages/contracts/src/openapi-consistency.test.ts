@@ -1,0 +1,67 @@
+import { readFile } from 'node:fs/promises';
+import { describe, expect, it } from 'vitest';
+import { apiErrorCodeValues, apiErrorStatuses } from './index';
+
+type OpenApiNode = Record<string, unknown>;
+
+async function openApiDocument(): Promise<OpenApiNode> {
+  const path = new URL('../openapi/v1.json', import.meta.url);
+  return JSON.parse(await readFile(path, 'utf8')) as OpenApiNode;
+}
+
+function object(value: unknown): OpenApiNode {
+  if (!value || typeof value !== 'object' || Array.isArray(value))
+    throw new Error('Expected object.');
+  return value as OpenApiNode;
+}
+
+function resolveLocalRef(document: OpenApiNode, value: unknown): OpenApiNode {
+  const node = object(value);
+  if (typeof node.$ref !== 'string') return node;
+  if (!node.$ref.startsWith('#/')) throw new Error('Only local OpenAPI references are supported.');
+  return node.$ref
+    .slice(2)
+    .split('/')
+    .reduce<OpenApiNode>((current, segment) => object(current[segment]), document);
+}
+
+describe('OpenAPI error contract', () => {
+  it('matches the shared machine-readable code and status registry', async () => {
+    const document = await openApiDocument();
+    const components = object(document.components);
+    const schemas = object(components.schemas);
+    const apiErrorCode = object(schemas.ApiErrorCode);
+
+    expect(apiErrorCode.enum).toEqual(apiErrorCodeValues);
+    expect(apiErrorCode['x-fideleo-statuses']).toEqual(apiErrorStatuses);
+    expect(object(object(schemas.Problem).properties)).toMatchObject({
+      code: { $ref: '#/components/schemas/ApiErrorCode' },
+    });
+  });
+
+  it('declares valid codes for every documented problem response', async () => {
+    const document = await openApiDocument();
+    const methods = new Set(['delete', 'get', 'head', 'options', 'patch', 'post', 'put', 'trace']);
+
+    for (const pathItem of Object.values(object(document.paths))) {
+      for (const [method, operationValue] of Object.entries(object(pathItem))) {
+        if (!methods.has(method)) continue;
+        const responses = object(object(operationValue).responses);
+        for (const [status, responseValue] of Object.entries(responses)) {
+          const response = resolveLocalRef(document, responseValue);
+          const content = response.content ? object(response.content) : {};
+          if (!Object.hasOwn(content, 'application/problem+json')) continue;
+          const codes = response['x-fideleo-error-codes'];
+
+          expect(Array.isArray(codes) && codes.length > 0).toBe(true);
+          for (const code of codes as string[]) {
+            expect(apiErrorCodeValues).toContain(code);
+            expect(apiErrorStatuses[code as keyof typeof apiErrorStatuses]).toContain(
+              Number(status),
+            );
+          }
+        }
+      }
+    }
+  });
+});

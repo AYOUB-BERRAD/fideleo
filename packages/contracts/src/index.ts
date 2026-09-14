@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
-const decimalIntegerSchema = z.string().regex(/^-?(?:0|[1-9]\d*)$/u);
+export const decimalIntegerSchema = z.string().regex(/^-?(?:0|[1-9]\d*)$/u);
+export const positiveDecimalIntegerSchema = z.string().regex(/^[1-9]\d*$/u);
 const hexColorSchema = z
   .string()
   .regex(/^#[0-9a-fA-F]{6}$/u)
@@ -154,31 +155,181 @@ export function parseUpdateStoreRequest(value: unknown): UpdateStoreRequest {
   return updateStoreRequestSchema.parse(value);
 }
 
-export const domainEventEnvelopeSchema = z.object({
+export const apiErrorCodeValues = [
+  'AUTHENTICATION_REQUIRED',
+  'IDENTITY_PROVIDER_UNAVAILABLE',
+  'SESSION_INVALID',
+  'SESSION_REVOKED',
+  'STAFF_ACCESS_DENIED',
+  'STAFF_IDENTITY_REVOKED',
+  'STAFF_MEMBERSHIP_REVOKED',
+  'STAFF_SCOPE_REQUIRED',
+  'STAFF_STATE_INVALID',
+  'STAFF_STORE_FORBIDDEN',
+  'STORE_CODE_CONFLICT',
+  'STORE_INVALID',
+  'STORE_NOT_FOUND',
+  'STORE_NOT_OPERATIONAL',
+  'STORE_VERSION_CONFLICT',
+  'STORE_VERSION_REQUIRED',
+  'TENANT_INVALID',
+  'TENANT_NOT_FOUND',
+  'TENANT_NOT_OPERATIONAL',
+  'TENANT_SLUG_CONFLICT',
+  'VALIDATION_FAILED',
+] as const;
+
+export const apiErrorCodeSchema = z.enum(apiErrorCodeValues);
+export type ApiErrorCode = z.infer<typeof apiErrorCodeSchema>;
+
+export const apiErrorStatuses = {
+  AUTHENTICATION_REQUIRED: [401],
+  IDENTITY_PROVIDER_UNAVAILABLE: [503],
+  SESSION_INVALID: [401],
+  SESSION_REVOKED: [401],
+  STAFF_ACCESS_DENIED: [403],
+  STAFF_IDENTITY_REVOKED: [403],
+  STAFF_MEMBERSHIP_REVOKED: [403],
+  STAFF_SCOPE_REQUIRED: [403],
+  STAFF_STATE_INVALID: [403],
+  STAFF_STORE_FORBIDDEN: [403],
+  STORE_CODE_CONFLICT: [409],
+  STORE_INVALID: [422],
+  STORE_NOT_FOUND: [404],
+  STORE_NOT_OPERATIONAL: [409],
+  STORE_VERSION_CONFLICT: [412],
+  STORE_VERSION_REQUIRED: [428],
+  TENANT_INVALID: [422],
+  TENANT_NOT_FOUND: [404, 422],
+  TENANT_NOT_OPERATIONAL: [409, 422],
+  TENANT_SLUG_CONFLICT: [409],
+  VALIDATION_FAILED: [422],
+} as const satisfies Record<ApiErrorCode, readonly number[]>;
+
+export const problemErrorSchema = z
+  .object({
+    path: z.string(),
+    code: z.string(),
+  })
+  .strict();
+
+export const problemDetailSchema = z
+  .object({
+    type: z.string().url(),
+    title: z.string(),
+    status: z.number().int(),
+    code: apiErrorCodeSchema,
+    detail: z.string(),
+    instance: z.string(),
+    requestId: z.string().uuid(),
+    errors: z.array(problemErrorSchema).optional(),
+  })
+  .strict()
+  .superRefine((problem, context) => {
+    const statuses: readonly number[] = apiErrorStatuses[problem.code];
+    if (!statuses.includes(problem.status)) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: `HTTP status is not declared for ${problem.code}.`,
+        path: ['status'],
+      });
+    }
+  });
+
+export type ProblemError = z.infer<typeof problemErrorSchema>;
+export type ProblemDetail = z.infer<typeof problemDetailSchema>;
+
+const domainEventMetadataSchema = z.object({
   eventId: z.string().uuid(),
-  type: z.string().min(1),
-  schemaVersion: z.number().int().positive(),
   tenantId: z.string().uuid().nullable(),
   aggregateType: z.string().min(1),
   aggregateId: z.string().uuid(),
-  aggregateVersion: decimalIntegerSchema,
+  aggregateVersion: positiveDecimalIntegerSchema,
   occurredAt: z.string().datetime({ offset: true }),
   recordedAt: z.string().datetime({ offset: true }),
   correlationId: z.string().uuid(),
   causationId: z.string().uuid().nullable(),
   actorRef: z.string().min(1),
-  payload: z.record(z.unknown()),
 });
 
-export type DomainEvent<TPayload extends Record<string, unknown> = Record<string, unknown>> = Omit<
-  z.infer<typeof domainEventEnvelopeSchema>,
-  'payload'
-> & { payload: TPayload };
+export const tenantCreatedEventV1PayloadSchema = z
+  .object({
+    name: z.string().min(1).max(120),
+    slug: z.string().min(1).max(100),
+    locale: z.string().regex(/^[a-z]{2,3}(?:-[A-Z]{2})?$/u),
+  })
+  .strict();
+
+export const storeCreatedEventV1PayloadSchema = z
+  .object({
+    name: z.string().min(1).max(120),
+    code: z.string().min(1).max(100),
+    timezone: timezoneSchema,
+  })
+  .strict();
+
+export const tenantCreatedEventV1Schema = domainEventMetadataSchema
+  .extend({
+    type: z.literal('tenant.created'),
+    schemaVersion: z.literal(1),
+    tenantId: z.string().uuid(),
+    aggregateType: z.literal('tenant'),
+    payload: tenantCreatedEventV1PayloadSchema,
+  })
+  .strict();
+
+export const storeCreatedEventV1Schema = domainEventMetadataSchema
+  .extend({
+    type: z.literal('store.created'),
+    schemaVersion: z.literal(1),
+    tenantId: z.string().uuid(),
+    aggregateType: z.literal('store'),
+    payload: storeCreatedEventV1PayloadSchema,
+  })
+  .strict();
+
+export const domainEventRegistry = {
+  'store.created': {
+    1: { eventSchema: storeCreatedEventV1Schema, payloadSchema: storeCreatedEventV1PayloadSchema },
+  },
+  'tenant.created': {
+    1: {
+      eventSchema: tenantCreatedEventV1Schema,
+      payloadSchema: tenantCreatedEventV1PayloadSchema,
+    },
+  },
+} as const;
+
+export const domainEventEnvelopeSchema = z.union([
+  storeCreatedEventV1Schema,
+  tenantCreatedEventV1Schema,
+]);
+
+export type TenantCreatedEventV1Payload = z.infer<typeof tenantCreatedEventV1PayloadSchema>;
+export type StoreCreatedEventV1Payload = z.infer<typeof storeCreatedEventV1PayloadSchema>;
+export type TenantCreatedEventV1 = z.infer<typeof tenantCreatedEventV1Schema>;
+export type StoreCreatedEventV1 = z.infer<typeof storeCreatedEventV1Schema>;
+export type DomainEvent = z.infer<typeof domainEventEnvelopeSchema>;
+export type DomainEventType = keyof typeof domainEventRegistry;
 
 export type LoyaltyUnit = 'POINTS' | 'VISITS';
 // Integer amounts cross JSON boundaries as decimal strings; never monetary values.
 export type Quantity = z.infer<typeof decimalIntegerSchema>;
 
 export function parseDomainEvent(value: unknown): DomainEvent {
-  return domainEventEnvelopeSchema.parse(value);
+  const identity = z
+    .object({ type: z.string(), schemaVersion: z.number().int().positive() })
+    .passthrough()
+    .parse(value);
+  const versions = domainEventRegistry[identity.type as DomainEventType];
+  if (!versions) throw new Error(`Unknown domain event type: ${identity.type}.`);
+  const registration = (
+    versions as unknown as Record<number, { eventSchema: { parse(input: unknown): unknown } }>
+  )[identity.schemaVersion];
+  if (!registration) {
+    throw new Error(
+      `Unknown schema version ${identity.schemaVersion} for domain event ${identity.type}.`,
+    );
+  }
+  return registration.eventSchema.parse(value) as DomainEvent;
 }
