@@ -23,9 +23,16 @@ const migrationEnvironmentSchema = z.object({
   DATABASE_MIGRATION_URL: connectionUrl(['postgresql', 'postgres']),
 });
 
+const workOsEnvironmentSchema = z.object({
+  WORKOS_API_KEY: z.string().min(1),
+  WORKOS_CLIENT_ID: z.string().min(1),
+  WORKOS_AUTHKIT_ISSUER: connectionUrl(['https']),
+});
+
 export type ApiEnvironment = z.infer<typeof apiEnvironmentSchema>;
 export type RuntimeEnvironment = z.infer<typeof commonEnvironmentSchema>;
 export type MigrationEnvironment = z.infer<typeof migrationEnvironmentSchema>;
+export type WorkOsEnvironment = z.infer<typeof workOsEnvironmentSchema>;
 
 export function parseApiEnvironment(environment: NodeJS.ProcessEnv): ApiEnvironment {
   return apiEnvironmentSchema.parse(environment);
@@ -37,4 +44,8 @@ export function parseRuntimeEnvironment(environment: NodeJS.ProcessEnv): Runtime
 
 export function parseMigrationEnvironment(environment: NodeJS.ProcessEnv): MigrationEnvironment {
   return migrationEnvironmentSchema.parse(environment);
+}
+
+export function parseWorkOsEnvironment(environment: NodeJS.ProcessEnv): WorkOsEnvironment {
+  return workOsEnvironmentSchema.parse(environment);
 }

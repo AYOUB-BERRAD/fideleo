@@ -1,0 +1,89 @@
+import type { WorkOsEnvironment } from '@fideleo/config';
+import { describe, expect, it, vi } from 'vitest';
+import { AuthenticationError, WorkOsSessionAuthenticator } from './authentication';
+
+const environment: WorkOsEnvironment = {
+  WORKOS_API_KEY: 'sk_test',
+  WORKOS_CLIENT_ID: 'client_test',
+  WORKOS_AUTHKIT_ISSUER: 'https://api.workos.com',
+};
+
+function adapter(
+  payload: Record<string, unknown>,
+  sessions = [{ id: 'session-1', status: 'active' }],
+) {
+  const client = {
+    listSessions: vi.fn().mockResolvedValue({ data: sessions }),
+    revokeSession: vi.fn().mockResolvedValue(undefined),
+    getJwksUrl: vi.fn().mockReturnValue('https://api.workos.com/sso/jwks/client_test'),
+  };
+  return {
+    client,
+    authenticator: new WorkOsSessionAuthenticator(environment, {
+      sessions: client,
+      verifyToken: vi.fn().mockResolvedValue({ exp: 1_900_000_000, ...payload }),
+    }),
+  };
+}
+
+describe('WorkOS AuthKit session adapter', () => {
+  it('maps only a valid user token for the configured client', async () => {
+    const { authenticator } = adapter({
+      sub: 'user-1',
+      sid: 'session-1',
+      client_id: 'client_test',
+      name: 'Mahir',
+      auth_time: 1_789_377_600,
+    });
+    await expect(authenticator.authenticate('Bearer signed.jwt.token')).resolves.toMatchObject({
+      provider: 'workos',
+      subject: 'user-1',
+      displayName: 'Mahir',
+      sessionId: 'session-1',
+    });
+  });
+
+  it.each([
+    [undefined, 'AUTHENTICATION_REQUIRED'],
+    ['Basic credentials', 'AUTHENTICATION_REQUIRED'],
+  ])('rejects a missing bearer token', async (header, code) => {
+    const { authenticator } = adapter({});
+    await expect(authenticator.authenticate(header)).rejects.toMatchObject({ code });
+  });
+
+  it('rejects WorkOS organization roles, impersonation, and agent tokens as authority', async () => {
+    for (const extra of [
+      { client_id: 'another-client' },
+      { client_id: 'client_test', act: { sub: 'admin' } },
+      { client_id: 'client_test', sub_profile: 'ai_agent' },
+      { client_id: 'client_test', exp: undefined },
+    ]) {
+      const { authenticator } = adapter({ sub: 'user-1', sid: 'session-1', ...extra });
+      await expect(authenticator.authenticate('Bearer token')).rejects.toMatchObject({
+        code: 'SESSION_INVALID',
+      });
+    }
+  });
+
+  it('rechecks sensitive commands against the active WorkOS session list', async () => {
+    const { authenticator } = adapter(
+      { sub: 'user-1', sid: 'session-1', client_id: 'client_test' },
+      [{ id: 'session-1', status: 'revoked' }],
+    );
+    const identity = await authenticator.authenticate('Bearer token');
+    await expect(authenticator.assertActive(identity)).rejects.toEqual(
+      new AuthenticationError('SESSION_REVOKED', 'The WorkOS AuthKit session is revoked.'),
+    );
+  });
+
+  it('revokes the current WorkOS session without exposing provider types', async () => {
+    const { authenticator, client } = adapter({
+      sub: 'user-1',
+      sid: 'session-1',
+      client_id: 'client_test',
+    });
+    const identity = await authenticator.authenticate('Bearer token');
+    await authenticator.revoke(identity);
+    expect(client.revokeSession).toHaveBeenCalledWith({ sessionId: 'session-1' });
+  });
+});

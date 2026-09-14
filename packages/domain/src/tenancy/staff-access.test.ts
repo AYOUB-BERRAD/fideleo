@@ -1,0 +1,111 @@
+import { describe, expect, it } from 'vitest';
+import {
+  assertStaffAuthorized,
+  createStaffMembership,
+  createStaffUser,
+  permissionsForRole,
+  type StaffAccess,
+  type StaffRole,
+} from './staff-access';
+
+const now = new Date('2026-09-14T09:00:00Z');
+
+function access(role: StaffRole, allStores: boolean, storeIds: string[] = []): StaffAccess {
+  const user = createStaffUser({
+    id: 'staff-user',
+    provider: 'identity-provider',
+    subject: 'provider-subject',
+    displayName: 'Staff member',
+    now,
+  });
+  const membership = createStaffMembership({
+    id: 'membership',
+    tenantId: 'tenant',
+    staffUserId: user.id,
+    role,
+    allStores,
+    now,
+  });
+  return { user, membership, storeIds };
+}
+
+describe('staff authorization policy', () => {
+  it.each([
+    ['OWNER', true, 'stores.manage'],
+    ['MANAGER', false, 'loyalty.adjust'],
+    ['CASHIER', false, 'loyalty.earn'],
+    ['MARKETING', false, 'campaigns.send'],
+    ['ANALYST', false, 'stores.read'],
+  ] as const)('applies the %s role permissions', (role, allStores, permission) => {
+    expect(permissionsForRole(role).has(permission)).toBe(true);
+    expect(() =>
+      assertStaffAuthorized(access(role, allStores, ['store-a']), permission, 'store-a'),
+    ).not.toThrow();
+  });
+
+  it('requires assigned store scopes when membership is not tenant-wide', () => {
+    const manager = access('MANAGER', false, ['store-a']);
+    expect(() => assertStaffAuthorized(manager, 'stores.manage', 'store-a')).not.toThrow();
+    expect(() => assertStaffAuthorized(manager, 'stores.manage', 'store-b')).toThrowError(
+      expect.objectContaining({ code: 'STAFF_STORE_FORBIDDEN' }),
+    );
+    expect(() => assertStaffAuthorized(manager, 'stores.manage')).toThrowError(
+      expect.objectContaining({ code: 'STAFF_SCOPE_REQUIRED' }),
+    );
+  });
+
+  it('forbids cashier balance adjustments and nominative exports', () => {
+    const cashier = access('CASHIER', false, ['store-a']);
+    for (const permission of ['loyalty.adjust', 'customers.export'] as const) {
+      expect(() => assertStaffAuthorized(cashier, permission, 'store-a')).toThrowError(
+        expect.objectContaining({ code: 'STAFF_ACCESS_DENIED' }),
+      );
+    }
+  });
+
+  it('forbids analyst nominative exports by default', () => {
+    expect(() =>
+      assertStaffAuthorized(access('ANALYST', false, ['store-a']), 'customers.export', 'store-a'),
+    ).toThrowError(expect.objectContaining({ code: 'STAFF_ACCESS_DENIED' }));
+  });
+
+  it('rejects revoked identities and memberships before permissions', () => {
+    const revokedIdentity = access('OWNER', true);
+    revokedIdentity.user.status = 'REVOKED';
+    expect(() => assertStaffAuthorized(revokedIdentity, 'tenant.manage')).toThrowError(
+      expect.objectContaining({ code: 'STAFF_IDENTITY_REVOKED' }),
+    );
+
+    const revokedMembership = access('OWNER', true);
+    revokedMembership.membership.status = 'REVOKED';
+    revokedMembership.membership.revokedAt = now;
+    expect(() => assertStaffAuthorized(revokedMembership, 'tenant.manage')).toThrowError(
+      expect.objectContaining({ code: 'STAFF_MEMBERSHIP_REVOKED' }),
+    );
+  });
+
+  it('enforces tenant-wide owner and explicit cashier/analyst scopes', () => {
+    expect(() =>
+      createStaffMembership({
+        id: 'owner',
+        tenantId: 'tenant',
+        staffUserId: 'user',
+        role: 'OWNER',
+        allStores: false,
+        now,
+      }),
+    ).toThrowError(expect.objectContaining({ code: 'STAFF_STATE_INVALID' }));
+    for (const role of ['CASHIER', 'ANALYST'] as const) {
+      expect(() =>
+        createStaffMembership({
+          id: role,
+          tenantId: 'tenant',
+          staffUserId: 'user',
+          role,
+          allStores: true,
+          now,
+        }),
+      ).toThrowError(expect.objectContaining({ code: 'STAFF_STATE_INVALID' }));
+    }
+  });
+});

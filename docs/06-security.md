@@ -24,7 +24,10 @@
 | Support plateforme | Accès exceptionnel temporaire | Motif, approbation, durée bornée et audit ; pas de bypass permanent |
 
 Permissions nommées : loyalty.earn, loyalty.adjust, rewards.fulfill, programs.publish, campaigns.approve, campaigns.send, customers.read, customers.export, staff.manage. Tester les actions et les champs, pas seulement les pages.
-Identité proposée : fournisseur OIDC managé à choisir par ADR, Authorization Code + PKCE mobile ; échange web via session serveur. MFA requis pour Owner/support. Aucun fournisseur ni compte payant créé dans cette préparation.
+Identité acceptée par ADR-011 : WorkOS AuthKit, Authorization Code + PKCE mobile/public et session
+web serveur. MFA requis pour Owner/support. WorkOS fait foi pour l'identité et les sessions ; les
+memberships, rôles, permissions et scopes magasins restent relus dans PostgreSQL. Aucun claim de rôle
+WorkOS n'accorde directement une permission métier Fideleo.
 
 ## Défense PostgreSQL
 Toutes les tables tenant-owned portent tenant_id NOT NULL. Le rôle applicatif n’est ni propriétaire, ni superuser, ni BYPASSRLS ; rôle de migration séparé. ENABLE et FORCE ROW LEVEL SECURITY, USING et WITH CHECK selon le tenant authentifié. `set_config('app.tenant_id', value, true)` est posé dans chaque transaction, jamais un SET de session qui fuit dans le pool.

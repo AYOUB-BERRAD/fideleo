@@ -24,6 +24,18 @@ surcharge. `.env` n’est jamais versionné. Les valeurs d’exemple sont réser
 L’API et le worker refusent de démarrer si leurs URLs PostgreSQL/Redis sont invalides. Les migrations
 utilisent `DATABASE_MIGRATION_URL`, distinct de `DATABASE_URL` du rôle runtime.
 
+L'API protégée utilise `WORKOS_API_KEY`, `WORKOS_CLIENT_ID` et `WORKOS_AUTHKIT_ISSUER`. Les valeurs de
+`.env.example` sont des placeholders non fonctionnels : un environnement AuthKit sandbox doit fournir
+ses secrets réels hors Git. Le domaine AuthKit émet les JWT ; l'API vérifie leur signature/issuer/client,
+puis relit membership, rôle et scope magasin dans PostgreSQL. Les mutations sensibles vérifient aussi
+que la session WorkOS est toujours active.
+
+L'application Business charge `apps/business/.env.local` à partir de
+`apps/business/.env.example`. `WORKOS_COOKIE_PASSWORD` scelle la session web côté serveur et
+`NEXT_PUBLIC_WORKOS_REDIRECT_URI` doit correspondre exactement à l'URI de callback déclarée dans
+AuthKit. Les routes `/sign-in` et `/callback` restent publiques ; le reste de l'application exige une
+session AuthKit.
+
 ## PostgreSQL et Redis
 
 ```bash

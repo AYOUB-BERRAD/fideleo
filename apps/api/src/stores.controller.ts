@@ -7,7 +7,7 @@ import {
   type StoreResponse,
 } from '@fideleo/contracts';
 import { PostgresStoreRepository } from '@fideleo/database';
-import { StoreError, TenantError } from '@fideleo/domain';
+import { StaffAccessError, StoreError, TenantError } from '@fideleo/domain';
 import {
   Body,
   Controller,
@@ -24,7 +24,9 @@ import {
 } from '@nestjs/common';
 import type { FastifyReply } from 'fastify';
 import { Pool } from 'pg';
+import { AuthenticationError, CurrentIdentity, type AuthenticatedIdentity } from './authentication';
 import { asValidationErrors, isUuid, problem, requestId } from './problem';
+import { mapAccessError, StaffAuthorization } from './staff-authorization';
 
 function toResponse(result: StoreResult): StoreResponse {
   const { store } = result;
@@ -145,12 +147,16 @@ export class StoreDependencies implements OnModuleDestroy {
 
 @Controller('tenants/:tenantId/stores')
 export class StoresController {
-  constructor(@Inject(StoreDependencies) private readonly dependencies: StoreDependencies) {}
+  constructor(
+    @Inject(StoreDependencies) private readonly dependencies: StoreDependencies,
+    @Inject(StaffAuthorization) private readonly authorization: StaffAuthorization,
+  ) {}
 
   @Post()
   async create(
     @Param('tenantId') tenantId: string,
     @Body() body: unknown,
+    @CurrentIdentity() identity: AuthenticatedIdentity,
     @Res({ passthrough: true }) reply: FastifyReply,
     @Headers('x-request-id') requestIdHeader?: string,
   ): Promise<StoreResponse> {
@@ -170,14 +176,19 @@ export class StoresController {
       );
     }
     try {
-      // FID-21 will authorize this command and replace the truthful technical actor.
+      const staff = await this.authorization.authorize(identity, tenantId, 'stores.manage', {
+        sensitive: true,
+      });
       const result = await this.dependencies.createStore.execute(
         { tenantId, ...payload },
-        { requestId: currentRequestId, actorRef: 'system:store-management-api' },
+        { requestId: currentRequestId, actorRef: staff.actorRef },
       );
       reply.header('ETag', `"${result.store.version}"`);
       return toResponse(result);
     } catch (error) {
+      if (error instanceof StaffAccessError || error instanceof AuthenticationError) {
+        return mapAccessError(error, currentRequestId);
+      }
       return mapStoreError(error, currentRequestId);
     }
   }
@@ -186,16 +197,21 @@ export class StoresController {
   async get(
     @Param('tenantId') tenantId: string,
     @Param('storeId') storeId: string,
+    @CurrentIdentity() identity: AuthenticatedIdentity,
     @Res({ passthrough: true }) reply: FastifyReply,
     @Headers('x-request-id') requestIdHeader?: string,
   ): Promise<StoreResponse> {
     const currentRequestId = requestId(requestIdHeader);
     validateIdentifiers(tenantId, storeId, currentRequestId);
     try {
+      await this.authorization.authorize(identity, tenantId, 'stores.read', { storeId });
       const result = await this.dependencies.getStore.execute(tenantId, storeId);
       reply.header('ETag', `"${result.store.version}"`);
       return toResponse(result);
     } catch (error) {
+      if (error instanceof StaffAccessError || error instanceof AuthenticationError) {
+        return mapAccessError(error, currentRequestId);
+      }
       return mapStoreError(error, currentRequestId);
     }
   }
@@ -205,6 +221,7 @@ export class StoresController {
   async update(
     @Param('tenantId') tenantId: string,
     @Param('storeId') storeId: string,
+    @CurrentIdentity() identity: AuthenticatedIdentity,
     @Headers('if-match') ifMatch: string | undefined,
     @Body() body: unknown,
     @Res({ passthrough: true }) reply: FastifyReply,
@@ -227,13 +244,20 @@ export class StoresController {
       );
     }
     try {
+      const staff = await this.authorization.authorize(identity, tenantId, 'stores.manage', {
+        storeId,
+        sensitive: true,
+      });
       const result = await this.dependencies.updateStore.execute(
         { tenantId, storeId, expectedVersion, ...payload },
-        { requestId: currentRequestId, actorRef: 'system:store-management-api' },
+        { requestId: currentRequestId, actorRef: staff.actorRef },
       );
       reply.header('ETag', `"${result.store.version}"`);
       return toResponse(result);
     } catch (error) {
+      if (error instanceof StaffAccessError || error instanceof AuthenticationError) {
+        return mapAccessError(error, currentRequestId);
+      }
       return mapStoreError(error, currentRequestId);
     }
   }

@@ -20,4 +20,28 @@ Expected areas: staff membership model, authorization policies, API protection, 
 
 Defer database tenant context and RLS to FID-22 / ADR-005. Keep unrelated product areas out of scope. Do not move Fideleo business authorization into WorkOS.
 
-Current handoff: pull the latest branch, verify Git state, read AGENTS.md, this file, Jira FID-21 and accepted ADR-011, then continue implementation. The previous provider-decision blocker is resolved. Before delivery, validate unit/domain, contract, PostgreSQL integration and API/e2e behavior, including role/store-scope isolation and revocation-sensitive commands.
+Durable implementation decisions: API bearer JWTs are verified against the WorkOS JWKS, issuer and
+client. WorkOS organization/role claims and impersonated/agent sessions grant no Fideleo authority.
+Every tenant route reloads the active PostgreSQL membership and store scope. Sensitive mutations also
+reload the active WorkOS session. Tenant onboarding atomically creates the authenticated Staff user,
+an all-store Owner membership and the Staff-attributed audit.
+
+Completed: pure domain role/permission/scope policy; PostgreSQL Staff schema and repositories; atomic
+Owner onboarding; AuthKit JWT/session adapter and API guard; AuthKit server-side Business session
+flow; current-session revocation endpoint; tenant/store authorization and Staff audit actors;
+OpenAPI, environment and operational documentation; unit and API/DB integration coverage.
+
+Remaining: review the final diff, commit, push and open the PR.
+
+Validation: Node 24.19.0 and pnpm 10.34.5 confirmed. Migration `0004_fid_21_staff_access.sql`
+applied locally with no pending migration. Business AuthKit typecheck/build pass. Focused domain,
+contracts, PostgreSQL integration, provider adapter and API/e2e validation passes: 11 files and 65
+tests. Final mandated sequence passes: frozen install, `pnpm check` with 15 files and 75 tests, and
+build with 12/12 tasks. Compiled API health/readiness return 200 and an unauthenticated tenant command
+returns 401; compiled Business redirects to the AuthKit Authorization Code + PKCE flow when configured.
+
+Risks: live WorkOS calls require sandbox credentials and dashboard configuration not stored in Git;
+tests exercise the provider adapter through controlled ports. MFA policy and token/session lifetimes
+must be enabled in the WorkOS environment. FID-22 still owns transaction tenant context and RLS.
+
+Handoff: continue from the pending validation steps; do not reimplement completed Staff/access work.

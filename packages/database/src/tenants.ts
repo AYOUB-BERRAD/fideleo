@@ -47,7 +47,7 @@ function isSlugConflict(error: unknown): boolean {
   );
 }
 
-class PostgresTenantTransaction implements TenantTransaction {
+export class PostgresTenantTransaction implements TenantTransaction {
   constructor(private readonly client: PoolClient) {}
 
   async insertTenant(tenant: Tenant): Promise<void> {

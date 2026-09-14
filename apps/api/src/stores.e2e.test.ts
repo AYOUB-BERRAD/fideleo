@@ -3,6 +3,7 @@ import type { FastifyInstance } from 'fastify';
 import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApiApplication } from './app';
+import { FakeSessionAuthenticator } from '../test/fake-session-authenticator';
 
 const runtimeUrl =
   process.env.DATABASE_URL ?? 'postgresql://fideleo_app:local_dev_only@localhost:5432/fideleo';
@@ -22,13 +23,16 @@ const hours = {
 
 describe('store management API', () => {
   const ownerPool = new Pool({ connectionString: migrationUrl });
+  const sessions = new FakeSessionAuthenticator();
+  const authenticationHeaders = { authorization: 'Bearer owner-token' };
   let server: FastifyInstance;
   let closeApplication: () => Promise<void>;
 
   beforeAll(async () => {
     process.env.DATABASE_URL = runtimeUrl;
     process.env.REDIS_URL ??= 'redis://localhost:6379';
-    const application = await createApiApplication();
+    sessions.register('owner-token', `${testPrefix}-owner`, 'Store owner');
+    const application = await createApiApplication({ sessionAuthenticator: sessions });
     await application.init();
     server = application.getHttpAdapter().getInstance() as FastifyInstance;
     await server.ready();
@@ -45,7 +49,12 @@ describe('store management API', () => {
       'DELETE FROM store WHERE tenant_id IN (SELECT id FROM tenant WHERE slug LIKE $1)',
       [`${testPrefix}%`],
     );
+    await ownerPool.query(
+      'DELETE FROM staff_membership WHERE tenant_id IN (SELECT id FROM tenant WHERE slug LIKE $1)',
+      [`${testPrefix}%`],
+    );
     await ownerPool.query('DELETE FROM tenant WHERE slug LIKE $1', [`${testPrefix}%`]);
+    await ownerPool.query('DELETE FROM staff_user WHERE subject LIKE $1', [`${testPrefix}%`]);
     await ownerPool.end();
   });
 
@@ -53,6 +62,7 @@ describe('store management API', () => {
     const response = await server.inject({
       method: 'POST',
       url: '/v1/tenants',
+      headers: authenticationHeaders,
       payload: {
         name: `Tenant ${suffix}`,
         slug: `${testPrefix}-${suffix}`,
@@ -76,6 +86,7 @@ describe('store management API', () => {
     const response = await server.inject({
       method: 'POST',
       url: `/v1/tenants/${tenant.id}/stores`,
+      headers: authenticationHeaders,
       payload: { ...storePayload, timezone: 'Mars/Olympus' },
     });
 
@@ -89,6 +100,7 @@ describe('store management API', () => {
     const creation = await server.inject({
       method: 'POST',
       url: `/v1/tenants/${tenant.id}/stores`,
+      headers: authenticationHeaders,
       payload: storePayload,
     });
     expect(creation.statusCode).toBe(201);
@@ -107,6 +119,7 @@ describe('store management API', () => {
     const read = await server.inject({
       method: 'GET',
       url: `/v1/tenants/${tenant.id}/stores/${storeId}`,
+      headers: authenticationHeaders,
     });
     expect(read.statusCode).toBe(200);
     expect(read.headers.etag).toBe('"1"');
@@ -114,7 +127,7 @@ describe('store management API', () => {
     const update = await server.inject({
       method: 'PATCH',
       url: `/v1/tenants/${tenant.id}/stores/${storeId}`,
-      headers: { 'if-match': '"1"' },
+      headers: { ...authenticationHeaders, 'if-match': '"1"' },
       payload: { brandConfiguration: { primaryColor: '#AABBCC' }, status: 'SUSPENDED' },
     });
     expect(update.statusCode).toBe(200);
@@ -129,7 +142,7 @@ describe('store management API', () => {
     const stale = await server.inject({
       method: 'PATCH',
       url: `/v1/tenants/${tenant.id}/stores/${storeId}`,
-      headers: { 'if-match': '"1"' },
+      headers: { ...authenticationHeaders, 'if-match': '"1"' },
       payload: { name: 'Stale update' },
     });
     expect(stale.statusCode).toBe(412);
@@ -151,6 +164,7 @@ describe('store management API', () => {
     const creation = await server.inject({
       method: 'POST',
       url: `/v1/tenants/${tenantA.id}/stores`,
+      headers: authenticationHeaders,
       payload: storePayload,
     });
     expect(creation.statusCode).toBe(201);
@@ -158,6 +172,7 @@ describe('store management API', () => {
     const duplicate = await server.inject({
       method: 'POST',
       url: `/v1/tenants/${tenantA.id}/stores`,
+      headers: authenticationHeaders,
       payload: { ...storePayload, code: 'centre-ville' },
     });
     expect(duplicate.statusCode).toBe(409);
@@ -170,6 +185,7 @@ describe('store management API', () => {
     const crossTenantRead = await server.inject({
       method: 'GET',
       url: `/v1/tenants/${tenantB.id}/stores/${storeId}`,
+      headers: authenticationHeaders,
     });
     expect(crossTenantRead.statusCode).toBe(404);
     expect(crossTenantRead.json()).toMatchObject({ code: 'STORE_NOT_FOUND' });
@@ -177,7 +193,7 @@ describe('store management API', () => {
     const crossTenantUpdate = await server.inject({
       method: 'PATCH',
       url: `/v1/tenants/${tenantB.id}/stores/${storeId}`,
-      headers: { 'if-match': '"1"' },
+      headers: { ...authenticationHeaders, 'if-match': '"1"' },
       payload: { name: 'Cross-tenant write' },
     });
     expect(crossTenantUpdate.statusCode).toBe(404);
