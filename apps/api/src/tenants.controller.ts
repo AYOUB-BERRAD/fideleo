@@ -1,8 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import { CreateTenant, SuspendTenant } from '@fideleo/application';
+import { CreateTenantForStaff, SuspendTenant } from '@fideleo/application';
 import { parseCreateTenantRequest, type TenantResponse } from '@fideleo/contracts';
-import { PostgresTenantRepository } from '@fideleo/database';
-import { TenantError, type Tenant } from '@fideleo/domain';
+import {
+  PostgresStaffTenantOnboardingRepository,
+  PostgresTenantRepository,
+} from '@fideleo/database';
+import { StaffAccessError, TenantError, type Tenant } from '@fideleo/domain';
 import {
   Body,
   Controller,
@@ -16,7 +19,9 @@ import {
 } from '@nestjs/common';
 import { parseApiEnvironment } from '@fideleo/config';
 import { Pool } from 'pg';
+import { AuthenticationError, CurrentIdentity, type AuthenticatedIdentity } from './authentication';
 import { asValidationErrors, isUuid, problem, requestId } from './problem';
+import { mapAccessError, StaffAuthorization } from './staff-authorization';
 
 function toResponse(tenant: Tenant): TenantResponse {
   return {
@@ -46,7 +51,7 @@ function mapTenantError(error: unknown, currentRequestId: string): never {
 @Injectable()
 export class TenantDependencies implements OnModuleDestroy {
   private readonly pool: Pool;
-  readonly createTenant: CreateTenant;
+  readonly createTenant: CreateTenantForStaff;
   readonly suspendTenant: SuspendTenant;
 
   constructor() {
@@ -57,7 +62,10 @@ export class TenantDependencies implements OnModuleDestroy {
       newId: randomUUID,
       now: () => new Date(),
     };
-    this.createTenant = new CreateTenant(dependencies);
+    this.createTenant = new CreateTenantForStaff({
+      ...dependencies,
+      repository: new PostgresStaffTenantOnboardingRepository(this.pool),
+    });
     this.suspendTenant = new SuspendTenant(dependencies);
   }
 
@@ -68,11 +76,15 @@ export class TenantDependencies implements OnModuleDestroy {
 
 @Controller('tenants')
 export class TenantsController {
-  constructor(@Inject(TenantDependencies) private readonly dependencies: TenantDependencies) {}
+  constructor(
+    @Inject(TenantDependencies) private readonly dependencies: TenantDependencies,
+    @Inject(StaffAuthorization) private readonly authorization: StaffAuthorization,
+  ) {}
 
   @Post()
   async create(
     @Body() body: unknown,
+    @CurrentIdentity() identity: AuthenticatedIdentity,
     @Headers('x-request-id') requestIdHeader?: string,
   ): Promise<TenantResponse> {
     const currentRequestId = requestId(requestIdHeader);
@@ -91,14 +103,13 @@ export class TenantsController {
     }
 
     try {
-      // FID-21 will replace this truthful technical actor with the authenticated staff reference.
-      return toResponse(
-        await this.dependencies.createTenant.execute(command, {
-          requestId: currentRequestId,
-          actorRef: 'system:tenant-onboarding-api',
-        }),
+      const result = await this.dependencies.createTenant.execute(
+        { ...command, identity },
+        currentRequestId,
       );
+      return toResponse(result.tenant);
     } catch (error) {
+      if (error instanceof StaffAccessError) return mapAccessError(error, currentRequestId);
       return mapTenantError(error, currentRequestId);
     }
   }
@@ -107,6 +118,7 @@ export class TenantsController {
   @HttpCode(200)
   async suspend(
     @Param('tenantId') tenantId: string,
+    @CurrentIdentity() identity: AuthenticatedIdentity,
     @Headers('x-request-id') requestIdHeader?: string,
   ): Promise<TenantResponse> {
     const currentRequestId = requestId(requestIdHeader);
@@ -122,13 +134,19 @@ export class TenantsController {
     }
 
     try {
+      const staff = await this.authorization.authorize(identity, tenantId, 'tenant.manage', {
+        sensitive: true,
+      });
       return toResponse(
         await this.dependencies.suspendTenant.execute(tenantId, {
           requestId: currentRequestId,
-          actorRef: 'system:tenant-onboarding-api',
+          actorRef: staff.actorRef,
         }),
       );
     } catch (error) {
+      if (error instanceof StaffAccessError || error instanceof AuthenticationError) {
+        return mapAccessError(error, currentRequestId);
+      }
       return mapTenantError(error, currentRequestId);
     }
   }

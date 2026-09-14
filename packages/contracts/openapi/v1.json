@@ -46,10 +46,23 @@
         }
       }
     },
+    "/auth/session/revocation": {
+      "post": {
+        "operationId": "revokeCurrentStaffSession",
+        "summary": "Révoque la session WorkOS AuthKit courante",
+        "security": [{ "workOsBearer": [] }],
+        "responses": {
+          "204": { "description": "Session révoquée" },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "503": { "$ref": "#/components/responses/IdentityProviderProblem" }
+        }
+      }
+    },
     "/tenants": {
       "post": {
         "operationId": "createTenant",
         "summary": "Crée et configure un tenant opérationnel",
+        "security": [{ "workOsBearer": [] }],
         "requestBody": {
           "required": true,
           "content": {
@@ -60,11 +73,13 @@
         },
         "responses": {
           "201": {
-            "description": "Tenant créé et création auditée",
+            "description": "Tenant, Owner initial et audit Staff créés atomiquement",
             "content": {
               "application/json": { "schema": { "$ref": "#/components/schemas/Tenant" } }
             }
           },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "403": { "$ref": "#/components/responses/AuthorizationProblem" },
           "409": {
             "description": "Slug déjà utilisé",
             "content": {
@@ -84,6 +99,7 @@
       "post": {
         "operationId": "suspendTenant",
         "summary": "Suspend un tenant et audite la suspension",
+        "security": [{ "workOsBearer": [] }],
         "parameters": [
           {
             "name": "tenantId",
@@ -99,6 +115,8 @@
               "application/json": { "schema": { "$ref": "#/components/schemas/Tenant" } }
             }
           },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "403": { "$ref": "#/components/responses/AuthorizationProblem" },
           "404": {
             "description": "Tenant absent",
             "content": {
@@ -110,7 +128,8 @@
             "content": {
               "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
             }
-          }
+          },
+          "503": { "$ref": "#/components/responses/IdentityProviderProblem" }
         }
       }
     },
@@ -118,6 +137,7 @@
       "post": {
         "operationId": "createStore",
         "summary": "Crée un magasin dans la portée explicite d'un tenant opérationnel",
+        "security": [{ "workOsBearer": [] }],
         "parameters": [
           {
             "name": "tenantId",
@@ -144,6 +164,8 @@
               "application/json": { "schema": { "$ref": "#/components/schemas/Store" } }
             }
           },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "403": { "$ref": "#/components/responses/AuthorizationProblem" },
           "404": {
             "description": "Tenant absent",
             "content": {
@@ -161,7 +183,8 @@
             "content": {
               "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
             }
-          }
+          },
+          "503": { "$ref": "#/components/responses/IdentityProviderProblem" }
         }
       }
     },
@@ -183,6 +206,7 @@
       "get": {
         "operationId": "getStore",
         "summary": "Lit un magasin dans sa portée tenant explicite",
+        "security": [{ "workOsBearer": [] }],
         "responses": {
           "200": {
             "description": "Configuration du magasin avec marque effective",
@@ -193,6 +217,8 @@
               "application/json": { "schema": { "$ref": "#/components/schemas/Store" } }
             }
           },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "403": { "$ref": "#/components/responses/AuthorizationProblem" },
           "404": {
             "description": "Tenant ou magasin absent dans cette portée",
             "content": {
@@ -210,6 +236,7 @@
       "patch": {
         "operationId": "updateStore",
         "summary": "Modifie la configuration ou l'état d'un magasin",
+        "security": [{ "workOsBearer": [] }],
         "parameters": [
           {
             "name": "If-Match",
@@ -237,6 +264,8 @@
               "application/json": { "schema": { "$ref": "#/components/schemas/Store" } }
             }
           },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "403": { "$ref": "#/components/responses/AuthorizationProblem" },
           "404": {
             "description": "Tenant ou magasin absent dans cette portée",
             "content": {
@@ -266,12 +295,41 @@
             "content": {
               "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
             }
-          }
+          },
+          "503": { "$ref": "#/components/responses/IdentityProviderProblem" }
         }
       }
     }
   },
   "components": {
+    "securitySchemes": {
+      "workOsBearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "Jeton d'accès WorkOS AuthKit; rôles et scopes métier sont relus dans PostgreSQL"
+      }
+    },
+    "responses": {
+      "AuthenticationProblem": {
+        "description": "Session AuthKit absente, invalide, expirée ou révoquée",
+        "content": {
+          "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+        }
+      },
+      "AuthorizationProblem": {
+        "description": "Membership, rôle ou scope magasin insuffisant",
+        "content": {
+          "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+        }
+      },
+      "IdentityProviderProblem": {
+        "description": "État de session WorkOS indisponible pour une commande sensible",
+        "content": {
+          "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+        }
+      }
+    },
     "schemas": {
       "Liveness": {
         "type": "object",

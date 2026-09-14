@@ -41,3 +41,15 @@ son tenant, ni altérer l'historique d'audit.
 La migration ne met pas en place de RLS : celle-ci appartient explicitement à FID-22 et dépend de
 l'acceptation de l'ADR correspondant. Avant application, le rollback reste l'absence de déploiement ;
 après application, toute correction doit prendre la forme d'une nouvelle migration forward-only.
+
+## FID-21 — Staff et autorisations
+
+`0004_fid_21_staff_access.sql` ajoute les identités Staff globales, les memberships tenant et les
+scopes magasins explicites. Les FK composites empêchent de rattacher un scope à un membership ou un
+magasin d'un autre tenant. PostgreSQL contraint les cinq rôles, les états de révocation et les formes
+de scope : Owner est tenant-wide ; Cashier et Analyst exigent des magasins explicites.
+
+WorkOS ne remplace pas ces tables comme source d'autorisation métier. Le rôle runtime peut les lire et
+effectuer les mutations métier prévues, mais ne peut supprimer une identité ou un membership. La
+migration ne crée ni contexte tenant ni politique RLS, réservés à FID-22. Le rollback reste
+forward-only après application.

@@ -111,3 +111,34 @@ n'empêche pas les mutations d'un autre tenant.
 FID-20 ne simule ni identité Staff ni rôle caisse : FID-21 devra authentifier l'acteur et autoriser
 les commandes avant leur exécution. FID-20 n'ajoute pas de RLS : le contexte transactionnel et les
 politiques PostgreSQL restent explicitement à réaliser dans FID-22 après acceptation de l'ADR.
+
+## Vérifications FID-21 — authentification Staff, rôles et scopes
+
+| Commande exécutée | Résultat observé |
+|---|---|
+| `git fetch origin` puis contrôle des révisions | Exit 0 ; HEAD initial `e188b02bd953d1884ae8902aa6f60d22041f18b4`, `origin/main` et merge-base `4706e0c8bc9d95fd0007d32e87fd39069960192b`, conforme au SHA documenté |
+| `node --version` puis `pnpm --version` | Exit 0 ; `v24.19.0` et `10.34.5` |
+| `pnpm --filter @fideleo/database migrate` lors de la première application | Exit 0 ; `{"applied":["0004_fid_21_staff_access.sql"],"pending":[]}` |
+| `pnpm --filter @fideleo/database migrate:status` | Exit 0 ; `{"applied":[],"pending":[]}` |
+| Tests ciblés domaine, contrats, PostgreSQL, adaptateur et API/e2e | Exit 0 ; 11 fichiers / 65 tests réussis |
+| `pnpm install --frozen-lockfile` | Exit 0 ; lockfile à jour, workspace déjà à jour avec pnpm 10.34.5 |
+| `pnpm check` | Exit 0 ; frontières et OpenAPI validés, ESLint et TypeScript verts, Vitest 15 fichiers / 75 tests, Prettier vert |
+| `pnpm build` | Exit 0 ; Turborepo 12/12 tâches, API et flux web AuthKit Next compilés ; routes Business `/`, `/callback`, `/sign-in` présentes |
+| Requêtes SQL sur migrations, tables Staff, rôle et privilèges | Exit 0 ; migrations `0001` à `0004`, tables `staff_user`, `staff_membership`, `staff_store_scope`, runtime ni superuser ni `BYPASSRLS`, suppression Staff user/membership refusée |
+| `GET /v1/health/live` sur le processus API compilé | HTTP 200 ; `{"status":"ok","service":"fideleo-api","stage":"scaffold"}` |
+| `GET /v1/health/ready` sur le processus API compilé | HTTP 200 ; PostgreSQL et Redis `up` |
+| `POST /v1/tenants` sans bearer sur le processus API compilé | HTTP 401 ; code stable `AUTHENTICATION_REQUIRED` |
+| Arrêt du processus API puis nouvelle sonde | Exit 7 ; connexion refusée, port API libéré |
+| Processus Business compilé avec placeholders AuthKit explicites, puis `GET /` et `GET /sign-in` | HTTP 307 vers `https://api.workos.com/user_management/authorize` avec `response_type=code`, `code_challenge_method=S256` et callback configuré |
+
+Les tests FID-21 couvrent séparément les cinq rôles `OWNER`, `MANAGER`, `CASHIER`, `MARKETING` et
+`ANALYST`, l'absence de membership dans un autre tenant, les scopes magasins explicites, les refus
+de mutation pour Cashier/Marketing/Analyst, la révocation de session WorkOS avant commande sensible,
+la révocation du membership PostgreSQL et l'attribution des audits au membership Staff. La matrice
+de domaine interdit aussi explicitement à Cashier l'ajustement de solde et l'export nominatif, et à
+Analyst l'export nominatif.
+
+Les appels WorkOS réels ne sont pas lancés sans secrets sandbox. Les tests injectent un port de
+session contrôlé et testent l'adaptateur WorkOS isolément ; le build vérifie l'intégration officielle
+AuthKit côté web. Le MFA et les durées de session restent des politiques à activer dans le dashboard
+WorkOS. Le contexte tenant transactionnel et la RLS restent réservés à FID-22 / ADR-005.
