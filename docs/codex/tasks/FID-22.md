@@ -1,6 +1,6 @@
 # FID-22 — Task context
 
-Status: Code Review
+Status: In Progress — pull request open for review; Jira workflow has no Code Review transition
 Parent: FID-2
 Branch: `feature/FID-22-tenant-isolation`
 Base main SHA: `19b335708ed0ff43593b53403f8013b9067c5d1a`
