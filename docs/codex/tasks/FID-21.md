@@ -1,10 +1,11 @@
 # FID-21 — Task context
 
-Status: In Progress
+Status: Ready for review
 Depends on: FID-19 and FID-20
 Parent: FID-2
 Branch: `feature/FID-21-staff-access`
 Base main SHA: `4706e0c8bc9d95fd0007d32e87fd39069960192b`
+PR: https://github.com/mahirattar/fideleo/pull/4
 
 Goal: implement the access model described by Jira FID-21, including staff roles, store scopes, session lifecycle and the approved external identity integration.
 
@@ -31,7 +32,7 @@ Owner onboarding; AuthKit JWT/session adapter and API guard; AuthKit server-side
 flow; current-session revocation endpoint; tenant/store authorization and Staff audit actors;
 OpenAPI, environment and operational documentation; unit and API/DB integration coverage.
 
-Remaining: review the final diff, commit, push and open the PR.
+Remaining: maintainer review and merge of PR #4; no implementation work remains on the branch.
 
 Validation: Node 24.19.0 and pnpm 10.34.5 confirmed. Migration `0004_fid_21_staff_access.sql`
 applied locally with no pending migration. Business AuthKit typecheck/build pass. Focused domain,
@@ -44,4 +45,6 @@ Risks: live WorkOS calls require sandbox credentials and dashboard configuration
 tests exercise the provider adapter through controlled ports. MFA policy and token/session lifetimes
 must be enabled in the WorkOS environment. FID-22 still owns transaction tenant context and RLS.
 
-Handoff: continue from the pending validation steps; do not reimplement completed Staff/access work.
+Handoff: implementation commit `51a10de793edded21ebd1a7ffdff86d44be80529` is pushed and PR #4
+targets `main`. Do not merge automatically. Production activation still requires WorkOS credentials,
+redirect URI and privileged-Staff MFA policy in the managed environment.
