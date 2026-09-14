@@ -82,12 +82,14 @@
           "403": { "$ref": "#/components/responses/AuthorizationProblem" },
           "409": {
             "description": "Slug déjà utilisé",
+            "x-fideleo-error-codes": ["TENANT_SLUG_CONFLICT"],
             "content": {
               "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
             }
           },
           "422": {
             "description": "Payload invalide",
+            "x-fideleo-error-codes": ["TENANT_INVALID", "VALIDATION_FAILED"],
             "content": {
               "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
             }
@@ -119,12 +121,18 @@
           "403": { "$ref": "#/components/responses/AuthorizationProblem" },
           "404": {
             "description": "Tenant absent",
+            "x-fideleo-error-codes": ["TENANT_NOT_FOUND"],
             "content": {
               "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
             }
           },
           "422": {
             "description": "Identifiant invalide",
+            "x-fideleo-error-codes": [
+              "TENANT_INVALID",
+              "TENANT_NOT_OPERATIONAL",
+              "VALIDATION_FAILED"
+            ],
             "content": {
               "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
             }
@@ -168,18 +176,21 @@
           "403": { "$ref": "#/components/responses/AuthorizationProblem" },
           "404": {
             "description": "Tenant absent",
+            "x-fideleo-error-codes": ["TENANT_NOT_FOUND"],
             "content": {
               "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
             }
           },
           "409": {
             "description": "Code déjà utilisé dans ce tenant ou tenant suspendu",
+            "x-fideleo-error-codes": ["STORE_CODE_CONFLICT", "TENANT_NOT_OPERATIONAL"],
             "content": {
               "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
             }
           },
           "422": {
             "description": "Portée ou payload invalide",
+            "x-fideleo-error-codes": ["STORE_INVALID", "TENANT_INVALID", "VALIDATION_FAILED"],
             "content": {
               "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
             }
@@ -221,12 +232,14 @@
           "403": { "$ref": "#/components/responses/AuthorizationProblem" },
           "404": {
             "description": "Tenant ou magasin absent dans cette portée",
+            "x-fideleo-error-codes": ["STORE_NOT_FOUND"],
             "content": {
               "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
             }
           },
           "422": {
             "description": "Portée invalide",
+            "x-fideleo-error-codes": ["VALIDATION_FAILED"],
             "content": {
               "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
             }
@@ -268,30 +281,35 @@
           "403": { "$ref": "#/components/responses/AuthorizationProblem" },
           "404": {
             "description": "Tenant ou magasin absent dans cette portée",
+            "x-fideleo-error-codes": ["STORE_NOT_FOUND"],
             "content": {
               "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
             }
           },
           "409": {
             "description": "Tenant suspendu",
+            "x-fideleo-error-codes": ["STORE_NOT_OPERATIONAL", "TENANT_NOT_OPERATIONAL"],
             "content": {
               "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
             }
           },
           "412": {
             "description": "Version If-Match obsolète",
+            "x-fideleo-error-codes": ["STORE_VERSION_CONFLICT"],
             "content": {
               "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
             }
           },
           "422": {
             "description": "Portée, version ou payload invalide",
+            "x-fideleo-error-codes": ["STORE_INVALID", "VALIDATION_FAILED"],
             "content": {
               "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
             }
           },
           "428": {
             "description": "En-tête If-Match requis",
+            "x-fideleo-error-codes": ["STORE_VERSION_REQUIRED"],
             "content": {
               "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
             }
@@ -313,18 +331,28 @@
     "responses": {
       "AuthenticationProblem": {
         "description": "Session AuthKit absente, invalide, expirée ou révoquée",
+        "x-fideleo-error-codes": ["AUTHENTICATION_REQUIRED", "SESSION_INVALID", "SESSION_REVOKED"],
         "content": {
           "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
         }
       },
       "AuthorizationProblem": {
         "description": "Membership, rôle ou scope magasin insuffisant",
+        "x-fideleo-error-codes": [
+          "STAFF_ACCESS_DENIED",
+          "STAFF_IDENTITY_REVOKED",
+          "STAFF_MEMBERSHIP_REVOKED",
+          "STAFF_SCOPE_REQUIRED",
+          "STAFF_STATE_INVALID",
+          "STAFF_STORE_FORBIDDEN"
+        ],
         "content": {
           "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
         }
       },
       "IdentityProviderProblem": {
         "description": "État de session WorkOS indisponible pour une commande sensible",
+        "x-fideleo-error-codes": ["IDENTITY_PROVIDER_UNAVAILABLE"],
         "content": {
           "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
         }
@@ -512,6 +540,55 @@
         },
         "additionalProperties": false
       },
+      "ApiErrorCode": {
+        "type": "string",
+        "enum": [
+          "AUTHENTICATION_REQUIRED",
+          "IDENTITY_PROVIDER_UNAVAILABLE",
+          "SESSION_INVALID",
+          "SESSION_REVOKED",
+          "STAFF_ACCESS_DENIED",
+          "STAFF_IDENTITY_REVOKED",
+          "STAFF_MEMBERSHIP_REVOKED",
+          "STAFF_SCOPE_REQUIRED",
+          "STAFF_STATE_INVALID",
+          "STAFF_STORE_FORBIDDEN",
+          "STORE_CODE_CONFLICT",
+          "STORE_INVALID",
+          "STORE_NOT_FOUND",
+          "STORE_NOT_OPERATIONAL",
+          "STORE_VERSION_CONFLICT",
+          "STORE_VERSION_REQUIRED",
+          "TENANT_INVALID",
+          "TENANT_NOT_FOUND",
+          "TENANT_NOT_OPERATIONAL",
+          "TENANT_SLUG_CONFLICT",
+          "VALIDATION_FAILED"
+        ],
+        "x-fideleo-statuses": {
+          "AUTHENTICATION_REQUIRED": [401],
+          "IDENTITY_PROVIDER_UNAVAILABLE": [503],
+          "SESSION_INVALID": [401],
+          "SESSION_REVOKED": [401],
+          "STAFF_ACCESS_DENIED": [403],
+          "STAFF_IDENTITY_REVOKED": [403],
+          "STAFF_MEMBERSHIP_REVOKED": [403],
+          "STAFF_SCOPE_REQUIRED": [403],
+          "STAFF_STATE_INVALID": [403],
+          "STAFF_STORE_FORBIDDEN": [403],
+          "STORE_CODE_CONFLICT": [409],
+          "STORE_INVALID": [422],
+          "STORE_NOT_FOUND": [404],
+          "STORE_NOT_OPERATIONAL": [409],
+          "STORE_VERSION_CONFLICT": [412],
+          "STORE_VERSION_REQUIRED": [428],
+          "TENANT_INVALID": [422],
+          "TENANT_NOT_FOUND": [404, 422],
+          "TENANT_NOT_OPERATIONAL": [409, 422],
+          "TENANT_SLUG_CONFLICT": [409],
+          "VALIDATION_FAILED": [422]
+        }
+      },
       "ProblemError": {
         "type": "object",
         "required": ["path", "code"],
@@ -528,7 +605,7 @@
           "type": { "type": "string", "format": "uri" },
           "title": { "type": "string" },
           "status": { "type": "integer" },
-          "code": { "type": "string" },
+          "code": { "$ref": "#/components/schemas/ApiErrorCode" },
           "detail": { "type": "string" },
           "instance": { "type": "string" },
           "requestId": { "type": "string", "format": "uuid" },

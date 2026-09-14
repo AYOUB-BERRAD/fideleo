@@ -14,9 +14,11 @@
     "format": "prettier --write \"{apps,packages,scripts}/**/*.{ts,tsx,mjs}\" \"{infra,.github}/**/*.{yaml,yml}\" \"*.{json,mjs,yaml,yml}\"",
     "format:check": "prettier --check \"{apps,packages,scripts}/**/*.{ts,tsx,mjs}\" \"{infra,.github}/**/*.{yaml,yml}\" \"*.{json,mjs,yaml,yml}\"",
     "test": "vitest run",
+    "generate:api-client": "openapi-typescript packages/contracts/openapi/v1.json -o packages/api-client/src/generated/v1.ts --alphabetize && prettier --write packages/api-client/src/generated/v1.ts",
+    "check:api-client": "node scripts/check-generated-api-client.mjs",
     "check:secrets": "node scripts/check-secrets.mjs",
     "check:architecture": "node scripts/check-boundaries.mjs",
-    "check:contracts": "node scripts/check-openapi.mjs",
+    "check:contracts": "node scripts/check-openapi.mjs && pnpm check:api-client",
     "check": "pnpm check:secrets && pnpm check:architecture && pnpm check:contracts && pnpm lint && pnpm typecheck && pnpm test && pnpm format:check"
   },
   "devDependencies": {
@@ -24,6 +26,7 @@
     "@types/node": "24.13.4",
     "eslint": "10.10.0",
     "globals": "16.5.0",
+    "openapi-typescript": "7.13.0",
     "prettier": "3.7.4",
     "turbo": "2.10.12",
     "typescript": "5.9.3",

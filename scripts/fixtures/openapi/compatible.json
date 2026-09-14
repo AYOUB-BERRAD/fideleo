@@ -1,0 +1,84 @@
+{
+  "openapi": "3.1.0",
+  "info": { "title": "Compatibility fixture", "version": "1.0.1" },
+  "paths": {
+    "/widgets": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/WidgetInput" } }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Widget" } }
+            }
+          },
+          "202": { "description": "Accepted" },
+          "400": { "description": "Invalid request" }
+        }
+      }
+    },
+    "/widgets/{widgetId}": {
+      "get": {
+        "parameters": [
+          {
+            "name": "widgetId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Widget",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Widget" } }
+            }
+          },
+          "404": { "description": "Not found" }
+        }
+      }
+    },
+    "/widgets/search": {
+      "get": { "responses": { "200": { "description": "Search results" } } }
+    }
+  },
+  "components": {
+    "schemas": {
+      "WidgetInput": {
+        "type": "object",
+        "required": ["name"],
+        "properties": {
+          "name": { "type": "string", "minLength": 0, "maxLength": 120 },
+          "externalId": { "type": "string", "format": "uuid" },
+          "state": {
+            "type": "string",
+            "enum": ["ACTIVE", "ARCHIVED", "SUSPENDED"]
+          },
+          "tag": { "type": "string" },
+          "description": { "type": "string" }
+        },
+        "additionalProperties": false
+      },
+      "Widget": {
+        "type": "object",
+        "required": ["description", "id", "name", "state"],
+        "properties": {
+          "description": { "type": "string" },
+          "id": { "type": "string", "format": "uuid" },
+          "name": { "type": "string" },
+          "state": {
+            "type": "string",
+            "enum": ["ACTIVE", "SUSPENDED"]
+          },
+          "note": { "type": "string" }
+        },
+        "additionalProperties": false
+      }
+    }
+  }
+}
