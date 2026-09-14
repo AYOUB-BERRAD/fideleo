@@ -426,7 +426,11 @@ export function validateOpenApiDocument(document) {
 
   const paths = Object.keys(record(document.paths));
   const expectedPaths = [
+    '/auth/customer/exchange',
+    '/auth/customer/recovery',
+    '/auth/customer/refresh',
     '/auth/session/revocation',
+    '/customer/session',
     '/health/live',
     '/health/ready',
     '/tenants',
@@ -443,12 +447,21 @@ export function validateOpenApiDocument(document) {
   }
 
   for (const [path, pathItem] of Object.entries(record(document.paths))) {
-    if (path.startsWith('/health/')) continue;
     for (const [method, operation] of Object.entries(record(pathItem))) {
       if (!httpMethods.has(method)) continue;
       const value = record(operation);
+      if (value['x-fideleo-public'] === true) {
+        if (!Array.isArray(value.security) || value.security.length !== 0) {
+          throw new Error(
+            `Explicit public route ${method.toUpperCase()} ${path} must declare security: [].`,
+          );
+        }
+        continue;
+      }
       if (!value.security?.some((entry) => Object.hasOwn(entry, 'workOsBearer'))) {
-        throw new Error(`Missing WorkOS bearer security on ${method.toUpperCase()} ${path}.`);
+        throw new Error(
+          `Route ${method.toUpperCase()} ${path} is neither explicitly public nor WorkOS protected.`,
+        );
       }
     }
   }

@@ -4,6 +4,8 @@ import {
   domainEventRegistry,
   parseCreateStoreRequest,
   parseCreateTenantRequest,
+  parseCustomerCodeExchangeRequest,
+  parseCustomerRecoveryRequest,
   parseDomainEvent,
   parseUpdateStoreRequest,
   problemDetailSchema,
@@ -110,6 +112,26 @@ describe('API problem contract', () => {
     ).toThrow();
     expect(() =>
       problemDetailSchema.parse({ ...base, code: 'VALIDATION_FAILED', status: 409 }),
+    ).toThrow();
+  });
+});
+
+describe('Customer authentication contracts', () => {
+  it('accepts an RFC 7636 verifier and normalized recovery address', () => {
+    expect(
+      parseCustomerCodeExchangeRequest({
+        code: 'authorization-code',
+        codeVerifier: 'a'.repeat(43),
+      }),
+    ).toEqual({ code: 'authorization-code', codeVerifier: 'a'.repeat(43) });
+    expect(parseCustomerRecoveryRequest({ email: ' customer@example.test ' })).toEqual({
+      email: 'customer@example.test',
+    });
+  });
+
+  it('rejects missing or undersized PKCE material', () => {
+    expect(() =>
+      parseCustomerCodeExchangeRequest({ code: 'authorization-code', codeVerifier: 'short' }),
     ).toThrow();
   });
 });

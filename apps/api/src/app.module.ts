@@ -12,13 +12,20 @@ import {
   createWorkOsSessionAuthenticator,
   SESSION_AUTHENTICATOR,
   type SessionAuthenticator,
+  PublicRoute,
 } from './authentication';
 import { SessionController } from './session.controller';
 import { StaffAuthorization } from './staff-authorization';
 import { TenantDependencies, TenantsController } from './tenants.controller';
 import { StoreDependencies, StoresController } from './stores.controller';
+import {
+  CustomerAuthenticationController,
+  CustomerSessionController,
+} from './customer-session.controller';
+import { CustomerSessionDependencies, type CustomerSessions } from './customer-sessions';
 
 @Controller('health')
+@PublicRoute()
 class HealthController {
   @Get('live')
   live() {
@@ -38,18 +45,33 @@ class HealthController {
 // Add domain modules in Jira order. Health endpoints remain infrastructure-only.
 @Module({})
 export class AppModule {
-  static register(sessionAuthenticator?: SessionAuthenticator): DynamicModule {
+  static register(
+    options: {
+      sessionAuthenticator?: SessionAuthenticator;
+      customerSessions?: CustomerSessions;
+    } = {},
+  ): DynamicModule {
     return {
       module: AppModule,
-      controllers: [HealthController, SessionController, TenantsController, StoresController],
+      controllers: [
+        HealthController,
+        SessionController,
+        CustomerAuthenticationController,
+        CustomerSessionController,
+        TenantsController,
+        StoresController,
+      ],
       providers: [
         TenantDependencies,
         StoreDependencies,
         StaffAuthorization,
         {
           provide: SESSION_AUTHENTICATOR,
-          useValue: sessionAuthenticator ?? createWorkOsSessionAuthenticator(),
+          useValue: options.sessionAuthenticator ?? createWorkOsSessionAuthenticator(),
         },
+        options.customerSessions
+          ? { provide: CustomerSessionDependencies, useValue: options.customerSessions }
+          : CustomerSessionDependencies,
         AuthenticationGuard,
         { provide: APP_GUARD, useExisting: AuthenticationGuard },
       ],

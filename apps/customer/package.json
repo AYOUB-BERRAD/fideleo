@@ -8,7 +8,11 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@fideleo/api-client": "workspace:*",
     "expo": "57.0.22",
+    "expo-auth-session": "~57.0.12",
+    "expo-secure-store": "~57.0.4",
+    "expo-web-browser": "~57.0.3",
     "react": "19.2.3",
     "react-native": "0.86.3"
   },

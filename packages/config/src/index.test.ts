@@ -24,6 +24,8 @@ describe('parseWorkOsEnvironment', () => {
       parseWorkOsEnvironment({
         WORKOS_API_KEY: 'sk_example',
         WORKOS_CLIENT_ID: 'client_example',
+        WORKOS_CUSTOMER_API_KEY: 'sk_customer_example',
+        WORKOS_CUSTOMER_CLIENT_ID: 'client_customer_example',
         WORKOS_AUTHKIT_ISSUER: 'https://api.workos.com',
       }),
     ).toMatchObject({ WORKOS_CLIENT_ID: 'client_example' });
@@ -34,8 +36,22 @@ describe('parseWorkOsEnvironment', () => {
       parseWorkOsEnvironment({
         WORKOS_API_KEY: 'sk_example',
         WORKOS_CLIENT_ID: 'client_example',
+        WORKOS_CUSTOMER_API_KEY: 'sk_customer_example',
+        WORKOS_CUSTOMER_CLIENT_ID: 'client_customer_example',
         WORKOS_AUTHKIT_ISSUER: 'http://auth.example.test',
       }),
     ).toThrow();
+  });
+
+  it('requires distinct Staff and Customer WorkOS applications', () => {
+    expect(() =>
+      parseWorkOsEnvironment({
+        WORKOS_API_KEY: 'sk_example',
+        WORKOS_CLIENT_ID: 'client_shared',
+        WORKOS_CUSTOMER_API_KEY: 'sk_customer_example',
+        WORKOS_CUSTOMER_CLIENT_ID: 'client_shared',
+        WORKOS_AUTHKIT_ISSUER: 'https://api.workos.com',
+      }),
+    ).toThrow('distinct WorkOS applications');
   });
 });

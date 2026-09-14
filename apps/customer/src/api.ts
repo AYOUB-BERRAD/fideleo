@@ -1,0 +1,66 @@
+import {
+  createFideleoApiClient,
+  type components,
+  type FideleoApiClient,
+} from '@fideleo/api-client';
+
+export type CustomerAuthentication = components['schemas']['CustomerAuthentication'];
+export type CustomerSession = components['schemas']['CustomerSession'];
+
+export interface CustomerApi {
+  exchange(
+    request: components['schemas']['CustomerCodeExchangeRequest'],
+  ): Promise<CustomerAuthentication>;
+  refresh(
+    request: components['schemas']['CustomerRefreshRequest'],
+  ): Promise<CustomerAuthentication>;
+  current(accessToken: string): Promise<CustomerSession>;
+  revoke(accessToken: string): Promise<void>;
+  recover(request: components['schemas']['CustomerRecoveryRequest']): Promise<void>;
+}
+
+function successful<T>(data: T | undefined, error: unknown, operation: string): T {
+  if (error !== undefined || data === undefined) throw new Error(`${operation} failed.`);
+  return data;
+}
+
+export class GeneratedCustomerApi implements CustomerApi {
+  private readonly client: FideleoApiClient;
+
+  constructor(baseUrl: string) {
+    this.client = createFideleoApiClient({ baseUrl });
+  }
+
+  async exchange(
+    request: components['schemas']['CustomerCodeExchangeRequest'],
+  ): Promise<CustomerAuthentication> {
+    const { data, error } = await this.client.POST('/auth/customer/exchange', { body: request });
+    return successful(data, error, 'Customer authorization exchange');
+  }
+
+  async refresh(
+    request: components['schemas']['CustomerRefreshRequest'],
+  ): Promise<CustomerAuthentication> {
+    const { data, error } = await this.client.POST('/auth/customer/refresh', { body: request });
+    return successful(data, error, 'Customer session refresh');
+  }
+
+  async current(accessToken: string): Promise<CustomerSession> {
+    const { data, error } = await this.client.GET('/customer/session', {
+      headers: { authorization: `Bearer ${accessToken}` },
+    });
+    return successful(data, error, 'Customer session verification');
+  }
+
+  async revoke(accessToken: string): Promise<void> {
+    const { error } = await this.client.POST('/auth/session/revocation', {
+      headers: { authorization: `Bearer ${accessToken}` },
+    });
+    if (error !== undefined) throw new Error('Customer session revocation failed.');
+  }
+
+  async recover(request: components['schemas']['CustomerRecoveryRequest']): Promise<void> {
+    const { data, error } = await this.client.POST('/auth/customer/recovery', { body: request });
+    successful(data, error, 'Customer recovery request');
+  }
+}

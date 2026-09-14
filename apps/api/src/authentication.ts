@@ -1,19 +1,24 @@
 import { parseWorkOsEnvironment, type WorkOsEnvironment } from '@fideleo/config';
-import type { ExternalStaffIdentity } from '@fideleo/domain';
 import {
   createParamDecorator,
   type CanActivate,
   type ExecutionContext,
   Inject,
   Injectable,
+  SetMetadata,
 } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
 import { WorkOS } from '@workos-inc/node';
 import type { FastifyRequest } from 'fastify';
 import { createRemoteJWKSet, jwtVerify, type JWTPayload } from 'jose';
 import { problem, requestId } from './problem';
 
-export interface AuthenticatedIdentity extends ExternalStaffIdentity {
+export interface AuthenticatedIdentity {
+  provider: string;
+  subject: string;
+  displayName: string;
   sessionId: string;
+  sessionAudience: Exclude<SessionAudience, 'either'>;
   authenticatedAt: Date | null;
 }
 
@@ -32,14 +37,19 @@ export class AuthenticationError extends Error {
 }
 
 export interface SessionAuthenticator {
-  authenticate(authorizationHeader: string | undefined): Promise<AuthenticatedIdentity>;
+  authenticate(
+    authorizationHeader: string | undefined,
+    audience?: SessionAudience,
+  ): Promise<AuthenticatedIdentity>;
   assertActive(identity: AuthenticatedIdentity): Promise<void>;
   revoke(identity: AuthenticatedIdentity): Promise<void>;
 }
 
 export const SESSION_AUTHENTICATOR = Symbol('SESSION_AUTHENTICATOR');
 
-type TokenVerifier = (token: string) => Promise<JWTPayload>;
+export type SessionAudience = 'staff' | 'customer' | 'either';
+
+type TokenVerifier = (token: string, clientId: string) => Promise<JWTPayload>;
 
 interface WorkOsSessionClient {
   listSessions(
@@ -62,34 +72,53 @@ function verifiesClient(payload: JWTPayload, clientId: string): boolean {
 }
 
 export class WorkOsSessionAuthenticator implements SessionAuthenticator {
-  private readonly sessions: WorkOsSessionClient;
+  private readonly sessions: Record<Exclude<SessionAudience, 'either'>, WorkOsSessionClient>;
   private readonly verifyToken: TokenVerifier;
 
   constructor(
     private readonly environment: WorkOsEnvironment,
-    options: { sessions?: WorkOsSessionClient; verifyToken?: TokenVerifier } = {},
+    options: {
+      sessions?: WorkOsSessionClient;
+      customerSessions?: WorkOsSessionClient;
+      verifyToken?: TokenVerifier;
+    } = {},
   ) {
-    const workos = new WorkOS(environment.WORKOS_API_KEY, {
+    const staffWorkOs = new WorkOS(environment.WORKOS_API_KEY, {
       clientId: environment.WORKOS_CLIENT_ID,
     });
-    this.sessions = options.sessions ?? workos.userManagement;
+    const customerWorkOs = new WorkOS(environment.WORKOS_CUSTOMER_API_KEY, {
+      clientId: environment.WORKOS_CUSTOMER_CLIENT_ID,
+    });
+    this.sessions = {
+      staff: options.sessions ?? staffWorkOs.userManagement,
+      customer: options.customerSessions ?? customerWorkOs.userManagement,
+    };
     if (options.verifyToken) {
       this.verifyToken = options.verifyToken;
     } else {
-      const jwks = createRemoteJWKSet(
-        new URL(this.sessions.getJwksUrl(environment.WORKOS_CLIENT_ID)),
-      );
-      this.verifyToken = async (token) =>
-        (
+      const jwksByClient = new Map<string, ReturnType<typeof createRemoteJWKSet>>();
+      this.verifyToken = async (token, clientId) => {
+        let jwks = jwksByClient.get(clientId);
+        if (!jwks) {
+          const sessionAudience =
+            clientId === environment.WORKOS_CUSTOMER_CLIENT_ID ? 'customer' : 'staff';
+          jwks = createRemoteJWKSet(new URL(this.sessions[sessionAudience].getJwksUrl(clientId)));
+          jwksByClient.set(clientId, jwks);
+        }
+        return (
           await jwtVerify(token, jwks, {
             issuer: issuerCandidates(environment.WORKOS_AUTHKIT_ISSUER),
             algorithms: ['RS256'],
           })
         ).payload;
+      };
     }
   }
 
-  async authenticate(authorizationHeader: string | undefined): Promise<AuthenticatedIdentity> {
+  async authenticate(
+    authorizationHeader: string | undefined,
+    audience: SessionAudience = 'staff',
+  ): Promise<AuthenticatedIdentity> {
     const match = /^Bearer ([^\s]+)$/u.exec(authorizationHeader ?? '');
     if (!match?.[1]) {
       throw new AuthenticationError(
@@ -98,19 +127,43 @@ export class WorkOsSessionAuthenticator implements SessionAuthenticator {
       );
     }
 
-    let payload: JWTPayload;
-    try {
-      payload = await this.verifyToken(match[1]);
-    } catch {
+    const allowedClients: Array<{
+      audience: Exclude<SessionAudience, 'either'>;
+      clientId: string;
+    }> =
+      audience === 'staff'
+        ? [{ audience: 'staff', clientId: this.environment.WORKOS_CLIENT_ID }]
+        : audience === 'customer'
+          ? [{ audience: 'customer', clientId: this.environment.WORKOS_CUSTOMER_CLIENT_ID }]
+          : [
+              { audience: 'staff', clientId: this.environment.WORKOS_CLIENT_ID },
+              { audience: 'customer', clientId: this.environment.WORKOS_CUSTOMER_CLIENT_ID },
+            ];
+    let payload: JWTPayload | undefined;
+    let matchedAudience: Exclude<SessionAudience, 'either'> | undefined;
+    for (const allowed of allowedClients) {
+      try {
+        const candidate = await this.verifyToken(match[1], allowed.clientId);
+        if (verifiesClient(candidate, allowed.clientId)) {
+          payload = candidate;
+          matchedAudience = allowed.audience;
+          break;
+        }
+      } catch {
+        // A distinct WorkOS application can expose a distinct JWKS URL; try the next allowed ID.
+      }
+    }
+    if (!payload || !matchedAudience) {
       throw new AuthenticationError('SESSION_INVALID', 'The WorkOS AuthKit session is invalid.');
     }
     if (
       typeof payload.sub !== 'string' ||
       typeof payload.sid !== 'string' ||
       typeof payload.exp !== 'number' ||
+      payload.exp * 1_000 <= Date.now() ||
       payload.sub_profile === 'ai_agent' ||
       payload.act !== undefined ||
-      !verifiesClient(payload, this.environment.WORKOS_CLIENT_ID)
+      !allowedClients.some(({ clientId }) => verifiesClient(payload!, clientId))
     ) {
       throw new AuthenticationError('SESSION_INVALID', 'The WorkOS AuthKit session is invalid.');
     }
@@ -120,6 +173,7 @@ export class WorkOsSessionAuthenticator implements SessionAuthenticator {
       subject: payload.sub,
       displayName,
       sessionId: payload.sid,
+      sessionAudience: matchedAudience,
       authenticatedAt:
         typeof payload.auth_time === 'number' ? new Date(payload.auth_time * 1_000) : null,
     };
@@ -127,7 +181,12 @@ export class WorkOsSessionAuthenticator implements SessionAuthenticator {
 
   async assertActive(identity: AuthenticatedIdentity): Promise<void> {
     try {
-      const sessions = await this.sessions.listSessions(identity.subject, { limit: 100 });
+      const sessions = await this.sessions[identity.sessionAudience].listSessions(
+        identity.subject,
+        {
+          limit: 100,
+        },
+      );
       if (
         !sessions.data.some(({ id, status }) => id === identity.sessionId && status === 'active')
       ) {
@@ -144,7 +203,9 @@ export class WorkOsSessionAuthenticator implements SessionAuthenticator {
 
   async revoke(identity: AuthenticatedIdentity): Promise<void> {
     try {
-      await this.sessions.revokeSession({ sessionId: identity.sessionId });
+      await this.sessions[identity.sessionAudience].revokeSession({
+        sessionId: identity.sessionId,
+      });
     } catch {
       throw new AuthenticationError(
         'IDENTITY_PROVIDER_UNAVAILABLE',
@@ -159,25 +220,48 @@ export function createWorkOsSessionAuthenticator(): SessionAuthenticator {
 }
 
 interface AuthenticatedRequest extends FastifyRequest {
-  staffIdentity?: AuthenticatedIdentity;
+  externalIdentity?: AuthenticatedIdentity;
 }
+
+const publicRouteMetadata = 'fideleo:public-route';
+const sessionAudienceMetadata = 'fideleo:session-audience';
+
+export const PublicRoute = () => SetMetadata(publicRouteMetadata, true);
+export const RequireSessionAudience = (audience: SessionAudience) =>
+  SetMetadata(sessionAudienceMetadata, audience);
 
 @Injectable()
 export class AuthenticationGuard implements CanActivate {
   constructor(
     @Inject(SESSION_AUTHENTICATOR) private readonly authenticator: SessionAuthenticator,
+    @Inject(Reflector) private readonly reflector: Reflector,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
-    if (request.url.startsWith('/v1/health/')) return true;
+    if (
+      this.reflector.getAllAndOverride<boolean>(publicRouteMetadata, [
+        context.getHandler(),
+        context.getClass(),
+      ]) === true
+    ) {
+      return true;
+    }
+    const audience =
+      this.reflector.getAllAndOverride<SessionAudience>(sessionAudienceMetadata, [
+        context.getHandler(),
+        context.getClass(),
+      ]) ?? 'staff';
     const currentRequestId = requestId(
       typeof request.headers['x-request-id'] === 'string'
         ? request.headers['x-request-id']
         : undefined,
     );
     try {
-      request.staffIdentity = await this.authenticator.authenticate(request.headers.authorization);
+      request.externalIdentity = await this.authenticator.authenticate(
+        request.headers.authorization,
+        audience,
+      );
       return true;
     } catch (error) {
       if (!(error instanceof AuthenticationError)) throw error;
@@ -195,7 +279,7 @@ export class AuthenticationGuard implements CanActivate {
 
 export const CurrentIdentity = createParamDecorator(
   (_data: unknown, context: ExecutionContext): AuthenticatedIdentity => {
-    const identity = context.switchToHttp().getRequest<AuthenticatedRequest>().staffIdentity;
+    const identity = context.switchToHttp().getRequest<AuthenticatedRequest>().externalIdentity;
     if (!identity)
       throw new Error('Authenticated identity is missing after the authentication guard.');
     return identity;

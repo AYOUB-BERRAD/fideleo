@@ -4,6 +4,57 @@
  */
 
 export interface paths {
+  '/auth/customer/exchange': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Échange un code AuthKit lié par PKCE et résout le Customer global */
+    post: operations['exchangeCustomerAuthorizationCode'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/auth/customer/recovery': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Demande une récupération AuthKit sans révéler l'existence du compte */
+    post: operations['requestCustomerRecovery'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/auth/customer/refresh': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Renouvelle une session Customer publique auprès de WorkOS */
+    post: operations['refreshCustomerSession'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/auth/session/revocation': {
     parameters: {
       query?: never;
@@ -15,6 +66,23 @@ export interface paths {
     put?: never;
     /** Révoque la session WorkOS AuthKit courante */
     post: operations['revokeCurrentStaffSession'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/customer/session': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Vérifie la session active et retourne le profil Customer global minimal */
+    get: operations['getCustomerSession'];
+    put?: never;
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -177,6 +245,50 @@ export interface components {
       name: string;
       slug: string;
     };
+    Customer: {
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      emailVerifiedAt: string;
+      /** Format: uuid */
+      id: string;
+      /** @enum {unknown} */
+      status: 'ACTIVE' | 'CLOSED';
+      /** Format: date-time */
+      updatedAt: string;
+      /** Format: email */
+      verifiedEmail: string;
+    };
+    CustomerAuthentication: {
+      customer: components['schemas']['Customer'];
+      session: components['schemas']['CustomerSessionTokens'];
+    };
+    CustomerCodeExchangeRequest: {
+      code: string;
+      codeVerifier: string;
+    };
+    CustomerRecoveryAccepted: {
+      /** @constant */
+      status: 'accepted';
+    };
+    CustomerRecoveryRequest: {
+      /** Format: email */
+      email: string;
+    };
+    CustomerRefreshRequest: {
+      refreshToken: string;
+    };
+    CustomerSession: {
+      /** Format: date-time */
+      authenticatedAt: string | null;
+      customer: components['schemas']['Customer'];
+    };
+    CustomerSessionTokens: {
+      accessToken: string;
+      /** Format: date-time */
+      expiresAt: string;
+      refreshToken: string;
+    };
     DailyHours: components['schemas']['OpeningInterval'][];
     DependencyChecks: {
       /** @enum {unknown} */
@@ -316,6 +428,116 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+  exchangeCustomerAuthorizationCode: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CustomerCodeExchangeRequest'];
+      };
+    };
+    responses: {
+      /** @description Authentification WorkOS réussie et Customer global résolu */
+      200: {
+        headers: {
+          /** @description Interdit la mise en cache des tokens */
+          'Cache-Control'?: 'no-store';
+          /** @description Compatibilité avec les caches HTTP historiques */
+          Pragma?: 'no-cache';
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CustomerAuthentication'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      /** @description Code ou verifier mal formé */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  requestCustomerRecovery: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CustomerRecoveryRequest'];
+      };
+    };
+    responses: {
+      /** @description Demande acceptée avec une réponse identique quel que soit le compte */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CustomerRecoveryAccepted'];
+        };
+      };
+      /** @description Adresse mal formée */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      503: components['responses']['IdentityProviderProblem'];
+    };
+  };
+  refreshCustomerSession: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CustomerRefreshRequest'];
+      };
+    };
+    responses: {
+      /** @description Session renouvelée et Customer global résolu */
+      200: {
+        headers: {
+          /** @description Interdit la mise en cache des tokens */
+          'Cache-Control'?: 'no-store';
+          /** @description Compatibilité avec les caches HTTP historiques */
+          Pragma?: 'no-cache';
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CustomerAuthentication'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      /** @description Refresh token mal formé */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
   revokeCurrentStaffSession: {
     parameters: {
       query?: never;
@@ -331,6 +553,28 @@ export interface operations {
           [name: string]: unknown;
         };
         content?: never;
+      };
+      401: components['responses']['AuthenticationProblem'];
+      503: components['responses']['IdentityProviderProblem'];
+    };
+  };
+  getCustomerSession: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Session Customer active */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CustomerSession'];
+        };
       };
       401: components['responses']['AuthenticationProblem'];
       503: components['responses']['IdentityProviderProblem'];

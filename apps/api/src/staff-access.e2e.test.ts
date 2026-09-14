@@ -3,6 +3,7 @@ import type { StaffRole } from '@fideleo/domain';
 import type { FastifyInstance } from 'fastify';
 import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { FakeCustomerSessions } from '../test/fake-customer-sessions';
 import { FakeSessionAuthenticator } from '../test/fake-session-authenticator';
 import { createApiApplication } from './app';
 
@@ -114,7 +115,10 @@ describe('staff access API', () => {
     process.env.REDIS_URL ??= 'redis://localhost:6379';
     sessions.register('owner-a', `${testPrefix}-owner-a`, 'Owner A');
     sessions.register('owner-b', `${testPrefix}-owner-b`, 'Owner B');
-    const application = await createApiApplication({ sessionAuthenticator: sessions });
+    const application = await createApiApplication({
+      sessionAuthenticator: sessions,
+      customerSessions: new FakeCustomerSessions(),
+    });
     await application.init();
     server = application.getHttpAdapter().getInstance() as FastifyInstance;
     await server.ready();
@@ -266,6 +270,7 @@ describe('staff access API', () => {
         subject: `${testPrefix}-cashier`,
         displayName: 'CASHIER test',
         sessionId: 'session:cashier',
+        sessionAudience: 'staff',
         authenticatedAt: new Date('2026-09-14T09:00:00Z'),
       }),
     ).rejects.toMatchObject({ code: 'SESSION_REVOKED' });
