@@ -25,4 +25,28 @@ describe('workspace import boundaries', () => {
       ),
     ).toThrow('Forbidden business -> database import');
   });
+
+  it('rejects a relative import that escapes its owning module', () => {
+    expect(() =>
+      validateImport(
+        'apps',
+        'business',
+        'apps/business',
+        'apps/business/app/example.ts',
+        '../../api/src/main',
+      ),
+    ).toThrow('Cross-boundary relative import');
+  });
+
+  it('rejects a deep import into package internals', () => {
+    expect(() =>
+      validateImport(
+        'apps',
+        'api',
+        'apps/api',
+        'apps/api/src/example.ts',
+        '@fideleo/domain/src/tenancy/tenant',
+      ),
+    ).toThrow('Package internals import');
+  });
 });
