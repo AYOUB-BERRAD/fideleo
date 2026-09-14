@@ -1,6 +1,7 @@
 import { Controller, Headers, HttpCode, Inject, Post } from '@nestjs/common';
 import {
   CurrentIdentity,
+  RequireSessionAudience,
   SESSION_AUTHENTICATOR,
   type AuthenticatedIdentity,
   type SessionAuthenticator,
@@ -9,6 +10,7 @@ import { requestId } from './problem';
 import { mapAccessError } from './staff-authorization';
 
 @Controller('auth/session')
+@RequireSessionAudience('either')
 export class SessionController {
   constructor(@Inject(SESSION_AUTHENTICATOR) private readonly sessions: SessionAuthenticator) {}
 

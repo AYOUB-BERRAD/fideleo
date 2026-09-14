@@ -155,6 +155,77 @@ export function parseUpdateStoreRequest(value: unknown): UpdateStoreRequest {
   return updateStoreRequestSchema.parse(value);
 }
 
+export const customerResponseSchema = z
+  .object({
+    id: z.string().uuid(),
+    verifiedEmail: z.string().email(),
+    emailVerifiedAt: z.string().datetime({ offset: true }),
+    status: z.enum(['ACTIVE', 'CLOSED']),
+    createdAt: z.string().datetime({ offset: true }),
+    updatedAt: z.string().datetime({ offset: true }),
+  })
+  .strict();
+
+export type CustomerResponse = z.infer<typeof customerResponseSchema>;
+
+export const customerSessionResponseSchema = z
+  .object({
+    customer: customerResponseSchema,
+    authenticatedAt: z.string().datetime({ offset: true }).nullable(),
+  })
+  .strict();
+
+export type CustomerSessionResponse = z.infer<typeof customerSessionResponseSchema>;
+
+const sessionTokensSchema = z
+  .object({
+    accessToken: z.string().min(1),
+    refreshToken: z.string().min(1),
+    expiresAt: z.string().datetime({ offset: true }),
+  })
+  .strict();
+
+export const customerAuthenticationResponseSchema = z
+  .object({ customer: customerResponseSchema, session: sessionTokensSchema })
+  .strict();
+
+export type CustomerAuthenticationResponse = z.infer<typeof customerAuthenticationResponseSchema>;
+
+export const customerCodeExchangeRequestSchema = z
+  .object({
+    code: z.string().min(1).max(2048),
+    codeVerifier: z.string().regex(/^[A-Za-z0-9._~-]{43,128}$/u),
+  })
+  .strict();
+
+export type CustomerCodeExchangeRequest = z.infer<typeof customerCodeExchangeRequestSchema>;
+
+export const customerRefreshRequestSchema = z
+  .object({ refreshToken: z.string().min(1).max(4096) })
+  .strict();
+
+export type CustomerRefreshRequest = z.infer<typeof customerRefreshRequestSchema>;
+
+export const customerRecoveryRequestSchema = z
+  .object({ email: z.string().trim().email().max(320) })
+  .strict();
+
+export type CustomerRecoveryRequest = z.infer<typeof customerRecoveryRequestSchema>;
+
+export const customerRecoveryAcceptedSchema = z.object({ status: z.literal('accepted') }).strict();
+
+export function parseCustomerCodeExchangeRequest(value: unknown): CustomerCodeExchangeRequest {
+  return customerCodeExchangeRequestSchema.parse(value);
+}
+
+export function parseCustomerRefreshRequest(value: unknown): CustomerRefreshRequest {
+  return customerRefreshRequestSchema.parse(value);
+}
+
+export function parseCustomerRecoveryRequest(value: unknown): CustomerRecoveryRequest {
+  return customerRecoveryRequestSchema.parse(value);
+}
+
 export const apiErrorCodeValues = [
   'AUTHENTICATION_REQUIRED',
   'IDENTITY_PROVIDER_UNAVAILABLE',

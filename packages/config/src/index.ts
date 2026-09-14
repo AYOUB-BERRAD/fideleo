@@ -23,29 +23,45 @@ const migrationEnvironmentSchema = z.object({
   DATABASE_MIGRATION_URL: connectionUrl(['postgresql', 'postgres']),
 });
 
-const workOsEnvironmentSchema = z.object({
-  WORKOS_API_KEY: z.string().min(1),
-  WORKOS_CLIENT_ID: z.string().min(1),
-  WORKOS_AUTHKIT_ISSUER: connectionUrl(['https']),
-});
+const workOsEnvironmentSchema = z
+  .object({
+    WORKOS_API_KEY: z.string().min(1),
+    WORKOS_CLIENT_ID: z.string().min(1),
+    WORKOS_CUSTOMER_API_KEY: z.string().min(1),
+    WORKOS_CUSTOMER_CLIENT_ID: z.string().min(1),
+    WORKOS_AUTHKIT_ISSUER: connectionUrl(['https']),
+  })
+  .refine(
+    ({ WORKOS_CLIENT_ID, WORKOS_CUSTOMER_CLIENT_ID }) =>
+      WORKOS_CLIENT_ID !== WORKOS_CUSTOMER_CLIENT_ID,
+    'Staff and Customer must use distinct WorkOS applications.',
+  );
 
 export type ApiEnvironment = z.infer<typeof apiEnvironmentSchema>;
 export type RuntimeEnvironment = z.infer<typeof commonEnvironmentSchema>;
 export type MigrationEnvironment = z.infer<typeof migrationEnvironmentSchema>;
 export type WorkOsEnvironment = z.infer<typeof workOsEnvironmentSchema>;
 
-export function parseApiEnvironment(environment: NodeJS.ProcessEnv): ApiEnvironment {
+export function parseApiEnvironment(
+  environment: Record<string, string | undefined>,
+): ApiEnvironment {
   return apiEnvironmentSchema.parse(environment);
 }
 
-export function parseRuntimeEnvironment(environment: NodeJS.ProcessEnv): RuntimeEnvironment {
+export function parseRuntimeEnvironment(
+  environment: Record<string, string | undefined>,
+): RuntimeEnvironment {
   return commonEnvironmentSchema.parse(environment);
 }
 
-export function parseMigrationEnvironment(environment: NodeJS.ProcessEnv): MigrationEnvironment {
+export function parseMigrationEnvironment(
+  environment: Record<string, string | undefined>,
+): MigrationEnvironment {
   return migrationEnvironmentSchema.parse(environment);
 }
 
-export function parseWorkOsEnvironment(environment: NodeJS.ProcessEnv): WorkOsEnvironment {
+export function parseWorkOsEnvironment(
+  environment: Record<string, string | undefined>,
+): WorkOsEnvironment {
   return workOsEnvironmentSchema.parse(environment);
 }

@@ -5,6 +5,8 @@ import { AuthenticationError, WorkOsSessionAuthenticator } from './authenticatio
 const environment: WorkOsEnvironment = {
   WORKOS_API_KEY: 'sk_test',
   WORKOS_CLIENT_ID: 'client_test',
+  WORKOS_CUSTOMER_API_KEY: 'sk_customer_test',
+  WORKOS_CUSTOMER_CLIENT_ID: 'client_customer_test',
   WORKOS_AUTHKIT_ISSUER: 'https://api.workos.com',
 };
 
@@ -40,6 +42,7 @@ describe('WorkOS AuthKit session adapter', () => {
       subject: 'user-1',
       displayName: 'Mahir',
       sessionId: 'session-1',
+      sessionAudience: 'staff',
     });
   });
 
@@ -63,6 +66,59 @@ describe('WorkOS AuthKit session adapter', () => {
         code: 'SESSION_INVALID',
       });
     }
+  });
+
+  it('keeps Staff and Customer application audiences separate', async () => {
+    const { authenticator } = adapter({
+      sub: 'user-1',
+      sid: 'session-1',
+      client_id: 'client_customer_test',
+    });
+    await expect(authenticator.authenticate('Bearer token', 'staff')).rejects.toMatchObject({
+      code: 'SESSION_INVALID',
+    });
+    await expect(authenticator.authenticate('Bearer token', 'customer')).resolves.toMatchObject({
+      subject: 'user-1',
+      sessionAudience: 'customer',
+    });
+  });
+
+  it('checks and revokes Customer sessions through the dedicated application adapter', async () => {
+    const staffClient = adapter({}).client;
+    const customerClient = adapter({}).client;
+    customerClient.listSessions.mockResolvedValue({
+      data: [{ id: 'customer-session-1', status: 'active' }],
+    });
+    const authenticator = new WorkOsSessionAuthenticator(environment, {
+      sessions: staffClient,
+      customerSessions: customerClient,
+      verifyToken: vi.fn().mockResolvedValue({
+        sub: 'customer-1',
+        sid: 'customer-session-1',
+        client_id: 'client_customer_test',
+        exp: 1_900_000_000,
+      }),
+    });
+
+    const identity = await authenticator.authenticate('Bearer customer-token', 'customer');
+    await authenticator.assertActive(identity);
+    await authenticator.revoke(identity);
+
+    expect(staffClient.listSessions).not.toHaveBeenCalled();
+    expect(customerClient.listSessions).toHaveBeenCalledWith('customer-1', { limit: 100 });
+    expect(customerClient.revokeSession).toHaveBeenCalledWith({ sessionId: 'customer-session-1' });
+  });
+
+  it('rejects an explicitly expired JWT payload', async () => {
+    const { authenticator } = adapter({
+      sub: 'user-1',
+      sid: 'session-1',
+      client_id: 'client_test',
+      exp: 1,
+    });
+    await expect(authenticator.authenticate('Bearer token')).rejects.toMatchObject({
+      code: 'SESSION_INVALID',
+    });
   });
 
   it('rechecks sensitive commands against the active WorkOS session list', async () => {

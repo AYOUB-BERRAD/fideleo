@@ -8,3 +8,4 @@ export {
   PostgresStaffAccessRepository,
   PostgresStaffTenantOnboardingRepository,
 } from './staff-access';
+export { PostgresCustomerRepository } from './customers';

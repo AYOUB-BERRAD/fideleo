@@ -10,6 +10,8 @@
       "get": {
         "operationId": "getLiveness",
         "summary": "Vérifie que le processus API répond",
+        "security": [],
+        "x-fideleo-public": true,
         "responses": {
           "200": {
             "description": "Processus vivant",
@@ -26,6 +28,8 @@
       "get": {
         "operationId": "getReadiness",
         "summary": "Vérifie PostgreSQL et Redis",
+        "security": [],
+        "x-fideleo-public": true,
         "responses": {
           "200": {
             "description": "Dépendances disponibles",
@@ -46,6 +50,128 @@
         }
       }
     },
+    "/auth/customer/exchange": {
+      "post": {
+        "operationId": "exchangeCustomerAuthorizationCode",
+        "summary": "Échange un code AuthKit lié par PKCE et résout le Customer global",
+        "security": [],
+        "x-fideleo-public": true,
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CustomerCodeExchangeRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Authentification WorkOS réussie et Customer global résolu",
+            "headers": {
+              "Cache-Control": {
+                "description": "Interdit la mise en cache des tokens",
+                "schema": { "type": "string", "const": "no-store" }
+              },
+              "Pragma": {
+                "description": "Compatibilité avec les caches HTTP historiques",
+                "schema": { "type": "string", "const": "no-cache" }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CustomerAuthentication" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "422": {
+            "description": "Code ou verifier mal formé",
+            "x-fideleo-error-codes": ["VALIDATION_FAILED"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          }
+        }
+      }
+    },
+    "/auth/customer/refresh": {
+      "post": {
+        "operationId": "refreshCustomerSession",
+        "summary": "Renouvelle une session Customer publique auprès de WorkOS",
+        "security": [],
+        "x-fideleo-public": true,
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CustomerRefreshRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Session renouvelée et Customer global résolu",
+            "headers": {
+              "Cache-Control": {
+                "description": "Interdit la mise en cache des tokens",
+                "schema": { "type": "string", "const": "no-store" }
+              },
+              "Pragma": {
+                "description": "Compatibilité avec les caches HTTP historiques",
+                "schema": { "type": "string", "const": "no-cache" }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CustomerAuthentication" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "422": {
+            "description": "Refresh token mal formé",
+            "x-fideleo-error-codes": ["VALIDATION_FAILED"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          }
+        }
+      }
+    },
+    "/auth/customer/recovery": {
+      "post": {
+        "operationId": "requestCustomerRecovery",
+        "summary": "Demande une récupération AuthKit sans révéler l'existence du compte",
+        "security": [],
+        "x-fideleo-public": true,
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CustomerRecoveryRequest" }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Demande acceptée avec une réponse identique quel que soit le compte",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CustomerRecoveryAccepted" }
+              }
+            }
+          },
+          "422": {
+            "description": "Adresse mal formée",
+            "x-fideleo-error-codes": ["VALIDATION_FAILED"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "503": { "$ref": "#/components/responses/IdentityProviderProblem" }
+        }
+      }
+    },
     "/auth/session/revocation": {
       "post": {
         "operationId": "revokeCurrentStaffSession",
@@ -53,6 +179,25 @@
         "security": [{ "workOsBearer": [] }],
         "responses": {
           "204": { "description": "Session révoquée" },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "503": { "$ref": "#/components/responses/IdentityProviderProblem" }
+        }
+      }
+    },
+    "/customer/session": {
+      "get": {
+        "operationId": "getCustomerSession",
+        "summary": "Vérifie la session active et retourne le profil Customer global minimal",
+        "security": [{ "workOsBearer": [] }],
+        "responses": {
+          "200": {
+            "description": "Session Customer active",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CustomerSession" }
+              }
+            }
+          },
           "401": { "$ref": "#/components/responses/AuthenticationProblem" },
           "503": { "$ref": "#/components/responses/IdentityProviderProblem" }
         }
@@ -538,6 +683,81 @@
           "updatedAt": { "type": "string", "format": "date-time" },
           "suspendedAt": { "type": ["string", "null"], "format": "date-time" }
         },
+        "additionalProperties": false
+      },
+      "Customer": {
+        "type": "object",
+        "required": ["id", "verifiedEmail", "emailVerifiedAt", "status", "createdAt", "updatedAt"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "verifiedEmail": { "type": "string", "format": "email" },
+          "emailVerifiedAt": { "type": "string", "format": "date-time" },
+          "status": { "enum": ["ACTIVE", "CLOSED"] },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "updatedAt": { "type": "string", "format": "date-time" }
+        },
+        "additionalProperties": false
+      },
+      "CustomerSession": {
+        "type": "object",
+        "required": ["customer", "authenticatedAt"],
+        "properties": {
+          "customer": { "$ref": "#/components/schemas/Customer" },
+          "authenticatedAt": { "type": ["string", "null"], "format": "date-time" }
+        },
+        "additionalProperties": false
+      },
+      "CustomerSessionTokens": {
+        "type": "object",
+        "required": ["accessToken", "refreshToken", "expiresAt"],
+        "properties": {
+          "accessToken": { "type": "string", "minLength": 1 },
+          "refreshToken": { "type": "string", "minLength": 1 },
+          "expiresAt": { "type": "string", "format": "date-time" }
+        },
+        "additionalProperties": false
+      },
+      "CustomerAuthentication": {
+        "type": "object",
+        "required": ["customer", "session"],
+        "properties": {
+          "customer": { "$ref": "#/components/schemas/Customer" },
+          "session": { "$ref": "#/components/schemas/CustomerSessionTokens" }
+        },
+        "additionalProperties": false
+      },
+      "CustomerCodeExchangeRequest": {
+        "type": "object",
+        "required": ["code", "codeVerifier"],
+        "properties": {
+          "code": { "type": "string", "minLength": 1, "maxLength": 2048 },
+          "codeVerifier": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._~-]{43,128}$"
+          }
+        },
+        "additionalProperties": false
+      },
+      "CustomerRefreshRequest": {
+        "type": "object",
+        "required": ["refreshToken"],
+        "properties": {
+          "refreshToken": { "type": "string", "minLength": 1, "maxLength": 4096 }
+        },
+        "additionalProperties": false
+      },
+      "CustomerRecoveryRequest": {
+        "type": "object",
+        "required": ["email"],
+        "properties": {
+          "email": { "type": "string", "format": "email", "maxLength": 320 }
+        },
+        "additionalProperties": false
+      },
+      "CustomerRecoveryAccepted": {
+        "type": "object",
+        "required": ["status"],
+        "properties": { "status": { "const": "accepted" } },
         "additionalProperties": false
       },
       "ApiErrorCode": {

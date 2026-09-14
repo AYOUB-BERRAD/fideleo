@@ -266,6 +266,7 @@ describe('staff access API', () => {
         subject: `${testPrefix}-cashier`,
         displayName: 'CASHIER test',
         sessionId: 'session:cashier',
+        sessionAudience: 'staff',
         authenticatedAt: new Date('2026-09-14T09:00:00Z'),
       }),
     ).rejects.toMatchObject({ code: 'SESSION_REVOKED' });

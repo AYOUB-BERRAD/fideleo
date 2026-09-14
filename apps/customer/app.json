@@ -2,8 +2,10 @@
   "expo": {
     "name": "Fideleo",
     "slug": "fideleo",
+    "scheme": "fideleo",
     "version": "0.0.0",
     "orientation": "portrait",
-    "userInterfaceStyle": "automatic"
+    "userInterfaceStyle": "automatic",
+    "plugins": ["expo-secure-store"]
   }
 }
