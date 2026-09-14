@@ -230,5 +230,8 @@ export interface StoreTransaction {
 }
 
 export interface StoreRepository {
-  transaction<T>(operation: (transaction: StoreTransaction) => Promise<T>): Promise<T>;
+  transaction<T>(
+    tenantId: string,
+    operation: (transaction: StoreTransaction) => Promise<T>,
+  ): Promise<T>;
 }

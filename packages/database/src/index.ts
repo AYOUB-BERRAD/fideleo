@@ -1,5 +1,7 @@
 export { discoverMigrations, runMigrations } from './migrations';
 export type { Migration, MigrationResult } from './migrations';
+export { withTenantTransaction } from './tenant-context';
+export type { TenantDatabaseOperation } from './tenant-context';
 export { PostgresTenantRepository } from './tenants';
 export { PostgresStoreRepository } from './stores';
 export {

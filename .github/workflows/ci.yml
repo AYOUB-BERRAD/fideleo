@@ -23,6 +23,15 @@ jobs:
           --health-interval 5s
           --health-timeout 3s
           --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -36,7 +45,35 @@ jobs:
       - name: Create runtime database role
         run: psql "$DATABASE_MIGRATION_URL" -v ON_ERROR_STOP=1 -f infra/init/001-roles.sql
       - run: pnpm --filter @fideleo/database migrate
+      - name: Verify migrations are rerunnable and current
+        run: |
+          pnpm --filter @fideleo/database migrate
+          pnpm --filter @fideleo/database migrate:status
       - run: pnpm check
       - run: pnpm build
+      - name: Probe compiled API
+        run: |
+          api_log="$(mktemp)"
+          pnpm --filter @fideleo/api start >"$api_log" 2>&1 &
+          api_pid=$!
+          trap 'kill "$api_pid" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 20); do
+            if curl --silent --fail http://127.0.0.1:3001/v1/health/live >/dev/null; then
+              break
+            fi
+            if ! kill -0 "$api_pid" 2>/dev/null; then
+              cat "$api_log"
+              exit 1
+            fi
+            sleep 1
+          done
+          live_status="$(curl --silent --output /tmp/fideleo-live.json --write-out '%{http_code}' http://127.0.0.1:3001/v1/health/live)"
+          ready_status="$(curl --silent --output /tmp/fideleo-ready.json --write-out '%{http_code}' http://127.0.0.1:3001/v1/health/ready)"
+          unauthorized_status="$(curl --silent --output /tmp/fideleo-unauthorized.json --write-out '%{http_code}' -X POST -H 'content-type: application/json' --data '{}' http://127.0.0.1:3001/v1/tenants)"
+          test "$live_status" = "200"
+          test "$ready_status" = "200"
+          test "$unauthorized_status" = "401"
+          echo "compiled API probes: live=$live_status ready=$ready_status unauthenticated_tenant_create=$unauthorized_status"
+
 # Unit and PostgreSQL integration tests run in pnpm check.
 # Pin action SHAs and deployment image digests before production release.

@@ -6,7 +6,11 @@ import {
   SuspendTenant,
   UpdateStore,
 } from '@fideleo/application';
-import { PostgresStoreRepository, PostgresTenantRepository } from '@fideleo/database';
+import {
+  PostgresStoreRepository,
+  PostgresTenantRepository,
+  withTenantTransaction,
+} from '@fideleo/database';
 import { assertStoreOperational, type WeeklyHours } from '@fideleo/domain';
 import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -118,18 +122,22 @@ describe('PostgreSQL store management', () => {
     expect(audit.rows).toEqual([{ action: 'store.created', resource_id: created.store.id }]);
 
     await expect(
-      runtimePool.query('UPDATE store SET hours = $2 WHERE tenant_id = $1 AND id = $3', [
-        owner.id,
-        { ...hours, monday: [{ opensAt: '18:00', closesAt: '09:00' }] },
-        created.store.id,
-      ]),
+      withTenantTransaction(runtimePool, owner.id, (client) =>
+        client.query('UPDATE store SET hours = $2 WHERE tenant_id = $1 AND id = $3', [
+          owner.id,
+          { ...hours, monday: [{ opensAt: '18:00', closesAt: '09:00' }] },
+          created.store.id,
+        ]),
+      ),
     ).rejects.toMatchObject({ constraint: 'store_hours_check' });
     await expect(
-      runtimePool.query('UPDATE store SET code = $2 WHERE tenant_id = $1 AND id = $3', [
-        owner.id,
-        'forbidden-change',
-        created.store.id,
-      ]),
+      withTenantTransaction(runtimePool, owner.id, (client) =>
+        client.query('UPDATE store SET code = $2 WHERE tenant_id = $1 AND id = $3', [
+          owner.id,
+          'forbidden-change',
+          created.store.id,
+        ]),
+      ),
     ).rejects.toThrow(/permission denied/u);
   });
 

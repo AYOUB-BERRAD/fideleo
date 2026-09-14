@@ -60,7 +60,7 @@ export class CreateTenant {
       status: tenant.status,
     });
 
-    return this.dependencies.repository.transaction(async (transaction) => {
+    return this.dependencies.repository.transaction(tenant.id, async (transaction) => {
       await transaction.insertTenant(tenant);
       await transaction.appendAuditEvent(event);
       return tenant;
@@ -72,7 +72,7 @@ export class SuspendTenant {
   constructor(private readonly dependencies: TenantUseCaseDependencies) {}
 
   async execute(tenantId: string, context: OperationContext): Promise<Tenant> {
-    return this.dependencies.repository.transaction(async (transaction) => {
+    return this.dependencies.repository.transaction(tenantId, async (transaction) => {
       const current = await transaction.findTenantById(tenantId, true);
       if (!current) throw new TenantError('TENANT_NOT_FOUND', 'Tenant was not found.');
       if (current.status === 'SUSPENDED') return current;

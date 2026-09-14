@@ -170,6 +170,9 @@ export interface TenantTransaction {
 }
 
 export interface TenantRepository {
-  transaction<T>(operation: (transaction: TenantTransaction) => Promise<T>): Promise<T>;
+  transaction<T>(
+    tenantId: string,
+    operation: (transaction: TenantTransaction) => Promise<T>,
+  ): Promise<T>;
   findTenantById(id: string): Promise<Tenant | null>;
 }

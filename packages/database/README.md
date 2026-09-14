@@ -53,3 +53,21 @@ WorkOS ne remplace pas ces tables comme source d'autorisation métier. Le rôle 
 effectuer les mutations métier prévues, mais ne peut supprimer une identité ou un membership. La
 migration ne crée ni contexte tenant ni politique RLS, réservés à FID-22. Le rollback reste
 forward-only après application.
+
+## FID-22 — Isolation tenant
+
+`0005_fid_22_tenant_isolation.sql` active et force la RLS sur `tenant`, `audit_event`, `store`,
+`staff_membership` et `staff_store_scope`. Les politiques comparent la frontière de chaque ligne à
+`fideleo_current_tenant_id()` ; une valeur absente ou invalide produit `NULL` et ne rend donc aucune
+ligne tenant-owned accessible. `staff_user` reste volontairement globale.
+
+`withTenantTransaction` est l'unique frontière runtime pour les accès tenant-owned. Elle ouvre la
+transaction, pose `app.tenant_id` avec `set_config(..., true)`, puis commit ou rollback avant de
+restituer la connexion au pool. Tout futur endpoint, job, export ou traitement asynchrone qui accède
+à des données tenant-owned doit passer explicitement son tenant à cette frontière ; un `pool.query`
+direct n'est adapté qu'aux tables réellement globales ou aux sondes techniques.
+
+La migration ajoute aussi des FK composites aux cibles polymorphes de `audit_event`, afin qu'un audit
+de magasin ne puisse jamais référencer un magasin d'un autre tenant. Elle réaffirme que
+`fideleo_app` est `NOSUPERUSER NOBYPASSRLS`. Comme les migrations précédentes, son rollback est
+forward-only après application.

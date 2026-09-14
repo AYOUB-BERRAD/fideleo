@@ -81,7 +81,7 @@ export class CreateTenantForStaff {
       now,
     });
 
-    return this.dependencies.repository.transaction(async (transaction) => {
+    return this.dependencies.repository.transaction(tenant.id, async (transaction) => {
       const user = await transaction.ensureStaffUser(candidate);
       if (user.status !== 'ACTIVE') {
         throw new StaffAccessError('STAFF_IDENTITY_REVOKED', 'Staff identity is revoked.');

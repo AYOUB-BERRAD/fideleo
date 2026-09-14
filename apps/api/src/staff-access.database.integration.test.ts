@@ -100,6 +100,47 @@ describe('PostgreSQL staff access', () => {
     ]);
   });
 
+  it('rolls back the global identity when tenant bootstrap fails', async () => {
+    const existingIdentity = {
+      provider: 'workos',
+      subject: `${testPrefix}-atomic-existing`,
+      displayName: 'Existing owner',
+    };
+    const existing = await onboard.execute(
+      {
+        name: 'Existing atomic tenant',
+        slug: `${testPrefix}-atomic`,
+        locale: 'fr-FR',
+        brandConfiguration: { primaryColor: '#123ABC' },
+        identity: existingIdentity,
+      },
+      randomUUID(),
+    );
+    const rejectedSubject = `${testPrefix}-atomic-rollback`;
+    await expect(
+      onboard.execute(
+        {
+          name: 'Rejected atomic tenant',
+          slug: existing.tenant.slug,
+          locale: 'fr-FR',
+          brandConfiguration: { primaryColor: '#654321' },
+          identity: {
+            provider: 'workos',
+            subject: rejectedSubject,
+            displayName: 'Rejected owner',
+          },
+        },
+        randomUUID(),
+      ),
+    ).rejects.toMatchObject({ code: 'TENANT_SLUG_CONFLICT' });
+
+    const identities = await ownerPool.query<{ count: string }>(
+      'SELECT count(*) FROM staff_user WHERE subject = $1',
+      [rejectedSubject],
+    );
+    expect(identities.rows[0]?.count).toBe('0');
+  });
+
   it('keeps tenant memberships and store scopes authoritative in PostgreSQL', async () => {
     const ownerIdentity = {
       provider: 'workos',
