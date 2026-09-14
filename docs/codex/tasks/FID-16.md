@@ -33,6 +33,9 @@
 - Syntaxe `.github/workflows/ci.yml`: parse PyYAML réussi; contrat de workflow couvert par test.
 - La validation PostgreSQL locale ne peut pas être rejouée dans cette session: accès au socket Docker
   refusé et `sudo` interactif requis. Le workflow GitHub conserve et exécutera les services réels.
+- PR #6, run `34845358522` sur le SHA `4a724797e4a8127d049dc441fe863fcea2b6ad97`: un seul run
+  `pull_request`, check `Fideleo quality gate` réussi en 2 min 06 avec PostgreSQL/Redis, migrations,
+  `pnpm check`, build et sondes API compilées.
 
 ## Limitation du plan GitHub
 
@@ -44,6 +47,6 @@ serveur.
 
 ## Handoff
 
-Branche `chore/FID-16-github-gates`, issue Jira FID-16 en cours. Base et merge-base:
-`876022af965c511115c959c2b77d19340233436c`. Ouvrir la PR vers `main`, vérifier son unique run PR et
-son check `Fideleo quality gate`, puis relire l'état de protection. Ne pas merger.
+PR GitHub #6 ouverte de `chore/FID-16-github-gates` vers `main`, issue Jira FID-16 en cours. Base et
+merge-base: `876022af965c511115c959c2b77d19340233436c`. Relire le run du HEAD et l'état de protection
+avant reprise. Ne pas merger.
