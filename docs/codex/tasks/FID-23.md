@@ -65,7 +65,8 @@ Base main: `8ab3dc9cbc3d57600b4e70529335d1bab47e48db`
 - PostgreSQL local inaccessible dans le sandbox (`connect EPERM 127.0.0.1:5432`; socket Docker sans
   permission, sudo avec mot de passe). Les 5 suites DB/RLS et migrations doivent être prouvées par
   la CI GitHub avec ses services PostgreSQL/Redis.
-- SHA implémentation: pending. PR: pending. CI réelle: pending.
+- SHA implémentation: `4d8b95a`. PR: https://github.com/mahirattar/fideleo/pull/8.
+  CI réelle: pending.
 
 ## Configuration WorkOS restante
 
