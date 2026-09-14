@@ -60,18 +60,23 @@ Base main: `8ab3dc9cbc3d57600b4e70529335d1bab47e48db`
 ## Validation
 
 - Node `24.19.0`, pnpm `10.34.5`, frozen install effectué.
-- Tests ciblés domain/application/database-adapter/API/Expo/contracts verts: 13 fichiers et 72 tests.
-- Secrets, frontières d’architecture, OpenAPI, client généré, lint, typecheck et build sont verts.
-- PostgreSQL local inaccessible dans le sandbox (`connect EPERM 127.0.0.1:5432`; socket Docker sans
-  permission, sudo avec mot de passe). La preuve réelle est donc portée par la CI GitHub.
-- CI GitHub Actions verte: https://github.com/mahirattar/fideleo/actions/runs/34887494660 sur
-  `677538c`. PostgreSQL 18 et Redis 7 ont exécuté les migrations 0001..0006; le rerun et le status
-  finissent tous deux avec `applied=[]` et `pending=[]`.
+- Régression WorkOS Customer verte: avec `WORKOS_API_KEY=staff-key`, la factory reçoit une seule
+  fois `{clientId: customer-client, apiKey: customer-key}`; ce même client porte l’exchange
+  confidentiel avec `codeVerifier`, le refresh, `getUser` et recovery. Les deux audiences bearer
+  Staff/Customer sont refusées dans le sens croisé.
+- Tests ciblés verts: WorkOS Customer 10/10, authentification Staff 9/9, Customer e2e 7/7 et Expo
+  18/18. OpenAPI/client généré, secrets, frontières d’architecture, lint, typecheck, format et
+  `pnpm build` local (12/12 tâches) sont verts.
+- PostgreSQL local reste indisponible (`ECONNREFUSED 127.0.0.1:5432`) et le socket Docker est refusé;
+  le `pnpm check` local atteint donc 125 tests verts avant les seuls échecs liés à cette absence
+  d’infrastructure. La preuve DB réelle est portée par la CI GitHub.
+- CI GitHub Actions verte: https://github.com/mahirattar/fideleo/actions/runs/34890837601 sur le SHA
+  de correction `0df8e84`. PostgreSQL 18 et Redis 7 ont exécuté les migrations 0001..0006; le rerun
+  et le status finissent tous deux avec `applied=[]` et `pending=[]`.
 - `pnpm check` CI: 33 fichiers / 168 tests verts, dont les 5 tests PostgreSQL Customer, les 5 tests
   RLS FID-22, les 17 e2e Staff et les 7 e2e Customer. `pnpm build`: 12/12 tâches. Sondes API
   compilées: live 200, ready 200, création tenant sans bearer 401.
-- SHA implémentation: `4d8b95a`; isolation des harnais e2e Staff/Customer: `677538c`.
-  PR: https://github.com/mahirattar/fideleo/pull/8 — non mergée.
+- PR: https://github.com/mahirattar/fideleo/pull/8 — ouverte et non mergée.
 
 ## Configuration WorkOS restante
 
