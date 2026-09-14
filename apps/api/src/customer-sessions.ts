@@ -3,7 +3,7 @@ import { parseApiEnvironment, parseWorkOsEnvironment } from '@fideleo/config';
 import { PostgresCustomerRepository } from '@fideleo/database';
 import type { Customer, CustomerRepository, VerifiedCustomerIdentity } from '@fideleo/domain';
 import { Inject, Injectable, type OnModuleDestroy } from '@nestjs/common';
-import { WorkOS } from '@workos-inc/node';
+import { createWorkOS } from '@workos-inc/node';
 import { decodeJwt } from 'jose';
 import { randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
@@ -28,7 +28,7 @@ interface WorkOsAuthenticationResponse {
 }
 
 interface WorkOsCustomerAuthenticationClient {
-  authenticateWithCodeAndVerifier(options: {
+  authenticateWithCode(options: {
     clientId: string;
     code: string;
     codeVerifier: string;
@@ -45,6 +45,20 @@ interface WorkOsCustomerManagementClient {
 }
 
 type WorkOsCustomerClient = WorkOsCustomerAuthenticationClient & WorkOsCustomerManagementClient;
+
+interface WorkOsCustomerCredentials {
+  clientId: string;
+  apiKey: string;
+}
+
+type WorkOsCustomerClientFactory = (credentials: WorkOsCustomerCredentials) => WorkOsCustomerClient;
+
+function createWorkOsCustomerClient({
+  clientId,
+  apiKey,
+}: WorkOsCustomerCredentials): WorkOsCustomerClient {
+  return createWorkOS({ apiKey, clientId }).userManagement as unknown as WorkOsCustomerClient;
+}
 
 export type CustomerProviderProfile = VerifiedCustomerIdentity;
 
@@ -77,15 +91,11 @@ export class WorkOsCustomerIdentityProvider implements CustomerIdentityProvider 
   constructor(
     private readonly clientId: string,
     apiKey: string,
-    options: { client?: WorkOsCustomerClient; now?: () => Date } = {},
+    options: { createClient?: WorkOsCustomerClientFactory; now?: () => Date } = {},
   ) {
-    this.authenticationClient =
-      options.client ??
-      (new WorkOS({ clientId }).userManagement as unknown as WorkOsCustomerAuthenticationClient);
-    this.managementClient =
-      options.client ??
-      (new WorkOS(apiKey, { clientId })
-        .userManagement as unknown as WorkOsCustomerManagementClient);
+    const client = (options.createClient ?? createWorkOsCustomerClient)({ clientId, apiKey });
+    this.authenticationClient = client;
+    this.managementClient = client;
     this.now = options.now ?? (() => new Date());
   }
 
@@ -130,7 +140,7 @@ export class WorkOsCustomerIdentityProvider implements CustomerIdentityProvider 
   async exchangeCode(code: string, codeVerifier: string): Promise<CustomerProviderAuthentication> {
     try {
       return this.authentication(
-        await this.authenticationClient.authenticateWithCodeAndVerifier({
+        await this.authenticationClient.authenticateWithCode({
           clientId: this.clientId,
           code,
           codeVerifier,

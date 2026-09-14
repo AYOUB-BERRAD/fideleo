@@ -68,18 +68,34 @@ describe('WorkOS AuthKit session adapter', () => {
     }
   });
 
-  it('keeps Staff and Customer application audiences separate', async () => {
-    const { authenticator } = adapter({
+  it('keeps Staff and Customer application audiences separate in both directions', async () => {
+    const { authenticator: customerAuthenticator } = adapter({
       sub: 'user-1',
       sid: 'session-1',
       client_id: 'client_customer_test',
     });
-    await expect(authenticator.authenticate('Bearer token', 'staff')).rejects.toMatchObject({
-      code: 'SESSION_INVALID',
+    await expect(customerAuthenticator.authenticate('Bearer token', 'staff')).rejects.toMatchObject(
+      {
+        code: 'SESSION_INVALID',
+      },
+    );
+    await expect(
+      customerAuthenticator.authenticate('Bearer token', 'customer'),
+    ).resolves.toMatchObject({ subject: 'user-1', sessionAudience: 'customer' });
+
+    const { authenticator: staffAuthenticator } = adapter({
+      sub: 'user-1',
+      sid: 'session-1',
+      client_id: 'client_test',
     });
-    await expect(authenticator.authenticate('Bearer token', 'customer')).resolves.toMatchObject({
+    await expect(staffAuthenticator.authenticate('Bearer token', 'customer')).rejects.toMatchObject(
+      {
+        code: 'SESSION_INVALID',
+      },
+    );
+    await expect(staffAuthenticator.authenticate('Bearer token', 'staff')).resolves.toMatchObject({
       subject: 'user-1',
-      sessionAudience: 'customer',
+      sessionAudience: 'staff',
     });
   });
 

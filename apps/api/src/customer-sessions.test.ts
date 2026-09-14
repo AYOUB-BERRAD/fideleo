@@ -1,5 +1,5 @@
 import type { Customer, CustomerRepository } from '@fideleo/domain';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AuthenticationError, type SessionAuthenticator } from './authentication';
 import {
   CustomerSessionService,
@@ -13,7 +13,7 @@ function encodedAccessToken(exp = 1_900_000_000): string {
 
 function workOsClient() {
   return {
-    authenticateWithCodeAndVerifier: vi.fn().mockResolvedValue({
+    authenticateWithCode: vi.fn().mockResolvedValue({
       user: { id: 'user_01H', email: 'customer@example.test', emailVerified: true },
       accessToken: encodedAccessToken(),
       refreshToken: 'refresh-value',
@@ -33,10 +33,14 @@ function workOsClient() {
 }
 
 describe('WorkOS Customer adapter', () => {
-  it('exchanges only through the dedicated Customer client and PKCE verifier', async () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('wires one explicit Customer client for confidential PKCE exchange and refresh', async () => {
+    vi.stubEnv('WORKOS_API_KEY', 'staff-key');
     const client = workOsClient();
-    const provider = new WorkOsCustomerIdentityProvider('client_customer', 'server-key', {
-      client,
+    const createClient = vi.fn().mockReturnValue(client);
+    const provider = new WorkOsCustomerIdentityProvider('customer-client', 'customer-key', {
+      createClient,
       now: () => new Date('2026-09-14T12:00:00Z'),
     });
 
@@ -50,20 +54,40 @@ describe('WorkOS Customer adapter', () => {
         emailVerified: true,
       },
     });
-    expect(client.authenticateWithCodeAndVerifier).toHaveBeenCalledWith({
-      clientId: 'client_customer',
+    await expect(provider.refresh('customer-refresh-token')).resolves.toMatchObject({
+      refreshToken: 'rotated-value',
+    });
+    await expect(provider.getVerifiedProfile('user_01H')).resolves.toMatchObject({
+      subject: 'user_01H',
+    });
+    await expect(provider.requestPasswordReset('customer@example.test')).resolves.toBeUndefined();
+
+    expect(createClient).toHaveBeenCalledOnce();
+    expect(createClient).toHaveBeenCalledWith({
+      clientId: 'customer-client',
+      apiKey: 'customer-key',
+    });
+    expect(createClient).not.toHaveBeenCalledWith(expect.objectContaining({ apiKey: 'staff-key' }));
+    expect(client.authenticateWithCode).toHaveBeenCalledWith({
+      clientId: 'customer-client',
       code: 'authorization-code',
       codeVerifier: 'v'.repeat(64),
     });
+    expect(client.authenticateWithRefreshToken).toHaveBeenCalledWith({
+      clientId: 'customer-client',
+      refreshToken: 'customer-refresh-token',
+    });
+    expect(client.getUser).toHaveBeenCalledWith('user_01H');
+    expect(client.createPasswordReset).toHaveBeenCalledWith({ email: 'customer@example.test' });
   });
 
   it.each(['expired authorization code', 'incorrect PKCE verifier'])(
     'refuses an %s without returning provider details',
     async () => {
       const client = workOsClient();
-      client.authenticateWithCodeAndVerifier.mockRejectedValue(new Error('provider rejection'));
+      client.authenticateWithCode.mockRejectedValue(new Error('provider rejection'));
       const provider = new WorkOsCustomerIdentityProvider('client_customer', 'server-key', {
-        client,
+        createClient: () => client,
       });
       await expect(provider.exchangeCode('rejected-code', 'v'.repeat(64))).rejects.toEqual(
         new AuthenticationError(
@@ -76,13 +100,13 @@ describe('WorkOS Customer adapter', () => {
 
   it('refuses an unverified provider coordinate', async () => {
     const client = workOsClient();
-    client.authenticateWithCodeAndVerifier.mockResolvedValue({
+    client.authenticateWithCode.mockResolvedValue({
       user: { id: 'user_01H', email: 'unverified@example.test', emailVerified: false },
       accessToken: encodedAccessToken(),
       refreshToken: 'refresh-value',
     });
     const provider = new WorkOsCustomerIdentityProvider('client_customer', 'server-key', {
-      client,
+      createClient: () => client,
     });
     await expect(provider.exchangeCode('authorization-code', 'v'.repeat(64))).rejects.toMatchObject(
       {
@@ -94,7 +118,7 @@ describe('WorkOS Customer adapter', () => {
   it('absorbs provider not-found during recovery but surfaces an outage generically', async () => {
     const client = workOsClient();
     const provider = new WorkOsCustomerIdentityProvider('client_customer', 'server-key', {
-      client,
+      createClient: () => client,
     });
     client.createPasswordReset.mockRejectedValueOnce({ status: 404 });
     await expect(provider.requestPasswordReset('unknown@example.test')).resolves.toBeUndefined();
