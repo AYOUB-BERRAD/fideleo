@@ -6,6 +6,8 @@
 - Branche : `feature/FID-27-customer-data-rights`; préparation :
   `3b06b5055d3ff80fc9de9179aab4e69f6d931a10`.
 - Jira : FID-27 / US-014. ADR applicables : ADR-002, ADR-005, ADR-011.
+- Implémentation : `838f188260d06f79befc292d2b4472adf5288504`; PR :
+  https://github.com/mahirattar/fideleo/pull/12 vers `main`, non mergée.
 - Implémentation locale validée; aucun merge sans revue indépendante puis `GO merge FID-27`.
 
 ## Modèle SQL et privilèges
@@ -82,8 +84,9 @@
   (49 fichiers/279 tests), `pnpm build`, OpenAPI contre `origin/main`, génération client répétée
   bit-à-bit, secret scan et frontières d'architecture. PostgreSQL 18.6 vierge migré 0001→0010;
   second migrate et status : `pending=[]`. Redis 7.4.11 et probes API compilée : live/ready 200,
-  routes FID-27 sans bearer 401. SHA, PR et CI à renseigner après publication. Corps PR requis :
-  `Jira: FID-27` et `ADR: ADR-002, ADR-005, ADR-011`.
+  routes FID-27 sans bearer 401. Quality gate GitHub PostgreSQL 18 + Redis 7 vert sur la PR
+  (run `35017255361`). Corps PR conforme : `Jira: FID-27` et
+  `ADR: ADR-002, ADR-005, ADR-011`.
 - Risques : l'infrastructure externe de conservation du JSONL et la politique légale de rétention
   restent à fournir avant production; le step-up Customer reste absent; une reprise `REQUESTED` après
   panne DB/provider doit rejouer l'orchestration avant de perdre le provider subject.
