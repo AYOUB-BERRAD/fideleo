@@ -6,6 +6,7 @@ import {
   parseCreateTenantRequest,
   parseCustomerCodeExchangeRequest,
   parseCustomerRecoveryRequest,
+  parseRecordConsentDecisionRequest,
   parseJoinMembershipRequest,
   parseMembershipListQuery,
   parseDomainEvent,
@@ -54,6 +55,22 @@ describe('parseDomainEvent', () => {
     } as const;
     expect(parseDomainEvent(event)).toEqual(event);
     expect(JSON.stringify(event.payload)).not.toMatch(/email|phone/iu);
+  });
+
+  it('registers the logical consent decision event without PII or publication claims', () => {
+    const event = {
+      ...envelope,
+      type: 'consent.decision-recorded',
+      aggregateType: 'membership-consent',
+      payload: {
+        membershipId: '1d84350f-8923-43c7-a05a-fc74ef579ac9',
+        channel: 'EMAIL',
+        decision: 'DENIED',
+        policyVersion: 'email-marketing-v1',
+      },
+    } as const;
+    expect(parseDomainEvent(event)).toEqual(event);
+    expect(JSON.stringify(event.payload)).not.toMatch(/emailAddress|phone|subject/iu);
   });
 
   it('rejects unknown event types and schema versions', () => {
@@ -247,5 +264,31 @@ describe('Membership request contracts', () => {
     expect(parseMembershipListQuery({})).toEqual({ limit: 25 });
     expect(parseMembershipListQuery({ limit: '100' })).toEqual({ limit: 100 });
     expect(() => parseMembershipListQuery({ limit: '101' })).toThrow();
+  });
+});
+
+describe('consent request contracts', () => {
+  it('accepts only an explicit decision and presented policy version', () => {
+    expect(
+      parseRecordConsentDecisionRequest({
+        decision: 'DENIED',
+        policyVersion: 'email-marketing-v1',
+      }),
+    ).toEqual({ decision: 'DENIED', policyVersion: 'email-marketing-v1' });
+    for (const unexpected of [
+      { source: 'BUSINESS_ASSISTED' },
+      { tenantId: '7755b135-2f6a-448d-a1d9-dff079678913' },
+      { customerId: '1d84350f-8923-43c7-a05a-fc74ef579ac9' },
+      { recordedAt: '2026-09-15T12:00:00.000Z' },
+      { policyText: 'caller-controlled' },
+    ]) {
+      expect(() =>
+        parseRecordConsentDecisionRequest({
+          decision: 'GRANTED',
+          policyVersion: 'email-marketing-v1',
+          ...unexpected,
+        }),
+      ).toThrow();
+    }
   });
 });

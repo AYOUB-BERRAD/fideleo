@@ -281,6 +281,103 @@
         }
       }
     },
+    "/me/memberships/{membershipId}/consents": {
+      "get": {
+        "operationId": "listMyCurrentConsents",
+        "summary": "Liste les dernières décisions marketing du Customer pour une Membership",
+        "security": [{ "workOsBearer": [] }],
+        "x-fideleo-audience": "customer",
+        "parameters": [{ "$ref": "#/components/parameters/MembershipId" }],
+        "responses": {
+          "200": {
+            "description": "État courant dérivé de la dernière décision de chaque canal",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CurrentConsentList" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "404": {
+            "description": "Membership absente de ce Customer",
+            "x-fideleo-error-codes": ["CONSENT_NOT_FOUND"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "422": {
+            "description": "Identifiant invalide",
+            "x-fideleo-error-codes": ["VALIDATION_FAILED"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "503": { "$ref": "#/components/responses/IdentityProviderProblem" }
+        }
+      }
+    },
+    "/me/memberships/{membershipId}/consents/{channel}": {
+      "put": {
+        "operationId": "recordMyConsentDecision",
+        "summary": "Ajoute une décision marketing versionnée sans modifier l'historique",
+        "security": [{ "workOsBearer": [] }],
+        "x-fideleo-audience": "customer",
+        "parameters": [
+          { "$ref": "#/components/parameters/MembershipId" },
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "schema": { "$ref": "#/components/schemas/ConsentChannel" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "La source, le texte exact et l'horodatage sont imposés par le serveur",
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/RecordConsentDecisionRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Nouvelle décision enregistrée et désormais applicable",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CurrentConsent" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "404": {
+            "description": "Membership absente de ce Customer",
+            "x-fideleo-error-codes": ["CONSENT_NOT_FOUND"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "409": {
+            "description": "Membership fermée ou version du texte devenue obsolète",
+            "x-fideleo-error-codes": [
+              "CONSENT_MEMBERSHIP_CLOSED",
+              "CONSENT_POLICY_VERSION_MISMATCH"
+            ],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "422": {
+            "description": "Canal, identifiant ou payload invalide",
+            "x-fideleo-error-codes": ["CONSENT_INVALID", "VALIDATION_FAILED"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "503": { "$ref": "#/components/responses/IdentityProviderProblem" }
+        }
+      }
+    },
     "/me/memberships/{membershipId}/closure": {
       "post": {
         "operationId": "closeMyMembership",
@@ -1033,6 +1130,39 @@
         "maxProperties": 0,
         "additionalProperties": false
       },
+      "ConsentChannel": { "type": "string", "enum": ["EMAIL"] },
+      "ConsentDecision": { "type": "string", "enum": ["GRANTED", "DENIED"] },
+      "RecordConsentDecisionRequest": {
+        "type": "object",
+        "required": ["decision", "policyVersion"],
+        "properties": {
+          "decision": { "$ref": "#/components/schemas/ConsentDecision" },
+          "policyVersion": { "type": "string", "minLength": 1, "maxLength": 100 }
+        },
+        "additionalProperties": false
+      },
+      "CurrentConsent": {
+        "type": "object",
+        "required": ["channel", "decision", "policyVersion", "recordedAt"],
+        "properties": {
+          "channel": { "$ref": "#/components/schemas/ConsentChannel" },
+          "decision": { "$ref": "#/components/schemas/ConsentDecision" },
+          "policyVersion": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "recordedAt": { "type": "string", "format": "date-time" }
+        },
+        "additionalProperties": false
+      },
+      "CurrentConsentList": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/CurrentConsent" }
+          }
+        },
+        "additionalProperties": false
+      },
       "Membership": {
         "type": "object",
         "required": [
@@ -1096,6 +1226,10 @@
         "type": "string",
         "enum": [
           "AUTHENTICATION_REQUIRED",
+          "CONSENT_INVALID",
+          "CONSENT_MEMBERSHIP_CLOSED",
+          "CONSENT_NOT_FOUND",
+          "CONSENT_POLICY_VERSION_MISMATCH",
           "IDENTITY_PROVIDER_UNAVAILABLE",
           "MEMBERSHIP_CLOSED",
           "MEMBERSHIP_INVALID",
@@ -1123,6 +1257,10 @@
         ],
         "x-fideleo-statuses": {
           "AUTHENTICATION_REQUIRED": [401],
+          "CONSENT_INVALID": [422],
+          "CONSENT_MEMBERSHIP_CLOSED": [409],
+          "CONSENT_NOT_FOUND": [404],
+          "CONSENT_POLICY_VERSION_MISMATCH": [409],
           "IDENTITY_PROVIDER_UNAVAILABLE": [503],
           "MEMBERSHIP_CLOSED": [409],
           "MEMBERSHIP_INVALID": [422],

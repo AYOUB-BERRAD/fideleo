@@ -1,0 +1,30 @@
+import { describe, expect, it } from 'vitest';
+import { currentConsentPolicy, reconstituteConsentDecision } from './consent';
+
+describe('marketing consent decisions', () => {
+  it('uses the single justified V1 EMAIL policy and rejects a stale presented version', () => {
+    expect(currentConsentPolicy('EMAIL', 'email-marketing-v1')).toMatchObject({
+      channel: 'EMAIL',
+      version: 'email-marketing-v1',
+    });
+    expect(() => currentConsentPolicy('EMAIL', 'email-marketing-v0')).toThrowError(
+      expect.objectContaining({ code: 'CONSENT_POLICY_VERSION_MISMATCH' }),
+    );
+  });
+
+  it('reconstitutes an explicit append-only decision with auditable text and sequence', () => {
+    const decision = reconstituteConsentDecision({
+      id: '318d3f88-9349-4d8e-aee4-d1514c1431e8',
+      tenantId: '7755b135-2f6a-448d-a1d9-dff079678913',
+      membershipId: '5f6a3fc7-1ac3-4b2b-a8ca-3114378f48c8',
+      channel: 'EMAIL',
+      decision: 'DENIED',
+      policyVersion: 'email-marketing-v1',
+      policyText: 'Texte présenté.',
+      source: 'CUSTOMER_APP',
+      decisionSequence: '2',
+      recordedAt: new Date('2026-09-15T12:00:00.000Z'),
+    });
+    expect(decision).toMatchObject({ decision: 'DENIED', decisionSequence: '2' });
+  });
+});

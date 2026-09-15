@@ -29,6 +29,11 @@ import {
   MembershipDependencies,
   type MembershipOperations,
 } from './memberships.controller';
+import {
+  ConsentDependencies,
+  CustomerConsentsController,
+  type ConsentOperations,
+} from './consents.controller';
 
 @Controller('health')
 @PublicRoute()
@@ -56,6 +61,7 @@ export class AppModule {
       sessionAuthenticator?: SessionAuthenticator;
       customerSessions?: CustomerSessions;
       membershipOperations?: MembershipOperations;
+      consentOperations?: ConsentOperations;
     } = {},
   ): DynamicModule {
     return {
@@ -67,6 +73,7 @@ export class AppModule {
         CustomerSessionController,
         CustomerMembershipsController,
         BusinessMembershipsController,
+        CustomerConsentsController,
         TenantsController,
         StoresController,
       ],
@@ -84,6 +91,9 @@ export class AppModule {
         options.membershipOperations
           ? { provide: MembershipDependencies, useValue: options.membershipOperations }
           : MembershipDependencies,
+        options.consentOperations
+          ? { provide: ConsentDependencies, useValue: options.consentOperations }
+          : ConsentDependencies,
         AuthenticationGuard,
         { provide: APP_GUARD, useExisting: AuthenticationGuard },
       ],

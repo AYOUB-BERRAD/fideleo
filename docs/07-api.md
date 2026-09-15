@@ -16,6 +16,7 @@ Pagination curseur stable (created_at,id), limite par défaut 25 et maximale 100
 | Client | GET /v1/me/memberships/{id}/loyalty | Soldes, ledger paginé, tiers, challenges, streaks |
 | Client | POST /v1/me/memberships/{id}/redemptions | Réserver une récompense |
 | Client | PUT /v1/me/memberships/{id}/consents/{channel} | Consentement versionné |
+| Client | GET /v1/me/memberships/{id}/consents | Dernière décision marketing par canal |
 | Business | POST /v1/business/qr-resolutions | Résolution bornée au tenant et magasin autorisés |
 | Business | POST /v1/business/activities | Valider visite ou observation autorisée |
 | Business | POST /v1/business/loyalty-adjustments | Correction compensatoire avec motif |
@@ -30,6 +31,11 @@ Pagination curseur stable (created_at,id), limite par défaut 25 et maximale 100
 | POS | POST /v1/integrations/pos/{connectionId}/events | Signature, déduplication, 202 après persistance |
 
 Le tenant Business est dérivé de l’adhésion staff active et du tenant sélectionné vérifié ; un tenantId de corps, chemin ou en-tête n’accorde jamais de droit. Côté Client, tout membershipId est vérifié contre le Customer courant. Le POS déduit tenant/store de la connexion authentifiée, jamais du payload libre.
+
+Le `PUT` de consentement accepte uniquement `decision` (`GRANTED`/`DENIED`) et la
+`policyVersion` présentée; `source`, texte exact et `recordedAt` sont dérivés côté serveur. Le GET
+retourne uniquement l'état courant (`channel`, décision, version et date), pas l'historique juridique.
+Le refus marketing n'altère jamais le lifecycle Membership ni les notifications transactionnelles.
 
 ## Idempotence et concurrence
 Idempotency-Key exigée sur crédits, ajustements, réservations, fulfill et création d’activités. Portée = tenant + principal + route/cas d’usage + clé. Stocker request_hash, état, ressource/réponse et expiration dans PostgreSQL.

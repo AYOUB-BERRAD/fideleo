@@ -61,4 +61,37 @@ describe('generated Fideleo API client', () => {
     expect(joined.data).toEqual(membership);
     expect(listed.data?.items).toEqual([membership]);
   });
+
+  it('exposes typed Customer consent read and append-only decision operations', async () => {
+    const membershipId = '6f80b492-298b-4b27-9179-47ed41389b30';
+    const current: components['schemas']['CurrentConsent'] = {
+      channel: 'EMAIL',
+      decision: 'DENIED',
+      policyVersion: 'email-marketing-v1',
+      recordedAt: '2026-09-15T10:00:00.000Z',
+    };
+    const methods: string[] = [];
+    const client = createFideleoApiClient({
+      baseUrl: 'https://api.example.test/v1',
+      fetch: async (request) => {
+        methods.push(request.method);
+        return new Response(
+          JSON.stringify(request.method === 'GET' ? { items: [current] } : current),
+          { headers: { 'content-type': 'application/json' }, status: 200 },
+        );
+      },
+    });
+
+    const recorded = await client.PUT('/me/memberships/{membershipId}/consents/{channel}', {
+      params: { path: { membershipId, channel: 'EMAIL' } },
+      body: { decision: 'DENIED', policyVersion: 'email-marketing-v1' },
+    });
+    const listed = await client.GET('/me/memberships/{membershipId}/consents', {
+      params: { path: { membershipId } },
+    });
+
+    expect(recorded.data).toEqual(current);
+    expect(listed.data?.items).toEqual([current]);
+    expect(methods).toEqual(['PUT', 'GET']);
+  });
 });
