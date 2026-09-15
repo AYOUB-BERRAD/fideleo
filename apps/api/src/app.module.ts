@@ -34,6 +34,12 @@ import {
   CustomerConsentsController,
   type ConsentOperations,
 } from './consents.controller';
+import {
+  BusinessQrResolutionsController,
+  CustomerQrDependencies,
+  CustomerQrTokensController,
+  type CustomerQrOperations,
+} from './customer-qr.controller';
 
 @Controller('health')
 @PublicRoute()
@@ -62,6 +68,7 @@ export class AppModule {
       customerSessions?: CustomerSessions;
       membershipOperations?: MembershipOperations;
       consentOperations?: ConsentOperations;
+      customerQrOperations?: CustomerQrOperations;
     } = {},
   ): DynamicModule {
     return {
@@ -74,6 +81,8 @@ export class AppModule {
         CustomerMembershipsController,
         BusinessMembershipsController,
         CustomerConsentsController,
+        CustomerQrTokensController,
+        BusinessQrResolutionsController,
         TenantsController,
         StoresController,
       ],
@@ -94,6 +103,9 @@ export class AppModule {
         options.consentOperations
           ? { provide: ConsentDependencies, useValue: options.consentOperations }
           : ConsentDependencies,
+        options.customerQrOperations
+          ? { provide: CustomerQrDependencies, useValue: options.customerQrOperations }
+          : CustomerQrDependencies,
         AuthenticationGuard,
         { provide: APP_GUARD, useExisting: AuthenticationGuard },
       ],

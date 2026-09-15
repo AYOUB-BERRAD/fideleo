@@ -8,6 +8,8 @@
 | Store | Point de vente d’un tenant | Ne change pas de tenant par simple update |
 | Membership | Relation consentie Customer ↔ Tenant | UNIQUE(tenant_id, customer_id) |
 | ConsentDecision | Réponse marketing d'une Membership pour un canal | Append-only ; texte/version/source et séquence conservés |
+| CustomerQrToken | Jeton éphémère du Customer global | Opaque, haché, révoqué/remplacé et consommable une seule fois |
+| QrOperationContext | Résolution temporaire dans un tenant/store | Ne crée aucune Membership et n'autorise aucun gain |
 | LoyaltyProgram / ProgramVersion | Politique de fidélité et version publiée | Une version publiée n’est plus éditable |
 | Activity | Visite ou observation POS validée | Identité source unique et version de règle figée |
 | LoyaltyAccount | Unités d’un membre dans un programme | Une unité POINTS ou VISITS, jamais devise |
@@ -40,6 +42,12 @@ Un changement d’état métier et l’événement associé sont atomiques. Un �
 ## Frontière identité / CRM
 Le client peut lire ses memberships via un endpoint « me ». Le personnel ne peut lire que les membres de son tenant et les champs consentis nécessaires. Le QR est résolu côté serveur sans exposer l’UUID global au personnel ; il retourne membership_id et profil minimal, ou un parcours de consentement client.
 Les coordonnées vérifiées servent à l’identité ; les préférences et autorisations marketing sont tenant-scoped. Une adresse seule ne donne jamais accès à la liste des enseignes fréquentées. Les notes Business restent propres au tenant, avec auteurs et audit.
+
+Le QR Customer est global mais ne transporte aucune identité : 24 octets CSPRNG encodés en base64url
+sans padding. Une résolution autorisée consomme le token puis crée un `QrOperationContext` de trois
+minutes lié côté serveur au tenant, store, staff, Customer et à l'éventuelle Membership de ce seul
+tenant. Le résultat Business contient uniquement `resolutionId`, l'état borné, `membershipId` et son
+statut lorsqu'ils existent, et l'expiration du contexte. Il ne modifie aucun lifecycle Membership.
 
 Le canal marketing V1 est `EMAIL`; les décisions explicites sont `GRANTED` et `DENIED`. La vérité
 est l'historique `consent_decision`, jamais une colonne mutable sur Customer ou Membership. Chaque

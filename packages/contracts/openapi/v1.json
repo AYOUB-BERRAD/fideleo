@@ -242,6 +242,92 @@
         }
       }
     },
+    "/me/qr-tokens": {
+      "post": {
+        "operationId": "issueCustomerQrToken",
+        "summary": "Émet un token QR Customer global, opaque et valable 60 secondes",
+        "description": "Audience Customer uniquement. Le token brut est retourné une seule fois, ne contient aucun identifiant métier et révoque automatiquement les tokens encore actifs du même Customer. Aucune route QR publique n'existe.",
+        "security": [{ "workOsBearer": [] }],
+        "x-fideleo-audience": "customer",
+        "responses": {
+          "201": {
+            "description": "Token CSPRNG de 192 bits émis; seul son hash SHA-256 est persisté",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CustomerQrToken" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "409": {
+            "description": "Émission refusée par l'état Customer",
+            "x-fideleo-error-codes": ["QR_STATE_INVALID"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "503": { "$ref": "#/components/responses/IdentityProviderProblem" }
+        }
+      }
+    },
+    "/business/qr-resolutions": {
+      "post": {
+        "operationId": "resolveCustomerQrToken",
+        "summary": "Consomme un token QR et crée un contexte Business tenant/store temporaire",
+        "description": "Audience Staff uniquement. Requiert qr.resolve, un staff actif et un store ACTIVE dans son scope. Les tokens inconnus, expirés, révoqués ou consommés partagent la même erreur. La réponse n'expose jamais le Customer global, de PII ni les Memberships d'autres tenants. Le scan ne crée aucune Membership et ne crédite aucune unité.",
+        "security": [{ "workOsBearer": [] }],
+        "x-fideleo-audience": "staff",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/BusinessQrResolutionRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Token consommé une seule fois et contexte d'opération valable 3 minutes créé",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/BusinessQrResolution" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "403": {
+            "description": "Staff, permission, tenant ou scope store non autorisé",
+            "x-fideleo-error-codes": [
+              "QR_SCOPE_INVALID",
+              "STAFF_ACCESS_DENIED",
+              "STAFF_IDENTITY_REVOKED",
+              "STAFF_MEMBERSHIP_REVOKED",
+              "STAFF_SCOPE_REQUIRED",
+              "STAFF_STATE_INVALID",
+              "STAFF_STORE_FORBIDDEN"
+            ],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "409": {
+            "description": "Token inconnu, expiré, révoqué ou déjà consommé",
+            "x-fideleo-error-codes": ["QR_TOKEN_INVALID"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "422": {
+            "description": "Payload QR mal formé",
+            "x-fideleo-error-codes": ["VALIDATION_FAILED"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "503": { "$ref": "#/components/responses/IdentityProviderProblem" }
+        }
+      }
+    },
     "/me/memberships": {
       "get": {
         "operationId": "listMyMemberships",
@@ -1222,6 +1308,67 @@
         },
         "additionalProperties": false
       },
+      "CustomerQrToken": {
+        "type": "object",
+        "required": ["token", "expiresAt"],
+        "properties": {
+          "token": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{32}$",
+            "description": "Token opaque base64url sans padding issu de 24 octets CSPRNG"
+          },
+          "expiresAt": { "type": "string", "format": "date-time" }
+        },
+        "additionalProperties": false
+      },
+      "BusinessQrResolutionRequest": {
+        "type": "object",
+        "required": ["token", "tenantId", "storeId"],
+        "properties": {
+          "token": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{32}$",
+            "description": "Token opaque scanné; jamais un JSON ni un identifiant métier encodé"
+          },
+          "tenantId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Sélection à revalider; ne confère aucune autorisation"
+          },
+          "storeId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Store ACTIVE à revalider contre le tenant et le scope Staff"
+          }
+        },
+        "additionalProperties": false
+      },
+      "BusinessQrResolution": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": ["resolutionId", "status", "membershipId", "membershipStatus", "expiresAt"],
+            "properties": {
+              "resolutionId": { "type": "string", "format": "uuid" },
+              "status": { "const": "MEMBERSHIP_FOUND" },
+              "membershipId": { "type": "string", "format": "uuid" },
+              "membershipStatus": { "enum": ["ACTIVE", "SUSPENDED", "CLOSED"] },
+              "expiresAt": { "type": "string", "format": "date-time" }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": ["resolutionId", "status", "expiresAt"],
+            "properties": {
+              "resolutionId": { "type": "string", "format": "uuid" },
+              "status": { "const": "MEMBERSHIP_REQUIRED" },
+              "expiresAt": { "type": "string", "format": "date-time" }
+            },
+            "additionalProperties": false
+          }
+        ]
+      },
       "ApiErrorCode": {
         "type": "string",
         "enum": [
@@ -1235,6 +1382,9 @@
           "MEMBERSHIP_INVALID",
           "MEMBERSHIP_JOIN_UNAVAILABLE",
           "MEMBERSHIP_NOT_FOUND",
+          "QR_SCOPE_INVALID",
+          "QR_STATE_INVALID",
+          "QR_TOKEN_INVALID",
           "SESSION_INVALID",
           "SESSION_REVOKED",
           "STAFF_ACCESS_DENIED",
@@ -1266,6 +1416,9 @@
           "MEMBERSHIP_INVALID": [422],
           "MEMBERSHIP_JOIN_UNAVAILABLE": [409],
           "MEMBERSHIP_NOT_FOUND": [404],
+          "QR_SCOPE_INVALID": [403],
+          "QR_STATE_INVALID": [409],
+          "QR_TOKEN_INVALID": [409],
           "SESSION_INVALID": [401],
           "SESSION_REVOKED": [401],
           "STAFF_ACCESS_DENIED": [403],

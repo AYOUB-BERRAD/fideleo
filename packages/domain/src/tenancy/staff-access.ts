@@ -24,6 +24,7 @@ export const staffPermissions = [
   'memberships.manage',
   'customers.export',
   'staff.manage',
+  'qr.resolve',
 ] as const;
 export type StaffPermission = (typeof staffPermissions)[number];
 
@@ -39,6 +40,7 @@ const permissionsByRole: Record<StaffRole, ReadonlySet<StaffPermission>> = {
     'customers.export',
     'memberships.read',
     'memberships.manage',
+    'qr.resolve',
   ]),
   CASHIER: new Set([
     'stores.read',
@@ -46,6 +48,7 @@ const permissionsByRole: Record<StaffRole, ReadonlySet<StaffPermission>> = {
     'rewards.fulfill',
     'customers.read',
     'memberships.read',
+    'qr.resolve',
   ]),
   MARKETING: new Set(['stores.read', 'campaigns.approve', 'campaigns.send', 'customers.read']),
   ANALYST: new Set(['stores.read']),

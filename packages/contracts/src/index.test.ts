@@ -4,6 +4,7 @@ import {
   domainEventRegistry,
   parseCreateStoreRequest,
   parseCreateTenantRequest,
+  parseBusinessQrResolutionRequest,
   parseCustomerCodeExchangeRequest,
   parseCustomerRecoveryRequest,
   parseRecordConsentDecisionRequest,
@@ -12,6 +13,8 @@ import {
   parseDomainEvent,
   parseUpdateStoreRequest,
   problemDetailSchema,
+  businessQrResolutionResponseSchema,
+  customerQrTokenResponseSchema,
 } from './index';
 
 const envelope = {
@@ -264,6 +267,56 @@ describe('Membership request contracts', () => {
     expect(parseMembershipListQuery({})).toEqual({ limit: 25 });
     expect(parseMembershipListQuery({ limit: '100' })).toEqual({ limit: 100 });
     expect(() => parseMembershipListQuery({ limit: '101' })).toThrow();
+  });
+});
+
+describe('Customer QR contracts', () => {
+  const tenantId = '7755b135-2f6a-448d-a1d9-dff079678913';
+  const storeId = '5f6a3fc7-1ac3-4b2b-a8ca-3114378f48c8';
+  const qrValue = 'aBcDeFgHiJkLmNoPqRsTuVwXyZ012345';
+
+  it('accepts only the compact opaque token plus explicit tenant/store selection', () => {
+    expect(parseBusinessQrResolutionRequest({ token: qrValue, tenantId, storeId })).toEqual({
+      token: qrValue,
+      tenantId,
+      storeId,
+    });
+    expect(() =>
+      parseBusinessQrResolutionRequest({
+        token: qrValue,
+        tenantId,
+        storeId,
+        customerId: tenantId,
+      }),
+    ).toThrow();
+    expect(() => parseBusinessQrResolutionRequest({ token: 'short', tenantId, storeId })).toThrow();
+    expect(
+      customerQrTokenResponseSchema.parse({
+        token: qrValue,
+        expiresAt: '2026-09-15T10:01:00Z',
+      }),
+    ).toEqual({
+      token: qrValue,
+      expiresAt: '2026-09-15T10:01:00Z',
+    });
+  });
+
+  it('forbids Customer global data and membership fields in MEMBERSHIP_REQUIRED responses', () => {
+    const required = {
+      resolutionId: '318d3f88-9349-4d8e-aee4-d1514c1431e8',
+      status: 'MEMBERSHIP_REQUIRED',
+      expiresAt: '2026-09-15T10:03:00Z',
+    } as const;
+    expect(businessQrResolutionResponseSchema.parse(required)).toEqual(required);
+    for (const forbidden of [
+      { customerId: tenantId },
+      { membershipId: storeId },
+      { email: 'customer@example.test' },
+    ]) {
+      expect(() =>
+        businessQrResolutionResponseSchema.parse({ ...required, ...forbidden }),
+      ).toThrow();
+    }
   });
 });
 

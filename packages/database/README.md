@@ -71,3 +71,17 @@ La migration ajoute aussi des FK composites aux cibles polymorphes de `audit_eve
 de magasin ne puisse jamais référencer un magasin d'un autre tenant. Elle réaffirme que
 `fideleo_app` est `NOSUPERUSER NOBYPASSRLS`. Comme les migrations précédentes, son rollback est
 forward-only après application.
+
+## FID-26 — QR Customer
+
+`0009_fid_26_customer_qr.sql` ajoute `customer_qr_token`, globale et inaccessible directement au
+rôle runtime, ainsi que `qr_operation_context`, tenant-owned avec RLS activée et forcée. Le token brut
+n'est jamais persisté : la table conserve un SHA-256 de 32 octets, les dates d'émission/expiration et
+les jalons exclusifs de révocation ou consommation. Les fonctions SQL SECURITY DEFINER d'émission,
+révocation et consommation sont les seuls accès runtime à cette table globale.
+
+Le contexte de résolution référence par FK composites le tenant/store, la StaffMembership et la
+Membership éventuelle. Le rôle runtime peut seulement le lire et l'insérer sous contexte tenant ;
+UPDATE, DELETE et TRUNCATE sont révoqués. La consommation conditionnelle du token et l'insertion du
+contexte partagent la transaction du repository, de sorte qu'un échec d'insertion restaure le token
+et que des scans concurrents ne produisent qu'un contexte.

@@ -37,6 +37,18 @@ Le `PUT` de consentement accepte uniquement `decision` (`GRANTED`/`DENIED`) et l
 retourne uniquement l'état courant (`channel`, décision, version et date), pas l'historique juridique.
 Le refus marketing n'altère jamais le lifecycle Membership ni les notifications transactionnelles.
 
+`POST /v1/me/qr-tokens` est Customer-only et retourne uniquement un token opaque de 32 caractères et
+`expiresAt` à 60 secondes. L'émission suivante révoque les tokens Customer encore actifs. Il n'existe
+aucune route QR publique ni API de recherche Customer par token.
+
+`POST /v1/business/qr-resolutions` est Staff-only et accepte `token`, `tenantId`, `storeId`. Le
+serveur revalide `qr.resolve`, le Staff, son StaffMembership, le tenant, le store ACTIVE et son scope
+avant le lookup du hash. Une réussite retourne un `resolutionId` valable trois minutes et soit
+`MEMBERSHIP_FOUND` avec `membershipId`/`membershipStatus`, soit `MEMBERSHIP_REQUIRED`. Aucun
+`customerId`, PII ou autre Membership n'est retourné. Un token inconnu, expiré, révoqué ou consommé
+retourne uniformément `QR_TOKEN_INVALID`; une réussite consomme le token atomiquement sans créer de
+Membership ni d'effet de fidélité.
+
 ## Idempotence et concurrence
 Idempotency-Key exigée sur crédits, ajustements, réservations, fulfill et création d’activités. Portée = tenant + principal + route/cas d’usage + clé. Stocker request_hash, état, ressource/réponse et expiration dans PostgreSQL.
 Même clé/même corps : même résultat métier. Même clé/corps différent : 409 IDEMPOTENCY_CONFLICT. Requête en cours : 409 OPERATION_IN_PROGRESS avec délai de retry. Une expiration de clé HTTP ne supprime pas l’unicité longue durée des références POS.
