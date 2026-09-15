@@ -1,76 +1,77 @@
 # FID-25 — Gérer les consentements et préférences par canal
 
-## Statut
-- Jira: FID-25
-- Branche: `feature/FID-25-consents-preferences`
-- Base exacte: `2cf91ecc79edbbfd45ce5db0721a299fcaa1b2ad`
-- Dépendance FID-24: Done
-- Ne pas merger sans validation externe explicite.
+## État final
 
-## Objectif
-Implémenter les décisions de consentement et préférences marketing par canal pour une Membership tenant-scoped, en conservant un historique append-only et une séparation stricte entre adhésion Membership et autorisation marketing.
+- Branche : `feature/FID-25-consents-preferences`, base exacte
+  `main@2cf91ecc79edbbfd45ce5db0721a299fcaa1b2ad`.
+- SHA d'implémentation : `61f03def7017f774d4a3b13d315970d59b6d746b`.
+- PR : https://github.com/mahirattar/fideleo/pull/10, ouverte vers `main`, non mergée.
+- CI : https://github.com/mahirattar/fideleo/actions/runs/34950086863, quality gate réussi sur
+  PostgreSQL 18 + Redis 7 pour le SHA d'implémentation.
 
-## Invariants
-- Une Membership peut exister et rester ACTIVE même si tous les consentements marketing sont refusés.
-- Le consentement d’un tenant ne vaut jamais pour un autre tenant.
-- L’identité Customer reste globale ; les décisions de consentement sont tenant-scoped et rattachées à la Membership.
-- L’historique des décisions est append-only : aucune UPDATE/DELETE métier d’une décision historique.
-- Chaque décision conserve au minimum canal, décision, texte/version de politique applicable, source de collecte et horodatage.
-- L’état courant d’un canal est dérivé de la dernière décision applicable, jamais d’un écrasement de l’historique.
-- Un retrait doit être effectif pour tout nouvel envoi marketing dès qu’il devient la dernière décision applicable.
-- Aucune coordonnée globale n’implique automatiquement un consentement marketing.
+## Modèle SQL et décisions
 
-## Architecture applicable
-- ADR-002 : Customer global / données relationnelles tenant-scoped.
-- ADR-005 + FID-22/FID-24 : PostgreSQL RLS tenant-owned, runtime NOSUPERUSER/NOBYPASSRLS, contextes transaction-locaux via `set_config(..., true)`.
-- FID-24 : Membership = relation Customer↔Tenant consentie, RLS double perspective Customer/Tenant déjà livrée.
-- FID-17 : OpenAPI v1 canonique, api-client généré, checker de rupture.
-- FID-23 : Customer/session WorkOS ; ne pas utiliser WorkOS comme source d’autorité des consentements métier.
+- Migration additive `0008_fid_25_consents.sql`; migrations 0001..0007 inchangées.
+- Table tenant-owned `consent_decision` : UUID opaque, `tenant_id`, `membership_id`, canal,
+  décision, snapshot texte/version, source, séquence et `recorded_at` serveur.
+- FK composite `(tenant_id,membership_id) → membership(tenant_id,id)` avec `ON DELETE RESTRICT`.
+- Canal V1 minimal : `EMAIL`. Aucun SMS, WhatsApp, push ou message transactionnel n'est modélisé.
+- Décisions explicites : `GRANTED`, `DENIED`. Source unique : `CUSTOMER_APP`, dérivée serveur.
+- Politique canonique : `email-marketing-v1`; texte exact snapshoté à chaque décision. Le caller ne
+  peut fournir ni texte, source, tenant/customer, subject fournisseur ni timestamp.
+- Historique faisant foi, sans colonne mutable de consentement. Le rôle runtime a seulement
+  `SELECT, INSERT`; `UPDATE, DELETE, TRUNCATE` sont révoqués.
 
-## Surface attendue
-- Client : `PUT /v1/me/memberships/{membershipId}/consents/{channel}` conformément aux guidelines API existantes.
-- Lecture Client de l’état courant et/ou de l’historique minimal nécessaire, sans exposer les autres tenants.
-- Business : lecture tenant-scoped des consentements strictement nécessaires aux opérations autorisées ; aucune permission d’altérer l’historique au nom du Customer sauf exigence métier explicitement cadrée.
-- OpenAPI/client généré obligatoires.
+## Ordre, lifecycle et RLS
 
-## Modèle à viser
-Préférer une table d’événements/décisions append-only tenant-owned, par exemple `consent_decision`, avec identifiant opaque et clés vers Membership/tenant. Le modèle exact doit empêcher les liens cross-tenant au niveau SQL, idéalement via FK composite `(tenant_id, membership_id)` vers `membership(tenant_id,id)`.
+- `decision_sequence bigint` est unique par `(tenant_id,membership_id,channel)`. La ligne
+  Membership est verrouillée `FOR UPDATE`, puis la séquence suivante est allouée atomiquement : les
+  écritures concurrentes ont un ordre total stable. L'état courant est le plus grand numéro.
+- Le retrait ajoute `DENIED` et devient immédiatement courant. PostgreSQL reste la source de vérité;
+  aucun cache ni moteur de campagne n'a été ajouté.
+- Le port `CanSendMarketingCommunication` relit l'état tenant-scoped au moment de l'envoi et refuse
+  par défaut absence, décision négative ou Membership non ACTIVE.
+- Refuser le marketing ne change jamais Membership. `CLOSED` conserve l'historique et bloque une
+  nouvelle décision; le rejoin réutilise la même Membership et son historique.
+- `consent_decision` a `ENABLE/FORCE RLS`. Customer SELECT/INSERT passe par sa propre Membership;
+  tenant SELECT exige l'absence de principal Customer. Le contexte Customer+Tenant reste
+  Customer-scoped. `fideleo_app` reste `NOSUPERUSER NOBYPASSRLS`.
+- Aucune policy existante Tenant/Store/Staff/Customer/Membership n'a été modifiée.
 
-Le canal doit être un enum métier borné à la V1 réellement requise ; ne pas inventer de canaux non nécessaires. Distinguer clairement marketing opt-in/opt-out des notifications transactionnelles nécessaires au service.
+## API, permissions et contrats
 
-La source de collecte doit être bornée/validée (ex. CUSTOMER_APP, BUSINESS_ASSISTED si réellement permis) et ne doit pas permettre à un Staff de fabriquer un consentement marketing Customer sans preuve explicite.
+- Customer bearer uniquement :
+  - `GET /v1/me/memberships/{membershipId}/consents` : états courants minimaux;
+  - `PUT /v1/me/memberships/{membershipId}/consents/{channel}` : ajoute une décision.
+- Body PUT : `decision`, `policyVersion`. Réponse : `channel`, `decision`, `policyVersion`,
+  `recordedAt`. L'historique et le texte juridique ne sont pas exposés à l'UI V1.
+- Aucun endpoint Business et aucune écriture Staff, quel que soit le rôle. Le bearer Staff est rejeté
+  sur ces routes Customer.
+- OpenAPI v1 canonique étendu sans rupture; `@fideleo/api-client` régénéré et reproductible.
+- Registre logique `consent.decision-recorded` v1 : membershipId, canal, décision, version, sans PII.
+  Aucun outbox/broker et aucune publication durable ne sont revendiqués.
 
-## Sécurité/RLS
-- Décisions de consentement tenant-owned avec ENABLE+FORCE RLS.
-- Customer : accès uniquement aux décisions liées à ses propres Memberships.
-- Tenant/Staff : accès uniquement au tenant autorisé, avec RBAC explicite.
-- Customer+tenant ne doit jamais ouvrir une visibilité tenant-wide sur les autres Customers ; conserver la leçon/correction FID-24 sur les policies permissives OR-combinées.
-- Aucun bypass RLS, SECURITY DEFINER ou rôle privilégié applicatif.
-- Runtime sans DELETE/TRUNCATE et idéalement sans UPDATE sur les décisions append-only.
+## Validation
 
-## Concurrence et ordre
-Définir un ordre déterministe des décisions par Membership+canal. La lecture courante doit être stable même si deux décisions arrivent très proches. Utiliser un tuple stable (par ex. `recorded_at,id`) ou une séquence/version monotone si nécessaire. Tester deux écritures concurrentes et la détermination de la dernière décision applicable.
+- Versions : Node `24.19.0`, pnpm `10.34.5`; `pnpm install --frozen-lockfile` réussi.
+- Ciblé : 11 fichiers / 86 tests consent, contrats, PostgreSQL, API, FID-21, FID-23 et FID-24.
+- Gate local : `pnpm check`, 41 fichiers / 218 tests; secret scan, frontières, OpenAPI, génération,
+  lint, typecheck et format tous réussis.
+- `pnpm build` réussi; probes compilés : live/readiness 200 et routes protégées 401 sans bearer.
+- Base neuve : migrations 0001→0008 appliquées; second migrate `applied=[]`; status `pending=[]`;
+  tests consent/API/Membership 3 fichiers / 22 tests réussis sur cette base.
+- Double génération api-client : checksum identique
+  `f5b1de13e87b56b6831a82294685cd23ea380532cd24bef91fb310cd940bacf6`.
+- CI GitHub : metadata PR, secrets, OpenAPI vs base, migrations/rerun/status, `pnpm check`, build et
+  probes réussis sur PostgreSQL 18 + Redis 7.
 
-## Tests obligatoires
-- Refus marketing n’empêche pas de rejoindre/rester membre.
-- Tenant A opt-in / Tenant B opt-out sont indépendants.
-- Opt-in puis retrait => état courant refusé, historique intact.
-- Retrait puis nouvel opt-in => état courant accepté, historique intact.
-- Customer X ne lit/écrit jamais les consentements de Customer Y.
-- Tenant A ne lit jamais Tenant B.
-- Customer+tenant ne voit jamais les autres Customers du tenant.
-- Aucun UPDATE/DELETE historique par `fideleo_app`.
-- Pool reuse/rollback ne fuit aucun contexte.
-- Staff permissions/champs minimisés ; Analyst pas de PII nominative par défaut.
-- OpenAPI/client, non-régressions FID-21..FID-24, migrations rerunnable/status, CI PostgreSQL/Redis.
+## Risques et reprises
 
-## Hors périmètre
-- Campagnes et envoi effectif de communications.
-- QR FID-26.
-- Export/fermeture/effacement global Customer FID-27.
-- Points/visites/ledger/rewards/tiers/challenges/streaks.
-- Paiement/wallet/Missions/Collections/Parrainage.
-- Broker/outbox/Kafka/microservices.
-
-## Handoff final à maintenir
-Mettre à jour uniquement avec : modèle SQL final, canaux/sources retenus, RLS, endpoints, logique de dernière décision, tests exacts, migration, SHA, PR, CI et risques résiduels.
+- V1 ne couvre que l'e-mail et l'app Customer, faute d'autre canal/source canonique. Tout ajout exige
+  enum, contrat, migration et tests dédiés; aucune source Business assistée n'est autorisée.
+- Le texte `email-marketing-v1` doit recevoir la validation juridique avant production. Une nouvelle
+  formulation exige une nouvelle version et un nouveau snapshot; les anciennes lignes restent intactes.
+- La lecture Business/Customer 360 et le moteur de campagne restent hors périmètre. Le futur sender
+  doit utiliser le port de recontrôle sans cache stale.
+- La CI signale seulement l'avertissement GitHub Actions sur Node 20 des actions v4 forcées sous
+  Node 24; aucun échec FID-25.
