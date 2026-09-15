@@ -14,8 +14,9 @@
 - Aucun payload JSON ni identifiant Customer/Membership/tenant/store/WorkOS/PII dans le token.
 - SHA-256 déterministe sur le token UTF-8 ; seul le hash de 32 octets est persisté.
 - TTL token serveur : 60 secondes ; valide à `expiresAt - 1 ms`, invalide à `expiresAt`.
-- Une nouvelle émission révoque automatiquement les tokens actifs précédents ; port/fonction
-  `revokeForCustomer` disponible et testé.
+- Émission et révocation explicite prennent le même verrou `FOR UPDATE` sur la ligne Customer : les
+  mutations d'un Customer sont totalement ordonnées. `GREATEST(timestamp demandé, issued_at)`
+  neutralise un timestamp capturé avant le verrou sans permettre `revoked_at < issued_at`.
 - Consommation one-shot par UPDATE conditionnel atomique ; inconnu, expiré, révoqué et consommé
   retournent uniformément `QR_TOKEN_INVALID`.
 
@@ -25,8 +26,9 @@
 - Permission dédiée `qr.resolve` : Owner, Manager et Cashier ; Marketing/Analyst refusés.
 - `StaffAuthorization` précède la résolution ; Staff/StaffMembership/tenant/store ACTIVE et scope
   magasin sont aussi revalidés dans la transaction avant le lookup token.
-- `qr_operation_context` : ENABLE+FORCE RLS, policy tenant transaction-local, runtime
-  NOSUPERUSER/NOBYPASSRLS, SELECT/INSERT seulement.
+- `qr_operation_context` : ENABLE+FORCE RLS, policy Business tenant transaction-local activée
+  uniquement si `fideleo_current_customer_id() IS NULL`, runtime NOSUPERUSER/NOBYPASSRLS,
+  SELECT/INSERT seulement ; aucune policy Customer.
 - `customer_qr_token` : aucun privilège table runtime ; fonctions SQL étroites SECURITY DEFINER pour
   émission, révocation et consommation. Membership/Consent RLS inchangées.
 
@@ -43,20 +45,22 @@
 
 - Tests domaine/application/contrats/API et PostgreSQL : format/entropie, hash-only, frontière
   d'expiration, révocation/remplacement, consommation/replay, rollback, FK, RLS A/B, pool max=1,
-  absence de fuite, audiences, JSON exact, scopes adversariaux et états Staff/Membership.
-- Concurrence PostgreSQL : 12 scans simultanés, exactement 1 réussite et au plus 1 contexte.
+  absence de fuite, audiences, JSON exact, scopes adversariaux et états Staff/Membership. Un contexte
+  Customer+Tenant ne lit aucune ligne et son INSERT direct est refusé avec `42501`.
+- Concurrence PostgreSQL : 12 émissions simultanées donnent 12 lignes, exactement 1 token actif,
+  aucune incohérence temporelle, puis 1 seule résolution du token final ; issue+revoke est ordonné.
+  Les 12 scans simultanés existants donnent exactement 1 réussite et au plus 1 contexte.
 - Scan sans Membership : aucun changement Customer/tenant/store/staff/Membership/Consent ; seules
   consommation QR et création du contexte sont autorisées.
 - OpenAPI v1 compatible avec `origin/main`; client généré deux fois sans diff.
-- Node 24.19.0 / pnpm 10.34.5 : install frozen, `pnpm check` (45 fichiers, 250 tests) et
+- Node 24.19.0 / pnpm 10.34.5 : install frozen, `pnpm check` (45 fichiers, 252 tests) et
   `pnpm build` verts. OpenAPI compatible avec `origin/main`; double génération sans diff ; probes
   compilées live/ready 200 et deux routes QR sans bearer 401.
 - PostgreSQL local 18.6 : migration 0001→0009 sur base vierge, second migrate et status sans pending ;
   rôle runtime et privilèges/RLS contrôlés.
-- SHA implémentation : `7b4c962d7b28e5b97d2be0c51cf3310207cfaf34`; handoff validé :
-  `e6971ce5103bc3475a0bd665c38693d5544d58ed`.
+- SHA correctif revue indépendante : `b84aa59fd669c6fd16a1e48c27a2497884852fdb`.
 - PR ouverte vers `main`, non mergée : https://github.com/mahirattar/fideleo/pull/11.
-- CI GitHub PostgreSQL 18 + Redis 7 : run `35000679356` réussi (métadonnées, secrets, OpenAPI,
+- CI GitHub PostgreSQL 18 + Redis 7 : run `35010544736` réussi (métadonnées, secrets, OpenAPI,
   migrations/rerun/status, check, build et probes).
 
 ## Risques et reprise
