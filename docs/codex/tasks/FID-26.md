@@ -52,7 +52,8 @@
   `pnpm build` verts. OpenAPI compatible avec `origin/main`; double génération sans diff ; probes
   compilées live/ready 200 et deux routes QR sans bearer 401.
 - PostgreSQL local 18.6 : migration 0001→0009 sur base vierge, second migrate et status sans pending ;
-  rôle runtime et privilèges/RLS contrôlés. SHA, PR et CI : en attente.
+  rôle runtime et privilèges/RLS contrôlés.
+- SHA implémentation : `7b4c962d7b28e5b97d2be0c51cf3310207cfaf34`. PR et CI : en attente.
 
 ## Risques et reprise
 
