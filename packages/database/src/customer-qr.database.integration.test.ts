@@ -2,7 +2,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PostgresCustomerQrRepository } from './customer-qr';
-import { withTenantTransaction } from './tenant-context';
+import { withCustomerTenantTransaction, withTenantTransaction } from './tenant-context';
 
 const runtimeUrl =
   process.env.DATABASE_URL ?? 'postgresql://fideleo_app:local_dev_only@localhost:5432/fideleo';
@@ -35,6 +35,8 @@ describe('PostgreSQL Customer QR tokens and operation contexts', () => {
   const customerNoMembership = randomUUID();
   const customerSuspendedMembership = randomUUID();
   const customerClosedMembership = randomUUID();
+  const customerConcurrentIssue = randomUUID();
+  const customerConcurrentIssueRevoke = randomUUID();
   const membershipA = randomUUID();
   const membershipB = randomUUID();
   const membershipSuspended = randomUUID();
@@ -197,6 +199,8 @@ describe('PostgreSQL Customer QR tokens and operation contexts', () => {
       [customerNoMembership, 'customer-none'],
       [customerSuspendedMembership, 'customer-suspended'],
       [customerClosedMembership, 'customer-closed'],
+      [customerConcurrentIssue, 'customer-concurrent-issue'],
+      [customerConcurrentIssueRevoke, 'customer-concurrent-issue-revoke'],
     ] as const) {
       await ownerPool.query(
         `INSERT INTO customer (
@@ -386,6 +390,99 @@ describe('PostgreSQL Customer QR tokens and operation contexts', () => {
     expect(contexts.rows[0]?.count).toBe('1');
   });
 
+  it('serializes 12 concurrent emissions and leaves only the final token active', async () => {
+    const emissions = Array.from({ length: 12 }, (_, index) => {
+      const issuedAt = new Date(baseTime + 12_000_000 + (11 - index));
+      const token = opaqueToken();
+      return {
+        id: randomUUID(),
+        customerId: customerConcurrentIssue,
+        token,
+        tokenHash: hash(token),
+        issuedAt,
+        expiresAt: new Date(issuedAt.getTime() + 60_000),
+      };
+    });
+
+    await Promise.all(
+      emissions.map(({ id, customerId, tokenHash, issuedAt, expiresAt }) =>
+        concurrentRepository.issueForCustomer({
+          id,
+          customerId,
+          tokenHash,
+          issuedAt,
+          expiresAt,
+        }),
+      ),
+    );
+
+    const persisted = await ownerPool.query<{
+      id: string;
+      issued_at: Date;
+      revoked_at: Date | null;
+      consumed_at: Date | null;
+    }>(
+      `SELECT id, issued_at, revoked_at, consumed_at
+       FROM customer_qr_token
+       WHERE customer_id = $1`,
+      [customerConcurrentIssue],
+    );
+    expect(persisted.rows).toHaveLength(12);
+    const active = persisted.rows.filter(
+      ({ revoked_at, consumed_at }) => revoked_at === null && consumed_at === null,
+    );
+    expect(active).toHaveLength(1);
+    expect(
+      persisted.rows.every(
+        ({ issued_at, revoked_at }) => revoked_at === null || revoked_at >= issued_at,
+      ),
+    ).toBe(true);
+
+    const activeEmission = emissions.find(({ id }) => id === active[0]!.id)!;
+    const resolutionTime = new Date(baseTime + 12_000_100);
+    await expect(
+      consume(concurrentRepository, activeEmission.token, { at: resolutionTime }),
+    ).resolves.toMatchObject({ status: 'MEMBERSHIP_REQUIRED' });
+    await expect(
+      consume(concurrentRepository, activeEmission.token, { at: resolutionTime }),
+    ).resolves.toBeNull();
+  });
+
+  it('orders concurrent issue and revoke mutations on the same Customer', async () => {
+    const issuedAt = new Date(baseTime + 13_000_100);
+    const token = opaqueToken();
+    const [, revoked] = await Promise.all([
+      concurrentRepository.issueForCustomer({
+        id: randomUUID(),
+        customerId: customerConcurrentIssueRevoke,
+        tokenHash: hash(token),
+        issuedAt,
+        expiresAt: new Date(issuedAt.getTime() + 60_000),
+      }),
+      concurrentRepository.revokeForCustomer(
+        customerConcurrentIssueRevoke,
+        new Date(baseTime + 13_000_000),
+      ),
+    ]);
+
+    const rows = await ownerPool.query<{
+      issued_at: Date;
+      revoked_at: Date | null;
+      consumed_at: Date | null;
+    }>(
+      `SELECT issued_at, revoked_at, consumed_at
+       FROM customer_qr_token
+       WHERE customer_id = $1`,
+      [customerConcurrentIssueRevoke],
+    );
+    expect(rows.rows).toHaveLength(1);
+    expect(revoked === 0 || revoked === 1).toBe(true);
+    expect(rows.rows[0]!.revoked_at === null).toBe(revoked === 0);
+    expect(
+      rows.rows[0]!.revoked_at === null || rows.rows[0]!.revoked_at >= rows.rows[0]!.issued_at,
+    ).toBe(true);
+  });
+
   it('rechecks tenant, active store, Staff state, role and store scope before token lookup', async () => {
     const issued = await issue(customerX, new Date(baseTime + 8_000_000));
     await expect(
@@ -528,12 +625,38 @@ describe('PostgreSQL Customer QR tokens and operation contexts', () => {
       staffMembershipId: ownerB,
       at: new Date(baseTime + 11_100_001),
     });
+    const blockedInsertToken = await issue(customerX, new Date(baseTime + 11_200_000));
 
     expect((await runtimePool.query('SELECT id FROM qr_operation_context')).rows).toEqual([]);
+    await withCustomerTenantTransaction(runtimePool, customerX, tenantA, async (client) => {
+      expect((await client.query('SELECT id FROM qr_operation_context')).rows).toEqual([]);
+    });
+    await expect(
+      withCustomerTenantTransaction(runtimePool, customerX, tenantA, (client) =>
+        client.query(
+          `INSERT INTO qr_operation_context (
+             id, tenant_id, store_id, staff_membership_id, customer_id,
+             membership_id, qr_token_id, resolution_status, created_at, expires_at
+           ) VALUES ($1, $2, $3, $4, $5, $6, $7, 'MEMBERSHIP_FOUND', $8, $9)`,
+          [
+            randomUUID(),
+            tenantA,
+            storeA,
+            ownerA,
+            customerX,
+            membershipA,
+            blockedInsertToken.id,
+            new Date(baseTime + 11_200_001),
+            new Date(baseTime + 11_380_001),
+          ],
+        ),
+      ),
+    ).rejects.toMatchObject({ code: '42501' });
     await withTenantTransaction(runtimePool, tenantA, async (client) => {
       const rows = await client.query<{ tenant_id: string }>(
         'SELECT tenant_id FROM qr_operation_context',
       );
+      expect(rows.rowCount).toBeGreaterThan(0);
       expect(rows.rows.every(({ tenant_id }) => tenant_id === tenantA)).toBe(true);
       expect(rows.rows.some(({ tenant_id }) => tenant_id === tenantB)).toBe(false);
     });
@@ -541,6 +664,7 @@ describe('PostgreSQL Customer QR tokens and operation contexts', () => {
       const rows = await client.query<{ tenant_id: string }>(
         'SELECT tenant_id FROM qr_operation_context',
       );
+      expect(rows.rowCount).toBeGreaterThan(0);
       expect(rows.rows.every(({ tenant_id }) => tenant_id === tenantB)).toBe(true);
     });
     expect((await runtimePool.query('SELECT id FROM qr_operation_context')).rows).toEqual([]);

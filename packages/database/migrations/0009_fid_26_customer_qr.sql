@@ -55,8 +55,14 @@ CREATE INDEX qr_operation_context_tenant_expiry_idx
 ALTER TABLE qr_operation_context ENABLE ROW LEVEL SECURITY;
 ALTER TABLE qr_operation_context FORCE ROW LEVEL SECURITY;
 CREATE POLICY qr_operation_context_tenant_policy ON qr_operation_context
-  USING (tenant_id = fideleo_current_tenant_id())
-  WITH CHECK (tenant_id = fideleo_current_tenant_id());
+  USING (
+    fideleo_current_customer_id() IS NULL
+    AND tenant_id = fideleo_current_tenant_id()
+  )
+  WITH CHECK (
+    fideleo_current_customer_id() IS NULL
+    AND tenant_id = fideleo_current_tenant_id()
+  );
 
 CREATE FUNCTION fideleo_issue_customer_qr_token(
   input_id uuid,
@@ -75,8 +81,13 @@ BEGIN
     RAISE EXCEPTION 'Customer QR scope is invalid.' USING ERRCODE = 'insufficient_privilege';
   END IF;
 
+  PERFORM 1
+  FROM public.customer
+  WHERE id = input_customer_id
+  FOR UPDATE;
+
   UPDATE public.customer_qr_token
-  SET revoked_at = input_issued_at
+  SET revoked_at = GREATEST(input_issued_at, issued_at)
   WHERE customer_id = input_customer_id
     AND revoked_at IS NULL
     AND consumed_at IS NULL
@@ -106,8 +117,13 @@ BEGIN
     RAISE EXCEPTION 'Customer QR scope is invalid.' USING ERRCODE = 'insufficient_privilege';
   END IF;
 
+  PERFORM 1
+  FROM public.customer
+  WHERE id = input_customer_id
+  FOR UPDATE;
+
   UPDATE public.customer_qr_token
-  SET revoked_at = input_revoked_at
+  SET revoked_at = GREATEST(input_revoked_at, issued_at)
   WHERE customer_id = input_customer_id
     AND revoked_at IS NULL
     AND consumed_at IS NULL
