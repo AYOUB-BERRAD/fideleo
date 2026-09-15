@@ -96,7 +96,10 @@ CREATE POLICY membership_customer_select_policy ON membership
 
 CREATE POLICY membership_tenant_select_policy ON membership
   FOR SELECT
-  USING (tenant_id = fideleo_current_tenant_id());
+  USING (
+    fideleo_current_customer_id() IS NULL
+    AND tenant_id = fideleo_current_tenant_id()
+  );
 
 CREATE POLICY membership_customer_insert_policy ON membership
   FOR INSERT
@@ -112,8 +115,14 @@ CREATE POLICY membership_customer_update_policy ON membership
 
 CREATE POLICY membership_tenant_update_policy ON membership
   FOR UPDATE
-  USING (tenant_id = fideleo_current_tenant_id())
-  WITH CHECK (tenant_id = fideleo_current_tenant_id());
+  USING (
+    fideleo_current_customer_id() IS NULL
+    AND tenant_id = fideleo_current_tenant_id()
+  )
+  WITH CHECK (
+    fideleo_current_customer_id() IS NULL
+    AND tenant_id = fideleo_current_tenant_id()
+  );
 
 GRANT SELECT, INSERT ON membership TO fideleo_app;
 REVOKE UPDATE ON membership FROM fideleo_app;

@@ -175,6 +175,63 @@ describe('PostgreSQL consented Memberships', () => {
     });
   });
 
+  it('does not grant tenant-wide access when Customer and tenant contexts coexist', async () => {
+    await Promise.all([
+      join(tenantA, customerX),
+      join(tenantA, customerY),
+      join(tenantB, customerX),
+    ]);
+
+    await withCustomerTenantTransaction(runtimePool, customerX, tenantA, async (client) => {
+      const visible = await client.query<{ customer_id: string; tenant_id: string }>(
+        'SELECT tenant_id, customer_id FROM membership ORDER BY tenant_id, customer_id',
+      );
+      expect(visible.rows.every(({ customer_id }) => customer_id === customerX)).toBe(true);
+      expect(new Set(visible.rows.map(({ tenant_id }) => tenant_id))).toEqual(
+        new Set([tenantA, tenantB]),
+      );
+
+      const attemptedHorizontalUpdate = await client.query(
+        `UPDATE membership
+         SET status = 'SUSPENDED', updated_at = $1, suspended_at = $1
+         WHERE customer_id = $2`,
+        [now(), customerY],
+      );
+      expect(attemptedHorizontalUpdate.rowCount).toBe(0);
+    });
+
+    const customerYInTenantA = await ownerPool.query<{ status: string }>(
+      'SELECT status FROM membership WHERE tenant_id = $1 AND customer_id = $2',
+      [tenantA, customerY],
+    );
+    expect(customerYInTenantA.rows).toEqual([{ status: 'ACTIVE' }]);
+
+    await withCustomerTransaction(runtimePool, customerX, async (client) => {
+      const visible = await client.query<{ customer_id: string; tenant_id: string }>(
+        'SELECT tenant_id, customer_id FROM membership',
+      );
+      expect(visible.rows.every(({ customer_id }) => customer_id === customerX)).toBe(true);
+      expect(new Set(visible.rows.map(({ tenant_id }) => tenant_id))).toEqual(
+        new Set([tenantA, tenantB]),
+      );
+    });
+
+    await withTenantTransaction(runtimePool, tenantA, async (client) => {
+      const visible = await client.query<{ customer_id: string; tenant_id: string }>(
+        'SELECT tenant_id, customer_id FROM membership',
+      );
+      expect(visible.rows.every(({ tenant_id }) => tenant_id === tenantA)).toBe(true);
+      expect(new Set(visible.rows.map(({ customer_id }) => customer_id))).toEqual(
+        new Set([customerX, customerY]),
+      );
+    });
+
+    await expect(join(tenantA, customerX)).resolves.toMatchObject({
+      customerId: customerX,
+      tenantId: tenantA,
+    });
+  });
+
   it('does not leak tenant or Customer context through a max-one pool or rollback', async () => {
     await withTenantTransaction(runtimePool, tenantA, (client) =>
       client.query('SELECT id FROM membership'),
