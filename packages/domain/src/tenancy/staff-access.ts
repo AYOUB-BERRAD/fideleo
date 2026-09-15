@@ -20,6 +20,8 @@ export const staffPermissions = [
   'campaigns.approve',
   'campaigns.send',
   'customers.read',
+  'memberships.read',
+  'memberships.manage',
   'customers.export',
   'staff.manage',
 ] as const;
@@ -35,8 +37,16 @@ const permissionsByRole: Record<StaffRole, ReadonlySet<StaffPermission>> = {
     'rewards.fulfill',
     'customers.read',
     'customers.export',
+    'memberships.read',
+    'memberships.manage',
   ]),
-  CASHIER: new Set(['stores.read', 'loyalty.earn', 'rewards.fulfill', 'customers.read']),
+  CASHIER: new Set([
+    'stores.read',
+    'loyalty.earn',
+    'rewards.fulfill',
+    'customers.read',
+    'memberships.read',
+  ]),
   MARKETING: new Set(['stores.read', 'campaigns.approve', 'campaigns.send', 'customers.read']),
   ANALYST: new Set(['stores.read']),
 };
@@ -193,6 +203,7 @@ export function assertStaffAuthorized(
     throw new StaffAccessError('STAFF_MEMBERSHIP_REVOKED', 'Staff membership is not active.');
   if (!permissionsForRole(access.membership.role).has(permission))
     throw new StaffAccessError('STAFF_ACCESS_DENIED', 'Staff permission is not granted.');
+  if (permission === 'memberships.read' || permission === 'memberships.manage') return;
   if (access.membership.allStores) return;
   if (!storeId)
     throw new StaffAccessError('STAFF_SCOPE_REQUIRED', 'An explicit store scope is required.');

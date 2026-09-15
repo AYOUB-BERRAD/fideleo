@@ -2,7 +2,8 @@
 
 Chaque événement utilise l’enveloppe stricte et le registre exportés par `@fideleo/contracts`.
 `type` identifie sa sémantique et `schemaVersion` la forme exacte de son payload. Le registre initial
-déclare `tenant.created` v1 et `store.created` v1, événements représentatifs des agrégats déjà livrés.
+déclare `tenant.created` v1, `store.created` v1 et `membership.joined` v1. Ce dernier ne porte que
+l'identifiant opaque du Customer avec l'enveloppe tenant-scoped; aucun email ou téléphone.
 
 Une évolution additive ne change pas la signification d’un champ existant et reste dans la version
 courante uniquement si les consommateurs déclarés la tolèrent. Toute suppression, réinterprétation ou

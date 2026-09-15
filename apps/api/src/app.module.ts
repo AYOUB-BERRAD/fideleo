@@ -23,6 +23,12 @@ import {
   CustomerSessionController,
 } from './customer-session.controller';
 import { CustomerSessionDependencies, type CustomerSessions } from './customer-sessions';
+import {
+  BusinessMembershipsController,
+  CustomerMembershipsController,
+  MembershipDependencies,
+  type MembershipOperations,
+} from './memberships.controller';
 
 @Controller('health')
 @PublicRoute()
@@ -49,6 +55,7 @@ export class AppModule {
     options: {
       sessionAuthenticator?: SessionAuthenticator;
       customerSessions?: CustomerSessions;
+      membershipOperations?: MembershipOperations;
     } = {},
   ): DynamicModule {
     return {
@@ -58,6 +65,8 @@ export class AppModule {
         SessionController,
         CustomerAuthenticationController,
         CustomerSessionController,
+        CustomerMembershipsController,
+        BusinessMembershipsController,
         TenantsController,
         StoresController,
       ],
@@ -72,6 +81,9 @@ export class AppModule {
         options.customerSessions
           ? { provide: CustomerSessionDependencies, useValue: options.customerSessions }
           : CustomerSessionDependencies,
+        options.membershipOperations
+          ? { provide: MembershipDependencies, useValue: options.membershipOperations }
+          : MembershipDependencies,
         AuthenticationGuard,
         { provide: APP_GUARD, useExisting: AuthenticationGuard },
       ],

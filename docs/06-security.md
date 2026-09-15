@@ -23,7 +23,10 @@
 | Analyst | Périmètre attribué | Analytics agrégées ; export nominatif interdit par défaut |
 | Support plateforme | Accès exceptionnel temporaire | Motif, approbation, durée bornée et audit ; pas de bypass permanent |
 
-Permissions nommées : loyalty.earn, loyalty.adjust, rewards.fulfill, programs.publish, campaigns.approve, campaigns.send, customers.read, customers.export, staff.manage. Tester les actions et les champs, pas seulement les pages.
+Permissions nommées : loyalty.earn, loyalty.adjust, rewards.fulfill, programs.publish,
+campaigns.approve, campaigns.send, customers.read, customers.export, memberships.read,
+memberships.manage, staff.manage. Le profil Membership minimal est lisible par Owner/Manager/Cashier;
+seuls Owner/Manager administrent la suspension. Tester les actions et les champs, pas seulement les pages.
 Identité acceptée par ADR-011 : WorkOS AuthKit, Authorization Code + PKCE mobile/public et session
 web serveur. MFA requis pour Owner/support. WorkOS fait foi pour l'identité et les sessions ; les
 memberships, rôles, permissions et scopes magasins restent relus dans PostgreSQL. Aucun claim de rôle
@@ -31,6 +34,10 @@ WorkOS n'accorde directement une permission métier Fideleo.
 
 ## Défense PostgreSQL
 Toutes les tables tenant-owned portent tenant_id NOT NULL. Le rôle applicatif n’est ni propriétaire, ni superuser, ni BYPASSRLS ; rôle de migration séparé. ENABLE et FORCE ROW LEVEL SECURITY, USING et WITH CHECK selon le tenant authentifié. `set_config('app.tenant_id', value, true)` est posé dans chaque transaction, jamais un SET de session qui fuit dans le pool.
+La table `membership` ajoute exclusivement un second principal transaction-local
+`app.customer_id`. Une lecture Customer cross-tenant ne pose que ce contexte; un join pose Customer
+et tenant; une opération Business ne pose que le tenant. Les autres politiques RLS ne consultent
+jamais le contexte Customer.
 RLS ne remplace pas les contrôles rôle/magasin et identité ; les tables globales sont accessibles via ports dédiés. FK composites (tenant_id,id) empêchent les liens croisés ; erreurs d’unicité normalisées pour éviter l’énumération. PostgreSQL documente les exceptions propriétaires/superusers et les contrôles de FK : [Row Security Policies](https://www.postgresql.org/docs/current/ddl-rowsecurity.html).
 REVOKE UPDATE/DELETE/TRUNCATE sur ledger pour le rôle applicatif ; trigger de refus en défense additionnelle et procédures d’écriture contrôlées. Cela protège les usages applicatifs, pas d’un administrateur DB malveillant ; sauvegardes, séparation des rôles et audit couvrent cette limite.
 

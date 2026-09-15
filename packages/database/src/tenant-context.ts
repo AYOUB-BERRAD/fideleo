@@ -2,6 +2,36 @@ import type { Pool, PoolClient } from 'pg';
 
 export type TenantDatabaseOperation<T> = (client: PoolClient) => Promise<T>;
 
+interface DatabasePrincipalContext {
+  tenantId?: string;
+  customerId?: string;
+}
+
+async function withPrincipalTransaction<T>(
+  pool: Pool,
+  context: DatabasePrincipalContext,
+  operation: TenantDatabaseOperation<T>,
+): Promise<T> {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    if (context.tenantId !== undefined) {
+      await client.query("SELECT set_config('app.tenant_id', $1, true)", [context.tenantId]);
+    }
+    if (context.customerId !== undefined) {
+      await client.query("SELECT set_config('app.customer_id', $1, true)", [context.customerId]);
+    }
+    const result = await operation(client);
+    await client.query('COMMIT');
+    return result;
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
 /**
  * Runs tenant-owned database work with a transaction-local PostgreSQL context.
  * Future API, worker, job, and export adapters must use this boundary for every
@@ -13,17 +43,24 @@ export async function withTenantTransaction<T>(
   tenantId: string,
   operation: TenantDatabaseOperation<T>,
 ): Promise<T> {
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN');
-    await client.query("SELECT set_config('app.tenant_id', $1, true)", [tenantId]);
-    const result = await operation(client);
-    await client.query('COMMIT');
-    return result;
-  } catch (error) {
-    await client.query('ROLLBACK');
-    throw error;
-  } finally {
-    client.release();
-  }
+  return withPrincipalTransaction(pool, { tenantId }, operation);
+}
+
+/** Runs a cross-tenant Customer-owned view with no tenant context. */
+export function withCustomerTransaction<T>(
+  pool: Pool,
+  customerId: string,
+  operation: TenantDatabaseOperation<T>,
+): Promise<T> {
+  return withPrincipalTransaction(pool, { customerId }, operation);
+}
+
+/** Runs an explicit Customer join with both independently checked RLS dimensions. */
+export function withCustomerTenantTransaction<T>(
+  pool: Pool,
+  customerId: string,
+  tenantId: string,
+  operation: TenantDatabaseOperation<T>,
+): Promise<T> {
+  return withPrincipalTransaction(pool, { customerId, tenantId }, operation);
 }

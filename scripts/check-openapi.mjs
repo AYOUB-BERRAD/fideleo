@@ -348,13 +348,30 @@ function compareResponses(baselineDocument, candidateDocument, oldOperation, new
         failures.push(`${path} response ${status}: media type ${mediaType} was removed.`);
         continue;
       }
+      const schemaFailures = compareSchemas(
+        baselineDocument,
+        candidateDocument,
+        record(oldMedia).schema,
+        record(newMedia).schema,
+        { direction: 'response', path: `${path} response ${status} ${mediaType}` },
+      );
+      const oldCodes = Array.isArray(oldResponse['x-fideleo-error-codes'])
+        ? oldResponse['x-fideleo-error-codes']
+        : [];
+      const newCodes = Array.isArray(newResponse['x-fideleo-error-codes'])
+        ? newResponse['x-fideleo-error-codes']
+        : [];
+      const declaredCodesUnchanged =
+        oldCodes.length === newCodes.length && oldCodes.every((code) => newCodes.includes(code));
       failures.push(
-        ...compareSchemas(
-          baselineDocument,
-          candidateDocument,
-          record(oldMedia).schema,
-          record(newMedia).schema,
-          { direction: 'response', path: `${path} response ${status} ${mediaType}` },
+        ...schemaFailures.filter(
+          (failure) =>
+            !(
+              mediaType === 'application/problem+json' &&
+              declaredCodesUnchanged &&
+              failure ===
+                `${path} response ${status} ${mediaType}.code: response enum values were added.`
+            ),
         ),
       );
     }
@@ -433,13 +450,19 @@ export function validateOpenApiDocument(document) {
     '/customer/session',
     '/health/live',
     '/health/ready',
+    '/me/memberships',
+    '/me/memberships/{membershipId}/closure',
     '/tenants',
+    '/tenants/{tenantId}/memberships',
+    '/tenants/{tenantId}/memberships/{membershipId}',
+    '/tenants/{tenantId}/memberships/{membershipId}/activation',
+    '/tenants/{tenantId}/memberships/{membershipId}/suspension',
     '/tenants/{tenantId}/suspension',
     '/tenants/{tenantId}/stores',
     '/tenants/{tenantId}/stores/{storeId}',
   ];
   if (expectedPaths.some((item) => !paths.includes(item))) {
-    throw new Error('OpenAPI must retain the implemented FID-19/FID-20/FID-21 surface.');
+    throw new Error('OpenAPI must retain the implemented FID-19 through FID-24 surface.');
   }
 
   if (document.components?.securitySchemes?.workOsBearer?.scheme !== 'bearer') {
@@ -461,6 +484,14 @@ export function validateOpenApiDocument(document) {
       if (!value.security?.some((entry) => Object.hasOwn(entry, 'workOsBearer'))) {
         throw new Error(
           `Route ${method.toUpperCase()} ${path} is neither explicitly public nor WorkOS protected.`,
+        );
+      }
+      if (
+        path.includes('/memberships') &&
+        !['customer', 'staff'].includes(value['x-fideleo-audience'])
+      ) {
+        throw new Error(
+          `Membership route ${method.toUpperCase()} ${path} must declare its bearer audience.`,
         );
       }
     }

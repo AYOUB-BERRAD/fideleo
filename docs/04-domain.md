@@ -21,7 +21,10 @@
 | ChurnScore | Indicateur explicable de risque | As_of, version, facteurs ; UNKNOWN si insuffisant |
 
 ## Machine d’états des opérations
-Membership : active ↔ suspended ; active/suspended → closed ; réactivation explicite conserve l’historique autorisé.
+Membership : active ↔ suspended ; active/suspended → closed ; réactivation Customer explicite conserve
+la même ligne et le même identifiant. `created_at`, `suspended_at`, `closed_at` et `reactivated_at`
+distinguent l'origine de la relation et ses derniers jalons; un join répété ne lève jamais une
+suspension Business.
 ProgramVersion : draft → published → retired. Publier invalide les nouveaux gains sur l’ancienne version mais conserve les engagements passés.
 Activity : received → accepted ou rejected ; accepted → partially_reversed ou reversed via événements et écritures de compensation.
 Redemption : reserved → fulfilled, cancelled ou expired. Les trois états terminaux sont mutuellement exclusifs. Un retour après fulfilled ouvre un rapprochement ; il n’efface pas l’action.

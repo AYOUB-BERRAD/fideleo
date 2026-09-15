@@ -242,6 +242,246 @@
         }
       }
     },
+    "/me/memberships": {
+      "get": {
+        "operationId": "listMyMemberships",
+        "summary": "Liste les Memberships du Customer connecté dans tous ses tenants",
+        "security": [{ "workOsBearer": [] }],
+        "x-fideleo-audience": "customer",
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": { "type": "string", "minLength": 1, "maxLength": 1024 }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 25 }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Page de Memberships appartenant exclusivement au Customer connecté",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/MembershipList" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "422": {
+            "description": "Curseur ou limite invalide",
+            "x-fideleo-error-codes": ["MEMBERSHIP_INVALID", "VALIDATION_FAILED"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "503": { "$ref": "#/components/responses/IdentityProviderProblem" }
+        }
+      }
+    },
+    "/me/memberships/{membershipId}/closure": {
+      "post": {
+        "operationId": "closeMyMembership",
+        "summary": "Ferme volontairement une Membership du Customer connecté sans supprimer la ligne",
+        "security": [{ "workOsBearer": [] }],
+        "x-fideleo-audience": "customer",
+        "parameters": [
+          {
+            "name": "membershipId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Membership fermée ou fermeture répétée idempotente",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Membership" } }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "404": {
+            "description": "Membership absente de ce Customer",
+            "x-fideleo-error-codes": ["MEMBERSHIP_NOT_FOUND"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "422": {
+            "description": "Identifiant invalide",
+            "x-fideleo-error-codes": ["VALIDATION_FAILED"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "503": { "$ref": "#/components/responses/IdentityProviderProblem" }
+        }
+      }
+    },
+    "/tenants/{tenantId}/memberships": {
+      "post": {
+        "operationId": "joinTenantMembership",
+        "summary": "Crée ou réactive explicitement la Membership du Customer connecté",
+        "security": [{ "workOsBearer": [] }],
+        "x-fideleo-audience": "customer",
+        "parameters": [
+          {
+            "name": "tenantId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "description": "Aucune identité n'est acceptée; le Customer provient exclusivement du bearer",
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/JoinMembershipRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Membership créée, existante, suspendue inchangée ou fermée puis réactivée",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Membership" } }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "409": {
+            "description": "Customer fermé ou tenant non opérationnel",
+            "x-fideleo-error-codes": ["MEMBERSHIP_JOIN_UNAVAILABLE"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "422": {
+            "description": "Portée ou body invalide",
+            "x-fideleo-error-codes": ["MEMBERSHIP_INVALID", "VALIDATION_FAILED"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "503": { "$ref": "#/components/responses/IdentityProviderProblem" }
+        }
+      }
+    },
+    "/tenants/{tenantId}/memberships/{membershipId}": {
+      "get": {
+        "operationId": "getBusinessMembership",
+        "summary": "Retourne le profil Membership minimal dans le tenant Staff autorisé",
+        "security": [{ "workOsBearer": [] }],
+        "x-fideleo-audience": "staff",
+        "parameters": [
+          {
+            "name": "tenantId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "membershipId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Profil minimal; email vérifié pour Owner/Manager, omis pour Cashier, sans valeur de consentement marketing",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/BusinessMembershipProfile" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "403": { "$ref": "#/components/responses/AuthorizationProblem" },
+          "404": {
+            "description": "Membership absente de cette portée tenant",
+            "x-fideleo-error-codes": ["MEMBERSHIP_NOT_FOUND"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "422": {
+            "description": "Portée invalide",
+            "x-fideleo-error-codes": ["VALIDATION_FAILED"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          }
+        }
+      }
+    },
+    "/tenants/{tenantId}/memberships/{membershipId}/suspension": {
+      "post": {
+        "operationId": "suspendBusinessMembership",
+        "summary": "Suspend une Membership ACTIVE via un Owner ou Manager autorisé",
+        "security": [{ "workOsBearer": [] }],
+        "x-fideleo-audience": "staff",
+        "parameters": [
+          { "$ref": "#/components/parameters/TenantId" },
+          { "$ref": "#/components/parameters/MembershipId" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Membership suspendue ou suspension répétée idempotente",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Membership" } }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "403": { "$ref": "#/components/responses/AuthorizationProblem" },
+          "404": { "$ref": "#/components/responses/MembershipNotFoundProblem" },
+          "409": { "$ref": "#/components/responses/MembershipClosedProblem" },
+          "422": {
+            "description": "Portée invalide",
+            "x-fideleo-error-codes": ["VALIDATION_FAILED"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "503": { "$ref": "#/components/responses/IdentityProviderProblem" }
+        }
+      }
+    },
+    "/tenants/{tenantId}/memberships/{membershipId}/activation": {
+      "post": {
+        "operationId": "activateBusinessMembership",
+        "summary": "Lève explicitement une suspension sans rouvrir une Membership CLOSED",
+        "security": [{ "workOsBearer": [] }],
+        "x-fideleo-audience": "staff",
+        "parameters": [
+          { "$ref": "#/components/parameters/TenantId" },
+          { "$ref": "#/components/parameters/MembershipId" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Suspension levée ou activation répétée idempotente",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Membership" } }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "403": { "$ref": "#/components/responses/AuthorizationProblem" },
+          "404": { "$ref": "#/components/responses/MembershipNotFoundProblem" },
+          "409": { "$ref": "#/components/responses/MembershipClosedProblem" },
+          "422": {
+            "description": "Portée invalide",
+            "x-fideleo-error-codes": ["VALIDATION_FAILED"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "503": { "$ref": "#/components/responses/IdentityProviderProblem" }
+        }
+      }
+    },
     "/tenants/{tenantId}/suspension": {
       "post": {
         "operationId": "suspendTenant",
@@ -501,6 +741,34 @@
         "content": {
           "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
         }
+      },
+      "MembershipNotFoundProblem": {
+        "description": "Membership absente de la portée autorisée",
+        "x-fideleo-error-codes": ["MEMBERSHIP_NOT_FOUND"],
+        "content": {
+          "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+        }
+      },
+      "MembershipClosedProblem": {
+        "description": "Une action Business ne peut pas rouvrir une Membership fermée volontairement",
+        "x-fideleo-error-codes": ["MEMBERSHIP_CLOSED"],
+        "content": {
+          "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+        }
+      }
+    },
+    "parameters": {
+      "TenantId": {
+        "name": "tenantId",
+        "in": "path",
+        "required": true,
+        "schema": { "type": "string", "format": "uuid" }
+      },
+      "MembershipId": {
+        "name": "membershipId",
+        "in": "path",
+        "required": true,
+        "schema": { "type": "string", "format": "uuid" }
       }
     },
     "schemas": {
@@ -760,11 +1028,79 @@
         "properties": { "status": { "const": "accepted" } },
         "additionalProperties": false
       },
+      "JoinMembershipRequest": {
+        "type": "object",
+        "maxProperties": 0,
+        "additionalProperties": false
+      },
+      "Membership": {
+        "type": "object",
+        "required": [
+          "membershipId",
+          "tenantId",
+          "status",
+          "createdAt",
+          "updatedAt",
+          "suspendedAt",
+          "closedAt",
+          "reactivatedAt"
+        ],
+        "properties": {
+          "membershipId": { "type": "string", "format": "uuid" },
+          "tenantId": { "type": "string", "format": "uuid" },
+          "status": { "enum": ["ACTIVE", "SUSPENDED", "CLOSED"] },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "updatedAt": { "type": "string", "format": "date-time" },
+          "suspendedAt": { "type": ["string", "null"], "format": "date-time" },
+          "closedAt": { "type": ["string", "null"], "format": "date-time" },
+          "reactivatedAt": { "type": ["string", "null"], "format": "date-time" }
+        },
+        "additionalProperties": false
+      },
+      "MembershipList": {
+        "type": "object",
+        "required": ["items", "nextCursor"],
+        "properties": {
+          "items": { "type": "array", "items": { "$ref": "#/components/schemas/Membership" } },
+          "nextCursor": { "type": ["string", "null"] }
+        },
+        "additionalProperties": false
+      },
+      "BusinessMembershipProfile": {
+        "type": "object",
+        "required": [
+          "membershipId",
+          "tenantId",
+          "status",
+          "createdAt",
+          "updatedAt",
+          "suspendedAt",
+          "closedAt",
+          "reactivatedAt",
+          "verifiedEmail"
+        ],
+        "properties": {
+          "membershipId": { "type": "string", "format": "uuid" },
+          "tenantId": { "type": "string", "format": "uuid" },
+          "status": { "enum": ["ACTIVE", "SUSPENDED", "CLOSED"] },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "updatedAt": { "type": "string", "format": "date-time" },
+          "suspendedAt": { "type": ["string", "null"], "format": "date-time" },
+          "closedAt": { "type": ["string", "null"], "format": "date-time" },
+          "reactivatedAt": { "type": ["string", "null"], "format": "date-time" },
+          "verifiedEmail": { "type": ["string", "null"], "format": "email" }
+        },
+        "additionalProperties": false
+      },
       "ApiErrorCode": {
         "type": "string",
         "enum": [
           "AUTHENTICATION_REQUIRED",
           "IDENTITY_PROVIDER_UNAVAILABLE",
+          "MEMBERSHIP_CLOSED",
+          "MEMBERSHIP_INVALID",
+          "MEMBERSHIP_JOIN_UNAVAILABLE",
+          "MEMBERSHIP_NOT_FOUND",
           "SESSION_INVALID",
           "SESSION_REVOKED",
           "STAFF_ACCESS_DENIED",
@@ -788,6 +1124,10 @@
         "x-fideleo-statuses": {
           "AUTHENTICATION_REQUIRED": [401],
           "IDENTITY_PROVIDER_UNAVAILABLE": [503],
+          "MEMBERSHIP_CLOSED": [409],
+          "MEMBERSHIP_INVALID": [422],
+          "MEMBERSHIP_JOIN_UNAVAILABLE": [409],
+          "MEMBERSHIP_NOT_FOUND": [404],
           "SESSION_INVALID": [401],
           "SESSION_REVOKED": [401],
           "STAFF_ACCESS_DENIED": [403],
