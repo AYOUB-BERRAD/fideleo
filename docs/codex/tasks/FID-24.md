@@ -1,6 +1,6 @@
 # FID-24 — Créer et administrer les memberships consenties
 
-Status: In Progress — validation PostgreSQL CI pending
+Status: Ready for review — implementation and CI green
 Parent: FID-3
 Branch: `feature/FID-24-customer-memberships`
 Base main: `f0db9eabb27aa8ee422344de593d228b4c4f8d0f`
@@ -54,14 +54,20 @@ Base main: `f0db9eabb27aa8ee422344de593d228b4c4f8d0f`
   lint, typecheck, format et build.
 - PostgreSQL local indisponible: `connect ECONNREFUSED 127.0.0.1:5432`; tentative Docker refusée par
   `permission denied while trying to connect to the docker API at unix:///var/run/docker.sock`.
-  Migration 0007, concurrence, RLS adversarial, API Staff/Customer et non-régressions DB doivent être
-  prouvées par la CI GitHub PostgreSQL 18 + Redis 7 avant livraison.
+  La CI GitHub fournit donc la preuve DB réelle.
+- CI GitHub PostgreSQL 18 + Redis 7 verte: 37 fichiers / 197 tests, dont migration 0001..0007,
+  rerun et status sans pending, concurrence 12 joins, RLS adversarial, API Customer/Staff et
+  non-régressions FID-21/FID-22/FID-23. OpenAPI compatible avec
+  `f0db9eabb27aa8ee422344de593d228b4c4f8d0f`; build 12/12; sondes compilées live=200,
+  ready=200, route métier non authentifiée=401.
 
 ## Handoff
 
-- SHA: pending final green CI.
-- PR: pending final green CI.
-- Risque/reprise: si la CI échoue, commencer par la migration 0007 et les tests
+- SHA implémentation validé: `8965b37bdad038b95f19531c6e6ca2152849387f`.
+- PR: https://github.com/mahirattar/fideleo/pull/9
+- CI validée: https://github.com/mahirattar/fideleo/actions/runs/34943378118
+- Risque/reprise: PostgreSQL n'est pas exécutable depuis ce poste tant que l'accès Docker socket
+  reste refusé; reproduire avec la CI ou un PostgreSQL local accessible. En reprise, commencer par
   `memberships.database.integration.test.ts` / `memberships.e2e.test.ts`; ne pas contourner RLS et ne
   modifier aucune migration 0001..0006.
 - Ne pas merger sans revue indépendante et autorisation explicite `GO merge FID-24`.
