@@ -1,6 +1,10 @@
 export { discoverMigrations, runMigrations } from './migrations';
 export type { Migration, MigrationResult } from './migrations';
-export { withTenantTransaction } from './tenant-context';
+export {
+  withCustomerTenantTransaction,
+  withCustomerTransaction,
+  withTenantTransaction,
+} from './tenant-context';
 export type { TenantDatabaseOperation } from './tenant-context';
 export { PostgresTenantRepository } from './tenants';
 export { PostgresStoreRepository } from './stores';
@@ -9,3 +13,4 @@ export {
   PostgresStaffTenantOnboardingRepository,
 } from './staff-access';
 export { PostgresCustomerRepository } from './customers';
+export { PostgresMembershipRepository } from './memberships';

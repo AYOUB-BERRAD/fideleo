@@ -12,6 +12,7 @@ Pagination curseur stable (created_at,id), limite par défaut 25 et maximale 100
 | Client | GET /v1/me/memberships | Fidélités du Customer connecté |
 | Client | POST /v1/me/qr-tokens | Générer un QR court |
 | Client | POST /v1/tenants/{tenantId}/memberships | Adhésion volontaire ; identité issue de la session |
+| Client | POST /v1/me/memberships/{id}/closure | Fermeture volontaire sans suppression de la relation |
 | Client | GET /v1/me/memberships/{id}/loyalty | Soldes, ledger paginé, tiers, challenges, streaks |
 | Client | POST /v1/me/memberships/{id}/redemptions | Réserver une récompense |
 | Client | PUT /v1/me/memberships/{id}/consents/{channel} | Consentement versionné |
@@ -19,7 +20,9 @@ Pagination curseur stable (created_at,id), limite par défaut 25 et maximale 100
 | Business | POST /v1/business/activities | Valider visite ou observation autorisée |
 | Business | POST /v1/business/loyalty-adjustments | Correction compensatoire avec motif |
 | Business | POST /v1/business/redemptions/{id}/fulfill | Remise atomique |
-| Business | GET /v1/business/memberships/{id} | Customer 360 tenant-scoped |
+| Business | GET /v1/tenants/{tenantId}/memberships/{id} | Profil Membership minimal tenant-scoped |
+| Business | POST /v1/tenants/{tenantId}/memberships/{id}/suspension | Suspension Owner/Manager idempotente |
+| Business | POST /v1/tenants/{tenantId}/memberships/{id}/activation | Levée explicite de suspension Owner/Manager |
 | Business | /v1/business/programs ; /rewards ; /segments | Ressources configurables versionnées |
 | Business | /v1/business/campaigns ; /automations | Brouillons et exécution contrôlée |
 | Business | GET /v1/business/analytics | Agrégats avec asOf et définition des métriques |

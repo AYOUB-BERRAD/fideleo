@@ -6,6 +6,8 @@ import {
   parseCreateTenantRequest,
   parseCustomerCodeExchangeRequest,
   parseCustomerRecoveryRequest,
+  parseJoinMembershipRequest,
+  parseMembershipListQuery,
   parseDomainEvent,
   parseUpdateStoreRequest,
   problemDetailSchema,
@@ -41,6 +43,17 @@ describe('parseDomainEvent', () => {
     expect(domainEventRegistry['tenant.created'][1].payloadSchema.parse(envelope.payload)).toEqual(
       envelope.payload,
     );
+  });
+
+  it('registers MembershipJoined v1 without coordinates or transport claims', () => {
+    const event = {
+      ...envelope,
+      type: 'membership.joined',
+      aggregateType: 'membership',
+      payload: { customerId: '1d84350f-8923-43c7-a05a-fc74ef579ac9' },
+    } as const;
+    expect(parseDomainEvent(event)).toEqual(event);
+    expect(JSON.stringify(event.payload)).not.toMatch(/email|phone/iu);
   });
 
   it('rejects unknown event types and schema versions', () => {
@@ -213,5 +226,26 @@ describe('store request contracts', () => {
     });
     expect(() => parseUpdateStoreRequest({})).toThrow();
     expect(() => parseUpdateStoreRequest({ managerRole: 'CASHIER' })).toThrow();
+  });
+});
+
+describe('Membership request contracts', () => {
+  it('accepts an empty voluntary join and rejects every caller-supplied identity', () => {
+    expect(parseJoinMembershipRequest(undefined)).toEqual({});
+    expect(parseJoinMembershipRequest({})).toEqual({});
+    for (const body of [
+      { customerId: '1d84350f-8923-43c7-a05a-fc74ef579ac9' },
+      { subject: 'workos-user' },
+      { provider: 'workos' },
+      { email: 'customer@example.test' },
+    ]) {
+      expect(() => parseJoinMembershipRequest(body)).toThrow();
+    }
+  });
+
+  it('defaults list pages to 25 and caps them at 100', () => {
+    expect(parseMembershipListQuery({})).toEqual({ limit: 25 });
+    expect(parseMembershipListQuery({ limit: '100' })).toEqual({ limit: 100 });
+    expect(() => parseMembershipListQuery({ limit: '101' })).toThrow();
   });
 });

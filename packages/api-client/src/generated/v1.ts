@@ -123,6 +123,40 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/me/memberships': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Liste les Memberships du Customer connecté dans tous ses tenants */
+    get: operations['listMyMemberships'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/me/memberships/{membershipId}/closure': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Ferme volontairement une Membership du Customer connecté sans supprimer la ligne */
+    post: operations['closeMyMembership'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/tenants': {
     parameters: {
       query?: never;
@@ -134,6 +168,74 @@ export interface paths {
     put?: never;
     /** Crée et configure un tenant opérationnel */
     post: operations['createTenant'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/tenants/{tenantId}/memberships': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Crée ou réactive explicitement la Membership du Customer connecté */
+    post: operations['joinTenantMembership'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/tenants/{tenantId}/memberships/{membershipId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Retourne le profil Membership minimal dans le tenant Staff autorisé */
+    get: operations['getBusinessMembership'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/tenants/{tenantId}/memberships/{membershipId}/activation': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Lève explicitement une suspension sans rouvrir une Membership CLOSED */
+    post: operations['activateBusinessMembership'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/tenants/{tenantId}/memberships/{membershipId}/suspension': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Suspend une Membership ACTIVE via un Owner ou Manager autorisé */
+    post: operations['suspendBusinessMembership'];
     delete?: never;
     options?: never;
     head?: never;
@@ -203,6 +305,10 @@ export interface components {
     ApiErrorCode:
       | 'AUTHENTICATION_REQUIRED'
       | 'IDENTITY_PROVIDER_UNAVAILABLE'
+      | 'MEMBERSHIP_CLOSED'
+      | 'MEMBERSHIP_INVALID'
+      | 'MEMBERSHIP_JOIN_UNAVAILABLE'
+      | 'MEMBERSHIP_NOT_FOUND'
       | 'SESSION_INVALID'
       | 'SESSION_REVOKED'
       | 'STAFF_ACCESS_DENIED'
@@ -227,6 +333,26 @@ export interface components {
       logoUrl?: string;
       primaryColor: string;
       secondaryColor?: string;
+    };
+    BusinessMembershipProfile: {
+      /** Format: date-time */
+      closedAt: string | null;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: uuid */
+      membershipId: string;
+      /** Format: date-time */
+      reactivatedAt: string | null;
+      /** @enum {unknown} */
+      status: 'ACTIVE' | 'SUSPENDED' | 'CLOSED';
+      /** Format: date-time */
+      suspendedAt: string | null;
+      /** Format: uuid */
+      tenantId: string;
+      /** Format: date-time */
+      updatedAt: string;
+      /** Format: email */
+      verifiedEmail: string | null;
     };
     CreateStoreRequest: {
       /**
@@ -296,6 +422,7 @@ export interface components {
       /** @enum {unknown} */
       redis: 'up' | 'down';
     };
+    JoinMembershipRequest: Record<string, never>;
     Liveness: {
       /** @constant */
       service: 'fideleo-api';
@@ -303,6 +430,28 @@ export interface components {
       stage: 'scaffold';
       /** @constant */
       status: 'ok';
+    };
+    Membership: {
+      /** Format: date-time */
+      closedAt: string | null;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: uuid */
+      membershipId: string;
+      /** Format: date-time */
+      reactivatedAt: string | null;
+      /** @enum {unknown} */
+      status: 'ACTIVE' | 'SUSPENDED' | 'CLOSED';
+      /** Format: date-time */
+      suspendedAt: string | null;
+      /** Format: uuid */
+      tenantId: string;
+      /** Format: date-time */
+      updatedAt: string;
+    };
+    MembershipList: {
+      items: components['schemas']['Membership'][];
+      nextCursor: string | null;
     };
     OpeningInterval: {
       closesAt: string;
@@ -420,8 +569,29 @@ export interface components {
         'application/problem+json': components['schemas']['Problem'];
       };
     };
+    /** @description Une action Business ne peut pas rouvrir une Membership fermée volontairement */
+    MembershipClosedProblem: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/problem+json': components['schemas']['Problem'];
+      };
+    };
+    /** @description Membership absente de la portée autorisée */
+    MembershipNotFoundProblem: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/problem+json': components['schemas']['Problem'];
+      };
+    };
   };
-  parameters: never;
+  parameters: {
+    MembershipId: string;
+    TenantId: string;
+  };
   requestBodies: never;
   headers: never;
   pathItems: never;
@@ -629,6 +799,82 @@ export interface operations {
       };
     };
   };
+  listMyMemberships: {
+    parameters: {
+      query?: {
+        cursor?: string;
+        limit?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Page de Memberships appartenant exclusivement au Customer connecté */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['MembershipList'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      /** @description Curseur ou limite invalide */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      503: components['responses']['IdentityProviderProblem'];
+    };
+  };
+  closeMyMembership: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        membershipId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Membership fermée ou fermeture répétée idempotente */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Membership'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      /** @description Membership absente de ce Customer */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Identifiant invalide */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      503: components['responses']['IdentityProviderProblem'];
+    };
+  };
   createTenant: {
     parameters: {
       query?: never;
@@ -671,6 +917,170 @@ export interface operations {
           'application/problem+json': components['schemas']['Problem'];
         };
       };
+    };
+  };
+  joinTenantMembership: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tenantId: string;
+      };
+      cookie?: never;
+    };
+    /** @description Aucune identité n'est acceptée; le Customer provient exclusivement du bearer */
+    requestBody?: {
+      content: {
+        'application/json': components['schemas']['JoinMembershipRequest'];
+      };
+    };
+    responses: {
+      /** @description Membership créée, existante, suspendue inchangée ou fermée puis réactivée */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Membership'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      /** @description Customer fermé ou tenant non opérationnel */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Portée ou body invalide */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      503: components['responses']['IdentityProviderProblem'];
+    };
+  };
+  getBusinessMembership: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        membershipId: string;
+        tenantId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Profil minimal; email vérifié pour Owner/Manager, omis pour Cashier, sans valeur de consentement marketing */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['BusinessMembershipProfile'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['AuthorizationProblem'];
+      /** @description Membership absente de cette portée tenant */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Portée invalide */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  activateBusinessMembership: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        membershipId: components['parameters']['MembershipId'];
+        tenantId: components['parameters']['TenantId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Suspension levée ou activation répétée idempotente */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Membership'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['AuthorizationProblem'];
+      404: components['responses']['MembershipNotFoundProblem'];
+      409: components['responses']['MembershipClosedProblem'];
+      /** @description Portée invalide */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      503: components['responses']['IdentityProviderProblem'];
+    };
+  };
+  suspendBusinessMembership: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        membershipId: components['parameters']['MembershipId'];
+        tenantId: components['parameters']['TenantId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Membership suspendue ou suspension répétée idempotente */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Membership'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['AuthorizationProblem'];
+      404: components['responses']['MembershipNotFoundProblem'];
+      409: components['responses']['MembershipClosedProblem'];
+      /** @description Portée invalide */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      503: components['responses']['IdentityProviderProblem'];
     };
   };
   createStore: {

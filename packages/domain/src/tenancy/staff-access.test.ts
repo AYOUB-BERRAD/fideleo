@@ -69,6 +69,23 @@ describe('staff authorization policy', () => {
     ).toThrowError(expect.objectContaining({ code: 'STAFF_ACCESS_DENIED' }));
   });
 
+  it('limits Membership profiles and lifecycle administration by role', () => {
+    expect(() =>
+      assertStaffAuthorized(access('MANAGER', false), 'memberships.manage'),
+    ).not.toThrow();
+    expect(() => assertStaffAuthorized(access('CASHIER', false), 'memberships.read')).not.toThrow();
+    for (const role of ['CASHIER', 'MARKETING', 'ANALYST'] as const) {
+      expect(() => assertStaffAuthorized(access(role, false), 'memberships.manage')).toThrowError(
+        expect.objectContaining({ code: 'STAFF_ACCESS_DENIED' }),
+      );
+    }
+    for (const role of ['MARKETING', 'ANALYST'] as const) {
+      expect(() => assertStaffAuthorized(access(role, false), 'memberships.read')).toThrowError(
+        expect.objectContaining({ code: 'STAFF_ACCESS_DENIED' }),
+      );
+    }
+  });
+
   it('rejects revoked identities and memberships before permissions', () => {
     const revokedIdentity = access('OWNER', true);
     revokedIdentity.user.status = 'REVOKED';

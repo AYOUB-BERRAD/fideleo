@@ -226,9 +226,63 @@ export function parseCustomerRecoveryRequest(value: unknown): CustomerRecoveryRe
   return customerRecoveryRequestSchema.parse(value);
 }
 
+export const joinMembershipRequestSchema = z.object({}).strict();
+export type JoinMembershipRequest = z.infer<typeof joinMembershipRequestSchema>;
+
+export function parseJoinMembershipRequest(value: unknown): JoinMembershipRequest {
+  return joinMembershipRequestSchema.parse(value ?? {});
+}
+
+export const membershipResponseSchema = z
+  .object({
+    membershipId: z.string().uuid(),
+    tenantId: z.string().uuid(),
+    status: z.enum(['ACTIVE', 'SUSPENDED', 'CLOSED']),
+    createdAt: z.string().datetime({ offset: true }),
+    updatedAt: z.string().datetime({ offset: true }),
+    suspendedAt: z.string().datetime({ offset: true }).nullable(),
+    closedAt: z.string().datetime({ offset: true }).nullable(),
+    reactivatedAt: z.string().datetime({ offset: true }).nullable(),
+  })
+  .strict();
+
+export type MembershipResponse = z.infer<typeof membershipResponseSchema>;
+
+export const membershipListResponseSchema = z
+  .object({
+    items: z.array(membershipResponseSchema),
+    nextCursor: z.string().nullable(),
+  })
+  .strict();
+
+export type MembershipListResponse = z.infer<typeof membershipListResponseSchema>;
+
+export const membershipListQuerySchema = z
+  .object({
+    cursor: z.string().min(1).max(1024).optional(),
+    limit: z.coerce.number().int().min(1).max(100).default(25),
+  })
+  .strict();
+
+export type MembershipListQuery = z.infer<typeof membershipListQuerySchema>;
+
+export function parseMembershipListQuery(value: unknown): MembershipListQuery {
+  return membershipListQuerySchema.parse(value);
+}
+
+export const businessMembershipProfileSchema = membershipResponseSchema
+  .extend({ verifiedEmail: z.string().email().nullable() })
+  .strict();
+
+export type BusinessMembershipProfileResponse = z.infer<typeof businessMembershipProfileSchema>;
+
 export const apiErrorCodeValues = [
   'AUTHENTICATION_REQUIRED',
   'IDENTITY_PROVIDER_UNAVAILABLE',
+  'MEMBERSHIP_CLOSED',
+  'MEMBERSHIP_INVALID',
+  'MEMBERSHIP_JOIN_UNAVAILABLE',
+  'MEMBERSHIP_NOT_FOUND',
   'SESSION_INVALID',
   'SESSION_REVOKED',
   'STAFF_ACCESS_DENIED',
@@ -256,6 +310,10 @@ export type ApiErrorCode = z.infer<typeof apiErrorCodeSchema>;
 export const apiErrorStatuses = {
   AUTHENTICATION_REQUIRED: [401],
   IDENTITY_PROVIDER_UNAVAILABLE: [503],
+  MEMBERSHIP_CLOSED: [409],
+  MEMBERSHIP_INVALID: [422],
+  MEMBERSHIP_JOIN_UNAVAILABLE: [409],
+  MEMBERSHIP_NOT_FOUND: [404],
   SESSION_INVALID: [401],
   SESSION_REVOKED: [401],
   STAFF_ACCESS_DENIED: [403],
@@ -339,6 +397,10 @@ export const storeCreatedEventV1PayloadSchema = z
   })
   .strict();
 
+export const membershipJoinedEventV1PayloadSchema = z
+  .object({ customerId: z.string().uuid() })
+  .strict();
+
 export const tenantCreatedEventV1Schema = domainEventMetadataSchema
   .extend({
     type: z.literal('tenant.created'),
@@ -359,7 +421,23 @@ export const storeCreatedEventV1Schema = domainEventMetadataSchema
   })
   .strict();
 
+export const membershipJoinedEventV1Schema = domainEventMetadataSchema
+  .extend({
+    type: z.literal('membership.joined'),
+    schemaVersion: z.literal(1),
+    tenantId: z.string().uuid(),
+    aggregateType: z.literal('membership'),
+    payload: membershipJoinedEventV1PayloadSchema,
+  })
+  .strict();
+
 export const domainEventRegistry = {
+  'membership.joined': {
+    1: {
+      eventSchema: membershipJoinedEventV1Schema,
+      payloadSchema: membershipJoinedEventV1PayloadSchema,
+    },
+  },
   'store.created': {
     1: { eventSchema: storeCreatedEventV1Schema, payloadSchema: storeCreatedEventV1PayloadSchema },
   },
@@ -372,6 +450,7 @@ export const domainEventRegistry = {
 } as const;
 
 export const domainEventEnvelopeSchema = z.union([
+  membershipJoinedEventV1Schema,
   storeCreatedEventV1Schema,
   tenantCreatedEventV1Schema,
 ]);
@@ -380,6 +459,8 @@ export type TenantCreatedEventV1Payload = z.infer<typeof tenantCreatedEventV1Pay
 export type StoreCreatedEventV1Payload = z.infer<typeof storeCreatedEventV1PayloadSchema>;
 export type TenantCreatedEventV1 = z.infer<typeof tenantCreatedEventV1Schema>;
 export type StoreCreatedEventV1 = z.infer<typeof storeCreatedEventV1Schema>;
+export type MembershipJoinedEventV1Payload = z.infer<typeof membershipJoinedEventV1PayloadSchema>;
+export type MembershipJoinedEventV1 = z.infer<typeof membershipJoinedEventV1Schema>;
 export type DomainEvent = z.infer<typeof domainEventEnvelopeSchema>;
 export type DomainEventType = keyof typeof domainEventRegistry;
 
