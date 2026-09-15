@@ -85,6 +85,19 @@ describe('consent application boundary', () => {
     expect(port.listCurrentForCustomer).toHaveBeenCalledWith(customer.id, decision.membershipId);
   });
 
+  it('rejects a consent write after the Customer becomes CLOSED', async () => {
+    await expect(
+      new RecordMyConsentDecision({
+        repository: repository({ kind: 'CUSTOMER_CLOSED' }),
+        newId: () => decision.id,
+      }).execute(customer, decision.membershipId, {
+        channel: 'EMAIL',
+        decision: 'DENIED',
+        policyVersion: 'email-marketing-v1',
+      }),
+    ).rejects.toMatchObject({ code: 'CUSTOMER_CLOSED' });
+  });
+
   it('rechecks PostgreSQL-backed current state at send time and defaults to denied', async () => {
     const granted = repository();
     await expect(

@@ -41,7 +41,7 @@ export interface MembershipCursor {
 
 export interface BusinessMembershipProfile {
   membership: Membership;
-  verifiedEmail: string;
+  verifiedEmail: string | null;
 }
 
 function uuid(value: string, field: string): string {

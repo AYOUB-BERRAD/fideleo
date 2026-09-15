@@ -52,6 +52,10 @@ class FakeCustomerSessions implements CustomerSessions {
   recover(email: string): Promise<void> {
     return this.recovered(email);
   }
+
+  eraseIdentity(): Promise<void> {
+    return Promise.resolve();
+  }
 }
 
 describe('Customer session API security', () => {

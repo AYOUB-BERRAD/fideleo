@@ -42,6 +42,10 @@ class ConsentCustomerSessions implements CustomerSessions {
   recover(): Promise<void> {
     return Promise.resolve();
   }
+
+  eraseIdentity(): Promise<void> {
+    return Promise.resolve();
+  }
 }
 
 describe('Customer marketing consent API', () => {

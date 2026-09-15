@@ -55,5 +55,19 @@ réponse snapshotte le texte canonique et sa version, avec la source `CUSTOMER_A
 monotone par Membership et canal, allouée sous verrou de la Membership, définit l'ordre total. Une
 Membership `CLOSED` conserve cet historique mais refuse une nouvelle décision jusqu'au rejoin.
 
+## Droits Customer V1
+
+La fermeture du Customer global et l'effacement sont deux opérations distinctes. `CLOSED` rend le
+Customer non opérationnel sans supprimer ses Memberships ni ses décisions de consentement.
+L'effacement conserve le même UUID opaque et remplace irréversiblement les PII applicatives directes
+(`provider`, `subject`, `verified_email`) par une identité technique déterministe non routable sous
+`example.invalid`. Le profil Business retourne alors `verifiedEmail: null`; une Membership peut
+rester référencée, mais aucune activation, nouvelle décision marketing, émission QR ou communication
+marketing n'est autorisée pour un Customer CLOSED.
+
+Le journal d'effacement global est append-only et ne porte que l'UUID Customer, une version, un type
+d'événement et une date. Les futurs historiques transactionnels devront référencer ce même UUID sans
+dépendre d'une PII; aucun ledger n'est créé par FID-27.
+
 
 Source Confluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407899

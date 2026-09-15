@@ -350,12 +350,59 @@ export const currentConsentListResponseSchema = z
 
 export type CurrentConsentListResponse = z.infer<typeof currentConsentListResponseSchema>;
 
+export const customerExportGrantResponseSchema = z
+  .object({
+    exportId: z.string().uuid(),
+    downloadUrl: z.string().regex(/^\/v1\/me\/exports\/[0-9a-f-]{36}$/iu),
+    expiresAt: z.string().datetime({ offset: true }),
+  })
+  .strict();
+
+export type CustomerExportGrantResponse = z.infer<typeof customerExportGrantResponseSchema>;
+
+export const customerExportConsentDecisionSchema = z
+  .object({
+    decisionId: z.string().uuid(),
+    channel: consentChannelSchema,
+    decision: consentDecisionValueSchema,
+    policyVersion: z.string().min(1).max(100),
+    policyText: z.string().min(1).max(10_000),
+    source: z.literal('CUSTOMER_APP'),
+    sequence: positiveDecimalIntegerSchema,
+    recordedAt: z.string().datetime({ offset: true }),
+  })
+  .strict();
+
+export const customerDataExportResponseSchema = z
+  .object({
+    schemaVersion: z.literal(1),
+    exportedAt: z.string().datetime({ offset: true }),
+    customer: customerResponseSchema
+      .extend({ closedAt: z.string().datetime({ offset: true }).nullable() })
+      .strict(),
+    memberships: z.array(
+      membershipResponseSchema
+        .extend({ consentHistory: z.array(customerExportConsentDecisionSchema) })
+        .strict(),
+    ),
+  })
+  .strict();
+
+export type CustomerDataExportResponse = z.infer<typeof customerDataExportResponseSchema>;
+
+export const customerLifecycleResponseSchema = z.object({ status: z.literal('CLOSED') }).strict();
+export type CustomerLifecycleResponse = z.infer<typeof customerLifecycleResponseSchema>;
+
 export const apiErrorCodeValues = [
   'AUTHENTICATION_REQUIRED',
   'CONSENT_INVALID',
   'CONSENT_MEMBERSHIP_CLOSED',
   'CONSENT_NOT_FOUND',
   'CONSENT_POLICY_VERSION_MISMATCH',
+  'CUSTOMER_CLOSED',
+  'CUSTOMER_ERASURE_INVALID',
+  'CUSTOMER_EXPORT_INVALID',
+  'CUSTOMER_EXPORT_UNAVAILABLE',
   'IDENTITY_PROVIDER_UNAVAILABLE',
   'MEMBERSHIP_CLOSED',
   'MEMBERSHIP_INVALID',
@@ -394,6 +441,10 @@ export const apiErrorStatuses = {
   CONSENT_MEMBERSHIP_CLOSED: [409],
   CONSENT_NOT_FOUND: [404],
   CONSENT_POLICY_VERSION_MISMATCH: [409],
+  CUSTOMER_CLOSED: [409],
+  CUSTOMER_ERASURE_INVALID: [409],
+  CUSTOMER_EXPORT_INVALID: [409],
+  CUSTOMER_EXPORT_UNAVAILABLE: [404],
   IDENTITY_PROVIDER_UNAVAILABLE: [503],
   MEMBERSHIP_CLOSED: [409],
   MEMBERSHIP_INVALID: [422],

@@ -42,6 +42,10 @@ class MembershipCustomerSessions implements CustomerSessions {
   recover(): Promise<void> {
     return Promise.resolve();
   }
+
+  eraseIdentity(): Promise<void> {
+    return Promise.resolve();
+  }
 }
 
 describe('Customer and Staff Membership API', () => {

@@ -26,7 +26,7 @@ interface MembershipRow {
 }
 
 interface BusinessMembershipRow extends MembershipRow {
-  verified_email: string;
+  verified_email: string | null;
 }
 
 const columns = `
@@ -159,7 +159,9 @@ export class PostgresMembershipRepository implements MembershipRepository {
       const result = await client.query<BusinessMembershipRow>(
         `SELECT membership.id, membership.tenant_id, membership.customer_id, membership.status,
                 membership.created_at, membership.updated_at, membership.suspended_at,
-                membership.closed_at, membership.reactivated_at, customer.verified_email
+                membership.closed_at, membership.reactivated_at,
+                CASE WHEN customer.status = 'ACTIVE' THEN customer.verified_email ELSE NULL END
+                  AS verified_email
          FROM membership
          JOIN customer ON customer.id = membership.customer_id
          WHERE membership.tenant_id = $1 AND membership.id = $2`,
@@ -179,6 +181,10 @@ export class PostgresMembershipRepository implements MembershipRepository {
              updated_at = CASE WHEN status = 'ACTIVE' THEN $3 ELSE updated_at END,
              suspended_at = CASE WHEN status = 'ACTIVE' THEN $3 ELSE suspended_at END
          WHERE tenant_id = $1 AND id = $2
+           AND EXISTS (
+             SELECT 1 FROM customer
+             WHERE customer.id = membership.customer_id AND customer.status = 'ACTIVE'
+           )
          RETURNING ${columns}`,
         [tenantId, membershipId, now],
       ),
@@ -194,6 +200,10 @@ export class PostgresMembershipRepository implements MembershipRepository {
              updated_at = CASE WHEN status = 'SUSPENDED' THEN $3 ELSE updated_at END,
              reactivated_at = CASE WHEN status = 'SUSPENDED' THEN $3 ELSE reactivated_at END
          WHERE tenant_id = $1 AND id = $2
+           AND EXISTS (
+             SELECT 1 FROM customer
+             WHERE customer.id = membership.customer_id AND customer.status = 'ACTIVE'
+           )
          RETURNING ${columns}`,
         [tenantId, membershipId, now],
       ),

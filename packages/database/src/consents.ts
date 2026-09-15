@@ -62,6 +62,11 @@ export class PostgresConsentRepository implements ConsentRepository {
     source: ConsentSource;
   }): Promise<RecordConsentResult> {
     return withCustomerTransaction(this.pool, input.customerId, async (client) => {
+      const customer = await client.query<{ status: string }>(
+        'SELECT status FROM customer WHERE id = $1 FOR SHARE',
+        [input.customerId],
+      );
+      if (customer.rows[0]?.status !== 'ACTIVE') return { kind: 'CUSTOMER_CLOSED' };
       const membership = await client.query<{ tenant_id: string; status: string }>(
         `SELECT tenant_id, status
          FROM membership
@@ -131,10 +136,12 @@ export class PostgresConsentRepository implements ConsentRepository {
          JOIN membership
            ON membership.tenant_id = consent_decision.tenant_id
           AND membership.id = consent_decision.membership_id
+         JOIN customer ON customer.id = membership.customer_id
          WHERE consent_decision.tenant_id = $1
            AND consent_decision.membership_id = $2
            AND consent_decision.channel = $3
            AND membership.status = 'ACTIVE'
+           AND customer.status = 'ACTIVE'
          ORDER BY consent_decision.decision_sequence DESC
          LIMIT 1`,
         [tenantId, membershipId, channel],

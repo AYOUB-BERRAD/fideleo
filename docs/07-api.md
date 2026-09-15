@@ -10,6 +10,9 @@ Pagination curseur stable (created_at,id), limite par défaut 25 et maximale 100
 |---|---|---|
 | Client | GET /v1/me ; PATCH /v1/me | Profil et préférences autorisées |
 | Client | GET /v1/me/memberships | Fidélités du Customer connecté |
+| Client | POST /v1/me/exports ; GET /v1/me/exports/{exportId} | Grant dix minutes puis export authentifié |
+| Client | POST /v1/me/closure | Fermeture Customer idempotente sans effacement |
+| Client | POST /v1/me/erasure | Désidentification PII journalisée et idempotente |
 | Client | POST /v1/me/qr-tokens | Générer un QR court |
 | Client | POST /v1/tenants/{tenantId}/memberships | Adhésion volontaire ; identité issue de la session |
 | Client | POST /v1/me/memberships/{id}/closure | Fermeture volontaire sans suppression de la relation |
@@ -48,6 +51,19 @@ avant le lookup du hash. Une réussite retourne un `resolutionId` valable trois 
 `customerId`, PII ou autre Membership n'est retourné. Un token inconnu, expiré, révoqué ou consommé
 retourne uniformément `QR_TOKEN_INVALID`; une réussite consomme le token atomiquement sans créer de
 Membership ni d'effet de fidélité.
+
+Les quatre routes FID-27 sont Customer-only et ne prennent aucun `customerId`, `tenantId`, email ou
+subject fourni par le caller. `POST /v1/me/exports` crée seulement un grant UUID valable dix minutes;
+`GET /v1/me/exports/{exportId}` exige toujours le même bearer et génère sans snapshot persistant un
+document version 1 contenant le profil Customer exportable, ses Memberships de tous ses tenants et
+l'historique de consentement de ces seules Memberships. Aucun provider subject, QR/token/hash,
+session, secret, profil Staff, contexte QR Business ou autre Customer n'est inclus.
+
+`POST /v1/me/closure` retourne uniquement `{status: "CLOSED"}`, révoque QR/grants et la session
+courante, sans supprimer Membership ou Consent. `POST /v1/me/erasure` retourne la même réponse
+minimale après journalisation, suppression de l'utilisateur WorkOS et désidentification PostgreSQL.
+Un Customer CLOSED reçoit le problem stable `CUSTOMER_CLOSED` sur les endpoints opérationnels et ne
+crée plus de nouvel artefact.
 
 ## Idempotence et concurrence
 Idempotency-Key exigée sur crédits, ajustements, réservations, fulfill et création d’activités. Portée = tenant + principal + route/cas d’usage + clé. Stocker request_hash, état, ressource/réponse et expiration dans PostgreSQL.

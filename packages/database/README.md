@@ -85,3 +85,23 @@ Membership éventuelle. Le rôle runtime peut seulement le lire et l'insérer so
 UPDATE, DELETE et TRUNCATE sont révoqués. La consommation conditionnelle du token et l'insertion du
 contexte partagent la transaction du repository, de sorte qu'un échec d'insertion restaure le token
 et que des scans concurrents ne produisent qu'un contexte.
+
+## FID-27 — export et effacement Customer
+
+`0010_fid_27_customer_data_rights.sql` ajoute deux tables globales sans PII :
+`customer_export_grant` (grant temporaire de dix minutes, sans snapshot) et
+`customer_erasure_journal` (événements immuables `REQUESTED`/`APPLIED`). Le rôle runtime ne possède
+aucun accès table direct; les fonctions SECURITY DEFINER vérifient `app.customer_id`, verrouillent le
+Customer et bornent création, téléchargement, fermeture et effacement. UPDATE, DELETE et TRUNCATE du
+journal ne sont pas accessibles au runtime.
+
+Le journal externe minimal s'exporte vers stdout et se rejoue depuis stdin avec le rôle de migration :
+
+```bash
+pnpm --silent --filter @fideleo/database erasure-journal:export > erasures.jsonl
+pnpm --silent --filter @fideleo/database erasure-journal:replay < erasures.jsonl
+```
+
+Chaque ligne contient exactement `schemaVersion`, `customerId` et `erasedAt`. En exploitation, ce
+fichier doit être stocké/répliqué séparément de la sauvegarde restaurable et rejoué après restore.
+Ces commandes n'implémentent ni stockage externe ni orchestration de backup.

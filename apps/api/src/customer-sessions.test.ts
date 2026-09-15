@@ -1,6 +1,10 @@
 import type { Customer, CustomerRepository } from '@fideleo/domain';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { AuthenticationError, type SessionAuthenticator } from './authentication';
+import {
+  AuthenticationError,
+  type AuthenticatedIdentity,
+  type SessionAuthenticator,
+} from './authentication';
 import {
   CustomerSessionService,
   WorkOsCustomerIdentityProvider,
@@ -29,6 +33,7 @@ function workOsClient() {
       emailVerified: true,
     }),
     createPasswordReset: vi.fn().mockResolvedValue({}),
+    deleteUser: vi.fn().mockResolvedValue(undefined),
   };
 }
 
@@ -61,6 +66,7 @@ describe('WorkOS Customer adapter', () => {
       subject: 'user_01H',
     });
     await expect(provider.requestPasswordReset('customer@example.test')).resolves.toBeUndefined();
+    await expect(provider.eraseIdentity('workos', 'user_01H')).resolves.toBeUndefined();
 
     expect(createClient).toHaveBeenCalledOnce();
     expect(createClient).toHaveBeenCalledWith({
@@ -79,6 +85,7 @@ describe('WorkOS Customer adapter', () => {
     });
     expect(client.getUser).toHaveBeenCalledWith('user_01H');
     expect(client.createPasswordReset).toHaveBeenCalledWith({ email: 'customer@example.test' });
+    expect(client.deleteUser).toHaveBeenCalledWith('user_01H');
   });
 
   it.each(['expired authorization code', 'incorrect PKCE verifier'])(
@@ -127,6 +134,22 @@ describe('WorkOS Customer adapter', () => {
       code: 'IDENTITY_PROVIDER_UNAVAILABLE',
     });
   });
+
+  it('deletes the WorkOS Customer idempotently and surfaces provider failure without PII', async () => {
+    const client = workOsClient();
+    const provider = new WorkOsCustomerIdentityProvider('client_customer', 'server-key', {
+      createClient: () => client,
+    });
+    client.deleteUser.mockRejectedValueOnce({ statusCode: 404 });
+    await expect(provider.eraseIdentity('workos', 'already-deleted')).resolves.toBeUndefined();
+    client.deleteUser.mockRejectedValueOnce(new Error('provider offline'));
+    await expect(provider.eraseIdentity('workos', 'sensitive-subject')).rejects.toEqual(
+      new AuthenticationError(
+        'IDENTITY_PROVIDER_UNAVAILABLE',
+        'WorkOS could not erase the Customer identity.',
+      ),
+    );
+  });
 });
 
 class MemoryRepository implements CustomerRepository {
@@ -162,6 +185,7 @@ describe('Customer session application boundary', () => {
       refresh: vi.fn().mockRejectedValue(new AuthenticationError('SESSION_INVALID', 'rejected')),
       getVerifiedProfile: vi.fn(),
       requestPasswordReset: vi.fn(),
+      eraseIdentity: vi.fn(),
     };
     const repository = new MemoryRepository();
     const service = new CustomerSessionService(sessions, provider, repository);
@@ -191,6 +215,7 @@ describe('Customer session application boundary', () => {
       refresh: vi.fn(),
       getVerifiedProfile: vi.fn(),
       requestPasswordReset: vi.fn(),
+      eraseIdentity: vi.fn(),
     };
     const service = new CustomerSessionService(sessions, provider, new MemoryRepository());
 
@@ -224,6 +249,7 @@ describe('Customer session application boundary', () => {
         verifiedAt: new Date('2026-09-14T11:59:00.000Z'),
       }),
       requestPasswordReset: vi.fn(),
+      eraseIdentity: vi.fn(),
     };
     const repository = new MemoryRepository();
     const service = new CustomerSessionService(sessions, provider, repository, {
@@ -245,5 +271,51 @@ describe('Customer session application boundary', () => {
     });
     expect(sessions.assertActive).toHaveBeenCalledWith(identity);
     expect(repository.resolutions).toBe(1);
+  });
+
+  it('rejects a closed Customer operationally but allows sensitive lifecycle completion', async () => {
+    const sessions: SessionAuthenticator = {
+      authenticate: vi.fn(),
+      assertActive: vi.fn().mockResolvedValue(undefined),
+      revoke: vi.fn(),
+    };
+    const provider: CustomerIdentityProvider = {
+      exchangeCode: vi.fn(),
+      refresh: vi.fn(),
+      getVerifiedProfile: vi.fn().mockResolvedValue({
+        provider: 'workos',
+        subject: 'closed-user',
+        email: 'closed@example.test',
+        emailVerified: true,
+        verifiedAt: new Date('2026-09-14T11:59:00.000Z'),
+      }),
+      requestPasswordReset: vi.fn(),
+      eraseIdentity: vi.fn(),
+    };
+    const repository = new MemoryRepository();
+    await repository.resolve({
+      id: '1d84350f-8923-43c7-a05a-fc74ef579ac9',
+      provider: 'workos',
+      subject: 'closed-user',
+      verifiedEmail: 'closed@example.test',
+      emailVerifiedAt: new Date('2026-09-14T11:59:00.000Z'),
+      status: 'CLOSED',
+      createdAt: new Date('2026-09-14T11:00:00.000Z'),
+      updatedAt: new Date('2026-09-14T12:00:00.000Z'),
+      closedAt: new Date('2026-09-14T12:00:00.000Z'),
+    });
+    const service = new CustomerSessionService(sessions, provider, repository);
+    const identity: AuthenticatedIdentity = {
+      provider: 'workos',
+      subject: 'closed-user',
+      displayName: 'Closed',
+      sessionId: 'session-closed',
+      sessionAudience: 'customer',
+      authenticatedAt: null,
+    };
+    await expect(service.current(identity)).rejects.toMatchObject({ code: 'CUSTOMER_CLOSED' });
+    await expect(service.current(identity, { allowClosed: true })).resolves.toMatchObject({
+      status: 'CLOSED',
+    });
   });
 });

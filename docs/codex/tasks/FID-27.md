@@ -1,161 +1,89 @@
 # FID-27 — Gérer export, fermeture et effacement client
 
-## Base et branche
+## Base, branche et état
 
 - Base exacte : `main@078fdb61f70558ed11cbe62f4ea3404b5f2873b3` (post-FID-26).
-- Branche : `feature/FID-27-customer-data-rights`.
-- Jira : FID-27 / US-014.
-- Dépendances FID-23, FID-24 et FID-25 : Done.
-- Ne pas merger sans revue indépendante puis `GO merge FID-27` explicite.
+- Branche : `feature/FID-27-customer-data-rights`; préparation :
+  `3b06b5055d3ff80fc9de9179aab4e69f6d931a10`.
+- Jira : FID-27 / US-014. ADR applicables : ADR-002, ADR-005, ADR-011.
+- Implémentation locale validée; aucun merge sans revue indépendante puis `GO merge FID-27`.
 
-## Objectif
+## Modèle SQL et privilèges
 
-Implémenter les droits Customer V1 d'export, de fermeture et d'effacement sans casser les invariants d'identité globale, de Membership, de consentement, d'audit ni les futurs historiques financiers/loyalty.
+- Migration additive unique `0010_fid_27_customer_data_rights.sql`; 0001..0009 inchangées.
+- `customer_export_grant`, globale et sans PII/blob : UUID opaque, `customer_id`, émission,
+  expiration, révocation et premier téléchargement. TTL serveur : 10 minutes.
+- `customer_erasure_journal`, global et sans PII : UUID, `customer_id`, version 1, événements
+  append-only `REQUESTED`/`APPLIED`, date canonique; unicité par Customer/version/type.
+- Pas de `tenant_id` artificiel ni RLS sur ces tables globales. Le runtime n'a aucun accès table
+  direct; fonctions SECURITY DEFINER strictement `app.customer_id`-scoped. Pas d'UPDATE, DELETE ni
+  TRUNCATE runtime sur le journal. Rôle `fideleo_app` NOSUPERUSER/NOBYPASSRLS.
 
-## Invariants
+## API et export
 
-- Toutes les opérations sont Customer bearer uniquement et portent sur le Customer authentifié ; aucun `customerId` arbitraire dans les commandes publiques.
-- Une vérification d'identité/session renforcée doit précéder les opérations destructives ou d'export sensible ; réutiliser les primitives WorkOS existantes sans créer une nouvelle identité.
-- L'export d'un Customer ne contient aucune donnée d'un autre Customer, y compris via Membership, consentements, QR ou relations tenant-owned.
-- Fermeture et effacement sont distincts : fermer bloque l'usage opérationnel ; effacer purge/désidentifie les PII selon une stratégie explicite tout en préservant les références nécessaires aux historiques non-PII.
-- Ne jamais supprimer/rewrite les historiques append-only de consentement pour masquer une PII qui n'y est pas stockée. FID-25 reste source de vérité historique.
-- Ne jamais casser les FK ou futures écritures ledger/audit. Les identifiants opaques internes peuvent être conservés lorsqu'ils ne sont plus rattachables à une identité personnelle.
-- Aucun hard-delete générique du Customer tant que des références historiques doivent survivre.
+- Customer bearer uniquement, sans `customerId` fourni : `POST /v1/me/exports`,
+  `GET /v1/me/exports/{exportId}`, `POST /v1/me/closure`, `POST /v1/me/erasure`.
+- Le grant retourne `exportId`, URL relative et `expiresAt`; le lien seul n'est pas une credential.
+  Accessible à `expiresAt - 1 ms`, refusé à `expiresAt`, après expiration/révocation/fermeture/effacement.
+- Aucun snapshot PII persistant. Le téléchargement verrouille/revalide Customer+grant puis lit dans
+  la même transaction : profil exportable (id, email vérifié et dates/lifecycle), Memberships de ce
+  Customer dans tous ses tenants, historique complet Consent de ces seules Memberships (id, canal,
+  décision, policy version/texte, source, séquence, date).
+- Exclus : provider/subject, autre Customer, QR/token/hash/contexte Business, sessions/credentials,
+  Staff, audit interne et secrets. Réponses fermeture/effacement : `{status: "CLOSED"}`.
 
-## Modèle d'effacement
+## Fermeture et état CLOSED
 
-Préférence V1 : désidentification irréversible du Customer global plutôt qu'un `DELETE customer` en cascade.
+- Fermeture idempotente sous verrou Customer : conserve Membership/Consent, fixe une seule valeur
+  `closed_at`, révoque QR actifs et grants export, puis révoque la session WorkOS courante.
+- `CUSTOMER_CLOSED` est le Problem 409 stable pour les endpoints Customer opérationnels. Aucun
+  nouveau join/rejoin, consentement, QR ou export. L'activation Business vérifie aussi Customer ACTIVE.
+- Le profil Membership Business rend `verifiedEmail: null` pour un Customer CLOSED; le placeholder
+  technique d'effacement n'est jamais exposé. `CanSendMarketingCommunication` retourne false.
 
-À l'effacement :
-- Customer passe CLOSED si nécessaire ;
-- révoquer/invalider les sessions/tokens applicatifs Customer accessibles par le système ;
-- révoquer les QR actifs ;
-- supprimer ou remplacer les PII directes de `customer` (provider/subject/email) par des valeurs non réversibles compatibles avec les contraintes d'unicité ;
-- aucune PII ne doit être copiée dans le journal d'effacement ;
-- les Memberships peuvent rester avec un Customer désidentifié pour préserver les relations/historiques, mais ne doivent plus fournir un profil Customer exploitable ;
-- les consentements historiques restent append-only et liés à la Membership, sans ajout de PII ;
-- aucune réactivation implicite d'un Customer effacé.
+## Effacement, WorkOS et cohérence
 
-Le modèle exact doit être démontré par SQL, contraintes et tests.
+- Stratégie : purge/désidentification irréversible des PII applicatives avec conservation minimale
+  des références et historiques, jamais `DELETE customer`.
+- Ordre : événement `REQUESTED` durable; Customer immédiatement CLOSED + QR/grants révoqués;
+  `WorkOS.userManagement.deleteUser(subject)`; puis DB `provider=erased`,
+  `subject=erased:<uuid>`, `verified_email=erased+<uuid>@example.invalid`, événement `APPLIED`.
+- Un 404 WorkOS est un succès idempotent; une panne provider garde provider/subject en DB pour retry,
+  mais le Customer est déjà non opérationnel. Si la DB échoue après suppression provider, le
+  `REQUESTED` et le Customer UUID permettent reprise; le delete provider est rejouable.
+- La session active est revalidée côté WorkOS et provider/subject sont recroisés avec PostgreSQL.
+  Aucune primitive Customer de step-up/ré-auth récente n'existe dans l'intégration actuelle : limite
+  explicite, sans faux MFA ni `confirm=true`.
+- Memberships et ConsentDecisions append-only restent intacts; QR non consommés sont révoqués; les
+  contextes historiques restent. Les futurs ledgers devront référencer l'UUID opaque sans PII;
+  aucun ledger n'est créé ici.
 
-## Journal d'effacement rejouable
+## Journal externe et restore/replay
 
-Critère Jira central : après restauration d'une sauvegarde antérieure, l'effacement doit pouvoir être réappliqué.
+- Format JSONL strict : `{"schemaVersion":1,"customerId":"uuid","erasedAt":"ISO-8601"}`;
+  aucun email, subject, provider, tenant ni liste de Memberships.
+- Commandes internes silencieuses : `erasure-journal:export` (stdout JSONL pur) et
+  `erasure-journal:replay` (stdin), via le rôle migration/ops. Parser strict, replay par Customer,
+  idempotent; un Customer absent donne `MISSING` sans arrêter le batch.
+- En exploitation, la copie JSONL doit être stockée/répliquée séparément de la sauvegarde
+  restaurable puis rejouée après restore. FID-27 ne fournit ni S3/GCS ni orchestration backup.
+- Test PostgreSQL : PII A → effacement → tombstone externe → restauration simulée de PII A au même
+  UUID sans journal → replay deux fois → placeholders stables, 2 événements, FK Membership/Consent
+  intactes, aucune ancienne PII retrouvable.
 
-Concevoir un `customer_erasure_journal` ou mécanisme équivalent :
-- identifiant interne stable permettant de retrouver la donnée restaurée sans PII en clair ;
-- append-only ;
-- date de demande/exécution ;
-- état minimal nécessaire au replay ;
-- aucune PII en clair ;
-- écriture idempotente ;
-- replay idempotent.
+## Concurrence, validation et risques
 
-Le journal de référence servant au replay ne peut pas dépendre uniquement de la même sauvegarde qui restaure les anciennes PII. Si le monorepo ne dispose pas encore d'un stockage externe immuable, implémenter la primitive applicative/DB et documenter explicitement l'exigence d'exploitation : le journal doit être sauvegardé/répliqué séparément de la sauvegarde de données restaurable, puis rejoué après restore. Ne prétendre pas résoudre l'orchestration de backup si elle n'existe pas dans le projet.
-
-Tester au niveau PostgreSQL une simulation réaliste de replay : réintroduire une ligne Customer contenant les anciennes PII dans un environnement de test, appliquer le journal/replay, puis démontrer que les PII sont de nouveau désidentifiées sans duplication ni corruption des historiques.
-
-## Export
-
-Surface V1 Customer-only recommandée : demande d'export puis téléchargement borné/expirable, sans exposer un objet illimité en mémoire.
-
-L'export doit inclure uniquement les données V1 réellement détenues sur le Customer, par exemple selon le schéma final :
-- profil Customer actuel ;
-- Memberships du Customer ;
-- consentements propres à ces Memberships ;
-- métadonnées QR utiles si elles sont exportables sans secret/token/hash ;
-- aucune donnée d'un autre Customer ;
-- aucune information Staff interne non nécessaire ;
-- aucun token secret, hash QR, provider secret ou credential.
-
-Ne pas exporter les données d'autres Customers d'un même tenant.
-
-## Artefact/lien d'export
-
-Le critère Jira impose qu'un lien expiré soit inaccessible.
-
-V1 possible :
-- `customer_export` / request metadata globale Customer-owned ;
-- export généré de manière déterministe ;
-- token de téléchargement opaque CSPRNG, hash-only en base ;
-- TTL court explicite ;
-- one-shot ou réutilisation bornée selon le design retenu ;
-- expiration vérifiée côté serveur ;
-- révocation après fermeture/effacement ;
-- aucun stockage public non signé.
-
-Ne pas introduire S3/GCS si aucune infrastructure objet n'est déjà décidée. Un téléchargement authentifié/streamé ou un artefact temporaire DB de petite taille peut être acceptable pour V1 si borné et documenté. Ne pas stocker inutilement une copie longue durée de PII exportée.
-
-## Fermeture
-
-- Endpoint Customer-only explicite.
-- Fermeture idempotente.
-- `customer.status = CLOSED` et `closed_at` cohérents.
-- Révoquer les QR actifs et empêcher nouvelles émissions/opérations Customer nécessitant ACTIVE.
-- Définir l'impact sur Memberships sans les supprimer arbitrairement ; aucun auto-close tenant-wide destructif sans exigence Jira.
-- Les historiques consent/audit restent cohérents.
-- Les sessions Customer existantes doivent être invalidées ou devenir inutilisables selon les primitives WorkOS/FID-23 réellement disponibles.
-
-## RLS et autorisation
-
-- Customer global reste global ; ne pas ajouter `tenant_id` à `customer`.
-- Toute table tenant-owned ajoutée reste ENABLE+FORCE RLS et respecte le pattern FID-24/FID-25/FID-26 : une perspective tenant ne doit jamais s'élargir lorsqu'un principal Customer est actif.
-- Les opérations export/close/erase ne prennent jamais `tenantId` comme preuve d'autorisation.
-- Les repositories doivent partir du `customerId` résolu par l'authentification, jamais d'un id fourni par le body.
-
-## Concurrence et idempotence
-
-Tester explicitement :
-- 2 fermetures concurrentes ;
-- 2 effacements concurrents ;
-- fermeture + effacement concurrents ;
-- demande export concurrente avec fermeture/effacement ;
-- replay du journal 2 fois ;
-- export refusé/invalide après effacement ;
-- liens d'export expirés/refusés à la frontière exacte.
-
-Utiliser des verrous/transactions PostgreSQL explicites pour garantir un résultat déterministe.
-
-## OpenAPI et client
-
-- Décrire uniquement les endpoints nécessaires dans `packages/contracts/openapi/v1.json`.
-- Customer bearer uniquement.
-- Problems partagés et réponses sans PII superflue.
-- Régénérer `@fideleo/api-client` deux fois sans diff.
-- Compatibilité v1 FID-17 verte.
-
-## Non-régression
-
-Préserver :
-- FID-21 Staff/RBAC ;
-- FID-22 RLS ;
-- FID-23 Customer/session ;
-- FID-24 Membership ;
-- FID-25 Consent append-only ;
-- FID-26 QR/token/contexte.
-
-Aucune modification des migrations 0001..0009. FID-27 utilise uniquement une migration additive `0010_*` si du schéma est nécessaire.
-
-## Hors périmètre
-
-- Loyalty/points/visites/ledger/rewards non encore implémentés ; ne pas les inventer.
-- Campagnes/automations/Customer 360/POS.
-- Infrastructure complète de backup/restore, stockage objet ou DLP si absente.
-- Paiement/wallet/Missions/Collections/Parrainage/Kafka/outbox/microservices.
-
-## Validation attendue
-
-- DB PostgreSQL réelle : migration, privilèges, isolation, idempotence, concurrence, replay journal.
-- Tests export borné à un seul Customer.
-- Test lien expiré inaccessible.
-- Test PII absente après effacement et après replay post-restore simulé.
-- Test QR/session/comportements Customer CLOSED.
-- Non-régression FID-21..FID-26.
-- OpenAPI/client stable.
-- secret scan, architecture boundaries, lint/typecheck/format, `pnpm check`, `pnpm build`, probes.
-- migrations 0001..0010 sur base vierge + second migrate/status `pending=[]`.
-- CI GitHub PostgreSQL 18 + Redis 7.
-
-## État initial
-
-Préparation uniquement. Aucune implémentation FID-27 n'a encore été faite sur cette branche.
+- Verrou Customer commun aux grants, download, fermeture, effacement, émission/consommation QR;
+  téléchargements cohérents et absence de TOCTOU post-effacement.
+- Tests PostgreSQL : cross-Customer/cross-tenant, frontières TTL, 12 fermetures, 12 effacements,
+  fermeture+effacement, export+effacement, restore/replay double, recherche PII, QR/Consent/Membership,
+  privilèges et RLS; tests domaine/application/API/WorkOS/OpenAPI en place.
+- Validation locale : Node 24.19.0/pnpm 10.34.5, installation frozen, `pnpm check`
+  (49 fichiers/279 tests), `pnpm build`, OpenAPI contre `origin/main`, génération client répétée
+  bit-à-bit, secret scan et frontières d'architecture. PostgreSQL 18.6 vierge migré 0001→0010;
+  second migrate et status : `pending=[]`. Redis 7.4.11 et probes API compilée : live/ready 200,
+  routes FID-27 sans bearer 401. SHA, PR et CI à renseigner après publication. Corps PR requis :
+  `Jira: FID-27` et `ADR: ADR-002, ADR-005, ADR-011`.
+- Risques : l'infrastructure externe de conservation du JSONL et la politique légale de rétention
+  restent à fournir avant production; le step-up Customer reste absent; une reprise `REQUESTED` après
+  panne DB/provider doit rejouer l'orchestration avant de perdre le provider subject.

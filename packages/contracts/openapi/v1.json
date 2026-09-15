@@ -199,6 +199,141 @@
             }
           },
           "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "409": { "$ref": "#/components/responses/CustomerClosedProblem" },
+          "503": { "$ref": "#/components/responses/IdentityProviderProblem" }
+        }
+      }
+    },
+    "/me/exports": {
+      "post": {
+        "operationId": "requestMyCustomerExport",
+        "summary": "Crée un grant temporaire pour exporter les seules données du Customer connecté",
+        "description": "Audience Customer uniquement. Le Customer vient exclusivement du bearer; aucun snapshot PII n'est persisté. Le grant opaque reste lié au bearer et expire côté serveur après 10 minutes.",
+        "security": [{ "workOsBearer": [] }],
+        "x-fideleo-audience": "customer",
+        "responses": {
+          "201": {
+            "description": "Grant temporaire créé sans contenu exporté persistant",
+            "headers": {
+              "Cache-Control": {
+                "description": "Interdit la mise en cache du grant",
+                "schema": { "type": "string", "const": "no-store" }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CustomerExportGrant" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "409": { "$ref": "#/components/responses/CustomerClosedProblem" },
+          "503": { "$ref": "#/components/responses/IdentityProviderProblem" }
+        }
+      }
+    },
+    "/me/exports/{exportId}": {
+      "get": {
+        "operationId": "downloadMyCustomerExport",
+        "summary": "Génère l'export depuis les sources de vérité sous verrou cohérent",
+        "description": "Le lien seul n'est pas une credential. Le bearer Customer doit correspondre au grant. À expiresAt exactement, après révocation, fermeture ou effacement, le téléchargement est refusé.",
+        "security": [{ "workOsBearer": [] }],
+        "x-fideleo-audience": "customer",
+        "parameters": [
+          {
+            "name": "exportId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Profil Customer, Memberships et historique de consentement de ce seul Customer",
+            "headers": {
+              "Cache-Control": {
+                "description": "Interdit la mise en cache de la PII exportée",
+                "schema": { "type": "string", "const": "no-store" }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CustomerDataExport" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "404": {
+            "description": "Grant absent de cette portée, expiré ou révoqué",
+            "x-fideleo-error-codes": ["CUSTOMER_EXPORT_UNAVAILABLE"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "409": { "$ref": "#/components/responses/CustomerClosedProblem" },
+          "422": {
+            "description": "Identifiant de grant invalide",
+            "x-fideleo-error-codes": ["VALIDATION_FAILED"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "503": { "$ref": "#/components/responses/IdentityProviderProblem" }
+        }
+      }
+    },
+    "/me/closure": {
+      "post": {
+        "operationId": "closeMyCustomerAccount",
+        "summary": "Ferme le Customer sans supprimer ses références historiques",
+        "description": "Commande Customer idempotente. Passe le Customer à CLOSED, révoque les QR et grants export actifs, puis révoque la session WorkOS courante. Les Memberships et consentements ne sont pas supprimés.",
+        "security": [{ "workOsBearer": [] }],
+        "x-fideleo-audience": "customer",
+        "responses": {
+          "200": {
+            "description": "Customer fermé ou fermeture déjà appliquée",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CustomerLifecycle" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "409": {
+            "description": "État Customer incompatible",
+            "x-fideleo-error-codes": ["CUSTOMER_CLOSED"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "503": { "$ref": "#/components/responses/IdentityProviderProblem" }
+        }
+      }
+    },
+    "/me/erasure": {
+      "post": {
+        "operationId": "eraseMyCustomerIdentity",
+        "summary": "Désidentifie irréversiblement les PII du Customer en conservant son UUID opaque",
+        "description": "Commande Customer idempotente. Écrit d'abord la tombstone sans PII, supprime ensuite l'utilisateur WorkOS, puis remplace provider, subject et email par des placeholders déterministes example.invalid. Memberships et consentements restent intacts; QR et grants sont révoqués.",
+        "security": [{ "workOsBearer": [] }],
+        "x-fideleo-audience": "customer",
+        "responses": {
+          "200": {
+            "description": "PII applicatives désidentifiées et Customer CLOSED",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CustomerLifecycle" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "409": {
+            "description": "Journal ou état d'effacement invalide",
+            "x-fideleo-error-codes": ["CUSTOMER_ERASURE_INVALID"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
           "503": { "$ref": "#/components/responses/IdentityProviderProblem" }
         }
       }
@@ -356,6 +491,7 @@
             }
           },
           "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "409": { "$ref": "#/components/responses/CustomerClosedProblem" },
           "422": {
             "description": "Curseur ou limite invalide",
             "x-fideleo-error-codes": ["MEMBERSHIP_INVALID", "VALIDATION_FAILED"],
@@ -391,6 +527,7 @@
               "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
             }
           },
+          "409": { "$ref": "#/components/responses/CustomerClosedProblem" },
           "422": {
             "description": "Identifiant invalide",
             "x-fideleo-error-codes": ["VALIDATION_FAILED"],
@@ -493,6 +630,7 @@
               "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
             }
           },
+          "409": { "$ref": "#/components/responses/CustomerClosedProblem" },
           "422": {
             "description": "Identifiant invalide",
             "x-fideleo-error-codes": ["VALIDATION_FAILED"],
@@ -925,6 +1063,13 @@
           "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
         }
       },
+      "CustomerClosedProblem": {
+        "description": "Le Customer CLOSED ne peut plus créer ni lire d'artefact opérationnel",
+        "x-fideleo-error-codes": ["CUSTOMER_CLOSED"],
+        "content": {
+          "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+        }
+      },
       "MembershipNotFoundProblem": {
         "description": "Membership absente de la portée autorisée",
         "x-fideleo-error-codes": ["MEMBERSHIP_NOT_FOUND"],
@@ -1211,6 +1356,113 @@
         "properties": { "status": { "const": "accepted" } },
         "additionalProperties": false
       },
+      "CustomerExportGrant": {
+        "type": "object",
+        "required": ["exportId", "downloadUrl", "expiresAt"],
+        "properties": {
+          "exportId": { "type": "string", "format": "uuid" },
+          "downloadUrl": {
+            "type": "string",
+            "pattern": "^/v1/me/exports/[0-9a-fA-F-]{36}$"
+          },
+          "expiresAt": { "type": "string", "format": "date-time" }
+        },
+        "additionalProperties": false
+      },
+      "CustomerExportConsentDecision": {
+        "type": "object",
+        "required": [
+          "decisionId",
+          "channel",
+          "decision",
+          "policyVersion",
+          "policyText",
+          "source",
+          "sequence",
+          "recordedAt"
+        ],
+        "properties": {
+          "decisionId": { "type": "string", "format": "uuid" },
+          "channel": { "$ref": "#/components/schemas/ConsentChannel" },
+          "decision": { "$ref": "#/components/schemas/ConsentDecision" },
+          "policyVersion": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "policyText": { "type": "string", "minLength": 1, "maxLength": 10000 },
+          "source": { "const": "CUSTOMER_APP" },
+          "sequence": { "type": "string", "pattern": "^[1-9][0-9]*$" },
+          "recordedAt": { "type": "string", "format": "date-time" }
+        },
+        "additionalProperties": false
+      },
+      "CustomerExportMembership": {
+        "type": "object",
+        "required": [
+          "membershipId",
+          "tenantId",
+          "status",
+          "createdAt",
+          "updatedAt",
+          "suspendedAt",
+          "closedAt",
+          "reactivatedAt",
+          "consentHistory"
+        ],
+        "properties": {
+          "membershipId": { "type": "string", "format": "uuid" },
+          "tenantId": { "type": "string", "format": "uuid" },
+          "status": { "enum": ["ACTIVE", "SUSPENDED", "CLOSED"] },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "updatedAt": { "type": "string", "format": "date-time" },
+          "suspendedAt": { "type": ["string", "null"], "format": "date-time" },
+          "closedAt": { "type": ["string", "null"], "format": "date-time" },
+          "reactivatedAt": { "type": ["string", "null"], "format": "date-time" },
+          "consentHistory": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/CustomerExportConsentDecision" }
+          }
+        },
+        "additionalProperties": false
+      },
+      "CustomerDataExport": {
+        "type": "object",
+        "required": ["schemaVersion", "exportedAt", "customer", "memberships"],
+        "properties": {
+          "schemaVersion": { "const": 1 },
+          "exportedAt": { "type": "string", "format": "date-time" },
+          "customer": {
+            "type": "object",
+            "required": [
+              "id",
+              "verifiedEmail",
+              "emailVerifiedAt",
+              "status",
+              "createdAt",
+              "updatedAt",
+              "closedAt"
+            ],
+            "properties": {
+              "id": { "type": "string", "format": "uuid" },
+              "verifiedEmail": { "type": "string", "format": "email" },
+              "emailVerifiedAt": { "type": "string", "format": "date-time" },
+              "status": { "enum": ["ACTIVE", "CLOSED"] },
+              "createdAt": { "type": "string", "format": "date-time" },
+              "updatedAt": { "type": "string", "format": "date-time" },
+              "closedAt": { "type": ["string", "null"], "format": "date-time" }
+            },
+            "additionalProperties": false
+          },
+          "memberships": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/CustomerExportMembership" }
+          }
+        },
+        "additionalProperties": false
+      },
+      "CustomerLifecycle": {
+        "type": "object",
+        "required": ["status"],
+        "properties": { "status": { "const": "CLOSED" } },
+        "additionalProperties": false
+      },
       "JoinMembershipRequest": {
         "type": "object",
         "maxProperties": 0,
@@ -1377,6 +1629,10 @@
           "CONSENT_MEMBERSHIP_CLOSED",
           "CONSENT_NOT_FOUND",
           "CONSENT_POLICY_VERSION_MISMATCH",
+          "CUSTOMER_CLOSED",
+          "CUSTOMER_ERASURE_INVALID",
+          "CUSTOMER_EXPORT_INVALID",
+          "CUSTOMER_EXPORT_UNAVAILABLE",
           "IDENTITY_PROVIDER_UNAVAILABLE",
           "MEMBERSHIP_CLOSED",
           "MEMBERSHIP_INVALID",
@@ -1411,6 +1667,10 @@
           "CONSENT_MEMBERSHIP_CLOSED": [409],
           "CONSENT_NOT_FOUND": [404],
           "CONSENT_POLICY_VERSION_MISMATCH": [409],
+          "CUSTOMER_CLOSED": [409],
+          "CUSTOMER_ERASURE_INVALID": [409],
+          "CUSTOMER_EXPORT_INVALID": [409],
+          "CUSTOMER_EXPORT_UNAVAILABLE": [404],
           "IDENTITY_PROVIDER_UNAVAILABLE": [503],
           "MEMBERSHIP_CLOSED": [409],
           "MEMBERSHIP_INVALID": [422],

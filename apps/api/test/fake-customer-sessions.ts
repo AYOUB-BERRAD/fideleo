@@ -20,4 +20,8 @@ export class FakeCustomerSessions implements CustomerSessions {
   recover(): Promise<never> {
     return this.unavailable();
   }
+
+  eraseIdentity(): Promise<never> {
+    return this.unavailable();
+  }
 }
