@@ -55,17 +55,17 @@ Base main: `f0db9eabb27aa8ee422344de593d228b4c4f8d0f`
 - PostgreSQL local indisponible: `connect ECONNREFUSED 127.0.0.1:5432`; tentative Docker refusée par
   `permission denied while trying to connect to the docker API at unix:///var/run/docker.sock`.
   La CI GitHub fournit donc la preuve DB réelle.
-- CI GitHub PostgreSQL 18 + Redis 7 verte: 37 fichiers / 197 tests, dont migration 0001..0007,
-  rerun et status sans pending, concurrence 12 joins, RLS adversarial, API Customer/Staff et
-  non-régressions FID-21/FID-22/FID-23. OpenAPI compatible avec
+- CI GitHub PostgreSQL 18 + Redis 7 verte: 37 fichiers / 198 tests, dont migration 0001..0007,
+  rerun et status sans pending, concurrence 12 joins, RLS adversarial Customer+tenant sans accès
+  tenant-wide, API Customer/Staff et non-régressions FID-21/FID-22/FID-23. OpenAPI compatible avec
   `f0db9eabb27aa8ee422344de593d228b4c4f8d0f`; build 12/12; sondes compilées live=200,
   ready=200, route métier non authentifiée=401.
 
 ## Handoff
 
-- SHA implémentation validé: `8965b37bdad038b95f19531c6e6ca2152849387f`.
+- SHA correction RLS validé: `53dae9c7f3ff90bdfee6ec61a1ed74cb723104e5`.
 - PR: https://github.com/mahirattar/fideleo/pull/9
-- CI validée: https://github.com/mahirattar/fideleo/actions/runs/34943378118
+- CI validée: https://github.com/mahirattar/fideleo/actions/runs/34946300636
 - Risque/reprise: PostgreSQL n'est pas exécutable depuis ce poste tant que l'accès Docker socket
   reste refusé; reproduire avec la CI ou un PostgreSQL local accessible. En reprise, commencer par
   `memberships.database.integration.test.ts` / `memberships.e2e.test.ts`; ne pas contourner RLS et ne
