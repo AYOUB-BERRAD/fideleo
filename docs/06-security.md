@@ -23,7 +23,7 @@
 | Analyst | Périmètre attribué | Analytics agrégées ; export nominatif interdit par défaut |
 | Support plateforme | Accès exceptionnel temporaire | Motif, approbation, durée bornée et audit ; pas de bypass permanent |
 
-Permissions nommées : loyalty.earn, loyalty.adjust, rewards.fulfill, programs.publish,
+Permissions nommées : qr.resolve, loyalty.earn, loyalty.adjust, rewards.fulfill, programs.publish,
 campaigns.approve, campaigns.send, customers.read, customers.export, memberships.read,
 memberships.manage, staff.manage. Le profil Membership minimal est lisible par Owner/Manager/Cashier;
 seuls Owner/Manager administrent la suspension. Tester les actions et les champs, pas seulement les pages.
@@ -47,7 +47,20 @@ RLS ne remplace pas les contrôles rôle/magasin et identité ; les tables globa
 REVOKE UPDATE/DELETE/TRUNCATE sur ledger pour le rôle applicatif ; trigger de refus en défense additionnelle et procédures d’écriture contrôlées. Cela protège les usages applicatifs, pas d’un administrateur DB malveillant ; sauvegardes, séparation des rôles et audit couvrent cette limite.
 
 ## QR et antifraude
-Token aléatoire à forte entropie, stocké haché, TTL proposé 60 s. Le scan crée un contexte d’opération lié au staff, tenant, store, client et nonce ; le QR n’est pas un ordre de crédit. Chaque crédit/remise exige une commande idempotente distincte. Limiter scans, cumuls par jour, ajustements et comptes nouveaux ; pas d’identifiant personnel lisible dans le QR. Hors réseau : QR non garanti utilisable, aucun crédit confirmé offline.
+Le token V1 utilise 24 octets CSPRNG (192 bits) encodés en base64url sans padding, soit 32 caractères
+opaques, sans identifiant ni payload JSON. Seul SHA-256(token UTF-8) est persisté. Le token expire à
+60 secondes côté serveur ; l'égalité à `expires_at` est invalide. Une nouvelle émission révoque les
+tokens encore actifs du Customer. Une résolution Business réussie consomme le token une seule fois
+par `UPDATE` conditionnel atomique ; inconnu, expiré, révoqué et consommé produisent la même erreur
+`QR_TOKEN_INVALID`.
+
+La consommation et l'insertion du contexte sont dans la même transaction PostgreSQL. Le contexte
+tenant-owned expire après trois minutes, porte des FK composites vers store, staff membership et
+Membership éventuelle, et utilise ENABLE+FORCE RLS. Le rôle runtime n'a aucun droit direct sur
+`customer_qr_token`; trois fonctions SQL étroites couvrent émission, révocation et consommation.
+`qr.resolve` appartient uniquement à Owner, Manager et Cashier, avec scope store revalidé et store
+ACTIVE. Le scan n'est jamais un ordre de crédit, de visite, de reward ou de modification Membership.
+Hors réseau : QR non garanti utilisable, aucun crédit confirmé offline.
 
 ## Cycle des données
 Inventaire par champ : finalité, sensibilité, scope et durée. Coordonnées chiffrées au repos, index de recherche par HMAC normalisé avec rotation, secrets en coffre serveur. Exports asynchrones bornés et journalisés. Historique de consentement append-only avec texte/version et source de collecte ; retrait effectif avant tout nouvel envoi marketing.

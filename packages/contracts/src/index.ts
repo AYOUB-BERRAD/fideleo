@@ -276,6 +276,47 @@ export const businessMembershipProfileSchema = membershipResponseSchema
 
 export type BusinessMembershipProfileResponse = z.infer<typeof businessMembershipProfileSchema>;
 
+export const customerQrTokenResponseSchema = z
+  .object({
+    token: z.string().regex(/^[A-Za-z0-9_-]{32}$/u),
+    expiresAt: z.string().datetime({ offset: true }),
+  })
+  .strict();
+
+export type CustomerQrTokenResponse = z.infer<typeof customerQrTokenResponseSchema>;
+
+export const businessQrResolutionRequestSchema = z
+  .object({
+    token: z.string().regex(/^[A-Za-z0-9_-]{32}$/u),
+    tenantId: z.string().uuid(),
+    storeId: z.string().uuid(),
+  })
+  .strict();
+
+export type BusinessQrResolutionRequest = z.infer<typeof businessQrResolutionRequestSchema>;
+
+export function parseBusinessQrResolutionRequest(value: unknown): BusinessQrResolutionRequest {
+  return businessQrResolutionRequestSchema.parse(value);
+}
+
+const qrResolutionBaseSchema = z.object({
+  resolutionId: z.string().uuid(),
+  expiresAt: z.string().datetime({ offset: true }),
+});
+
+export const businessQrResolutionResponseSchema = z.discriminatedUnion('status', [
+  qrResolutionBaseSchema
+    .extend({
+      status: z.literal('MEMBERSHIP_FOUND'),
+      membershipId: z.string().uuid(),
+      membershipStatus: z.enum(['ACTIVE', 'SUSPENDED', 'CLOSED']),
+    })
+    .strict(),
+  qrResolutionBaseSchema.extend({ status: z.literal('MEMBERSHIP_REQUIRED') }).strict(),
+]);
+
+export type BusinessQrResolutionResponse = z.infer<typeof businessQrResolutionResponseSchema>;
+
 export const consentChannelSchema = z.enum(['EMAIL']);
 export const consentDecisionValueSchema = z.enum(['GRANTED', 'DENIED']);
 
@@ -320,6 +361,9 @@ export const apiErrorCodeValues = [
   'MEMBERSHIP_INVALID',
   'MEMBERSHIP_JOIN_UNAVAILABLE',
   'MEMBERSHIP_NOT_FOUND',
+  'QR_SCOPE_INVALID',
+  'QR_STATE_INVALID',
+  'QR_TOKEN_INVALID',
   'SESSION_INVALID',
   'SESSION_REVOKED',
   'STAFF_ACCESS_DENIED',
@@ -355,6 +399,9 @@ export const apiErrorStatuses = {
   MEMBERSHIP_INVALID: [422],
   MEMBERSHIP_JOIN_UNAVAILABLE: [409],
   MEMBERSHIP_NOT_FOUND: [404],
+  QR_SCOPE_INVALID: [403],
+  QR_STATE_INVALID: [409],
+  QR_TOKEN_INVALID: [409],
   SESSION_INVALID: [401],
   SESSION_REVOKED: [401],
   STAFF_ACCESS_DENIED: [403],

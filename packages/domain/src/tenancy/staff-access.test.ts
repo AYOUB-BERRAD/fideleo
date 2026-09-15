@@ -69,6 +69,26 @@ describe('staff authorization policy', () => {
     ).toThrowError(expect.objectContaining({ code: 'STAFF_ACCESS_DENIED' }));
   });
 
+  it('grants qr.resolve only to operational store roles and preserves store scopes', () => {
+    expect(() =>
+      assertStaffAuthorized(access('OWNER', true), 'qr.resolve', 'store-a'),
+    ).not.toThrow();
+    expect(() =>
+      assertStaffAuthorized(access('MANAGER', false, ['store-a']), 'qr.resolve', 'store-a'),
+    ).not.toThrow();
+    expect(() =>
+      assertStaffAuthorized(access('CASHIER', false, ['store-a']), 'qr.resolve', 'store-a'),
+    ).not.toThrow();
+    expect(() =>
+      assertStaffAuthorized(access('CASHIER', false, ['store-a']), 'qr.resolve', 'store-b'),
+    ).toThrowError(expect.objectContaining({ code: 'STAFF_STORE_FORBIDDEN' }));
+    for (const role of ['MARKETING', 'ANALYST'] as const) {
+      expect(() =>
+        assertStaffAuthorized(access(role, false, ['store-a']), 'qr.resolve', 'store-a'),
+      ).toThrowError(expect.objectContaining({ code: 'STAFF_ACCESS_DENIED' }));
+    }
+  });
+
   it('limits Membership profiles and lifecycle administration by role', () => {
     expect(() =>
       assertStaffAuthorized(access('MANAGER', false), 'memberships.manage'),

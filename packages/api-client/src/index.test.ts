@@ -94,4 +94,35 @@ describe('generated Fideleo API client', () => {
     expect(listed.data?.items).toEqual([current]);
     expect(methods).toEqual(['PUT', 'GET']);
   });
+
+  it('exposes typed Customer QR issuance and Staff resolution operations', async () => {
+    const tenantId = '3623af8c-703c-4ab7-a769-81e7e4d92140';
+    const storeId = '18a57075-5e7a-4d50-8f68-233f840fd608';
+    const qrValue = 'aBcDeFgHiJkLmNoPqRsTuVwXyZ012345';
+    const resolution: components['schemas']['BusinessQrResolution'] = {
+      resolutionId: '6f80b492-298b-4b27-9179-47ed41389b30',
+      status: 'MEMBERSHIP_REQUIRED',
+      expiresAt: '2026-09-15T10:03:00.000Z',
+    };
+    const client = createFideleoApiClient({
+      baseUrl: 'https://api.example.test/v1',
+      fetch: async (request) =>
+        new Response(
+          JSON.stringify(
+            request.url.endsWith('/me/qr-tokens')
+              ? { token: qrValue, expiresAt: '2026-09-15T10:01:00.000Z' }
+              : resolution,
+          ),
+          { headers: { 'content-type': 'application/json' }, status: 200 },
+        ),
+    });
+
+    const issued = await client.POST('/me/qr-tokens');
+    const resolved = await client.POST('/business/qr-resolutions', {
+      body: { token: qrValue, tenantId, storeId },
+    });
+
+    expect(issued.data?.token).toBe(qrValue);
+    expect(resolved.data).toEqual(resolution);
+  });
 });

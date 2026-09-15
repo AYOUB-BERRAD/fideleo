@@ -450,7 +450,9 @@ export function validateOpenApiDocument(document) {
     '/customer/session',
     '/health/live',
     '/health/ready',
+    '/business/qr-resolutions',
     '/me/memberships',
+    '/me/qr-tokens',
     '/me/memberships/{membershipId}/consents',
     '/me/memberships/{membershipId}/consents/{channel}',
     '/me/memberships/{membershipId}/closure',
@@ -489,7 +491,7 @@ export function validateOpenApiDocument(document) {
         );
       }
       if (
-        path.includes('/memberships') &&
+        (path.includes('/memberships') || path.includes('/qr-')) &&
         !['customer', 'staff'].includes(value['x-fideleo-audience'])
       ) {
         throw new Error(

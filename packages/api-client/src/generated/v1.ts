@@ -72,6 +72,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/business/qr-resolutions': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Consomme un token QR et crée un contexte Business tenant/store temporaire
+     * @description Audience Staff uniquement. Requiert qr.resolve, un staff actif et un store ACTIVE dans son scope. Les tokens inconnus, expirés, révoqués ou consommés partagent la même erreur. La réponse n'expose jamais le Customer global, de PII ni les Memberships d'autres tenants. Le scan ne crée aucune Membership et ne crédite aucune unité.
+     */
+    post: operations['resolveCustomerQrToken'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/customer/session': {
     parameters: {
       query?: never;
@@ -185,6 +205,26 @@ export interface paths {
     /** Ajoute une décision marketing versionnée sans modifier l'historique */
     put: operations['recordMyConsentDecision'];
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/me/qr-tokens': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Émet un token QR Customer global, opaque et valable 60 secondes
+     * @description Audience Customer uniquement. Le token brut est retourné une seule fois, ne contient aucun identifiant métier et révoque automatiquement les tokens encore actifs du même Customer. Aucune route QR publique n'existe.
+     */
+    post: operations['issueCustomerQrToken'];
     delete?: never;
     options?: never;
     head?: never;
@@ -347,6 +387,9 @@ export interface components {
       | 'MEMBERSHIP_INVALID'
       | 'MEMBERSHIP_JOIN_UNAVAILABLE'
       | 'MEMBERSHIP_NOT_FOUND'
+      | 'QR_SCOPE_INVALID'
+      | 'QR_STATE_INVALID'
+      | 'QR_TOKEN_INVALID'
       | 'SESSION_INVALID'
       | 'SESSION_REVOKED'
       | 'STAFF_ACCESS_DENIED'
@@ -391,6 +434,41 @@ export interface components {
       updatedAt: string;
       /** Format: email */
       verifiedEmail: string | null;
+    };
+    BusinessQrResolution:
+      | {
+          /** Format: date-time */
+          expiresAt: string;
+          /** Format: uuid */
+          membershipId: string;
+          /** @enum {unknown} */
+          membershipStatus: 'ACTIVE' | 'SUSPENDED' | 'CLOSED';
+          /** Format: uuid */
+          resolutionId: string;
+          /** @constant */
+          status: 'MEMBERSHIP_FOUND';
+        }
+      | {
+          /** Format: date-time */
+          expiresAt: string;
+          /** Format: uuid */
+          resolutionId: string;
+          /** @constant */
+          status: 'MEMBERSHIP_REQUIRED';
+        };
+    BusinessQrResolutionRequest: {
+      /**
+       * Format: uuid
+       * @description Store ACTIVE à revalider contre le tenant et le scope Staff
+       */
+      storeId: string;
+      /**
+       * Format: uuid
+       * @description Sélection à revalider; ne confère aucune autorisation
+       */
+      tenantId: string;
+      /** @description Token opaque scanné; jamais un JSON ni un identifiant métier encodé */
+      token: string;
     };
     /** @enum {string} */
     ConsentChannel: 'EMAIL';
@@ -444,6 +522,12 @@ export interface components {
     CustomerCodeExchangeRequest: {
       code: string;
       codeVerifier: string;
+    };
+    CustomerQrToken: {
+      /** Format: date-time */
+      expiresAt: string;
+      /** @description Token opaque base64url sans padding issu de 24 octets CSPRNG */
+      token: string;
     };
     CustomerRecoveryAccepted: {
       /** @constant */
@@ -784,6 +868,59 @@ export interface operations {
       503: components['responses']['IdentityProviderProblem'];
     };
   };
+  resolveCustomerQrToken: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['BusinessQrResolutionRequest'];
+      };
+    };
+    responses: {
+      /** @description Token consommé une seule fois et contexte d'opération valable 3 minutes créé */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['BusinessQrResolution'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      /** @description Staff, permission, tenant ou scope store non autorisé */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Token inconnu, expiré, révoqué ou déjà consommé */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Payload QR mal formé */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      503: components['responses']['IdentityProviderProblem'];
+    };
+  };
   getCustomerSession: {
     parameters: {
       query?: never;
@@ -1020,6 +1157,37 @@ export interface operations {
       };
       /** @description Canal, identifiant ou payload invalide */
       422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      503: components['responses']['IdentityProviderProblem'];
+    };
+  };
+  issueCustomerQrToken: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Token CSPRNG de 192 bits émis; seul son hash SHA-256 est persisté */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CustomerQrToken'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      /** @description Émission refusée par l'état Customer */
+      409: {
         headers: {
           [name: string]: unknown;
         };

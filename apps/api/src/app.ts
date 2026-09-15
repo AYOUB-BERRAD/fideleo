@@ -6,6 +6,7 @@ import type { SessionAuthenticator } from './authentication';
 import type { CustomerSessions } from './customer-sessions';
 import type { MembershipOperations } from './memberships.controller';
 import type { ConsentOperations } from './consents.controller';
+import type { CustomerQrOperations } from './customer-qr.controller';
 import { ProblemExceptionFilter } from './problem';
 
 export async function createApiApplication(
@@ -14,6 +15,7 @@ export async function createApiApplication(
     customerSessions?: CustomerSessions;
     membershipOperations?: MembershipOperations;
     consentOperations?: ConsentOperations;
+    customerQrOperations?: CustomerQrOperations;
   } = {},
 ): Promise<NestFastifyApplication> {
   const app = await NestFactory.create<NestFastifyApplication>(
