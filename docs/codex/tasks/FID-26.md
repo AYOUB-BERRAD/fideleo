@@ -53,7 +53,11 @@
   compilées live/ready 200 et deux routes QR sans bearer 401.
 - PostgreSQL local 18.6 : migration 0001→0009 sur base vierge, second migrate et status sans pending ;
   rôle runtime et privilèges/RLS contrôlés.
-- SHA implémentation : `7b4c962d7b28e5b97d2be0c51cf3310207cfaf34`. PR et CI : en attente.
+- SHA implémentation : `7b4c962d7b28e5b97d2be0c51cf3310207cfaf34`; handoff validé :
+  `e6971ce5103bc3475a0bd665c38693d5544d58ed`.
+- PR ouverte vers `main`, non mergée : https://github.com/mahirattar/fideleo/pull/11.
+- CI GitHub PostgreSQL 18 + Redis 7 : run `35000679356` réussi (métadonnées, secrets, OpenAPI,
+  migrations/rerun/status, check, build et probes).
 
 ## Risques et reprise
 
