@@ -7,6 +7,7 @@
 | Tenant | Commerçant / enseigne propriétaire des programmes et données | Aucun partage implicite avec d’autres tenants |
 | Store | Point de vente d’un tenant | Ne change pas de tenant par simple update |
 | Membership | Relation consentie Customer ↔ Tenant | UNIQUE(tenant_id, customer_id) |
+| ConsentDecision | Réponse marketing d'une Membership pour un canal | Append-only ; texte/version/source et séquence conservés |
 | LoyaltyProgram / ProgramVersion | Politique de fidélité et version publiée | Une version publiée n’est plus éditable |
 | Activity | Visite ou observation POS validée | Identité source unique et version de règle figée |
 | LoyaltyAccount | Unités d’un membre dans un programme | Une unité POINTS ou VISITS, jamais devise |
@@ -32,13 +33,19 @@ Campaign : draft → approved → scheduled → running → completed ; pause/ca
 AutomationVersion : draft → active → paused → retired. Chaque run fige la version.
 
 ## Événements métier
-CustomerRegistered v1 ; MembershipJoined v1 ; ActivityAccepted v1 ; ActivityReversed v1 ; LoyaltyEntryPosted v1 ; RewardGranted v1 ; RedemptionReserved v1 ; RedemptionFulfilled v1 ; TierChanged v1 ; ChallengeCompleted v1 ; StreakChanged v1 ; CampaignApproved v1 ; CommunicationRequested v1.
+CustomerRegistered v1 ; MembershipJoined v1 ; ConsentDecisionRecorded v1 ; ActivityAccepted v1 ; ActivityReversed v1 ; LoyaltyEntryPosted v1 ; RewardGranted v1 ; RedemptionReserved v1 ; RedemptionFulfilled v1 ; TierChanged v1 ; ChallengeCompleted v1 ; StreakChanged v1 ; CampaignApproved v1 ; CommunicationRequested v1.
 Enveloppe : event_id UUID, type, schema_version, tenant_id (sauf identité), aggregate_type/id/version, occurred_at, recorded_at, correlation_id, causation_id, actor_ref, payload minimal. Aucune adresse email ou téléphone par défaut. Les payloads sont validés à l’entrée du consommateur.
 Un changement d’état métier et l’événement associé sont atomiques. Un événement bonus ne se qualifie pas automatiquement comme nouvelle visite. L’ordre par agrégat s’appuie sur aggregate_version ; les projections ignorent les versions appliquées ou reconstruisent une séquence lacunaire.
 
 ## Frontière identité / CRM
 Le client peut lire ses memberships via un endpoint « me ». Le personnel ne peut lire que les membres de son tenant et les champs consentis nécessaires. Le QR est résolu côté serveur sans exposer l’UUID global au personnel ; il retourne membership_id et profil minimal, ou un parcours de consentement client.
 Les coordonnées vérifiées servent à l’identité ; les préférences et autorisations marketing sont tenant-scoped. Une adresse seule ne donne jamais accès à la liste des enseignes fréquentées. Les notes Business restent propres au tenant, avec auteurs et audit.
+
+Le canal marketing V1 est `EMAIL`; les décisions explicites sont `GRANTED` et `DENIED`. La vérité
+est l'historique `consent_decision`, jamais une colonne mutable sur Customer ou Membership. Chaque
+réponse snapshotte le texte canonique et sa version, avec la source `CUSTOMER_APP`. Une séquence
+monotone par Membership et canal, allouée sous verrou de la Membership, définit l'ordre total. Une
+Membership `CLOSED` conserve cet historique mais refuse une nouvelle décision jusqu'au rejoin.
 
 
 Source Confluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407899

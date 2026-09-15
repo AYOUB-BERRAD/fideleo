@@ -157,6 +157,40 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/me/memberships/{membershipId}/consents': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Liste les dernières décisions marketing du Customer pour une Membership */
+    get: operations['listMyCurrentConsents'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/me/memberships/{membershipId}/consents/{channel}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Ajoute une décision marketing versionnée sans modifier l'historique */
+    put: operations['recordMyConsentDecision'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/tenants': {
     parameters: {
       query?: never;
@@ -304,6 +338,10 @@ export interface components {
     /** @enum {string} */
     ApiErrorCode:
       | 'AUTHENTICATION_REQUIRED'
+      | 'CONSENT_INVALID'
+      | 'CONSENT_MEMBERSHIP_CLOSED'
+      | 'CONSENT_NOT_FOUND'
+      | 'CONSENT_POLICY_VERSION_MISMATCH'
       | 'IDENTITY_PROVIDER_UNAVAILABLE'
       | 'MEMBERSHIP_CLOSED'
       | 'MEMBERSHIP_INVALID'
@@ -354,6 +392,10 @@ export interface components {
       /** Format: email */
       verifiedEmail: string | null;
     };
+    /** @enum {string} */
+    ConsentChannel: 'EMAIL';
+    /** @enum {string} */
+    ConsentDecision: 'GRANTED' | 'DENIED';
     CreateStoreRequest: {
       /**
        * @description null ou absence: hérite de la marque tenant; objet: remplacement complet
@@ -370,6 +412,16 @@ export interface components {
       locale: string;
       name: string;
       slug: string;
+    };
+    CurrentConsent: {
+      channel: components['schemas']['ConsentChannel'];
+      decision: components['schemas']['ConsentDecision'];
+      policyVersion: string;
+      /** Format: date-time */
+      recordedAt: string;
+    };
+    CurrentConsentList: {
+      items: components['schemas']['CurrentConsent'][];
     };
     Customer: {
       /** Format: date-time */
@@ -482,6 +534,10 @@ export interface components {
       checks: components['schemas']['DependencyChecks'];
       /** @constant */
       status: 'not_ready';
+    };
+    RecordConsentDecisionRequest: {
+      decision: components['schemas']['ConsentDecision'];
+      policyVersion: string;
     };
     Store: {
       brandConfiguration: components['schemas']['BrandConfiguration'];
@@ -864,6 +920,105 @@ export interface operations {
         };
       };
       /** @description Identifiant invalide */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      503: components['responses']['IdentityProviderProblem'];
+    };
+  };
+  listMyCurrentConsents: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        membershipId: components['parameters']['MembershipId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description État courant dérivé de la dernière décision de chaque canal */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CurrentConsentList'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      /** @description Membership absente de ce Customer */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Identifiant invalide */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      503: components['responses']['IdentityProviderProblem'];
+    };
+  };
+  recordMyConsentDecision: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        channel: components['schemas']['ConsentChannel'];
+        membershipId: components['parameters']['MembershipId'];
+      };
+      cookie?: never;
+    };
+    /** @description La source, le texte exact et l'horodatage sont imposés par le serveur */
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RecordConsentDecisionRequest'];
+      };
+    };
+    responses: {
+      /** @description Nouvelle décision enregistrée et désormais applicable */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CurrentConsent'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      /** @description Membership absente de ce Customer */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Membership fermée ou version du texte devenue obsolète */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Canal, identifiant ou payload invalide */
       422: {
         headers: {
           [name: string]: unknown;

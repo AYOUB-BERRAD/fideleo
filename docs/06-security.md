@@ -38,6 +38,11 @@ La table `membership` ajoute exclusivement un second principal transaction-local
 `app.customer_id`. Une lecture Customer cross-tenant ne pose que ce contexte; un join pose Customer
 et tenant; une opération Business ne pose que le tenant. Les autres politiques RLS ne consultent
 jamais le contexte Customer.
+`consent_decision` reprend cette double perspective avec une policy Customer limitée par une
+Membership appartenant au Customer courant et une policy tenant active uniquement en l'absence de
+principal Customer. Sa FK composite `(tenant_id,membership_id)` interdit toute association croisée.
+Le rôle runtime peut seulement `SELECT` et `INSERT`; `UPDATE`, `DELETE` et `TRUNCATE` sont révoqués.
+L'API d'écriture est Customer-only et fixe elle-même source, texte et horodatage.
 RLS ne remplace pas les contrôles rôle/magasin et identité ; les tables globales sont accessibles via ports dédiés. FK composites (tenant_id,id) empêchent les liens croisés ; erreurs d’unicité normalisées pour éviter l’énumération. PostgreSQL documente les exceptions propriétaires/superusers et les contrôles de FK : [Row Security Policies](https://www.postgresql.org/docs/current/ddl-rowsecurity.html).
 REVOKE UPDATE/DELETE/TRUNCATE sur ledger pour le rôle applicatif ; trigger de refus en défense additionnelle et procédures d’écriture contrôlées. Cela protège les usages applicatifs, pas d’un administrateur DB malveillant ; sauvegardes, séparation des rôles et audit couvrent cette limite.
 

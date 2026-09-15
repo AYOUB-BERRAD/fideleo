@@ -451,6 +451,8 @@ export function validateOpenApiDocument(document) {
     '/health/live',
     '/health/ready',
     '/me/memberships',
+    '/me/memberships/{membershipId}/consents',
+    '/me/memberships/{membershipId}/consents/{channel}',
     '/me/memberships/{membershipId}/closure',
     '/tenants',
     '/tenants/{tenantId}/memberships',
@@ -462,7 +464,7 @@ export function validateOpenApiDocument(document) {
     '/tenants/{tenantId}/stores/{storeId}',
   ];
   if (expectedPaths.some((item) => !paths.includes(item))) {
-    throw new Error('OpenAPI must retain the implemented FID-19 through FID-24 surface.');
+    throw new Error('OpenAPI must retain the implemented FID-19 through FID-25 surface.');
   }
 
   if (document.components?.securitySchemes?.workOsBearer?.scheme !== 'bearer') {

@@ -276,8 +276,45 @@ export const businessMembershipProfileSchema = membershipResponseSchema
 
 export type BusinessMembershipProfileResponse = z.infer<typeof businessMembershipProfileSchema>;
 
+export const consentChannelSchema = z.enum(['EMAIL']);
+export const consentDecisionValueSchema = z.enum(['GRANTED', 'DENIED']);
+
+export const recordConsentDecisionRequestSchema = z
+  .object({
+    decision: consentDecisionValueSchema,
+    policyVersion: z.string().trim().min(1).max(100),
+  })
+  .strict();
+
+export type RecordConsentDecisionRequest = z.infer<typeof recordConsentDecisionRequestSchema>;
+
+export function parseRecordConsentDecisionRequest(value: unknown): RecordConsentDecisionRequest {
+  return recordConsentDecisionRequestSchema.parse(value);
+}
+
+export const currentConsentResponseSchema = z
+  .object({
+    channel: consentChannelSchema,
+    decision: consentDecisionValueSchema,
+    policyVersion: z.string().min(1).max(100),
+    recordedAt: z.string().datetime({ offset: true }),
+  })
+  .strict();
+
+export type CurrentConsentResponse = z.infer<typeof currentConsentResponseSchema>;
+
+export const currentConsentListResponseSchema = z
+  .object({ items: z.array(currentConsentResponseSchema) })
+  .strict();
+
+export type CurrentConsentListResponse = z.infer<typeof currentConsentListResponseSchema>;
+
 export const apiErrorCodeValues = [
   'AUTHENTICATION_REQUIRED',
+  'CONSENT_INVALID',
+  'CONSENT_MEMBERSHIP_CLOSED',
+  'CONSENT_NOT_FOUND',
+  'CONSENT_POLICY_VERSION_MISMATCH',
   'IDENTITY_PROVIDER_UNAVAILABLE',
   'MEMBERSHIP_CLOSED',
   'MEMBERSHIP_INVALID',
@@ -309,6 +346,10 @@ export type ApiErrorCode = z.infer<typeof apiErrorCodeSchema>;
 
 export const apiErrorStatuses = {
   AUTHENTICATION_REQUIRED: [401],
+  CONSENT_INVALID: [422],
+  CONSENT_MEMBERSHIP_CLOSED: [409],
+  CONSENT_NOT_FOUND: [404],
+  CONSENT_POLICY_VERSION_MISMATCH: [409],
   IDENTITY_PROVIDER_UNAVAILABLE: [503],
   MEMBERSHIP_CLOSED: [409],
   MEMBERSHIP_INVALID: [422],
@@ -401,6 +442,15 @@ export const membershipJoinedEventV1PayloadSchema = z
   .object({ customerId: z.string().uuid() })
   .strict();
 
+export const consentDecisionRecordedEventV1PayloadSchema = z
+  .object({
+    membershipId: z.string().uuid(),
+    channel: consentChannelSchema,
+    decision: consentDecisionValueSchema,
+    policyVersion: z.string().min(1).max(100),
+  })
+  .strict();
+
 export const tenantCreatedEventV1Schema = domainEventMetadataSchema
   .extend({
     type: z.literal('tenant.created'),
@@ -431,7 +481,23 @@ export const membershipJoinedEventV1Schema = domainEventMetadataSchema
   })
   .strict();
 
+export const consentDecisionRecordedEventV1Schema = domainEventMetadataSchema
+  .extend({
+    type: z.literal('consent.decision-recorded'),
+    schemaVersion: z.literal(1),
+    tenantId: z.string().uuid(),
+    aggregateType: z.literal('membership-consent'),
+    payload: consentDecisionRecordedEventV1PayloadSchema,
+  })
+  .strict();
+
 export const domainEventRegistry = {
+  'consent.decision-recorded': {
+    1: {
+      eventSchema: consentDecisionRecordedEventV1Schema,
+      payloadSchema: consentDecisionRecordedEventV1PayloadSchema,
+    },
+  },
   'membership.joined': {
     1: {
       eventSchema: membershipJoinedEventV1Schema,
@@ -450,6 +516,7 @@ export const domainEventRegistry = {
 } as const;
 
 export const domainEventEnvelopeSchema = z.union([
+  consentDecisionRecordedEventV1Schema,
   membershipJoinedEventV1Schema,
   storeCreatedEventV1Schema,
   tenantCreatedEventV1Schema,
@@ -461,6 +528,10 @@ export type TenantCreatedEventV1 = z.infer<typeof tenantCreatedEventV1Schema>;
 export type StoreCreatedEventV1 = z.infer<typeof storeCreatedEventV1Schema>;
 export type MembershipJoinedEventV1Payload = z.infer<typeof membershipJoinedEventV1PayloadSchema>;
 export type MembershipJoinedEventV1 = z.infer<typeof membershipJoinedEventV1Schema>;
+export type ConsentDecisionRecordedEventV1Payload = z.infer<
+  typeof consentDecisionRecordedEventV1PayloadSchema
+>;
+export type ConsentDecisionRecordedEventV1 = z.infer<typeof consentDecisionRecordedEventV1Schema>;
 export type DomainEvent = z.infer<typeof domainEventEnvelopeSchema>;
 export type DomainEventType = keyof typeof domainEventRegistry;
 
