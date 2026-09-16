@@ -149,6 +149,9 @@ importers:
       '@fideleo/config':
         specifier: workspace:*
         version: link:../../packages/config
+      '@fideleo/database':
+        specifier: workspace:*
+        version: link:../../packages/database
       '@nestjs/common':
         specifier: 11.2.3
         version: 11.2.3(reflect-metadata@0.2.2)(rxjs@7.8.2)
@@ -161,12 +164,19 @@ importers:
       ioredis:
         specifier: 5.11.1
         version: 5.11.1
+      pg:
+        specifier: 8.17.1
+        version: 8.17.1
       reflect-metadata:
         specifier: 0.2.2
         version: 0.2.2
       rxjs:
         specifier: 7.8.2
         version: 7.8.2
+    devDependencies:
+      '@types/pg':
+        specifier: 8.15.6
+        version: 8.15.6
 
   packages/api-client:
     dependencies:
@@ -197,6 +207,9 @@ importers:
       '@fideleo/config':
         specifier: workspace:*
         version: link:../config
+      '@fideleo/contracts':
+        specifier: workspace:*
+        version: link:../contracts
       '@fideleo/domain':
         specifier: workspace:*
         version: link:../domain

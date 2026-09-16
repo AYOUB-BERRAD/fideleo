@@ -153,3 +153,23 @@ le solde. `fideleo_rebuild_loyalty_account` est réservé au rôle propriétaire
 la projection à la somme exacte du ledger; il ne modifie aucune écriture et n'incrémente pas la
 version de posting. Après application, tout rollback reste forward-only. ADR-006 reste proposé :
 aucun lot FIFO, retour, dette, expiration ou allocation n'est implémenté.
+
+## FID-31 — idempotence, outbox et receipts
+
+`0013_fid_31_async_reliability.sql` ajoute `idempotency_record`, `outbox_event`,
+`outbox_delivery` et `consumer_receipt`. `PostgresAsyncCommandExecutor` réserve la clé, expose le
+même `PoolClient` au callback métier, écrit les événements/deliveries et finalise le résultat avant
+un unique commit. Un replay de même hash retourne le résultat stocké; un autre hash lève
+`IDEMPOTENCY_KEY_REUSED`. Le hash SHA-256 porte sur le DTO validé rendu en JSON canonique (clés
+objet triées récursivement), jamais sur le body HTTP brut.
+
+Le rôle worker distinct utilise seulement les fonctions bornées de claim `FOR UPDATE SKIP LOCKED`,
+mark/retry et consommation. Il n'a aucun accès table direct. `consumeEventOnce` verrouille la
+delivery, réserve le receipt, pose le contexte tenant transactionnel, exécute le callback avec le
+même client, puis finalise receipt et delivery avant commit. Un rollback du callback retire aussi
+le receipt. Les envelopes sont relues et validées par les contrats FID-17.
+
+Une delivery enqueued n'est finale qu'après receipt. Son délai de visibilité permet la reprise si
+Redis perd le job; le doublon éventuel est absorbé par le receipt. Il s'agit d'un transport
+at-least-once avec effet local exactly-once, pas d'une garantie network exactly-once. Aucun endpoint
+HTTP ni mécanisme de purge n'est ajouté.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseApiEnvironment, parseWorkOsEnvironment } from './index';
+import { parseApiEnvironment, parseWorkerEnvironment, parseWorkOsEnvironment } from './index';
 
 const validEnvironment = {
   DATABASE_URL: 'postgresql://app:secret@localhost:5432/fideleo',
@@ -14,6 +14,25 @@ describe('parseApiEnvironment', () => {
   it('rejects unsupported connection protocols', () => {
     expect(() =>
       parseApiEnvironment({ ...validEnvironment, DATABASE_URL: 'https://localhost/fideleo' }),
+    ).toThrow();
+  });
+});
+
+describe('parseWorkerEnvironment', () => {
+  it('requires the isolated worker database URL and bounds dispatcher settings', () => {
+    expect(
+      parseWorkerEnvironment({
+        ...validEnvironment,
+        DATABASE_WORKER_URL: 'postgresql://worker:secret@localhost:5432/fideleo',
+        OUTBOX_BATCH_SIZE: '12',
+      }).OUTBOX_BATCH_SIZE,
+    ).toBe(12);
+    expect(() =>
+      parseWorkerEnvironment({
+        ...validEnvironment,
+        DATABASE_WORKER_URL: 'postgresql://worker:secret@localhost:5432/fideleo',
+        OUTBOX_LEASE_MS: '999',
+      }),
     ).toThrow();
   });
 });

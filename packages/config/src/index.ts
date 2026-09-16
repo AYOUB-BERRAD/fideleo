@@ -14,6 +14,15 @@ const commonEnvironmentSchema = z.object({
   REDIS_URL: connectionUrl(['redis', 'rediss']),
 });
 
+const workerEnvironmentSchema = commonEnvironmentSchema.extend({
+  DATABASE_WORKER_URL: connectionUrl(['postgresql', 'postgres']),
+  OUTBOX_POLL_MS: z.coerce.number().int().min(50).max(60_000).default(1_000),
+  OUTBOX_LEASE_MS: z.coerce.number().int().min(1_000).max(600_000).default(30_000),
+  OUTBOX_VISIBILITY_TIMEOUT_MS: z.coerce.number().int().min(1_000).max(86_400_000).default(300_000),
+  OUTBOX_RETRY_DELAY_MS: z.coerce.number().int().min(0).max(86_400_000).default(5_000),
+  OUTBOX_BATCH_SIZE: z.coerce.number().int().min(1).max(100).default(25),
+});
+
 const apiEnvironmentSchema = commonEnvironmentSchema.extend({
   PORT: z.coerce.number().int().min(1).max(65_535).default(3001),
   HEALTHCHECK_TIMEOUT_MS: z.coerce.number().int().min(100).max(10_000).default(1_500),
@@ -39,6 +48,7 @@ const workOsEnvironmentSchema = z
 
 export type ApiEnvironment = z.infer<typeof apiEnvironmentSchema>;
 export type RuntimeEnvironment = z.infer<typeof commonEnvironmentSchema>;
+export type WorkerEnvironment = z.infer<typeof workerEnvironmentSchema>;
 export type MigrationEnvironment = z.infer<typeof migrationEnvironmentSchema>;
 export type WorkOsEnvironment = z.infer<typeof workOsEnvironmentSchema>;
 
@@ -52,6 +62,12 @@ export function parseRuntimeEnvironment(
   environment: Record<string, string | undefined>,
 ): RuntimeEnvironment {
   return commonEnvironmentSchema.parse(environment);
+}
+
+export function parseWorkerEnvironment(
+  environment: Record<string, string | undefined>,
+): WorkerEnvironment {
+  return workerEnvironmentSchema.parse(environment);
 }
 
 export function parseMigrationEnvironment(

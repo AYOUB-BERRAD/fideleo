@@ -63,5 +63,21 @@ RLS activée et forcée et leur policy Business exclut toute perspective Custome
 ne peut ni insérer directement une écriture, ni modifier la projection, ni UPDATE/DELETE/TRUNCATE
 le ledger.
 
+## FID-31 — fiabilité asynchrone
+
+La migration `0013_fid_31_async_reliability.sql` crée quatre tables tenant-owned, toutes sous RLS
+activée et forcée. `idempotency_record` est unique sur
+`(tenant_id,command_name,idempotency_key)` et conserve seulement le SHA-256 d'un DTO validé,
+canonisé par tri récursif des clés JSON, ainsi qu'un résultat JSON borné pour le replay.
+`outbox_event` reprend l'enveloppe FID-17 et empêche deux écritures de la même clé logique
+`(tenant_id,aggregate_type,aggregate_id,aggregate_version,event_type)`.
+
+`outbox_delivery` est unique par `(event_id,consumer_name)` et suit la machine
+`PENDING -> LEASED -> ENQUEUED -> COMPLETED`; une lease expirée et une delivery `ENQUEUED` arrivée à
+son délai de visibilité sont re-réclamables. `consumer_receipt`, unique sur
+`(event_id,consumer_name)`, est finalisé dans la transaction exacte de l'effet métier. Les events
+commités et receipts finalisés ne sont ni supprimables ni réécrits par les rôles runtime; aucune
+purge destructive n'est définie par FID-31.
+
 
 Source Confluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3375137

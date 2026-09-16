@@ -395,3 +395,36 @@ Le handoff final doit donner :
 - risques/reprises restantes.
 
 Aucun merge sans revue indépendante puis instruction explicite `GO merge FID-31`.
+
+## État durable livré
+
+- Migration unique `0013_fid_31_async_reliability.sql`. `idempotency_record` contient `id`, scope
+  tenant/commande/clé, SHA-256 canonique, état `PROCESSING|COMPLETED`, token de réservation,
+  résultat JSONB borné et dates. `outbox_event` contient l'enveloppe FID-17 complète et une FK vers
+  la commande. `outbox_delivery` contient destination, état
+  `PENDING|LEASED|ENQUEUED|COMPLETED`, attempt/due/lease/enqueue/completion et code d'erreur borné.
+  `consumer_receipt` contient `(event_id,consumer_name)`, tenant, token et dates de traitement.
+- `PostgresAsyncCommandExecutor` exécute réservation, callback métier via le même `PoolClient`,
+  outbox/deliveries et résultat rejouable dans une transaction. Le hash trie récursivement les clés
+  d'un DTO JSON validé; valeurs non JSON, objets non simples et cycles sont refusés. Même hash rejoue
+  le résultat; un autre hash lève `IDEMPOTENCY_KEY_REUSED` sans modifier l'original.
+- Le rôle `fideleo_worker` séparé est `NOSUPERUSER NOBYPASSRLS`, sans droit table brut. Les fonctions
+  worker `SECURITY DEFINER`, `search_path=pg_catalog`, sans EXECUTE `PUBLIC`, fournissent claim
+  `FOR UPDATE SKIP LOCKED`, mark et retry. Une lease expirée ou une delivery `ENQUEUED` sans receipt
+  après son délai de visibilité redevient éligible.
+- L'adaptateur BullMQ envoie seulement `{eventId,consumerName}`. Le job id inclut delivery+attempt,
+  donc un retry peut produire un doublon transport. `consumeEventOnce` relit et valide l'enveloppe,
+  réserve le receipt, pose le tenant, exécute l'effet et finalise receipt/delivery dans une transaction.
+- Les tests PostgreSQL couvrent rollback commande+effet+outbox, commit/replay/mismatch, 12 commandes
+  identiques, 12 corps concurrents, 12 claims concurrents, lease expirée, crash commit-avant-enqueue,
+  claim-avant-enqueue, enqueue-avant-mark, Redis indisponible/reprise, 12 consommations concurrentes
+  avec un posting FID-30 réel, rollback consumer, RLS A/B/no-context/Customer+Tenant/pool max=1 et
+  privilèges adversariaux. Les tests Redis 7/BullMQ réels vérifient payload minimal et doublon par
+  tentative; aucun consumer métier de production n'est ajouté.
+- Validation locale Node 24.19.0, pnpm 10.34.5, PostgreSQL 18 et Redis 7 : base vierge 0001→0013,
+  second migrate et status `pending=[]`; `pnpm install --frozen-lockfile`, `pnpm check` (58 fichiers,
+  335 tests), `pnpm build` (12 tâches), probes compilées API live=200/ready=200/sans bearer=401 et
+  worker démarré puis arrêté par SIGTERM. OpenAPI et client généré sont inchangés.
+- FID-29/Activity, calcul de gain, POS, expiration/FIFO, retours/dette, rewards et purge restent hors
+  scope. Garantie : transport at-least-once et effet local exactly-once via PostgreSQL; aucune
+  garantie network exactly-once. SHA, PR et CI GitHub restent à renseigner après publication.

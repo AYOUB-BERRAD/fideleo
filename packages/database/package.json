@@ -14,6 +14,7 @@
   },
   "dependencies": {
     "@fideleo/config": "workspace:*",
+    "@fideleo/contracts": "workspace:*",
     "@fideleo/domain": "workspace:*",
     "pg": "8.17.1"
   },
