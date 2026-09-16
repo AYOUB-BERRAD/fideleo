@@ -11,6 +11,7 @@ import {
   type CustomerDataExport,
   type CustomerDataRightsRepository,
   type CustomerErasureJournalRepository,
+  type CustomerErasureRecoveryRepository,
   type CustomerErasureReplayResult,
   type CustomerErasureTombstone,
   type CustomerExportGrant,
@@ -314,5 +315,120 @@ export class PostgresCustomerErasureJournalRepository implements CustomerErasure
     } finally {
       client.release();
     }
+  }
+}
+
+interface PendingErasureIdentityRow {
+  customer_id: string;
+  provider: string;
+  subject: string;
+  verified_email: string;
+  status: CustomerStatus;
+}
+
+export class PostgresCustomerErasureRecoveryRepository implements CustomerErasureRecoveryRepository {
+  constructor(private readonly pool: Pool) {}
+
+  async listPendingCustomerErasureIds(): Promise<string[]> {
+    const result = await this.pool.query<{ customer_id: string }>(
+      `SELECT requested.customer_id
+       FROM customer_erasure_journal AS requested
+       WHERE requested.erasure_version = 1
+         AND requested.event_type = 'REQUESTED'
+         AND NOT EXISTS (
+           SELECT 1
+           FROM customer_erasure_journal AS applied
+           WHERE applied.customer_id = requested.customer_id
+             AND applied.erasure_version = requested.erasure_version
+             AND applied.event_type = 'APPLIED'
+         )
+       ORDER BY requested.occurred_at, requested.customer_id`,
+    );
+    return result.rows.map(({ customer_id }) => customer_id);
+  }
+
+  async resumePendingCustomerErasure(
+    input: { customerId: string; appliedEventId: string },
+    eraseProviderIdentity: (identity: {
+      customerId: string;
+      provider: string;
+      subject: string;
+    }) => Promise<void>,
+  ): Promise<'APPLIED' | 'NOT_PENDING'> {
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query(`SELECT set_config('app.customer_id', $1, true)`, [input.customerId]);
+      const pending = await client.query<PendingErasureIdentityRow>(
+        `SELECT customer.id AS customer_id, customer.provider, customer.subject,
+                customer.verified_email, customer.status
+         FROM customer
+         WHERE customer.id = $1
+           AND EXISTS (
+             SELECT 1 FROM customer_erasure_journal AS requested
+             WHERE requested.customer_id = customer.id
+               AND requested.erasure_version = 1
+               AND requested.event_type = 'REQUESTED'
+           )
+           AND NOT EXISTS (
+             SELECT 1 FROM customer_erasure_journal AS applied
+             WHERE applied.customer_id = customer.id
+               AND applied.erasure_version = 1
+               AND applied.event_type = 'APPLIED'
+           )
+         FOR UPDATE OF customer`,
+        [input.customerId],
+      );
+      const row = pending.rows[0];
+      if (!row) {
+        await client.query('COMMIT');
+        return 'NOT_PENDING';
+      }
+
+      const canonical =
+        row.provider === 'erased' &&
+        row.subject === `erased:${row.customer_id}` &&
+        row.verified_email === `erased+${row.customer_id}@example.invalid` &&
+        row.status === 'CLOSED';
+      if (!canonical) {
+        await eraseProviderIdentity({
+          customerId: row.customer_id,
+          provider: row.provider,
+          subject: row.subject,
+        });
+      }
+
+      const applied = await client.query<{ applied: boolean }>(
+        'SELECT fideleo_apply_customer_erasure($1, $2) AS applied',
+        [input.appliedEventId, input.customerId],
+      );
+      if (!applied.rows[0]?.applied) {
+        throw new Error('Pending Customer erasure could not be applied.');
+      }
+      await client.query('COMMIT');
+      return 'APPLIED';
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  async countPendingCustomerErasures(): Promise<number> {
+    const result = await this.pool.query<{ count: string }>(
+      `SELECT count(*)::text AS count
+       FROM customer_erasure_journal AS requested
+       WHERE requested.erasure_version = 1
+         AND requested.event_type = 'REQUESTED'
+         AND NOT EXISTS (
+           SELECT 1
+           FROM customer_erasure_journal AS applied
+           WHERE applied.customer_id = requested.customer_id
+             AND applied.erasure_version = requested.erasure_version
+             AND applied.event_type = 'APPLIED'
+         )`,
+    );
+    return Number(result.rows[0]?.count ?? 0);
   }
 }

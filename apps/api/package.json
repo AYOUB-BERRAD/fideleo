@@ -6,7 +6,8 @@
     "dev": "tsc --watch",
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "start": "node --env-file=../../.env.example --env-file-if-exists=../../.env dist/main.js"
+    "start": "node --env-file=../../.env.example --env-file-if-exists=../../.env dist/main.js",
+    "erasure-journal:resume": "pnpm --silent --filter @fideleo/api... build && node --env-file=../../.env.example dist/erasure-resume-cli.js"
   },
   "dependencies": {
     "@fideleo/application": "workspace:*",

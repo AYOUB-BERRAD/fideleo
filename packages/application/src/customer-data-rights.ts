@@ -6,6 +6,7 @@ import {
   type CustomerDataExport,
   type CustomerDataRightsRepository,
   type CustomerErasureJournalRepository,
+  type CustomerErasureRecoveryRepository,
   type CustomerErasureReplayResult,
   type CustomerErasureTombstone,
   type CustomerExportGrant,
@@ -19,6 +20,12 @@ export interface CustomerDataRightsDependencies {
 
 export interface CustomerIdentityErasurePort {
   eraseIdentity(provider: string, subject: string): Promise<void>;
+}
+
+export interface ResumePendingCustomerErasuresResult {
+  applied: number;
+  pending: number;
+  failed: number;
 }
 
 function unavailable(message: string): CustomerDataRightsError {
@@ -191,5 +198,37 @@ export class ReplayCustomerErasures {
       );
     }
     return results;
+  }
+}
+
+export class ResumePendingCustomerErasures {
+  constructor(
+    private readonly repository: CustomerErasureRecoveryRepository,
+    private readonly identityProvider: CustomerIdentityErasurePort,
+    private readonly newId: () => string,
+  ) {}
+
+  async execute(): Promise<ResumePendingCustomerErasuresResult> {
+    const customerIds = await this.repository.listPendingCustomerErasureIds();
+    let applied = 0;
+    let failed = 0;
+
+    for (const customerId of customerIds) {
+      try {
+        const result = await this.repository.resumePendingCustomerErasure(
+          { customerId, appliedEventId: this.newId() },
+          (identity) => this.identityProvider.eraseIdentity(identity.provider, identity.subject),
+        );
+        if (result === 'APPLIED') applied += 1;
+      } catch {
+        failed += 1;
+      }
+    }
+
+    return {
+      applied,
+      pending: await this.repository.countPendingCustomerErasures(),
+      failed,
+    };
   }
 }

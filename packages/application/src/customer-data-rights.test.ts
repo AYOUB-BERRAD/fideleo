@@ -10,6 +10,7 @@ import {
   parseCustomerErasureJournal,
   ReplayCustomerErasures,
   RequestCustomerExport,
+  ResumePendingCustomerErasures,
   serializeCustomerErasureJournal,
 } from './customer-data-rights';
 
@@ -122,31 +123,23 @@ describe('Customer data rights application services', () => {
     expect(repository.applyErasure).not.toHaveBeenCalled();
   });
 
-  it('can retry after a database failure that follows the durable journal and provider deletion', async () => {
-    const repository = dataRightsRepository();
-    vi.mocked(repository.applyErasure)
-      .mockRejectedValueOnce(new Error('database unavailable after provider deletion'))
-      .mockResolvedValueOnce({
-        ...customer,
-        provider: 'erased',
-        subject: `erased:${customer.id}`,
-        verifiedEmail: `erased+${customer.id}@example.invalid`,
-        status: 'CLOSED',
-        closedAt: now,
-      });
-    const provider = { eraseIdentity: vi.fn().mockResolvedValue(undefined) };
-    const service = new EraseCustomer(
-      { repository, newId: () => crypto.randomUUID(), now: () => now },
-      provider,
+  it('resumes pending erasures internally and reports provider failures without exposing identity', async () => {
+    const resumePendingCustomerErasure = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('provider unavailable'))
+      .mockResolvedValueOnce('APPLIED');
+    const countPendingCustomerErasures = vi.fn().mockResolvedValueOnce(1).mockResolvedValueOnce(0);
+    const repository = {
+      listPendingCustomerErasureIds: vi.fn().mockResolvedValue([customer.id]),
+      resumePendingCustomerErasure,
+      countPendingCustomerErasures,
+    };
+    const service = new ResumePendingCustomerErasures(repository, { eraseIdentity: vi.fn() }, () =>
+      crypto.randomUUID(),
     );
-    await expect(service.execute(customer)).rejects.toThrow('database unavailable');
-    await expect(service.execute(customer)).resolves.toMatchObject({
-      provider: 'erased',
-      status: 'CLOSED',
-    });
-    expect(repository.requestErasure).toHaveBeenCalledTimes(2);
-    expect(provider.eraseIdentity).toHaveBeenCalledTimes(2);
-    expect(repository.applyErasure).toHaveBeenCalledTimes(2);
+
+    await expect(service.execute()).resolves.toEqual({ applied: 0, pending: 1, failed: 1 });
+    await expect(service.execute()).resolves.toEqual({ applied: 1, pending: 0, failed: 0 });
   });
 });
 

@@ -100,8 +100,15 @@ Le journal externe minimal s'exporte vers stdout et se rejoue depuis stdin avec 
 ```bash
 pnpm --silent --filter @fideleo/database erasure-journal:export > erasures.jsonl
 pnpm --silent --filter @fideleo/database erasure-journal:replay < erasures.jsonl
+pnpm --silent --filter @fideleo/api erasure-journal:resume
 ```
 
 Chaque ligne contient exactement `schemaVersion`, `customerId` et `erasedAt`. En exploitation, ce
 fichier doit être stocké/répliqué séparément de la sauvegarde restaurable et rejoué après restore.
 Ces commandes n'implémentent ni stockage externe ni orchestration de backup.
+
+La commande `erasure-journal:resume` utilise `DATABASE_MIGRATION_URL` et les credentials WorkOS
+Customer. Elle détecte `REQUESTED` sans `APPLIED`, verrouille chaque Customer et conserve
+provider/subject uniquement en mémoire le temps du retry WorkOS. Un 404 provider est un succès;
+une panne conserve `REQUESTED` et la PII PostgreSQL pour la tentative suivante. Aucun endpoint HTTP
+n'expose cette opération.

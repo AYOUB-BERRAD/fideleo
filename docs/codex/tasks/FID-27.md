@@ -51,8 +51,10 @@
   `WorkOS.userManagement.deleteUser(subject)`; puis DB `provider=erased`,
   `subject=erased:<uuid>`, `verified_email=erased+<uuid>@example.invalid`, événement `APPLIED`.
 - Un 404 WorkOS est un succès idempotent; une panne provider garde provider/subject en DB pour retry,
-  mais le Customer est déjà non opérationnel. Si la DB échoue après suppression provider, le
-  `REQUESTED` et le Customer UUID permettent reprise; le delete provider est rejouable.
+  mais le Customer est déjà non opérationnel. Si la DB échoue après suppression provider, la CLI
+  ops `erasure-journal:resume` reprend tout `REQUESTED` sans `APPLIED` avec
+  `DATABASE_MIGRATION_URL`; elle verrouille le Customer, rappelle WorkOS (404 = succès), puis
+  réutilise `fideleo_apply_customer_erasure` sous contexte Customer explicite.
 - La session active est revalidée côté WorkOS et provider/subject sont recroisés avec PostgreSQL.
   Aucune primitive Customer de step-up/ré-auth récente n'existe dans l'intégration actuelle : limite
   explicite, sans faux MFA ni `confirm=true`.
@@ -67,6 +69,10 @@
 - Commandes internes silencieuses : `erasure-journal:export` (stdout JSONL pur) et
   `erasure-journal:replay` (stdin), via le rôle migration/ops. Parser strict, replay par Customer,
   idempotent; un Customer absent donne `MISSING` sans arrêter le batch.
+- `erasure-journal:resume`, côté API/ops et sans HTTP, utilise le rôle migration et les credentials
+  WorkOS Customer. Sa sortie contient seulement les compteurs `applied`, `pending`, `failed`.
+  Une panne provider laisse `REQUESTED` pending sans anonymiser PostgreSQL; la prochaine exécution
+  reprend. Après succès, l'effacement apparaît dans l'export JSONL.
 - En exploitation, la copie JSONL doit être stockée/répliquée séparément de la sauvegarde
   restaurable puis rejouée après restore. FID-27 ne fournit ni S3/GCS ni orchestration backup.
 - Test PostgreSQL : PII A → effacement → tombstone externe → restauration simulée de PII A au même
@@ -78,15 +84,16 @@
 - Verrou Customer commun aux grants, download, fermeture, effacement, émission/consommation QR;
   téléchargements cohérents et absence de TOCTOU post-effacement.
 - Tests PostgreSQL : cross-Customer/cross-tenant, frontières TTL, 12 fermetures, 12 effacements,
-  fermeture+effacement, export+effacement, restore/replay double, recherche PII, QR/Consent/Membership,
-  privilèges et RLS; tests domaine/application/API/WorkOS/OpenAPI en place.
+  fermeture+effacement, export+effacement, reprise ops après WorkOS réussi/DB échouée, panne provider
+  puis retry, restore/replay double, recherche PII, QR/Consent/Membership, privilèges et RLS; tests
+  domaine/application/API/WorkOS/OpenAPI en place.
 - Validation locale : Node 24.19.0/pnpm 10.34.5, installation frozen, `pnpm check`
-  (49 fichiers/279 tests), `pnpm build`, OpenAPI contre `origin/main`, génération client répétée
+  (50 fichiers/282 tests), `pnpm build`, OpenAPI contre `origin/main`, génération client répétée
   bit-à-bit, secret scan et frontières d'architecture. PostgreSQL 18.6 vierge migré 0001→0010;
   second migrate et status : `pending=[]`. Redis 7.4.11 et probes API compilée : live/ready 200,
-  routes FID-27 sans bearer 401. Quality gate GitHub PostgreSQL 18 + Redis 7 vert sur la PR
-  (run `35017255361`). Corps PR conforme : `Jira: FID-27` et
-  `ADR: ADR-002, ADR-005, ADR-011`.
+  routes FID-27 sans bearer 401. Quality gate GitHub PostgreSQL 18 + Redis 7 vert sur la PR avant
+  correction du blocker de reprise (run réellement revu `35017655956`). Corps PR conforme :
+  `Jira: FID-27` et `ADR: ADR-002, ADR-005, ADR-011`.
 - Risques : l'infrastructure externe de conservation du JSONL et la politique légale de rétention
-  restent à fournir avant production; le step-up Customer reste absent; une reprise `REQUESTED` après
-  panne DB/provider doit rejouer l'orchestration avant de perdre le provider subject.
+  restent à fournir avant production; le step-up Customer reste absent. La reprise ops est manuelle
+  et doit être supervisée/planifiée par l'exploitation avant production.
