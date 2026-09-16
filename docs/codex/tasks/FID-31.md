@@ -427,4 +427,7 @@ Aucun merge sans revue indépendante puis instruction explicite `GO merge FID-31
   worker démarré puis arrêté par SIGTERM. OpenAPI et client généré sont inchangés.
 - FID-29/Activity, calcul de gain, POS, expiration/FIFO, retours/dette, rewards et purge restent hors
   scope. Garantie : transport at-least-once et effet local exactly-once via PostgreSQL; aucune
-  garantie network exactly-once. SHA, PR et CI GitHub restent à renseigner après publication.
+  garantie network exactly-once.
+- Implémentation validée au SHA `16257e6fcf2c368ca09d428e5cc39b4cdf7835ef`. PR GitHub `#15`
+  ouverte vers `main`, non mergée : <https://github.com/mahirattar/fideleo/pull/15>. Le run CI
+  `35115681832` (`Fideleo quality gate`, PostgreSQL 18 + Redis 7) est terminé avec succès sur ce SHA.
