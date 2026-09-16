@@ -72,6 +72,128 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/business/programs': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et programs.publish sont relus côté serveur. */
+        'X-Tenant-Id': components['parameters']['BusinessTenantId'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    /** Lit l'unique programme V1 actif du tenant Staff autorisé */
+    get: operations['getActiveLoyaltyProgram'];
+    put?: never;
+    /** Crée l'unique programme V1 actif du tenant */
+    post: operations['createLoyaltyProgram'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/business/programs/{programId}/versions': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et programs.publish sont relus côté serveur. */
+        'X-Tenant-Id': components['parameters']['BusinessTenantId'];
+      };
+      path: {
+        programId: components['parameters']['ProgramId'];
+      };
+      cookie?: never;
+    };
+    /** Liste les snapshots DRAFT, PUBLISHED et RETIRED avec leurs règles */
+    get: operations['listProgramVersions'];
+    put?: never;
+    /** Crée le prochain numéro métier de version en DRAFT */
+    post: operations['createProgramDraft'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/business/programs/{programId}/versions/{versionId}': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et programs.publish sont relus côté serveur. */
+        'X-Tenant-Id': components['parameters']['BusinessTenantId'];
+      };
+      path: {
+        programId: components['parameters']['ProgramId'];
+        versionId: components['parameters']['ProgramVersionId'];
+      };
+      cookie?: never;
+    };
+    /** Lit un snapshot de version et ses règles historiques */
+    get: operations['getProgramVersion'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** Modifie uniquement mode, fuseau ou date effective d'un DRAFT */
+    patch: operations['updateProgramDraft'];
+    trace?: never;
+  };
+  '/business/programs/{programId}/versions/{versionId}/preview': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Simule sans écriture les règles du DRAFT dans l'ordre de priorité */
+    post: operations['previewProgramDraft'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/business/programs/{programId}/versions/{versionId}/publication': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Publie atomiquement un DRAFT sous précondition de version publiée
+     * @description Le verrou porte sur loyalty_program. If-Match vaut exactement "published-N", où N est le numéro métier program_version.version actuellement PUBLISHED, ou zéro avant la première publication. Un échec 412 ne modifie aucune version.
+     */
+    post: operations['publishProgramDraft'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/business/programs/{programId}/versions/{versionId}/rules': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Remplace atomiquement les règles typées d'un DRAFT */
+    put: operations['replaceProgramDraftRules'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/business/qr-resolutions': {
     parameters: {
       query?: never;
@@ -471,6 +593,16 @@ export interface components {
       | 'MEMBERSHIP_INVALID'
       | 'MEMBERSHIP_JOIN_UNAVAILABLE'
       | 'MEMBERSHIP_NOT_FOUND'
+      | 'PROGRAM_ALREADY_EXISTS'
+      | 'PROGRAM_DRAFT_INCOMPLETE'
+      | 'PROGRAM_INVALID'
+      | 'PROGRAM_NOT_FOUND'
+      | 'PROGRAM_RULE_INCOMPATIBLE'
+      | 'PROGRAM_RULE_INVALID'
+      | 'PROGRAM_VERSION_NOT_DRAFT'
+      | 'PROGRAM_VERSION_NOT_FOUND'
+      | 'PROGRAM_VERSION_PRECONDITION_FAILED'
+      | 'PROGRAM_VERSION_REQUIRED'
       | 'QR_SCOPE_INVALID'
       | 'QR_STATE_INVALID'
       | 'QR_TOKEN_INVALID'
@@ -558,6 +690,15 @@ export interface components {
     ConsentChannel: 'EMAIL';
     /** @enum {string} */
     ConsentDecision: 'GRANTED' | 'DENIED';
+    CreateLoyaltyProgramRequest: {
+      name: string;
+    };
+    CreateProgramDraftRequest: {
+      /** Format: date-time */
+      effectiveFrom: string;
+      mode: components['schemas']['ProgramMode'];
+      timezone: string;
+    };
     CreateStoreRequest: {
       /**
        * @description null ou absence: hérite de la marque tenant; objet: remplacement complet
@@ -708,6 +849,41 @@ export interface components {
       /** @enum {unknown} */
       redis: 'up' | 'down';
     };
+    EarningRule: components['schemas']['EarningRuleInput'] &
+      ({
+        /** Format: date-time */
+        createdAt: string;
+        /** Format: uuid */
+        id: string;
+        /** Format: date-time */
+        updatedAt: string;
+      } & {
+        [key: string]: unknown;
+      });
+    EarningRuleConfig:
+      | components['schemas']['FixedPointsRuleConfig']
+      | components['schemas']['FixedVisitRuleConfig'];
+    EarningRuleInput: {
+      config: components['schemas']['EarningRuleConfig'];
+      priority: number;
+      /** @constant */
+      trigger: 'QUALIFYING_ACTIVITY';
+    };
+    FixedPointsRuleConfig: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      type: 'FIXED_POINTS';
+      units: number;
+    };
+    FixedVisitRuleConfig: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      type: 'FIXED_VISIT';
+    };
     JoinMembershipRequest: Record<string, never>;
     Liveness: {
       /** @constant */
@@ -716,6 +892,17 @@ export interface components {
       stage: 'scaffold';
       /** @constant */
       status: 'ok';
+    };
+    LoyaltyProgram: {
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: uuid */
+      id: string;
+      name: string;
+      /** @enum {string} */
+      status: 'ACTIVE' | 'RETIRED';
+      /** Format: date-time */
+      updatedAt: string;
     };
     Membership: {
       /** Format: date-time */
@@ -759,6 +946,51 @@ export interface components {
       code: string;
       path: string;
     };
+    /** @enum {string} */
+    ProgramMode: 'POINTS' | 'VISITS';
+    ProgramPreview: {
+      explanations: components['schemas']['ProgramPreviewExplanation'][];
+      mode: components['schemas']['ProgramMode'];
+      units: number;
+    };
+    ProgramPreviewExplanation: {
+      /** @constant */
+      applied: true;
+      priority: number;
+      /** Format: uuid */
+      ruleId: string;
+      /** @enum {string} */
+      type: 'FIXED_POINTS' | 'FIXED_VISIT';
+      units: number;
+    };
+    ProgramVersion: {
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      effectiveFrom: string;
+      /** @description Toujours null dans FID-28; ADR-006 reste proposé */
+      expiresAfterDays: null;
+      /** Format: uuid */
+      id: string;
+      mode: components['schemas']['ProgramMode'];
+      /** Format: uuid */
+      programId: string;
+      /** Format: date-time */
+      publishedAt: string | null;
+      /** Format: date-time */
+      retiredAt: string | null;
+      rules: components['schemas']['EarningRule'][];
+      status: components['schemas']['ProgramVersionStatus'];
+      timezone: string;
+      /** Format: date-time */
+      updatedAt: string;
+      version: number;
+    };
+    ProgramVersionList: {
+      items: components['schemas']['ProgramVersion'][];
+    };
+    /** @enum {string} */
+    ProgramVersionStatus: 'DRAFT' | 'PUBLISHED' | 'RETIRED';
     Readiness: {
       checks: components['schemas']['DependencyChecks'];
       /** @constant */
@@ -772,6 +1004,9 @@ export interface components {
     RecordConsentDecisionRequest: {
       decision: components['schemas']['ConsentDecision'];
       policyVersion: string;
+    };
+    ReplaceProgramRulesRequest: {
+      rules: components['schemas']['EarningRuleInput'][];
     };
     Store: {
       brandConfiguration: components['schemas']['BrandConfiguration'];
@@ -811,6 +1046,12 @@ export interface components {
       suspendedAt: string | null;
       /** Format: date-time */
       updatedAt: string;
+    };
+    UpdateProgramDraftRequest: {
+      /** Format: date-time */
+      effectiveFrom?: string;
+      mode?: components['schemas']['ProgramMode'];
+      timezone?: string;
     };
     UpdateStoreRequest: {
       /** @description null réactive l'héritage tenant; objet remplace entièrement la marque */
@@ -886,13 +1127,67 @@ export interface components {
         'application/problem+json': components['schemas']['Problem'];
       };
     };
+    /** @description Programme actif déjà présent ou tentative de mutation d'un historique immutable */
+    ProgramConflictProblem: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/problem+json': components['schemas']['Problem'];
+      };
+    };
+    /** @description Programme ou version absent de la portée tenant autorisée; une ressource d'un autre tenant est indistinguable */
+    ProgramNotFoundProblem: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/problem+json': components['schemas']['Problem'];
+      };
+    };
+    /** @description La version publiée observée est obsolète; transaction sans mutation */
+    ProgramPreconditionProblem: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/problem+json': components['schemas']['Problem'];
+      };
+    };
+    /** @description Portée, DRAFT ou règle invalide, incompatible ou incomplet */
+    ProgramValidationProblem: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/problem+json': components['schemas']['Problem'];
+      };
+    };
+    /** @description If-Match est obligatoire pour publier */
+    ProgramVersionRequiredProblem: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/problem+json': components['schemas']['Problem'];
+      };
+    };
   };
   parameters: {
+    /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et programs.publish sont relus côté serveur. */
+    BusinessTenantId: string;
     MembershipId: string;
+    ProgramId: string;
+    ProgramVersionId: string;
+    /** @description Précondition optimiste: "published-N", N étant program_version.version actuellement publié; utiliser "published-0" avant la première publication */
+    PublishedProgramIfMatch: string;
     TenantId: string;
   };
   requestBodies: never;
-  headers: never;
+  headers: {
+    /** @description Numéro métier de la version actuellement PUBLISHED, distinct de tout updatedAt ou compteur artificiel */
+    PublishedProgramETag: string;
+  };
   pathItems: never;
 }
 export type $defs = Record<string, never>;
@@ -1024,6 +1319,301 @@ export interface operations {
         content?: never;
       };
       401: components['responses']['AuthenticationProblem'];
+      503: components['responses']['IdentityProviderProblem'];
+    };
+  };
+  getActiveLoyaltyProgram: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et programs.publish sont relus côté serveur. */
+        'X-Tenant-Id': components['parameters']['BusinessTenantId'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Programme actif; l'ETag représente la version publiée observée, zéro si aucune */
+      200: {
+        headers: {
+          ETag: components['headers']['PublishedProgramETag'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['LoyaltyProgram'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['AuthorizationProblem'];
+      404: components['responses']['ProgramNotFoundProblem'];
+      422: components['responses']['ProgramValidationProblem'];
+    };
+  };
+  createLoyaltyProgram: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et programs.publish sont relus côté serveur. */
+        'X-Tenant-Id': components['parameters']['BusinessTenantId'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CreateLoyaltyProgramRequest'];
+      };
+    };
+    responses: {
+      /** @description Programme créé sans version publiée */
+      201: {
+        headers: {
+          ETag: components['headers']['PublishedProgramETag'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['LoyaltyProgram'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['AuthorizationProblem'];
+      409: components['responses']['ProgramConflictProblem'];
+      422: components['responses']['ProgramValidationProblem'];
+      503: components['responses']['IdentityProviderProblem'];
+    };
+  };
+  listProgramVersions: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et programs.publish sont relus côté serveur. */
+        'X-Tenant-Id': components['parameters']['BusinessTenantId'];
+      };
+      path: {
+        programId: components['parameters']['ProgramId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Historique complet ordonné du plus récent au plus ancien */
+      200: {
+        headers: {
+          ETag: components['headers']['PublishedProgramETag'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ProgramVersionList'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['AuthorizationProblem'];
+      404: components['responses']['ProgramNotFoundProblem'];
+      422: components['responses']['ProgramValidationProblem'];
+    };
+  };
+  createProgramDraft: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et programs.publish sont relus côté serveur. */
+        'X-Tenant-Id': components['parameters']['BusinessTenantId'];
+      };
+      path: {
+        programId: components['parameters']['ProgramId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CreateProgramDraftRequest'];
+      };
+    };
+    responses: {
+      /** @description DRAFT vide créé */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ProgramVersion'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['AuthorizationProblem'];
+      404: components['responses']['ProgramNotFoundProblem'];
+      422: components['responses']['ProgramValidationProblem'];
+      503: components['responses']['IdentityProviderProblem'];
+    };
+  };
+  getProgramVersion: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et programs.publish sont relus côté serveur. */
+        'X-Tenant-Id': components['parameters']['BusinessTenantId'];
+      };
+      path: {
+        programId: components['parameters']['ProgramId'];
+        versionId: components['parameters']['ProgramVersionId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Snapshot de version */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ProgramVersion'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['AuthorizationProblem'];
+      404: components['responses']['ProgramNotFoundProblem'];
+      422: components['responses']['ProgramValidationProblem'];
+    };
+  };
+  updateProgramDraft: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et programs.publish sont relus côté serveur. */
+        'X-Tenant-Id': components['parameters']['BusinessTenantId'];
+      };
+      path: {
+        programId: components['parameters']['ProgramId'];
+        versionId: components['parameters']['ProgramVersionId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UpdateProgramDraftRequest'];
+      };
+    };
+    responses: {
+      /** @description DRAFT modifié */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ProgramVersion'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['AuthorizationProblem'];
+      404: components['responses']['ProgramNotFoundProblem'];
+      409: components['responses']['ProgramConflictProblem'];
+      422: components['responses']['ProgramValidationProblem'];
+      503: components['responses']['IdentityProviderProblem'];
+    };
+  };
+  previewProgramDraft: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et programs.publish sont relus côté serveur. */
+        'X-Tenant-Id': components['parameters']['BusinessTenantId'];
+      };
+      path: {
+        programId: components['parameters']['ProgramId'];
+        versionId: components['parameters']['ProgramVersionId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Unités entières simulées et explication ordonnée des règles appliquées */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ProgramPreview'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['AuthorizationProblem'];
+      404: components['responses']['ProgramNotFoundProblem'];
+      409: components['responses']['ProgramConflictProblem'];
+      422: components['responses']['ProgramValidationProblem'];
+    };
+  };
+  publishProgramDraft: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Précondition optimiste: "published-N", N étant program_version.version actuellement publié; utiliser "published-0" avant la première publication */
+        'If-Match': components['parameters']['PublishedProgramIfMatch'];
+        /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et programs.publish sont relus côté serveur. */
+        'X-Tenant-Id': components['parameters']['BusinessTenantId'];
+      };
+      path: {
+        programId: components['parameters']['ProgramId'];
+        versionId: components['parameters']['ProgramVersionId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description DRAFT publié et éventuelle ancienne version retirée dans la même transaction */
+      200: {
+        headers: {
+          ETag: components['headers']['PublishedProgramETag'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ProgramVersion'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['AuthorizationProblem'];
+      404: components['responses']['ProgramNotFoundProblem'];
+      409: components['responses']['ProgramConflictProblem'];
+      412: components['responses']['ProgramPreconditionProblem'];
+      422: components['responses']['ProgramValidationProblem'];
+      428: components['responses']['ProgramVersionRequiredProblem'];
+      503: components['responses']['IdentityProviderProblem'];
+    };
+  };
+  replaceProgramDraftRules: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et programs.publish sont relus côté serveur. */
+        'X-Tenant-Id': components['parameters']['BusinessTenantId'];
+      };
+      path: {
+        programId: components['parameters']['ProgramId'];
+        versionId: components['parameters']['ProgramVersionId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ReplaceProgramRulesRequest'];
+      };
+    };
+    responses: {
+      /** @description DRAFT avec règles remplacées */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ProgramVersion'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['AuthorizationProblem'];
+      404: components['responses']['ProgramNotFoundProblem'];
+      409: components['responses']['ProgramConflictProblem'];
+      422: components['responses']['ProgramValidationProblem'];
       503: components['responses']['IdentityProviderProblem'];
     };
   };

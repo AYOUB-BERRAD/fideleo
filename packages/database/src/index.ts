@@ -21,3 +21,4 @@ export {
 export { PostgresCustomerQrRepository } from './customer-qr';
 export { PostgresMembershipRepository } from './memberships';
 export { PostgresConsentRepository } from './consents';
+export { PostgresProgramRepository } from './programs';

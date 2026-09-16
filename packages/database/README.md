@@ -112,3 +112,17 @@ Customer. Elle détecte `REQUESTED` sans `APPLIED`, verrouille chaque Customer e
 provider/subject uniquement en mémoire le temps du retry WorkOS. Un 404 provider est un succès;
 une panne conserve `REQUESTED` et la PII PostgreSQL pour la tentative suivante. Aucun endpoint HTTP
 n'expose cette opération.
+
+## FID-28 — programmes versionnés
+
+`0011_fid_28_versioned_programs.sql` ajoute `loyalty_program`, `program_version` et `earning_rule`,
+toutes tenant-owned avec RLS activée et forcée. Les policies exigent un contexte Business
+(`app.customer_id` absent) et le `app.tenant_id` transactionnel. Les uniques partielles garantissent
+un programme ACTIVE par tenant et une version PUBLISHED par programme; les FKs composites refusent
+les rattachements cross-tenant.
+
+Les triggers rendent les snapshots PUBLISHED/RETIRED et leurs règles immutables, tout en autorisant
+uniquement le passage PUBLISHED → RETIRED nécessaire à la publication suivante. Le runtime ne peut
+ni supprimer une version historique ni tronquer les tables. `expires_after_days` est présent pour le
+modèle mais reste `NULL`: aucune règle ADR-006 proposée n'est implémentée par FID-28. Le rollback
+après application reste forward-only; aucune migration 0001→0010 n'est modifiée.

@@ -6,3 +6,4 @@ export * from './identity/customer-data-rights';
 export * from './identity/customer-qr';
 export * from './memberships/membership';
 export * from './consents/consent';
+export * from './loyalty/program';

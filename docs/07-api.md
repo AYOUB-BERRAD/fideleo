@@ -21,6 +21,12 @@ Pagination curseur stable (created_at,id), limite par défaut 25 et maximale 100
 | Client | PUT /v1/me/memberships/{id}/consents/{channel} | Consentement versionné |
 | Client | GET /v1/me/memberships/{id}/consents | Dernière décision marketing par canal |
 | Business | POST /v1/business/qr-resolutions | Résolution bornée au tenant et magasin autorisés |
+| Business | GET/POST /v1/business/programs | Lire/créer l'unique programme V1 actif |
+| Business | GET/POST /v1/business/programs/{programId}/versions | Historique / nouveau DRAFT |
+| Business | GET/PATCH /v1/business/programs/{programId}/versions/{versionId} | Lire / éditer un DRAFT |
+| Business | PUT /v1/business/programs/{programId}/versions/{versionId}/rules | Remplacer les règles d'un DRAFT |
+| Business | POST /v1/business/programs/{programId}/versions/{versionId}/preview | Simulation pure et expliquée |
+| Business | POST /v1/business/programs/{programId}/versions/{versionId}/publication | Publication atomique sous If-Match |
 | Business | POST /v1/business/activities | Valider visite ou observation autorisée |
 | Business | POST /v1/business/loyalty-adjustments | Correction compensatoire avec motif |
 | Business | POST /v1/business/redemptions/{id}/fulfill | Remise atomique |
@@ -69,6 +75,17 @@ crée plus de nouvel artefact.
 Idempotency-Key exigée sur crédits, ajustements, réservations, fulfill et création d’activités. Portée = tenant + principal + route/cas d’usage + clé. Stocker request_hash, état, ressource/réponse et expiration dans PostgreSQL.
 Même clé/même corps : même résultat métier. Même clé/corps différent : 409 IDEMPOTENCY_CONFLICT. Requête en cours : 409 OPERATION_IN_PROGRESS avec délai de retry. Une expiration de clé HTTP ne supprime pas l’unicité longue durée des références POS.
 GET renvoie ETag pour configurations ; PATCH/PUT requiert If-Match ; conflit version → 412. Les opérations ledger et stock utilisent les verrous DB, pas seulement ETag.
+
+Pour FID-28, toutes les routes programme exigent un bearer Staff, la permission tenant-wide
+`programs.publish` et `X-Tenant-Id`. Cet en-tête sélectionne la portée mais n'accorde aucun droit :
+StaffUser, StaffMembership et tenant ACTIVE sont relus, et les mutations revalident la session.
+La matrice courante laisse cette permission à OWNER uniquement.
+
+L'ETag programme est `"published-N"`, où `N` est le numéro métier `program_version.version`
+actuellement PUBLISHED, ou `0` avant la première publication. La publication exige exactement cette
+valeur dans `If-Match`; une valeur obsolète retourne 412
+`PROGRAM_VERSION_PRECONDITION_FAILED` sans mutation. `updated_at` et le numéro du DRAFT ne servent
+jamais de précondition. Le preview n'a aucun effet métier et n'expose aucun endpoint Customer.
 
 ## Codes et erreurs
 200 lecture/modification ; 201 création ; 202 travail asynchrone avec operationId ; 204 suppression autorisée d’un brouillon ; 400 format ; 401 session ; 403 permission ; 404 ressource absente ou hors scope ; 409 conflit métier ; 412 version ; 422 validation sémantique ; 429 quota avec Retry-After ; 503 dépendance indisponible.

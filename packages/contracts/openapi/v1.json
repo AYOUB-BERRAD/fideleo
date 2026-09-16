@@ -1023,6 +1023,247 @@
           "503": { "$ref": "#/components/responses/IdentityProviderProblem" }
         }
       }
+    },
+    "/business/programs": {
+      "parameters": [{ "$ref": "#/components/parameters/BusinessTenantId" }],
+      "get": {
+        "operationId": "getActiveLoyaltyProgram",
+        "summary": "Lit l'unique programme V1 actif du tenant Staff autorisé",
+        "security": [{ "workOsBearer": [] }],
+        "responses": {
+          "200": {
+            "description": "Programme actif; l'ETag représente la version publiée observée, zéro si aucune",
+            "headers": { "ETag": { "$ref": "#/components/headers/PublishedProgramETag" } },
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/LoyaltyProgram" } }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "403": { "$ref": "#/components/responses/AuthorizationProblem" },
+          "404": { "$ref": "#/components/responses/ProgramNotFoundProblem" },
+          "422": { "$ref": "#/components/responses/ProgramValidationProblem" }
+        }
+      },
+      "post": {
+        "operationId": "createLoyaltyProgram",
+        "summary": "Crée l'unique programme V1 actif du tenant",
+        "security": [{ "workOsBearer": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CreateLoyaltyProgramRequest" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Programme créé sans version publiée",
+            "headers": { "ETag": { "$ref": "#/components/headers/PublishedProgramETag" } },
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/LoyaltyProgram" } }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "403": { "$ref": "#/components/responses/AuthorizationProblem" },
+          "409": { "$ref": "#/components/responses/ProgramConflictProblem" },
+          "422": { "$ref": "#/components/responses/ProgramValidationProblem" },
+          "503": { "$ref": "#/components/responses/IdentityProviderProblem" }
+        }
+      }
+    },
+    "/business/programs/{programId}/versions": {
+      "parameters": [
+        { "$ref": "#/components/parameters/BusinessTenantId" },
+        { "$ref": "#/components/parameters/ProgramId" }
+      ],
+      "get": {
+        "operationId": "listProgramVersions",
+        "summary": "Liste les snapshots DRAFT, PUBLISHED et RETIRED avec leurs règles",
+        "security": [{ "workOsBearer": [] }],
+        "responses": {
+          "200": {
+            "description": "Historique complet ordonné du plus récent au plus ancien",
+            "headers": { "ETag": { "$ref": "#/components/headers/PublishedProgramETag" } },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ProgramVersionList" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "403": { "$ref": "#/components/responses/AuthorizationProblem" },
+          "404": { "$ref": "#/components/responses/ProgramNotFoundProblem" },
+          "422": { "$ref": "#/components/responses/ProgramValidationProblem" }
+        }
+      },
+      "post": {
+        "operationId": "createProgramDraft",
+        "summary": "Crée le prochain numéro métier de version en DRAFT",
+        "security": [{ "workOsBearer": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CreateProgramDraftRequest" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "DRAFT vide créé",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ProgramVersion" } }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "403": { "$ref": "#/components/responses/AuthorizationProblem" },
+          "404": { "$ref": "#/components/responses/ProgramNotFoundProblem" },
+          "422": { "$ref": "#/components/responses/ProgramValidationProblem" },
+          "503": { "$ref": "#/components/responses/IdentityProviderProblem" }
+        }
+      }
+    },
+    "/business/programs/{programId}/versions/{versionId}": {
+      "parameters": [
+        { "$ref": "#/components/parameters/BusinessTenantId" },
+        { "$ref": "#/components/parameters/ProgramId" },
+        { "$ref": "#/components/parameters/ProgramVersionId" }
+      ],
+      "get": {
+        "operationId": "getProgramVersion",
+        "summary": "Lit un snapshot de version et ses règles historiques",
+        "security": [{ "workOsBearer": [] }],
+        "responses": {
+          "200": {
+            "description": "Snapshot de version",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ProgramVersion" } }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "403": { "$ref": "#/components/responses/AuthorizationProblem" },
+          "404": { "$ref": "#/components/responses/ProgramNotFoundProblem" },
+          "422": { "$ref": "#/components/responses/ProgramValidationProblem" }
+        }
+      },
+      "patch": {
+        "operationId": "updateProgramDraft",
+        "summary": "Modifie uniquement mode, fuseau ou date effective d'un DRAFT",
+        "security": [{ "workOsBearer": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/UpdateProgramDraftRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "DRAFT modifié",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ProgramVersion" } }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "403": { "$ref": "#/components/responses/AuthorizationProblem" },
+          "404": { "$ref": "#/components/responses/ProgramNotFoundProblem" },
+          "409": { "$ref": "#/components/responses/ProgramConflictProblem" },
+          "422": { "$ref": "#/components/responses/ProgramValidationProblem" },
+          "503": { "$ref": "#/components/responses/IdentityProviderProblem" }
+        }
+      }
+    },
+    "/business/programs/{programId}/versions/{versionId}/rules": {
+      "put": {
+        "operationId": "replaceProgramDraftRules",
+        "summary": "Remplace atomiquement les règles typées d'un DRAFT",
+        "security": [{ "workOsBearer": [] }],
+        "parameters": [
+          { "$ref": "#/components/parameters/BusinessTenantId" },
+          { "$ref": "#/components/parameters/ProgramId" },
+          { "$ref": "#/components/parameters/ProgramVersionId" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/ReplaceProgramRulesRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "DRAFT avec règles remplacées",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ProgramVersion" } }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "403": { "$ref": "#/components/responses/AuthorizationProblem" },
+          "404": { "$ref": "#/components/responses/ProgramNotFoundProblem" },
+          "409": { "$ref": "#/components/responses/ProgramConflictProblem" },
+          "422": { "$ref": "#/components/responses/ProgramValidationProblem" },
+          "503": { "$ref": "#/components/responses/IdentityProviderProblem" }
+        }
+      }
+    },
+    "/business/programs/{programId}/versions/{versionId}/preview": {
+      "post": {
+        "operationId": "previewProgramDraft",
+        "summary": "Simule sans écriture les règles du DRAFT dans l'ordre de priorité",
+        "security": [{ "workOsBearer": [] }],
+        "parameters": [
+          { "$ref": "#/components/parameters/BusinessTenantId" },
+          { "$ref": "#/components/parameters/ProgramId" },
+          { "$ref": "#/components/parameters/ProgramVersionId" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Unités entières simulées et explication ordonnée des règles appliquées",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ProgramPreview" } }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "403": { "$ref": "#/components/responses/AuthorizationProblem" },
+          "404": { "$ref": "#/components/responses/ProgramNotFoundProblem" },
+          "409": { "$ref": "#/components/responses/ProgramConflictProblem" },
+          "422": { "$ref": "#/components/responses/ProgramValidationProblem" }
+        }
+      }
+    },
+    "/business/programs/{programId}/versions/{versionId}/publication": {
+      "post": {
+        "operationId": "publishProgramDraft",
+        "summary": "Publie atomiquement un DRAFT sous précondition de version publiée",
+        "description": "Le verrou porte sur loyalty_program. If-Match vaut exactement \"published-N\", où N est le numéro métier program_version.version actuellement PUBLISHED, ou zéro avant la première publication. Un échec 412 ne modifie aucune version.",
+        "security": [{ "workOsBearer": [] }],
+        "parameters": [
+          { "$ref": "#/components/parameters/BusinessTenantId" },
+          { "$ref": "#/components/parameters/ProgramId" },
+          { "$ref": "#/components/parameters/ProgramVersionId" },
+          { "$ref": "#/components/parameters/PublishedProgramIfMatch" }
+        ],
+        "responses": {
+          "200": {
+            "description": "DRAFT publié et éventuelle ancienne version retirée dans la même transaction",
+            "headers": { "ETag": { "$ref": "#/components/headers/PublishedProgramETag" } },
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ProgramVersion" } }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "403": { "$ref": "#/components/responses/AuthorizationProblem" },
+          "404": { "$ref": "#/components/responses/ProgramNotFoundProblem" },
+          "409": { "$ref": "#/components/responses/ProgramConflictProblem" },
+          "412": { "$ref": "#/components/responses/ProgramPreconditionProblem" },
+          "422": { "$ref": "#/components/responses/ProgramValidationProblem" },
+          "428": { "$ref": "#/components/responses/ProgramVersionRequiredProblem" },
+          "503": { "$ref": "#/components/responses/IdentityProviderProblem" }
+        }
+      }
     }
   },
   "components": {
@@ -1032,6 +1273,16 @@
         "scheme": "bearer",
         "bearerFormat": "JWT",
         "description": "Jeton d'accès WorkOS AuthKit; rôles et scopes métier sont relus dans PostgreSQL"
+      }
+    },
+    "headers": {
+      "PublishedProgramETag": {
+        "description": "Numéro métier de la version actuellement PUBLISHED, distinct de tout updatedAt ou compteur artificiel",
+        "schema": {
+          "type": "string",
+          "pattern": "^\"published-(0|[1-9][0-9]*)\"$",
+          "example": "\"published-2\""
+        }
       }
     },
     "responses": {
@@ -1083,6 +1334,47 @@
         "content": {
           "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
         }
+      },
+      "ProgramNotFoundProblem": {
+        "description": "Programme ou version absent de la portée tenant autorisée; une ressource d'un autre tenant est indistinguable",
+        "x-fideleo-error-codes": ["PROGRAM_NOT_FOUND", "PROGRAM_VERSION_NOT_FOUND"],
+        "content": {
+          "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+        }
+      },
+      "ProgramConflictProblem": {
+        "description": "Programme actif déjà présent ou tentative de mutation d'un historique immutable",
+        "x-fideleo-error-codes": ["PROGRAM_ALREADY_EXISTS", "PROGRAM_VERSION_NOT_DRAFT"],
+        "content": {
+          "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+        }
+      },
+      "ProgramPreconditionProblem": {
+        "description": "La version publiée observée est obsolète; transaction sans mutation",
+        "x-fideleo-error-codes": ["PROGRAM_VERSION_PRECONDITION_FAILED"],
+        "content": {
+          "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+        }
+      },
+      "ProgramVersionRequiredProblem": {
+        "description": "If-Match est obligatoire pour publier",
+        "x-fideleo-error-codes": ["PROGRAM_VERSION_REQUIRED"],
+        "content": {
+          "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+        }
+      },
+      "ProgramValidationProblem": {
+        "description": "Portée, DRAFT ou règle invalide, incompatible ou incomplet",
+        "x-fideleo-error-codes": [
+          "PROGRAM_DRAFT_INCOMPLETE",
+          "PROGRAM_INVALID",
+          "PROGRAM_RULE_INCOMPATIBLE",
+          "PROGRAM_RULE_INVALID",
+          "VALIDATION_FAILED"
+        ],
+        "content": {
+          "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+        }
       }
     },
     "parameters": {
@@ -1097,6 +1389,32 @@
         "in": "path",
         "required": true,
         "schema": { "type": "string", "format": "uuid" }
+      },
+      "BusinessTenantId": {
+        "name": "X-Tenant-Id",
+        "in": "header",
+        "required": true,
+        "description": "Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et programs.publish sont relus côté serveur.",
+        "schema": { "type": "string", "format": "uuid" }
+      },
+      "ProgramId": {
+        "name": "programId",
+        "in": "path",
+        "required": true,
+        "schema": { "type": "string", "format": "uuid" }
+      },
+      "ProgramVersionId": {
+        "name": "versionId",
+        "in": "path",
+        "required": true,
+        "schema": { "type": "string", "format": "uuid" }
+      },
+      "PublishedProgramIfMatch": {
+        "name": "If-Match",
+        "in": "header",
+        "required": true,
+        "description": "Précondition optimiste: \"published-N\", N étant program_version.version actuellement publié; utiliser \"published-0\" avant la première publication",
+        "schema": { "type": "string", "pattern": "^\"published-(0|[1-9][0-9]*)\"$" }
       }
     },
     "schemas": {
@@ -1621,6 +1939,190 @@
           }
         ]
       },
+      "ProgramMode": { "type": "string", "enum": ["POINTS", "VISITS"] },
+      "ProgramVersionStatus": {
+        "type": "string",
+        "enum": ["DRAFT", "PUBLISHED", "RETIRED"]
+      },
+      "FixedPointsRuleConfig": {
+        "type": "object",
+        "required": ["type", "units"],
+        "properties": {
+          "type": { "const": "FIXED_POINTS" },
+          "units": { "type": "integer", "minimum": 1, "maximum": 1000000 }
+        },
+        "additionalProperties": false
+      },
+      "FixedVisitRuleConfig": {
+        "type": "object",
+        "required": ["type"],
+        "properties": { "type": { "const": "FIXED_VISIT" } },
+        "additionalProperties": false
+      },
+      "EarningRuleConfig": {
+        "oneOf": [
+          { "$ref": "#/components/schemas/FixedPointsRuleConfig" },
+          { "$ref": "#/components/schemas/FixedVisitRuleConfig" }
+        ],
+        "discriminator": {
+          "propertyName": "type",
+          "mapping": {
+            "FIXED_POINTS": "#/components/schemas/FixedPointsRuleConfig",
+            "FIXED_VISIT": "#/components/schemas/FixedVisitRuleConfig"
+          }
+        }
+      },
+      "EarningRuleInput": {
+        "type": "object",
+        "required": ["priority", "trigger", "config"],
+        "properties": {
+          "priority": { "type": "integer", "minimum": 1, "maximum": 10000 },
+          "trigger": { "const": "QUALIFYING_ACTIVITY" },
+          "config": { "$ref": "#/components/schemas/EarningRuleConfig" }
+        },
+        "additionalProperties": false
+      },
+      "EarningRule": {
+        "allOf": [
+          { "$ref": "#/components/schemas/EarningRuleInput" },
+          {
+            "type": "object",
+            "required": ["id", "createdAt", "updatedAt"],
+            "properties": {
+              "id": { "type": "string", "format": "uuid" },
+              "createdAt": { "type": "string", "format": "date-time" },
+              "updatedAt": { "type": "string", "format": "date-time" }
+            },
+            "additionalProperties": true
+          }
+        ]
+      },
+      "CreateLoyaltyProgramRequest": {
+        "type": "object",
+        "required": ["name"],
+        "properties": { "name": { "type": "string", "minLength": 1, "maxLength": 120 } },
+        "additionalProperties": false
+      },
+      "LoyaltyProgram": {
+        "type": "object",
+        "required": ["id", "name", "status", "createdAt", "updatedAt"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "name": { "type": "string" },
+          "status": { "type": "string", "enum": ["ACTIVE", "RETIRED"] },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "updatedAt": { "type": "string", "format": "date-time" }
+        },
+        "additionalProperties": false
+      },
+      "CreateProgramDraftRequest": {
+        "type": "object",
+        "required": ["mode", "timezone", "effectiveFrom"],
+        "properties": {
+          "mode": { "$ref": "#/components/schemas/ProgramMode" },
+          "timezone": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "effectiveFrom": { "type": "string", "format": "date-time" }
+        },
+        "additionalProperties": false
+      },
+      "UpdateProgramDraftRequest": {
+        "type": "object",
+        "minProperties": 1,
+        "properties": {
+          "mode": { "$ref": "#/components/schemas/ProgramMode" },
+          "timezone": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "effectiveFrom": { "type": "string", "format": "date-time" }
+        },
+        "additionalProperties": false
+      },
+      "ReplaceProgramRulesRequest": {
+        "type": "object",
+        "required": ["rules"],
+        "properties": {
+          "rules": {
+            "type": "array",
+            "maxItems": 100,
+            "items": { "$ref": "#/components/schemas/EarningRuleInput" }
+          }
+        },
+        "additionalProperties": false
+      },
+      "ProgramVersion": {
+        "type": "object",
+        "required": [
+          "id",
+          "programId",
+          "version",
+          "mode",
+          "status",
+          "timezone",
+          "effectiveFrom",
+          "expiresAfterDays",
+          "createdAt",
+          "updatedAt",
+          "publishedAt",
+          "retiredAt",
+          "rules"
+        ],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "programId": { "type": "string", "format": "uuid" },
+          "version": { "type": "integer", "minimum": 1 },
+          "mode": { "$ref": "#/components/schemas/ProgramMode" },
+          "status": { "$ref": "#/components/schemas/ProgramVersionStatus" },
+          "timezone": { "type": "string" },
+          "effectiveFrom": { "type": "string", "format": "date-time" },
+          "expiresAfterDays": {
+            "type": "null",
+            "description": "Toujours null dans FID-28; ADR-006 reste proposé"
+          },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "updatedAt": { "type": "string", "format": "date-time" },
+          "publishedAt": { "type": ["string", "null"], "format": "date-time" },
+          "retiredAt": { "type": ["string", "null"], "format": "date-time" },
+          "rules": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/EarningRule" }
+          }
+        },
+        "additionalProperties": false
+      },
+      "ProgramVersionList": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/ProgramVersion" }
+          }
+        },
+        "additionalProperties": false
+      },
+      "ProgramPreviewExplanation": {
+        "type": "object",
+        "required": ["ruleId", "priority", "type", "applied", "units"],
+        "properties": {
+          "ruleId": { "type": "string", "format": "uuid" },
+          "priority": { "type": "integer", "minimum": 1 },
+          "type": { "type": "string", "enum": ["FIXED_POINTS", "FIXED_VISIT"] },
+          "applied": { "const": true },
+          "units": { "type": "integer", "minimum": 1 }
+        },
+        "additionalProperties": false
+      },
+      "ProgramPreview": {
+        "type": "object",
+        "required": ["mode", "units", "explanations"],
+        "properties": {
+          "mode": { "$ref": "#/components/schemas/ProgramMode" },
+          "units": { "type": "integer", "minimum": 0 },
+          "explanations": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/ProgramPreviewExplanation" }
+          }
+        },
+        "additionalProperties": false
+      },
       "ApiErrorCode": {
         "type": "string",
         "enum": [
@@ -1638,6 +2140,16 @@
           "MEMBERSHIP_INVALID",
           "MEMBERSHIP_JOIN_UNAVAILABLE",
           "MEMBERSHIP_NOT_FOUND",
+          "PROGRAM_ALREADY_EXISTS",
+          "PROGRAM_DRAFT_INCOMPLETE",
+          "PROGRAM_INVALID",
+          "PROGRAM_NOT_FOUND",
+          "PROGRAM_RULE_INCOMPATIBLE",
+          "PROGRAM_RULE_INVALID",
+          "PROGRAM_VERSION_NOT_DRAFT",
+          "PROGRAM_VERSION_NOT_FOUND",
+          "PROGRAM_VERSION_PRECONDITION_FAILED",
+          "PROGRAM_VERSION_REQUIRED",
           "QR_SCOPE_INVALID",
           "QR_STATE_INVALID",
           "QR_TOKEN_INVALID",
@@ -1676,6 +2188,16 @@
           "MEMBERSHIP_INVALID": [422],
           "MEMBERSHIP_JOIN_UNAVAILABLE": [409],
           "MEMBERSHIP_NOT_FOUND": [404],
+          "PROGRAM_ALREADY_EXISTS": [409],
+          "PROGRAM_DRAFT_INCOMPLETE": [422],
+          "PROGRAM_INVALID": [422],
+          "PROGRAM_NOT_FOUND": [404],
+          "PROGRAM_RULE_INCOMPATIBLE": [422],
+          "PROGRAM_RULE_INVALID": [422],
+          "PROGRAM_VERSION_NOT_DRAFT": [409],
+          "PROGRAM_VERSION_NOT_FOUND": [404],
+          "PROGRAM_VERSION_PRECONDITION_FAILED": [412],
+          "PROGRAM_VERSION_REQUIRED": [428],
           "QR_SCOPE_INVALID": [403],
           "QR_STATE_INVALID": [409],
           "QR_TOKEN_INVALID": [409],
