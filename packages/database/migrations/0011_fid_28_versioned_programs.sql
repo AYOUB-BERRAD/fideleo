@@ -22,7 +22,9 @@ CREATE TABLE program_version (
   status text NOT NULL CHECK (status IN ('DRAFT', 'PUBLISHED', 'RETIRED')),
   timezone text NOT NULL CHECK (char_length(timezone) BETWEEN 1 AND 100),
   effective_from timestamptz NOT NULL,
-  expires_after_days integer CHECK (expires_after_days > 0),
+  expires_after_days integer
+    CONSTRAINT program_version_expires_after_days_fid_28_check
+    CHECK (expires_after_days IS NULL),
   created_at timestamptz NOT NULL,
   updated_at timestamptz NOT NULL,
   published_at timestamptz,
@@ -180,6 +182,21 @@ BEGIN
     RAISE EXCEPTION 'Invalid DRAFT lifecycle transition.'
       USING ERRCODE = 'check_violation';
   END IF;
+  IF NEW.mode IS DISTINCT FROM OLD.mode
+    AND EXISTS (
+      SELECT 1
+      FROM public.earning_rule
+      WHERE tenant_id = NEW.tenant_id
+        AND program_version_id = NEW.id
+        AND (
+          (NEW.mode = 'POINTS' AND config ->> 'type' IS DISTINCT FROM 'FIXED_POINTS')
+          OR (NEW.mode = 'VISITS' AND config ->> 'type' IS DISTINCT FROM 'FIXED_VISIT')
+        )
+    )
+  THEN
+    RAISE EXCEPTION 'Program mode is incompatible with existing earning rules.'
+      USING ERRCODE = 'check_violation';
+  END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_timezone_names WHERE name = NEW.timezone) THEN
     RAISE EXCEPTION 'Program timezone must be a valid IANA timezone.'
       USING ERRCODE = 'check_violation';
@@ -248,6 +265,116 @@ CREATE TRIGGER earning_rule_guard
 BEFORE INSERT OR UPDATE OR DELETE ON earning_rule
 FOR EACH ROW EXECUTE FUNCTION fideleo_earning_rule_guard();
 
+CREATE FUNCTION fideleo_publish_program_version(
+  input_tenant_id uuid,
+  input_program_id uuid,
+  input_program_version_id uuid,
+  input_expected_published_version integer,
+  input_published_at timestamptz
+)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog
+AS $$
+DECLARE
+  current_published_version integer;
+  target_mode text;
+  target_status text;
+BEGIN
+  IF public.fideleo_current_customer_id() IS NOT NULL
+    OR input_tenant_id IS DISTINCT FROM public.fideleo_current_tenant_id()
+  THEN
+    RAISE EXCEPTION 'Program publication scope is invalid.'
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+
+  PERFORM 1
+  FROM public.loyalty_program
+  WHERE tenant_id = input_tenant_id
+    AND id = input_program_id
+    AND status = 'ACTIVE'
+  FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Loyalty program was not found.' USING ERRCODE = 'P2802';
+  END IF;
+
+  SELECT mode, status
+    INTO target_mode, target_status
+  FROM public.program_version
+  WHERE tenant_id = input_tenant_id
+    AND program_id = input_program_id
+    AND id = input_program_version_id
+  FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Program version was not found.' USING ERRCODE = 'P2802';
+  END IF;
+
+  SELECT version
+    INTO current_published_version
+  FROM public.program_version
+  WHERE tenant_id = input_tenant_id
+    AND program_id = input_program_id
+    AND status = 'PUBLISHED';
+
+  IF COALESCE(current_published_version, 0)
+    IS DISTINCT FROM input_expected_published_version
+  THEN
+    RAISE EXCEPTION 'Published program version does not match If-Match.'
+      USING ERRCODE = 'P2801';
+  END IF;
+
+  IF target_status <> 'DRAFT' THEN
+    RAISE EXCEPTION 'Only a DRAFT can be published.' USING ERRCODE = 'P2803';
+  END IF;
+
+  PERFORM 1
+  FROM public.earning_rule
+  WHERE tenant_id = input_tenant_id
+    AND program_version_id = input_program_version_id
+  FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'At least one earning rule is required.' USING ERRCODE = 'P2804';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
+    FROM public.earning_rule
+    WHERE tenant_id = input_tenant_id
+      AND program_version_id = input_program_version_id
+      AND (
+        NOT public.fideleo_earning_rule_config_shape_valid(config)
+        OR (target_mode = 'POINTS' AND config ->> 'type' IS DISTINCT FROM 'FIXED_POINTS')
+        OR (target_mode = 'VISITS' AND config ->> 'type' IS DISTINCT FROM 'FIXED_VISIT')
+      )
+  )
+  THEN
+    RAISE EXCEPTION 'Earning rule is incompatible with program mode.'
+      USING ERRCODE = 'P2805';
+  END IF;
+
+  UPDATE public.program_version
+  SET status = 'RETIRED',
+      updated_at = input_published_at,
+      retired_at = input_published_at
+  WHERE tenant_id = input_tenant_id
+    AND program_id = input_program_id
+    AND status = 'PUBLISHED';
+
+  UPDATE public.program_version
+  SET status = 'PUBLISHED',
+      updated_at = input_published_at,
+      published_at = input_published_at
+  WHERE tenant_id = input_tenant_id
+    AND program_id = input_program_id
+    AND id = input_program_version_id
+    AND status = 'DRAFT';
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Only a DRAFT can be published.' USING ERRCODE = 'P2803';
+  END IF;
+END;
+$$;
+
 ALTER TABLE loyalty_program ENABLE ROW LEVEL SECURITY;
 ALTER TABLE loyalty_program FORCE ROW LEVEL SECURITY;
 CREATE POLICY loyalty_program_business_policy ON loyalty_program
@@ -289,9 +416,13 @@ REVOKE UPDATE, DELETE, TRUNCATE ON loyalty_program FROM fideleo_app;
 GRANT UPDATE (updated_at) ON loyalty_program TO fideleo_app;
 
 GRANT SELECT, INSERT ON program_version TO fideleo_app;
-GRANT UPDATE (mode, status, timezone, effective_from, expires_after_days,
-  updated_at, published_at, retired_at) ON program_version TO fideleo_app;
+GRANT UPDATE (mode, timezone, effective_from, updated_at) ON program_version TO fideleo_app;
 REVOKE DELETE, TRUNCATE ON program_version FROM fideleo_app;
+
+REVOKE ALL ON FUNCTION fideleo_publish_program_version(uuid, uuid, uuid, integer, timestamptz)
+  FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION fideleo_publish_program_version(uuid, uuid, uuid, integer, timestamptz)
+  TO fideleo_app;
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON earning_rule TO fideleo_app;
 REVOKE TRUNCATE ON earning_rule FROM fideleo_app;

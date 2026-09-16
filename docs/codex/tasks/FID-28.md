@@ -212,22 +212,30 @@ Le handoff final doit donner : migration/schema, modèle de versions, règles ty
 
 - Migration unique `0011_fid_28_versioned_programs.sql` : trois tables tenant-owned, FKs
   composites, uniques partielles (programme ACTIVE / version PUBLISHED), RLS Business forcée,
-  privilèges runtime minimaux et triggers d'immutabilité historique.
-- Lifecycle : DRAFT éditable; publication atomique sous verrou du programme; ancienne PUBLISHED
-  passée à RETIRED; PUBLISHED/RETIRED et leurs règles immutables. Précondition HTTP retenue :
-  `If-Match: "published-N"`, `N=0` avant la première publication; stale retourne 412
-  `PROGRAM_VERSION_PRECONDITION_FAILED` sans mutation.
+  privilèges runtime minimaux et triggers d'immutabilité historique/cohérence mode-règles.
+- Lifecycle : DRAFT éditable; le runtime ne possède aucun UPDATE direct sur `status`,
+  `published_at` ou `retired_at`. La fonction étroite `fideleo_publish_program_version`,
+  `SECURITY DEFINER` avec `search_path=pg_catalog`, sans EXECUTE `PUBLIC` et exécutable uniquement
+  par `fideleo_app`, vérifie le contexte Business/tenant, verrouille programme/version/règles,
+  compare la précondition, revalide le DRAFT, puis retire/publie atomiquement. Précondition HTTP :
+  `If-Match: "published-N"`, `N=0` avant la première publication; stale SQLSTATE `P2801` est traduit
+  en 412 `PROGRAM_VERSION_PRECONDITION_FAILED` sans mutation.
 - Moteur minimal : trigger `QUALIFYING_ACTIVITY`; `FIXED_POINTS { units }` pour POINTS;
   `FIXED_VISIT` pour VISITS. Preview pur, ordonné par priorité puis UUID, unités entières et
-  explication par règle. `expires_after_days` reste `NULL`; aucun Activity, compte, ledger, outbox,
-  reward ou mécanisme ADR-006 n'est créé.
+  explication par règle. La contrainte PostgreSQL impose `expires_after_days IS NULL` et le runtime
+  ne peut pas mettre cette colonne à jour; aucun Activity, compte, ledger, outbox, reward ou
+  mécanisme ADR-006 n'est créé.
 - API Staff tenant-wide sous `programs.publish` et `X-Tenant-Id` vérifié : créer/lire programme,
   historique, créer/lire/modifier DRAFT, remplacer règles, preview et publication. Matrice RBAC
   inchangée : OWNER autorisé, autres rôles refusés; bearer Customer refusé.
 - Validation locale Node 24.19.0 / pnpm 10.34.5 sur PostgreSQL 18 + Redis 7 : migration vierge
-  0001→0011, second migrate et status `pending=[]`; tests ciblés domaine/PostgreSQL/API verts;
-  `pnpm install --frozen-lockfile`, `pnpm check` (53 fichiers / 298 tests réels) et `pnpm build`
-  verts; OpenAPI compatible avec `origin/main`; deux générations client identiques; probes compilées
-  live=200, ready=200 et programme sans bearer=401.
+  0001→0011, second migrate et status `pending=[]`; 11 tests PostgreSQL FID-28 verts, dont refus
+  runtime INSERT/UPDATE d'expiration, publish/retire directs, mode incompatible, stale direct,
+  isolation et 12 publications concurrentes (1 succès/11 conflits, une seule PUBLISHED);
+  `pnpm install --frozen-lockfile`, `pnpm check` (53 fichiers / 300 tests réels) et `pnpm build`
+  verts; secrets et frontières d'architecture verts; OpenAPI compatible avec `origin/main`; deux
+  générations client identiques; probes compilées live=200, ready=200 et requête sans bearer=401.
+- La correction de revue modifie le checksum de `0011`, encore non mergée. Toute base locale ayant
+  déjà appliqué l'ancienne `0011` doit être recréée; aucune migration `0012` n'est créée.
 - Handoff : ADR-006 reste proposé. Aucun événement durable `program.published` n'est revendiqué sans
   outbox FID-18. Le merge reste interdit avant revue indépendante et instruction `GO merge FID-28`.

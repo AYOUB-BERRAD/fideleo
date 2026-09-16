@@ -191,6 +191,68 @@ describe('PostgreSQL versioned loyalty programs', () => {
     ).rejects.toMatchObject({ code: '23514' });
   });
 
+  it('keeps expiry NULL and rejects an incompatible DRAFT mode at the PostgreSQL boundary', async () => {
+    await expect(
+      withTenantTransaction(runtimePool, tenantA, (client) =>
+        client.query(
+          `INSERT INTO program_version (
+             id, tenant_id, program_id, version, mode, status, timezone, effective_from,
+             expires_after_days, created_at, updated_at, published_at, retired_at
+           ) VALUES ($1, $2, $3, 800, 'POINTS', 'DRAFT', 'UTC', now(),
+             30, now(), now(), NULL, NULL)`,
+          [randomUUID(), tenantA, programA],
+        ),
+      ),
+    ).rejects.toMatchObject({ code: '23514' });
+    await expect(
+      withTenantTransaction(runtimePool, tenantA, (client) =>
+        client.query('UPDATE program_version SET expires_after_days = 30 WHERE id = $1', [
+          pointsVersion,
+        ]),
+      ),
+    ).rejects.toMatchObject({ code: '42501' });
+    await expect(
+      ownerPool.query('UPDATE program_version SET expires_after_days = 30 WHERE id = $1', [
+        pointsVersion,
+      ]),
+    ).rejects.toMatchObject({ code: '23514' });
+    await expect(
+      withTenantTransaction(runtimePool, tenantA, (client) =>
+        client.query("UPDATE program_version SET mode = 'VISITS' WHERE id = $1", [pointsVersion]),
+      ),
+    ).rejects.toMatchObject({ code: '23514' });
+
+    const persisted = await ownerPool.query<{ count: string }>(
+      'SELECT count(*) FROM program_version WHERE expires_after_days IS NOT NULL',
+    );
+    expect(persisted.rows[0]?.count).toBe('0');
+    const snapshot = await new GetProgramVersion(dependencies()).execute(
+      tenantA,
+      programA,
+      pointsVersion,
+    );
+    expect(snapshot.version).toMatchObject({ mode: 'POINTS', expiresAfterDays: null });
+  });
+
+  it('denies direct runtime publication before using the canonical publication path', async () => {
+    await expect(
+      withTenantTransaction(runtimePool, tenantA, (client) =>
+        client.query(
+          `UPDATE program_version
+           SET status = 'PUBLISHED', published_at = now(), updated_at = now()
+           WHERE id = $1`,
+          [pointsVersion],
+        ),
+      ),
+    ).rejects.toMatchObject({ code: '42501' });
+    const snapshot = await new GetProgramVersion(dependencies()).execute(
+      tenantA,
+      programA,
+      pointsVersion,
+    );
+    expect(snapshot.version.status).toBe('DRAFT');
+  });
+
   it('publishes the first version, publishes VISITS second, and preserves the old snapshot', async () => {
     const publish = new PublishProgramDraft(dependencies());
     const firstBefore = await new GetProgramVersion(dependencies()).execute(
@@ -205,6 +267,20 @@ describe('PostgreSQL versioned loyalty programs', () => {
       expectedPublishedVersion: 0,
     });
     expect(firstPublished.version.status).toBe('PUBLISHED');
+    await expect(
+      withTenantTransaction(runtimePool, tenantA, (client) =>
+        client.query(
+          `UPDATE program_version
+           SET status = 'RETIRED', retired_at = now(), updated_at = now()
+           WHERE id = $1`,
+          [pointsVersion],
+        ),
+      ),
+    ).rejects.toMatchObject({ code: '42501' });
+    expect(
+      (await new GetProgramVersion(dependencies()).execute(tenantA, programA, pointsVersion))
+        .version.status,
+    ).toBe('PUBLISHED');
 
     const createDraft = new CreateProgramDraft(dependencies());
     const replaceRules = new ReplaceProgramRules(dependencies());
@@ -333,6 +409,15 @@ describe('PostgreSQL versioned loyalty programs', () => {
       rules: [{ priority: 1, trigger: 'QUALIFYING_ACTIVITY', config: { type: 'FIXED_VISIT' } }],
     });
     await expect(
+      withTenantTransaction(runtimePool, tenantA, (client) =>
+        client.query('SELECT fideleo_publish_program_version($1, $2, $3, 1, now())', [
+          tenantA,
+          programA,
+          draft.version.id,
+        ]),
+      ),
+    ).rejects.toMatchObject({ code: 'P2801' });
+    await expect(
       new PublishProgramDraft(dependencies()).execute({
         tenantId: tenantA,
         programId: programA,
@@ -417,6 +502,22 @@ describe('PostgreSQL versioned loyalty programs', () => {
     expect((await runtimePool.query('SELECT id FROM loyalty_program')).rows).toEqual([]);
     expect((await runtimePool.query('SELECT id FROM program_version')).rows).toEqual([]);
     expect((await runtimePool.query('SELECT id FROM earning_rule')).rows).toEqual([]);
+    await expect(
+      runtimePool.query('SELECT fideleo_publish_program_version($1, $2, $3, 0, now())', [
+        tenantA,
+        programA,
+        pointsVersion,
+      ]),
+    ).rejects.toMatchObject({ code: '42501' });
+    await expect(
+      withTenantTransaction(runtimePool, tenantB, (client) =>
+        client.query('SELECT fideleo_publish_program_version($1, $2, $3, 0, now())', [
+          tenantA,
+          programA,
+          pointsVersion,
+        ]),
+      ),
+    ).rejects.toMatchObject({ code: '42501' });
 
     await withTenantTransaction(runtimePool, tenantA, async (client) => {
       const rows = await client.query<{ tenant_id: string }>(
@@ -430,6 +531,15 @@ describe('PostgreSQL versioned loyalty programs', () => {
       );
       expect(rows.rows).toEqual([{ tenant_id: tenantB }]);
     });
+    await expect(
+      withCustomerTenantTransaction(runtimePool, customerX, tenantA, (client) =>
+        client.query('SELECT fideleo_publish_program_version($1, $2, $3, 0, now())', [
+          tenantA,
+          programA,
+          pointsVersion,
+        ]),
+      ),
+    ).rejects.toMatchObject({ code: '42501' });
     await withCustomerTenantTransaction(runtimePool, customerX, tenantA, async (client) => {
       expect((await client.query('SELECT id FROM loyalty_program')).rows).toEqual([]);
       expect((await client.query('SELECT id FROM program_version')).rows).toEqual([]);
@@ -496,5 +606,49 @@ describe('PostgreSQL versioned loyalty programs', () => {
       "SELECT rolbypassrls, rolsuper FROM pg_roles WHERE rolname = 'fideleo_app'",
     );
     expect(role.rows).toEqual([{ rolbypassrls: false, rolsuper: false }]);
+
+    const privileges = await ownerPool.query<{ allowed: boolean; column_name: string }>(
+      `SELECT column_name,
+              has_column_privilege('fideleo_app', 'public.program_version', column_name, 'UPDATE')
+                AS allowed
+       FROM unnest(ARRAY['mode', 'timezone', 'effective_from', 'updated_at', 'status',
+         'published_at', 'retired_at', 'expires_after_days']) AS columns(column_name)
+       ORDER BY column_name`,
+    );
+    expect(
+      Object.fromEntries(privileges.rows.map(({ column_name, allowed }) => [column_name, allowed])),
+    ).toEqual({
+      effective_from: true,
+      expires_after_days: false,
+      mode: true,
+      published_at: false,
+      retired_at: false,
+      status: false,
+      timezone: true,
+      updated_at: true,
+    });
+    const publicationFunction = await ownerPool.query<{
+      app_can_execute: boolean;
+      public_can_execute: boolean;
+    }>(
+      `SELECT
+         has_function_privilege(
+           'fideleo_app',
+           'fideleo_publish_program_version(uuid,uuid,uuid,integer,timestamptz)',
+           'EXECUTE'
+         ) AS app_can_execute,
+         EXISTS (
+           SELECT 1
+           FROM pg_proc AS procedure,
+             aclexplode(COALESCE(procedure.proacl, acldefault('f', procedure.proowner))) AS acl
+           WHERE procedure.oid =
+             'fideleo_publish_program_version(uuid,uuid,uuid,integer,timestamptz)'::regprocedure
+             AND acl.grantee = 0
+             AND acl.privilege_type = 'EXECUTE'
+         ) AS public_can_execute`,
+    );
+    expect(publicationFunction.rows).toEqual([
+      { app_can_execute: true, public_can_execute: false },
+    ]);
   });
 });

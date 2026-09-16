@@ -227,21 +227,19 @@ export class PublishProgramDraft {
     return this.dependencies.repository.transaction(command.tenantId, async (transaction) => {
       const program = await transaction.findProgram(command.programId, true);
       if (!program) throw new ProgramError('PROGRAM_NOT_FOUND', 'Loyalty program was not found.');
-      const published = await transaction.findPublishedVersion(program.id);
-      if ((published?.version ?? 0) !== command.expectedPublishedVersion) {
-        throw new ProgramError(
-          'PROGRAM_VERSION_PRECONDITION_FAILED',
-          'Published program version does not match If-Match.',
-        );
-      }
       const draft = await transaction.findSnapshot(program.id, command.versionId);
       if (!draft)
         throw new ProgramError('PROGRAM_VERSION_NOT_FOUND', 'Program version was not found.');
       assertDraft(draft);
       previewProgramVersion(draft);
       const now = this.dependencies.now();
-      if (published) await transaction.retireVersion(published.id, now);
-      await transaction.publishVersion(draft.version.id, now);
+      await transaction.publishDraft(
+        command.tenantId,
+        program.id,
+        draft.version.id,
+        command.expectedPublishedVersion,
+        now,
+      );
       const result = await transaction.findSnapshot(program.id, draft.version.id);
       if (!result)
         throw new ProgramError('PROGRAM_VERSION_NOT_FOUND', 'Program version was not found.');

@@ -110,6 +110,12 @@ function isConstraint(error: unknown, constraint: string): boolean {
   );
 }
 
+function postgresErrorCode(error: unknown): string | undefined {
+  return typeof error === 'object' && error !== null && 'code' in error
+    ? String(error.code)
+    : undefined;
+}
+
 const versionColumns = `id, tenant_id, program_id, version, mode, status, timezone,
   effective_from, expires_after_days, created_at, updated_at, published_at, retired_at`;
 
@@ -235,7 +241,7 @@ class PostgresProgramTransaction implements ProgramTransaction {
     const result = await this.client.query(
       `UPDATE program_version
        SET mode = $3, timezone = $4, effective_from = $5,
-           expires_after_days = $6, updated_at = $7
+           updated_at = $6
        WHERE tenant_id = $1 AND id = $2 AND status = 'DRAFT'`,
       [
         version.tenantId,
@@ -243,7 +249,6 @@ class PostgresProgramTransaction implements ProgramTransaction {
         version.mode,
         version.timezone,
         version.effectiveFrom,
-        version.expiresAfterDays,
         version.updatedAt,
       ],
     );
@@ -282,35 +287,44 @@ class PostgresProgramTransaction implements ProgramTransaction {
     return version ? { version, rules: await this.rulesFor(version) } : null;
   }
 
-  async findPublishedVersion(programId: string): Promise<ProgramVersion | null> {
-    const result = await this.client.query<VersionRow>(
-      `SELECT ${versionColumns} FROM program_version
-       WHERE program_id = $1 AND status = 'PUBLISHED'`,
-      [programId],
-    );
-    return result.rows[0] ? toVersion(result.rows[0]) : null;
-  }
-
-  async retireVersion(versionId: string, now: Date): Promise<void> {
-    const result = await this.client.query(
-      `UPDATE program_version
-       SET status = 'RETIRED', updated_at = $2, retired_at = $2
-       WHERE id = $1 AND status = 'PUBLISHED'`,
-      [versionId, now],
-    );
-    if (result.rowCount !== 1)
-      throw new ProgramError('PROGRAM_VERSION_PRECONDITION_FAILED', 'Published version changed.');
-  }
-
-  async publishVersion(versionId: string, now: Date): Promise<void> {
-    const result = await this.client.query(
-      `UPDATE program_version
-       SET status = 'PUBLISHED', updated_at = $2, published_at = $2
-       WHERE id = $1 AND status = 'DRAFT'`,
-      [versionId, now],
-    );
-    if (result.rowCount !== 1)
-      throw new ProgramError('PROGRAM_VERSION_NOT_DRAFT', 'Only a DRAFT can be published.');
+  async publishDraft(
+    tenantId: string,
+    programId: string,
+    versionId: string,
+    expectedPublishedVersion: number,
+    now: Date,
+  ): Promise<void> {
+    try {
+      await this.client.query('SELECT fideleo_publish_program_version($1, $2, $3, $4, $5)', [
+        tenantId,
+        programId,
+        versionId,
+        expectedPublishedVersion,
+        now,
+      ]);
+    } catch (error) {
+      const code = postgresErrorCode(error);
+      if (code === 'P2801')
+        throw new ProgramError(
+          'PROGRAM_VERSION_PRECONDITION_FAILED',
+          'Published program version does not match If-Match.',
+        );
+      if (code === 'P2802')
+        throw new ProgramError('PROGRAM_VERSION_NOT_FOUND', 'Program version was not found.');
+      if (code === 'P2803')
+        throw new ProgramError('PROGRAM_VERSION_NOT_DRAFT', 'Only a DRAFT can be published.');
+      if (code === 'P2804')
+        throw new ProgramError(
+          'PROGRAM_DRAFT_INCOMPLETE',
+          'At least one earning rule is required.',
+        );
+      if (code === 'P2805')
+        throw new ProgramError(
+          'PROGRAM_RULE_INCOMPATIBLE',
+          'Earning rule is incompatible with program mode.',
+        );
+      throw error;
+    }
   }
 }
 

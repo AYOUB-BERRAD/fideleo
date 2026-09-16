@@ -323,9 +323,13 @@ export interface ProgramTransaction {
   updateDraft(version: ProgramVersion): Promise<void>;
   replaceRules(version: ProgramVersion, rules: readonly EarningRule[]): Promise<void>;
   findSnapshot(programId: string, versionId: string): Promise<ProgramVersionSnapshot | null>;
-  findPublishedVersion(programId: string): Promise<ProgramVersion | null>;
-  retireVersion(versionId: string, now: Date): Promise<void>;
-  publishVersion(versionId: string, now: Date): Promise<void>;
+  publishDraft(
+    tenantId: string,
+    programId: string,
+    versionId: string,
+    expectedPublishedVersion: number,
+    now: Date,
+  ): Promise<void>;
 }
 
 export interface ProgramRepository {
