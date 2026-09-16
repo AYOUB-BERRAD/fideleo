@@ -663,7 +663,7 @@ export const problemDetailSchema = z
 export type ProblemError = z.infer<typeof problemErrorSchema>;
 export type ProblemDetail = z.infer<typeof problemDetailSchema>;
 
-const domainEventMetadataSchema = z.object({
+export const domainEventMetadataSchema = z.object({
   eventId: z.string().uuid(),
   tenantId: z.string().uuid().nullable(),
   aggregateType: z.string().min(1),

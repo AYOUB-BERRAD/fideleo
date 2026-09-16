@@ -29,6 +29,15 @@ Une commande authentifiée résout le tenant et les permissions, valide l’idem
 Le dispatcher lit les événements non livrés avec lease et reprise après crash, envoie un job avec event_id, puis marque la livraison. Un crash entre enqueue et marquage peut produire un doublon : chaque consommateur déduplique par (consumer_name,event_id) dans la même transaction que son effet. Les effets externes utilisent une delivery durable et une clé fournisseur ; un timeout ambigu doit être rapproché avant retry aveugle.
 BullMQ implique des jobs conçus pour rester corrects après retry : [documentation officielle](https://docs.bullmq.io/patterns/idempotent-jobs). La garantie métier vient des contraintes PostgreSQL ; aucune promesse « exactly once » réseau.
 
+FID-31 matérialise ce flux avec `idempotency_record`, `outbox_event`, `outbox_delivery` et
+`consumer_receipt`. Une delivery `ENQUEUED` reste re-réclamable après son délai de visibilité tant
+qu'un receipt n'a pas finalisé son consumer : une perte Redis ou un crash après enqueue peut donc
+produire un doublon mais pas perdre la vérité durable. Le rôle `fideleo_worker`, distinct de
+`fideleo_app`, est `NOSUPERUSER NOBYPASSRLS` et ne possède aucun accès brut aux quatre tables ; ses
+fonctions `SECURITY DEFINER` bornées ne retournent au claim que les identifiants opaques et la lease.
+Le job BullMQ contient seulement `eventId` et `consumerName`, puis le consumer relit et valide
+l'enveloppe FID-17 depuis PostgreSQL. Le receipt et le callback métier partagent la même transaction.
+
 ## Cohérence et disponibilité
 Lecture des points après une action sur le primaire PostgreSQL, cohérence forte. Segments, scores et agrégats : cohérence éventuelle avec watermark/as_of visible. Redis n’est jamais le seul stockage de réservations ou d’idempotence métier. Une perte Redis est reconstruisible depuis les tables durables et l’outbox.
 Lorsque Redis est indisponible : opérations métier autorisées uniquement si les contrôles de sécurité requis restent exécutables ; notifications en attente dans l’outbox. Lorsque PostgreSQL est indisponible : aucun crédit ou redemption validé ; message de réessai, pas de succès simulé.

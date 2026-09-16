@@ -26,3 +26,4 @@ export {
   PostgresLoyaltyLedgerRepository,
   PostgresLoyaltyProjectionRebuilder,
 } from './loyalty-ledger';
+export * from './async-reliability';

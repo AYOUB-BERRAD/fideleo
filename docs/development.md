@@ -22,7 +22,9 @@ format Prettier. `pnpm format` applique uniquement le formatage des sources et c
 Les scripts API, worker et migrations chargent `.env.example`, puis un éventuel `.env` local qui le
 surcharge. `.env` n’est jamais versionné. Les valeurs d’exemple sont réservées au Compose local.
 L’API et le worker refusent de démarrer si leurs URLs PostgreSQL/Redis sont invalides. Les migrations
-utilisent `DATABASE_MIGRATION_URL`, distinct de `DATABASE_URL` du rôle runtime.
+utilisent `DATABASE_MIGRATION_URL`, distinct de `DATABASE_URL` du rôle API. Le dispatcher et les
+consumers utilisent `DATABASE_WORKER_URL`; ce rôle séparé n'a que les fonctions étroites FID-31 et
+aucun accès brut aux tables de fiabilité.
 
 L'API protégée utilise `WORKOS_API_KEY`, `WORKOS_CLIENT_ID` et `WORKOS_AUTHKIT_ISSUER`. Les valeurs de
 `.env.example` sont des placeholders non fonctionnels : un environnement AuthKit sandbox doit fournir
@@ -62,13 +64,15 @@ La liveness répond si le processus vit. La readiness répond `200` uniquement l
 Redis répondent; sinon elle répond `503` avec les états `up`/`down`, sans message de connexion ni
 secret. Arrêter l’API avec `Ctrl+C`.
 
-Le worker L0 valide son environnement, initialise Nest puis s’arrête proprement sans ouvrir de file :
+Le worker initialise Nest, réclame les deliveries PostgreSQL avec lease et alimente la file BullMQ
+`fideleo-domain-events`. Il reste actif jusqu'à `SIGINT`/`SIGTERM` :
 
 ```bash
 pnpm --filter @fideleo/worker start
 ```
 
-Il ne consommera des jobs qu’avec l’implémentation métier durable prévue par US-018.
+Les jobs contiennent seulement `eventId` et `consumerName`. Les futurs consumers enregistrés doivent
+appeler `consumeEventOnce`; aucun consumer métier Activity/FID-29 n'est créé par FID-31.
 
 ## Arrêt de l’infrastructure
 

@@ -14,6 +14,7 @@ jobs:
     timeout-minutes: 20
     env:
       DATABASE_URL: postgresql://fideleo_app:local_dev_only@localhost:5432/fideleo
+      DATABASE_WORKER_URL: postgresql://fideleo_worker:local_worker_only@localhost:5432/fideleo
       DATABASE_MIGRATION_URL: postgresql://fideleo_owner:local_owner_only@localhost:5432/fideleo
       REDIS_URL: redis://localhost:6379
     services:
