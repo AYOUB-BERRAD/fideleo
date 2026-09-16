@@ -143,6 +143,86 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/me/closure': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Ferme le Customer sans supprimer ses références historiques
+     * @description Commande Customer idempotente. Passe le Customer à CLOSED, révoque les QR et grants export actifs, puis révoque la session WorkOS courante. Les Memberships et consentements ne sont pas supprimés.
+     */
+    post: operations['closeMyCustomerAccount'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/me/erasure': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Désidentifie irréversiblement les PII du Customer en conservant son UUID opaque
+     * @description Commande Customer idempotente. Écrit d'abord la tombstone sans PII, supprime ensuite l'utilisateur WorkOS, puis remplace provider, subject et email par des placeholders déterministes example.invalid. Memberships et consentements restent intacts; QR et grants sont révoqués.
+     */
+    post: operations['eraseMyCustomerIdentity'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/me/exports': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Crée un grant temporaire pour exporter les seules données du Customer connecté
+     * @description Audience Customer uniquement. Le Customer vient exclusivement du bearer; aucun snapshot PII n'est persisté. Le grant opaque reste lié au bearer et expire côté serveur après 10 minutes.
+     */
+    post: operations['requestMyCustomerExport'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/me/exports/{exportId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Génère l'export depuis les sources de vérité sous verrou cohérent
+     * @description Le lien seul n'est pas une credential. Le bearer Customer doit correspondre au grant. À expiresAt exactement, après révocation, fermeture ou effacement, le téléchargement est refusé.
+     */
+    get: operations['downloadMyCustomerExport'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/me/memberships': {
     parameters: {
       query?: never;
@@ -382,6 +462,10 @@ export interface components {
       | 'CONSENT_MEMBERSHIP_CLOSED'
       | 'CONSENT_NOT_FOUND'
       | 'CONSENT_POLICY_VERSION_MISMATCH'
+      | 'CUSTOMER_CLOSED'
+      | 'CUSTOMER_ERASURE_INVALID'
+      | 'CUSTOMER_EXPORT_INVALID'
+      | 'CUSTOMER_EXPORT_UNAVAILABLE'
       | 'IDENTITY_PROVIDER_UNAVAILABLE'
       | 'MEMBERSHIP_CLOSED'
       | 'MEMBERSHIP_INVALID'
@@ -522,6 +606,72 @@ export interface components {
     CustomerCodeExchangeRequest: {
       code: string;
       codeVerifier: string;
+    };
+    CustomerDataExport: {
+      customer: {
+        /** Format: date-time */
+        closedAt: string | null;
+        /** Format: date-time */
+        createdAt: string;
+        /** Format: date-time */
+        emailVerifiedAt: string;
+        /** Format: uuid */
+        id: string;
+        /** @enum {unknown} */
+        status: 'ACTIVE' | 'CLOSED';
+        /** Format: date-time */
+        updatedAt: string;
+        /** Format: email */
+        verifiedEmail: string;
+      };
+      /** Format: date-time */
+      exportedAt: string;
+      memberships: components['schemas']['CustomerExportMembership'][];
+      /** @constant */
+      schemaVersion: 1;
+    };
+    CustomerExportConsentDecision: {
+      channel: components['schemas']['ConsentChannel'];
+      decision: components['schemas']['ConsentDecision'];
+      /** Format: uuid */
+      decisionId: string;
+      policyText: string;
+      policyVersion: string;
+      /** Format: date-time */
+      recordedAt: string;
+      sequence: string;
+      /** @constant */
+      source: 'CUSTOMER_APP';
+    };
+    CustomerExportGrant: {
+      downloadUrl: string;
+      /** Format: date-time */
+      expiresAt: string;
+      /** Format: uuid */
+      exportId: string;
+    };
+    CustomerExportMembership: {
+      /** Format: date-time */
+      closedAt: string | null;
+      consentHistory: components['schemas']['CustomerExportConsentDecision'][];
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: uuid */
+      membershipId: string;
+      /** Format: date-time */
+      reactivatedAt: string | null;
+      /** @enum {unknown} */
+      status: 'ACTIVE' | 'SUSPENDED' | 'CLOSED';
+      /** Format: date-time */
+      suspendedAt: string | null;
+      /** Format: uuid */
+      tenantId: string;
+      /** Format: date-time */
+      updatedAt: string;
+    };
+    CustomerLifecycle: {
+      /** @constant */
+      status: 'CLOSED';
     };
     CustomerQrToken: {
       /** Format: date-time */
@@ -693,6 +843,15 @@ export interface components {
     };
     /** @description Membership, rôle ou scope magasin insuffisant */
     AuthorizationProblem: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/problem+json': components['schemas']['Problem'];
+      };
+    };
+    /** @description Le Customer CLOSED ne peut plus créer ni lire d'artefact opérationnel */
+    CustomerClosedProblem: {
       headers: {
         [name: string]: unknown;
       };
@@ -940,6 +1099,7 @@ export interface operations {
         };
       };
       401: components['responses']['AuthenticationProblem'];
+      409: components['responses']['CustomerClosedProblem'];
       503: components['responses']['IdentityProviderProblem'];
     };
   };
@@ -992,6 +1152,138 @@ export interface operations {
       };
     };
   };
+  closeMyCustomerAccount: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Customer fermé ou fermeture déjà appliquée */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CustomerLifecycle'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      /** @description État Customer incompatible */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      503: components['responses']['IdentityProviderProblem'];
+    };
+  };
+  eraseMyCustomerIdentity: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description PII applicatives désidentifiées et Customer CLOSED */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CustomerLifecycle'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      /** @description Journal ou état d'effacement invalide */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      503: components['responses']['IdentityProviderProblem'];
+    };
+  };
+  requestMyCustomerExport: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Grant temporaire créé sans contenu exporté persistant */
+      201: {
+        headers: {
+          /** @description Interdit la mise en cache du grant */
+          'Cache-Control'?: 'no-store';
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CustomerExportGrant'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      409: components['responses']['CustomerClosedProblem'];
+      503: components['responses']['IdentityProviderProblem'];
+    };
+  };
+  downloadMyCustomerExport: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        exportId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Profil Customer, Memberships et historique de consentement de ce seul Customer */
+      200: {
+        headers: {
+          /** @description Interdit la mise en cache de la PII exportée */
+          'Cache-Control'?: 'no-store';
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CustomerDataExport'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      /** @description Grant absent de cette portée, expiré ou révoqué */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      409: components['responses']['CustomerClosedProblem'];
+      /** @description Identifiant de grant invalide */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      503: components['responses']['IdentityProviderProblem'];
+    };
+  };
   listMyMemberships: {
     parameters: {
       query?: {
@@ -1014,6 +1306,7 @@ export interface operations {
         };
       };
       401: components['responses']['AuthenticationProblem'];
+      409: components['responses']['CustomerClosedProblem'];
       /** @description Curseur ou limite invalide */
       422: {
         headers: {
@@ -1056,6 +1349,7 @@ export interface operations {
           'application/problem+json': components['schemas']['Problem'];
         };
       };
+      409: components['responses']['CustomerClosedProblem'];
       /** @description Identifiant invalide */
       422: {
         headers: {
@@ -1098,6 +1392,7 @@ export interface operations {
           'application/problem+json': components['schemas']['Problem'];
         };
       };
+      409: components['responses']['CustomerClosedProblem'];
       /** @description Identifiant invalide */
       422: {
         headers: {

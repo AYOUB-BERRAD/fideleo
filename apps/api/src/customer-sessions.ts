@@ -1,7 +1,12 @@
-import { ResolveCustomerIdentity } from '@fideleo/application';
+import { ResolveCustomerIdentity, type CustomerIdentityErasurePort } from '@fideleo/application';
 import { parseApiEnvironment, parseWorkOsEnvironment } from '@fideleo/config';
 import { PostgresCustomerRepository } from '@fideleo/database';
-import type { Customer, CustomerRepository, VerifiedCustomerIdentity } from '@fideleo/domain';
+import {
+  CustomerError,
+  type Customer,
+  type CustomerRepository,
+  type VerifiedCustomerIdentity,
+} from '@fideleo/domain';
 import { Inject, Injectable, type OnModuleDestroy } from '@nestjs/common';
 import { createWorkOS } from '@workos-inc/node';
 import { decodeJwt } from 'jose';
@@ -42,6 +47,7 @@ interface WorkOsCustomerAuthenticationClient {
 interface WorkOsCustomerManagementClient {
   getUser(userId: string): Promise<WorkOsUser>;
   createPasswordReset(options: { email: string }): Promise<unknown>;
+  deleteUser(userId: string): Promise<void>;
 }
 
 type WorkOsCustomerClient = WorkOsCustomerAuthenticationClient & WorkOsCustomerManagementClient;
@@ -74,6 +80,7 @@ export interface CustomerIdentityProvider {
   refresh(refreshToken: string): Promise<CustomerProviderAuthentication>;
   getVerifiedProfile(subject: string): Promise<CustomerProviderProfile>;
   requestPasswordReset(email: string): Promise<void>;
+  eraseIdentity(provider: string, subject: string): Promise<void>;
 }
 
 function isProviderNotFound(error: unknown): boolean {
@@ -195,6 +202,24 @@ export class WorkOsCustomerIdentityProvider implements CustomerIdentityProvider 
       );
     }
   }
+
+  async eraseIdentity(provider: string, subject: string): Promise<void> {
+    if (provider !== 'workos') {
+      throw new AuthenticationError(
+        'IDENTITY_PROVIDER_UNAVAILABLE',
+        'The Customer identity provider cannot process erasure.',
+      );
+    }
+    try {
+      await this.managementClient.deleteUser(subject);
+    } catch (error) {
+      if (isProviderNotFound(error)) return;
+      throw new AuthenticationError(
+        'IDENTITY_PROVIDER_UNAVAILABLE',
+        'WorkOS could not erase the Customer identity.',
+      );
+    }
+  }
 }
 
 export interface CustomerAuthenticationResult {
@@ -207,11 +232,12 @@ export interface CustomerAuthenticationResult {
 export interface CustomerSessions {
   exchangeCode(code: string, codeVerifier: string): Promise<CustomerAuthenticationResult>;
   refresh(refreshToken: string): Promise<CustomerAuthenticationResult>;
-  current(identity: AuthenticatedIdentity): Promise<Customer>;
+  current(identity: AuthenticatedIdentity, options?: { allowClosed?: boolean }): Promise<Customer>;
   recover(email: string): Promise<void>;
+  eraseIdentity(provider: string, subject: string): Promise<void>;
 }
 
-export class CustomerSessionService implements CustomerSessions {
+export class CustomerSessionService implements CustomerSessions, CustomerIdentityErasurePort {
   private readonly resolver: ResolveCustomerIdentity;
 
   constructor(
@@ -231,6 +257,9 @@ export class CustomerSessionService implements CustomerSessions {
     authentication: CustomerProviderAuthentication,
   ): Promise<CustomerAuthenticationResult> {
     const customer = await this.resolver.execute(authentication.profile);
+    if (customer.status !== 'ACTIVE') {
+      throw new CustomerError('CUSTOMER_CLOSED', 'The Customer account is closed.');
+    }
     return {
       customer,
       accessToken: authentication.accessToken,
@@ -247,7 +276,10 @@ export class CustomerSessionService implements CustomerSessions {
     return this.complete(await this.provider.refresh(refreshToken));
   }
 
-  async current(identity: AuthenticatedIdentity): Promise<Customer> {
+  async current(
+    identity: AuthenticatedIdentity,
+    options: { allowClosed?: boolean } = {},
+  ): Promise<Customer> {
     await this.sessions.assertActive(identity);
     const profile = await this.provider.getVerifiedProfile(identity.subject);
     if (profile.provider !== identity.provider || profile.subject !== identity.subject) {
@@ -256,11 +288,19 @@ export class CustomerSessionService implements CustomerSessions {
         'Customer session identity is inconsistent.',
       );
     }
-    return this.resolver.execute(profile);
+    const customer = await this.resolver.execute(profile);
+    if (customer.status !== 'ACTIVE' && !options.allowClosed) {
+      throw new CustomerError('CUSTOMER_CLOSED', 'The Customer account is closed.');
+    }
+    return customer;
   }
 
   recover(email: string): Promise<void> {
     return this.provider.requestPasswordReset(email);
+  }
+
+  eraseIdentity(provider: string, subject: string): Promise<void> {
+    return this.provider.eraseIdentity(provider, subject);
   }
 }
 
@@ -291,12 +331,16 @@ export class CustomerSessionDependencies implements CustomerSessions, OnModuleDe
     return this.service.refresh(refreshToken);
   }
 
-  current(identity: AuthenticatedIdentity): Promise<Customer> {
-    return this.service.current(identity);
+  current(identity: AuthenticatedIdentity, options?: { allowClosed?: boolean }): Promise<Customer> {
+    return this.service.current(identity, options);
   }
 
   recover(email: string): Promise<void> {
     return this.service.recover(email);
+  }
+
+  eraseIdentity(provider: string, subject: string): Promise<void> {
+    return this.service.eraseIdentity(provider, subject);
   }
 
   async onModuleDestroy(): Promise<void> {

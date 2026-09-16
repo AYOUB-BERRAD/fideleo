@@ -13,6 +13,11 @@ export {
   PostgresStaffTenantOnboardingRepository,
 } from './staff-access';
 export { PostgresCustomerRepository } from './customers';
+export {
+  PostgresCustomerDataRightsRepository,
+  PostgresCustomerErasureJournalRepository,
+  PostgresCustomerErasureRecoveryRepository,
+} from './customer-data-rights';
 export { PostgresCustomerQrRepository } from './customer-qr';
 export { PostgresMembershipRepository } from './memberships';
 export { PostgresConsentRepository } from './consents';

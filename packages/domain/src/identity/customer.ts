@@ -1,7 +1,10 @@
 export const customerStatuses = ['ACTIVE', 'CLOSED'] as const;
 export type CustomerStatus = (typeof customerStatuses)[number];
 
-export type CustomerErrorCode = 'CUSTOMER_IDENTITY_UNVERIFIED' | 'CUSTOMER_STATE_INVALID';
+export type CustomerErrorCode =
+  | 'CUSTOMER_CLOSED'
+  | 'CUSTOMER_IDENTITY_UNVERIFIED'
+  | 'CUSTOMER_STATE_INVALID';
 
 export class CustomerError extends Error {
   constructor(

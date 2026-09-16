@@ -15,6 +15,9 @@ import {
   problemDetailSchema,
   businessQrResolutionResponseSchema,
   customerQrTokenResponseSchema,
+  customerDataExportResponseSchema,
+  customerExportGrantResponseSchema,
+  customerLifecycleResponseSchema,
 } from './index';
 
 const envelope = {
@@ -166,6 +169,51 @@ describe('Customer authentication contracts', () => {
     expect(() =>
       parseCustomerCodeExchangeRequest({ code: 'authorization-code', codeVerifier: 'short' }),
     ).toThrow();
+  });
+});
+
+describe('Customer data rights contracts', () => {
+  it('accepts the short grant and minimal lifecycle response', () => {
+    expect(
+      customerExportGrantResponseSchema.parse({
+        exportId: 'cbba852b-57e1-4ad0-b995-554d2a87db7a',
+        downloadUrl: '/v1/me/exports/cbba852b-57e1-4ad0-b995-554d2a87db7a',
+        expiresAt: '2026-09-15T12:10:00.000Z',
+      }),
+    ).toBeDefined();
+    expect(customerLifecycleResponseSchema.parse({ status: 'CLOSED' })).toEqual({
+      status: 'CLOSED',
+    });
+  });
+
+  it('accepts only the PII-minimized export shape without provider identity or QR secrets', () => {
+    const payload = {
+      schemaVersion: 1,
+      exportedAt: '2026-09-15T12:00:00.000Z',
+      customer: {
+        id: '1d84350f-8923-43c7-a05a-fc74ef579ac9',
+        verifiedEmail: 'customer@example.test',
+        emailVerifiedAt: '2026-09-15T11:00:00.000Z',
+        status: 'ACTIVE',
+        createdAt: '2026-09-15T11:00:00.000Z',
+        updatedAt: '2026-09-15T11:00:00.000Z',
+        closedAt: null,
+      },
+      memberships: [],
+    };
+    expect(customerDataExportResponseSchema.parse(payload)).toEqual(payload);
+    for (const forbidden of [
+      { provider: 'workos' },
+      { subject: 'workos-user' },
+      { tokenHash: 'secret' },
+    ]) {
+      expect(() =>
+        customerDataExportResponseSchema.parse({
+          ...payload,
+          customer: { ...payload.customer, ...forbidden },
+        }),
+      ).toThrow();
+    }
   });
 });
 

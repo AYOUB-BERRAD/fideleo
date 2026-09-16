@@ -8,7 +8,9 @@
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "migrate": "pnpm --filter @fideleo/database... build && node --env-file=../../.env.example --env-file-if-exists=../../.env dist/cli.js up",
-    "migrate:status": "pnpm --filter @fideleo/database... build && node --env-file=../../.env.example --env-file-if-exists=../../.env dist/cli.js status"
+    "migrate:status": "pnpm --filter @fideleo/database... build && node --env-file=../../.env.example --env-file-if-exists=../../.env dist/cli.js status",
+    "erasure-journal:export": "pnpm --silent --filter @fideleo/database... build && node --env-file=../../.env.example dist/erasure-journal-cli.js export",
+    "erasure-journal:replay": "pnpm --silent --filter @fideleo/database... build && node --env-file=../../.env.example dist/erasure-journal-cli.js replay"
   },
   "dependencies": {
     "@fideleo/config": "workspace:*",

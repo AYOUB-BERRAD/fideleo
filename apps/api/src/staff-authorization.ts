@@ -1,7 +1,7 @@
 import { AuthorizeStaffAccess, type AuthenticatedStaffContext } from '@fideleo/application';
 import { parseApiEnvironment } from '@fideleo/config';
 import { PostgresStaffAccessRepository } from '@fideleo/database';
-import { StaffAccessError, type StaffPermission } from '@fideleo/domain';
+import { CustomerError, StaffAccessError, type StaffPermission } from '@fideleo/domain';
 import { Inject, Injectable, type OnModuleDestroy } from '@nestjs/common';
 import { Pool } from 'pg';
 import {
@@ -45,6 +45,15 @@ export class StaffAuthorization implements OnModuleDestroy {
 }
 
 export function mapAccessError(error: unknown, currentRequestId: string): never {
+  if (error instanceof CustomerError && error.code === 'CUSTOMER_CLOSED') {
+    throw problem(
+      409,
+      error.code,
+      'Customer account closed',
+      'The Customer account is no longer operational.',
+      currentRequestId,
+    );
+  }
   if (error instanceof AuthenticationError) {
     const status = error.code === 'IDENTITY_PROVIDER_UNAVAILABLE' ? 503 : 401;
     throw problem(

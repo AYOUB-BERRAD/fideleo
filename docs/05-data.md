@@ -16,5 +16,18 @@ Les références polymorphes source_ref, actor_ref et result_ref sont vérifiée
 Solde ledger = somme(quantity). Disponible = max(0, solde − holds actifs). Les lots portent seulement les gains initiaux ; le restant est dérivé des allocations de débits et des holds. Une dette créée par retour doit être absorbée dans le calcul global avant toute nouvelle réservation, même si un lot semble disponible individuellement.
 Les expirations produisent une écriture à source_key stable par lot/période et respectent les unités réservées. Les projections Customer 360 ne font jamais autorité pour débiter.
 
+## FID-27 — droits Customer
+
+`customer_export_grant` est une table globale sans `tenant_id` qui conserve uniquement l'UUID du
+Customer, l'émission, l'expiration à dix minutes et les jalons de révocation/téléchargement. Aucun
+payload exporté n'est persisté : le téléchargement relit sous une même transaction le Customer, ses
+Memberships cross-tenant et leurs décisions de consentement.
+
+`customer_erasure_journal` est global et append-only pour le runtime. Chaque effacement version 1 a
+au plus un événement `REQUESTED` et un événement `APPLIED`, composés d'UUID opaques et de dates, sans
+email, provider subject, tenant ni liste de Memberships. L'effacement ne supprime pas `customer` : il
+conserve `id`, force `CLOSED` et remplace l'identité par `erased`, `erased:<uuid>` et
+`erased+<uuid>@example.invalid`. Les FK Membership, Consent et QR restent donc cohérentes.
+
 
 Source Confluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3375137

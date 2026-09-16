@@ -47,7 +47,8 @@ export type CurrentConsent = ConsentDecision;
 export type RecordConsentResult =
   | { kind: 'RECORDED'; decision: ConsentDecision }
   | { kind: 'MEMBERSHIP_NOT_FOUND' }
-  | { kind: 'MEMBERSHIP_CLOSED' };
+  | { kind: 'MEMBERSHIP_CLOSED' }
+  | { kind: 'CUSTOMER_CLOSED' };
 
 export interface ConsentRepository {
   recordForCustomer(input: {

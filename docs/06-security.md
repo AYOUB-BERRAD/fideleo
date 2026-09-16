@@ -65,7 +65,25 @@ Hors réseau : QR non garanti utilisable, aucun crédit confirmé offline.
 ## Cycle des données
 Inventaire par champ : finalité, sensibilité, scope et durée. Coordonnées chiffrées au repos, index de recherche par HMAC normalisé avec rotation, secrets en coffre serveur. Exports asynchrones bornés et journalisés. Historique de consentement append-only avec texte/version et source de collecte ; retrait effectif avant tout nouvel envoi marketing.
 Proposition de rétention technique : logs 30 jours, payloads POS bruts 30 jours, exports 24h, idempotence HTTP 7 jours, déduplication des sources aussi longtemps que l’historique concerné. Durées de conservation métier et localisation à valider avant production selon marchés et contrats ; aucune conformité juridique déjà acquise n’est revendiquée.
-Effacement : vérifier identité, retirer PII et sessions, fermer les memberships, anonymiser les projections. Les lignes du ledger portent des identifiants opaques sans PII et restent cohérentes ; la dissociation d’identité est documentée et restaurée après récupération d’une sauvegarde via journal d’effacement. Durées et exceptions doivent être validées avant go-live.
+FID-27 revalide côté serveur la session WorkOS active et la correspondance provider/subject avant
+export, fermeture ou effacement. L'intégration actuelle n'offre pas de preuve de ré-authentification
+récente/step-up Customer : aucune MFA fictive ni confirmation booléenne n'est revendiquée. La
+fermeture révoque la session courante; l'effacement appelle `deleteUser` WorkOS après l'événement
+`REQUESTED`, puis désidentifie PostgreSQL. L'absence WorkOS est idempotente; une panne fournisseur
+laisse la PII en base, mais le Customer déjà CLOSED et les QR/grants révoqués pour permettre un retry.
+
+L'export est généré à la demande sans blob persistant. Son URL contient seulement un UUID opaque,
+reste inutilisable sans le bearer correspondant, expire après dix minutes et est refusée exactement
+à `expiresAt`, après fermeture ou après effacement. Les lectures et la validation du grant partagent
+une transaction verrouillée, empêchant un téléchargement de PII anciennes après validation de
+l'effacement.
+
+L'effacement est une purge/désidentification irréversible des PII applicatives avec conservation
+minimale des références et historiques nécessaires; ce n'est pas une suppression totale des
+données. Le JSONL externe `schemaVersion/customerId/erasedAt` doit être stocké ou répliqué en
+exploitation séparément de la sauvegarde restaurable, puis rejoué après restauration. FID-27 fournit
+les commandes d'export/replay, pas une plateforme de backup ni un stockage objet. Les futurs ledgers
+porteront l'identifiant opaque sans PII; aucun ledger n'existe encore.
 
 
 Source Confluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3342338

@@ -1,5 +1,6 @@
 import {
   ConsentError,
+  CustomerError,
   currentConsentPolicy,
   type ConsentChannel,
   type ConsentDecision,
@@ -42,6 +43,9 @@ export class RecordMyConsentDecision {
       source: 'CUSTOMER_APP',
     });
     if (result.kind === 'MEMBERSHIP_NOT_FOUND') throw notFound();
+    if (result.kind === 'CUSTOMER_CLOSED') {
+      throw new CustomerError('CUSTOMER_CLOSED', 'The Customer account is closed.');
+    }
     if (result.kind === 'MEMBERSHIP_CLOSED') {
       throw new ConsentError(
         'CONSENT_MEMBERSHIP_CLOSED',

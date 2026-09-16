@@ -27,13 +27,28 @@ export class PostgresCustomerQrRepository implements CustomerQrRepository {
 
   issueForCustomer(token: CustomerQrToken): Promise<void> {
     return withCustomerTransaction(this.pool, token.customerId, async (client) => {
-      await client.query('SELECT fideleo_issue_customer_qr_token($1, $2, $3, $4, $5)', [
-        token.id,
-        token.customerId,
-        hashBytes(token.tokenHash),
-        token.issuedAt,
-        token.expiresAt,
-      ]);
+      try {
+        await client.query('SELECT fideleo_issue_customer_qr_token($1, $2, $3, $4, $5)', [
+          token.id,
+          token.customerId,
+          hashBytes(token.tokenHash),
+          token.issuedAt,
+          token.expiresAt,
+        ]);
+      } catch (error) {
+        if (
+          typeof error === 'object' &&
+          error !== null &&
+          'code' in error &&
+          error.code === '23514'
+        ) {
+          throw new CustomerQrError(
+            'QR_STATE_INVALID',
+            'A closed Customer cannot issue a QR token.',
+          );
+        }
+        throw error;
+      }
     });
   }
 
