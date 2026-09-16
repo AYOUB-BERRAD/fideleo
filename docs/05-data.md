@@ -42,5 +42,26 @@ règles PUBLISHED/RETIRED; le rôle runtime ne peut tronquer aucune de ces table
 historique autorisée est `PUBLISHED -> RETIRED` pendant la transaction qui publie son successeur.
 `expires_after_days` reste nullable et inutilisé (`NULL`) dans FID-28.
 
+## FID-30 — ledger de fidélité
+
+La migration `0012_fid_30_loyalty_ledger.sql` crée `loyalty_account` et `ledger_entry`. Les comptes
+référencent Membership et LoyaltyProgram par FK composites tenant-safe et sont uniques sur
+`(tenant_id,membership_id,program_id)`. Ils stockent `unit`, `balance` et `version` en entiers pour
+la projection; aucune PII Customer n'est copiée.
+
+Le ledger est unique sur `(tenant_id,account_id,source_key)`. `CREDIT` impose une quantité positive
+et `DEBIT` une quantité négative. Le runtime possède uniquement `SELECT` sur les tables : ensure et
+posting utilisent respectivement `fideleo_ensure_loyalty_account` et
+`fideleo_post_loyalty_entry`, fonctions `SECURITY DEFINER` au `search_path=pg_catalog`, sans droit
+`PUBLIC`. Le posting verrouille le compte, insère l'écriture et incrémente `balance`/`version` dans
+la même transaction. Un doublon exact retourne la ligne existante; un contenu différent pour la
+même source est rejeté.
+
+`fideleo_rebuild_loyalty_account`, non exécutable par `fideleo_app`, verrouille le compte et remet
+`balance` à `SUM(ledger_entry.quantity)` sans toucher au ledger ni à `version`. Les deux tables ont
+RLS activée et forcée et leur policy Business exclut toute perspective Customer+Tenant. Le runtime
+ne peut ni insérer directement une écriture, ni modifier la projection, ni UPDATE/DELETE/TRUNCATE
+le ledger.
+
 
 Source Confluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3375137

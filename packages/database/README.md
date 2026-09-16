@@ -134,3 +134,22 @@ règle ADR-006 proposée n'est implémentée par FID-28. Comme `0011` n'est pas 
 locale ayant appliqué une version antérieure de cette migration doit être recréée après un changement
 de checksum. Le rollback après application reste forward-only; aucune migration 0001→0010 n'est
 modifiée.
+
+## FID-30 — comptes et ledger
+
+`0012_fid_30_loyalty_ledger.sql` ajoute `loyalty_account` et `ledger_entry`, tenant-owned avec RLS
+activée et forcée. Les FKs composites lient le compte à Membership et LoyaltyProgram dans le même
+tenant. Les quantités, le solde projeté et la version utilisent `bigint`; l'adaptateur PostgreSQL les
+convertit explicitement depuis les chaînes `pg` vers le type TypeScript `bigint`.
+
+`fideleo_app` possède seulement `SELECT` sur ces tables. La création/récupération d'un compte passe
+par `fideleo_ensure_loyalty_account`; le posting passe par `fideleo_post_loyalty_entry`, qui vérifie
+le contexte Business, verrouille le compte, traite la `source_key` locale puis insère le ledger et
+met à jour balance/version atomiquement. Ces fonctions `SECURITY DEFINER` verrouillent leur
+`search_path` et ne sont pas exécutables par `PUBLIC`. Aucun endpoint HTTP ne les expose.
+
+Le runtime ne peut ni INSERT/UPDATE/DELETE/TRUNCATE directement le ledger, ni modifier directement
+le solde. `fideleo_rebuild_loyalty_account` est réservé au rôle propriétaire/migration pour remettre
+la projection à la somme exacte du ledger; il ne modifie aucune écriture et n'incrémente pas la
+version de posting. Après application, tout rollback reste forward-only. ADR-006 reste proposé :
+aucun lot FIFO, retour, dette, expiration ou allocation n'est implémenté.

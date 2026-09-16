@@ -12,8 +12,8 @@
 | QrOperationContext | Résolution temporaire dans un tenant/store | Ne crée aucune Membership et n'autorise aucun gain |
 | LoyaltyProgram / ProgramVersion | Politique de fidélité et version publiée | Une version publiée n’est plus éditable |
 | Activity | Visite ou observation POS validée | Identité source unique et version de règle figée |
-| LoyaltyAccount | Unités d’un membre dans un programme | Une unité POINTS ou VISITS, jamais devise |
-| LedgerEntry | Gain, consommation, expiration ou compensation | Append-only ; provenance et motif |
+| LoyaltyAccount | Unités d’un membre dans un programme | Une unité POINTS ou VISITS, jamais devise ; balance projetée depuis le ledger |
+| LedgerEntry | Mouvement comptable interne CREDIT ou DEBIT | Append-only ; quantité signée et `source_key` stable |
 | Reward / RewardGrant | Définition d’un avantage / droit individuel | Conditions historiques préservées |
 | Redemption | Réservation puis remise d’un avantage | Une seule confirmation réussie |
 | TierAssignment | Niveau d’un membre dans une période | Historique explicable et reconstituable |
@@ -83,6 +83,23 @@ Le moteur V1 est volontairement minimal : trigger unique `QUALIFYING_ACTIVITY`, 
 preview ordonne par priorité puis identifiant, additionne des unités entières, explique chaque règle
 appliquée et ne crée aucune Activity, aucun compte ni ledger. FID-28 configure seulement le snapshot
 que les tickets ultérieurs référenceront par `program_version_id`.
+
+## FID-30 — comptes et ledger
+
+Une Membership possède au plus un `LoyaltyAccount` par programme. Son unité est `POINTS` ou
+`VISITS` et doit correspondre à la version publiée lors de la création du compte. `balance` et
+`version` sont des projections `bigint`; le ledger reste la vérité et un rebuild ops peut recalculer
+le solde sans modifier les écritures ni la version.
+
+Le vocabulaire FID-30 est volontairement limité à `CREDIT` (quantité strictement positive) et
+`DEBIT` (quantité strictement négative). Il s'agit d'une primitive interne sans endpoint de posting
+Staff et sans règle de solde négatif. Chaque écriture porte une `source_key` locale stable, unique
+par compte. Un replay strictement identique retourne l'écriture existante; le même identifiant avec
+un contenu différent est refusé. Cette garantie locale ne remplace pas l'idempotence distribuée de
+FID-31.
+
+FID-30 ne crée aucune Activity, lot, allocation, expiration, compensation métier, retour, dette,
+reward ou redemption. ADR-006 reste proposé.
 
 
 Source Confluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407899
