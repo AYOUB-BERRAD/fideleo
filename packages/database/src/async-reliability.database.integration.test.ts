@@ -107,7 +107,7 @@ describe('PostgreSQL asynchronous reliability', () => {
   }
 
   beforeAll(async () => {
-    const now = new Date('2026-09-16T16:00:00.000Z');
+    const now = new Date(Date.now() - 60_000);
     for (const [tenantId, customerId, memberId, programId, accountId, suffix] of [
       [tenantA, customerA, memberA, programA, accountA, 'a'],
       [tenantB, customerB, memberB, programB, accountB, 'b'],
