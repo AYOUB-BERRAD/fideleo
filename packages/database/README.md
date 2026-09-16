@@ -112,3 +112,25 @@ Customer. Elle détecte `REQUESTED` sans `APPLIED`, verrouille chaque Customer e
 provider/subject uniquement en mémoire le temps du retry WorkOS. Un 404 provider est un succès;
 une panne conserve `REQUESTED` et la PII PostgreSQL pour la tentative suivante. Aucun endpoint HTTP
 n'expose cette opération.
+
+## FID-28 — programmes versionnés
+
+`0011_fid_28_versioned_programs.sql` ajoute `loyalty_program`, `program_version` et `earning_rule`,
+toutes tenant-owned avec RLS activée et forcée. Les policies exigent un contexte Business
+(`app.customer_id` absent) et le `app.tenant_id` transactionnel. Les uniques partielles garantissent
+un programme ACTIVE par tenant et une version PUBLISHED par programme; les FKs composites refusent
+les rattachements cross-tenant.
+
+Les triggers rendent les snapshots PUBLISHED/RETIRED et leurs règles immutables et empêchent aussi
+de rendre le mode d'un DRAFT incompatible avec ses règles existantes. Le runtime ne peut ni écrire
+directement les colonnes de lifecycle, ni supprimer une version historique, ni tronquer les tables.
+La publication passe exclusivement par `fideleo_publish_program_version`, une fonction
+`SECURITY DEFINER` sans droit `PUBLIC` qui vérifie le contexte Business/tenant, verrouille le
+programme et la cible, contrôle la précondition et les règles, puis retire/publie atomiquement.
+
+`expires_after_days` est physiquement présent pour le modèle mais une contrainte impose
+`expires_after_days IS NULL` et le runtime ne possède aucun droit UPDATE sur cette colonne : aucune
+règle ADR-006 proposée n'est implémentée par FID-28. Comme `0011` n'est pas encore mergée, toute base
+locale ayant appliqué une version antérieure de cette migration doit être recréée après un changement
+de checksum. Le rollback après application reste forward-only; aucune migration 0001→0010 n'est
+modifiée.

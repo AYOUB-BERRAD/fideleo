@@ -29,5 +29,18 @@ email, provider subject, tenant ni liste de Memberships. L'effacement ne supprim
 conserve `id`, force `CLOSED` et remplace l'identité par `erased`, `erased:<uuid>` et
 `erased+<uuid>@example.invalid`. Les FK Membership, Consent et QR restent donc cohérentes.
 
+## FID-28 — programmes versionnés
+
+La migration `0011_fid_28_versioned_programs.sql` crée `loyalty_program`, `program_version` et
+`earning_rule`. Les trois tables sont tenant-owned, possèdent `UNIQUE(tenant_id,id)`, des FKs
+composites tenant-safe, RLS `ENABLE` + `FORCE`, et une policy Business qui exige à la fois
+`fideleo_current_customer_id() IS NULL` et le tenant transactionnel attendu.
+
+Un index partiel garantit un seul programme ACTIVE par tenant; un autre garantit une seule version
+PUBLISHED par programme. Les triggers PostgreSQL interdisent la mutation/suppression des versions et
+règles PUBLISHED/RETIRED; le rôle runtime ne peut tronquer aucune de ces tables. La seule mutation
+historique autorisée est `PUBLISHED -> RETIRED` pendant la transaction qui publie son successeur.
+`expires_after_days` reste nullable et inutilisé (`NULL`) dans FID-28.
+
 
 Source Confluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3375137

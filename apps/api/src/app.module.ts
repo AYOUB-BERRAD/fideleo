@@ -45,6 +45,7 @@ import {
   CustomerDataRightsDependencies,
   type CustomerDataRightsOperations,
 } from './customer-data-rights.controller';
+import { ProgramDependencies, ProgramsController } from './programs.controller';
 
 @Controller('health')
 @PublicRoute()
@@ -92,11 +93,13 @@ export class AppModule {
         BusinessQrResolutionsController,
         TenantsController,
         StoresController,
+        ProgramsController,
       ],
       providers: [
         TenantDependencies,
         StoreDependencies,
         StaffAuthorization,
+        ProgramDependencies,
         {
           provide: SESSION_AUTHENTICATOR,
           useValue: options.sessionAuthenticator ?? createWorkOsSessionAuthenticator(),

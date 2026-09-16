@@ -393,6 +393,142 @@ export type CustomerDataExportResponse = z.infer<typeof customerDataExportRespon
 export const customerLifecycleResponseSchema = z.object({ status: z.literal('CLOSED') }).strict();
 export type CustomerLifecycleResponse = z.infer<typeof customerLifecycleResponseSchema>;
 
+export const programModeSchema = z.enum(['POINTS', 'VISITS']);
+export const programVersionStatusSchema = z.enum(['DRAFT', 'PUBLISHED', 'RETIRED']);
+export const earningRuleTriggerSchema = z.literal('QUALIFYING_ACTIVITY');
+export const fixedPointsRuleConfigSchema = z
+  .object({ type: z.literal('FIXED_POINTS'), units: z.number().int().min(1).max(1_000_000) })
+  .strict();
+export const fixedVisitRuleConfigSchema = z.object({ type: z.literal('FIXED_VISIT') }).strict();
+export const earningRuleConfigSchema = z.discriminatedUnion('type', [
+  fixedPointsRuleConfigSchema,
+  fixedVisitRuleConfigSchema,
+]);
+
+export const createLoyaltyProgramRequestSchema = z
+  .object({ name: z.string().trim().min(1).max(120) })
+  .strict();
+export type CreateLoyaltyProgramRequest = z.infer<typeof createLoyaltyProgramRequestSchema>;
+
+export const createProgramDraftRequestSchema = z
+  .object({
+    mode: programModeSchema,
+    timezone: timezoneSchema,
+    effectiveFrom: z.string().datetime({ offset: true }),
+  })
+  .strict();
+export type CreateProgramDraftRequest = z.infer<typeof createProgramDraftRequestSchema>;
+
+export const updateProgramDraftRequestSchema = createProgramDraftRequestSchema
+  .partial()
+  .refine((value) => Object.keys(value).length > 0, 'At least one DRAFT field is required.');
+export type UpdateProgramDraftRequest = z.infer<typeof updateProgramDraftRequestSchema>;
+
+export const earningRuleInputSchema = z
+  .object({
+    priority: z.number().int().min(1).max(10_000),
+    trigger: earningRuleTriggerSchema,
+    config: earningRuleConfigSchema,
+  })
+  .strict();
+
+export const replaceProgramRulesRequestSchema = z
+  .object({ rules: z.array(earningRuleInputSchema).max(100) })
+  .strict()
+  .superRefine(({ rules }, context) => {
+    const priorities = new Set<number>();
+    rules.forEach((rule, index) => {
+      if (priorities.has(rule.priority)) {
+        context.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'Rule priorities must be unique.',
+          path: ['rules', index, 'priority'],
+        });
+      }
+      priorities.add(rule.priority);
+    });
+  });
+export type ReplaceProgramRulesRequest = z.infer<typeof replaceProgramRulesRequestSchema>;
+
+export const loyaltyProgramResponseSchema = z
+  .object({
+    id: z.string().uuid(),
+    name: z.string(),
+    status: z.enum(['ACTIVE', 'RETIRED']),
+    createdAt: z.string().datetime({ offset: true }),
+    updatedAt: z.string().datetime({ offset: true }),
+  })
+  .strict();
+export type LoyaltyProgramResponse = z.infer<typeof loyaltyProgramResponseSchema>;
+
+export const earningRuleResponseSchema = earningRuleInputSchema
+  .extend({
+    id: z.string().uuid(),
+    createdAt: z.string().datetime({ offset: true }),
+    updatedAt: z.string().datetime({ offset: true }),
+  })
+  .strict();
+export type EarningRuleResponse = z.infer<typeof earningRuleResponseSchema>;
+
+export const programVersionResponseSchema = z
+  .object({
+    id: z.string().uuid(),
+    programId: z.string().uuid(),
+    version: z.number().int().positive(),
+    mode: programModeSchema,
+    status: programVersionStatusSchema,
+    timezone: timezoneSchema,
+    effectiveFrom: z.string().datetime({ offset: true }),
+    expiresAfterDays: z.null(),
+    createdAt: z.string().datetime({ offset: true }),
+    updatedAt: z.string().datetime({ offset: true }),
+    publishedAt: z.string().datetime({ offset: true }).nullable(),
+    retiredAt: z.string().datetime({ offset: true }).nullable(),
+    rules: z.array(earningRuleResponseSchema),
+  })
+  .strict();
+export type ProgramVersionResponse = z.infer<typeof programVersionResponseSchema>;
+
+export const programVersionListResponseSchema = z
+  .object({ items: z.array(programVersionResponseSchema) })
+  .strict();
+export type ProgramVersionListResponse = z.infer<typeof programVersionListResponseSchema>;
+
+export const programPreviewResponseSchema = z
+  .object({
+    mode: programModeSchema,
+    units: z.number().int().nonnegative(),
+    explanations: z.array(
+      z
+        .object({
+          ruleId: z.string().uuid(),
+          priority: z.number().int().positive(),
+          type: z.enum(['FIXED_POINTS', 'FIXED_VISIT']),
+          applied: z.literal(true),
+          units: z.number().int().positive(),
+        })
+        .strict(),
+    ),
+  })
+  .strict();
+export type ProgramPreviewResponse = z.infer<typeof programPreviewResponseSchema>;
+
+export function parseCreateLoyaltyProgramRequest(value: unknown): CreateLoyaltyProgramRequest {
+  return createLoyaltyProgramRequestSchema.parse(value);
+}
+
+export function parseCreateProgramDraftRequest(value: unknown): CreateProgramDraftRequest {
+  return createProgramDraftRequestSchema.parse(value);
+}
+
+export function parseUpdateProgramDraftRequest(value: unknown): UpdateProgramDraftRequest {
+  return updateProgramDraftRequestSchema.parse(value);
+}
+
+export function parseReplaceProgramRulesRequest(value: unknown): ReplaceProgramRulesRequest {
+  return replaceProgramRulesRequestSchema.parse(value);
+}
+
 export const apiErrorCodeValues = [
   'AUTHENTICATION_REQUIRED',
   'CONSENT_INVALID',
@@ -408,6 +544,16 @@ export const apiErrorCodeValues = [
   'MEMBERSHIP_INVALID',
   'MEMBERSHIP_JOIN_UNAVAILABLE',
   'MEMBERSHIP_NOT_FOUND',
+  'PROGRAM_ALREADY_EXISTS',
+  'PROGRAM_DRAFT_INCOMPLETE',
+  'PROGRAM_INVALID',
+  'PROGRAM_NOT_FOUND',
+  'PROGRAM_RULE_INCOMPATIBLE',
+  'PROGRAM_RULE_INVALID',
+  'PROGRAM_VERSION_NOT_DRAFT',
+  'PROGRAM_VERSION_NOT_FOUND',
+  'PROGRAM_VERSION_PRECONDITION_FAILED',
+  'PROGRAM_VERSION_REQUIRED',
   'QR_SCOPE_INVALID',
   'QR_STATE_INVALID',
   'QR_TOKEN_INVALID',
@@ -450,6 +596,16 @@ export const apiErrorStatuses = {
   MEMBERSHIP_INVALID: [422],
   MEMBERSHIP_JOIN_UNAVAILABLE: [409],
   MEMBERSHIP_NOT_FOUND: [404],
+  PROGRAM_ALREADY_EXISTS: [409],
+  PROGRAM_DRAFT_INCOMPLETE: [422],
+  PROGRAM_INVALID: [422],
+  PROGRAM_NOT_FOUND: [404],
+  PROGRAM_RULE_INCOMPATIBLE: [422],
+  PROGRAM_RULE_INVALID: [422],
+  PROGRAM_VERSION_NOT_DRAFT: [409],
+  PROGRAM_VERSION_NOT_FOUND: [404],
+  PROGRAM_VERSION_PRECONDITION_FAILED: [412],
+  PROGRAM_VERSION_REQUIRED: [428],
   QR_SCOPE_INVALID: [403],
   QR_STATE_INVALID: [409],
   QR_TOKEN_INVALID: [409],

@@ -28,7 +28,10 @@ Membership : active ↔ suspended ; active/suspended → closed ; réactivation 
 la même ligne et le même identifiant. `created_at`, `suspended_at`, `closed_at` et `reactivated_at`
 distinguent l'origine de la relation et ses derniers jalons; un join répété ne lève jamais une
 suspension Business.
-ProgramVersion : draft → published → retired. Publier invalide les nouveaux gains sur l’ancienne version mais conserve les engagements passés.
+ProgramVersion : DRAFT → PUBLISHED → RETIRED. Seul DRAFT est éditable. Publier sous verrou du
+LoyaltyProgram retire atomiquement l'éventuelle version publiée, sans modifier son mode, son fuseau,
+sa date effective ni ses règles historiques. La précondition optimiste compare le numéro métier de
+la version publiée observée, et non `updated_at`.
 Activity : received → accepted ou rejected ; accepted → partially_reversed ou reversed via événements et écritures de compensation.
 Redemption : reserved → fulfilled, cancelled ou expired. Les trois états terminaux sont mutuellement exclusifs. Un retour après fulfilled ouvre un rapprochement ; il n’efface pas l’action.
 Campaign : draft → approved → scheduled → running → completed ; pause/cancel bloquent les nouveaux envois, pas ceux déjà acceptés par le fournisseur.
@@ -68,6 +71,18 @@ marketing n'est autorisée pour un Customer CLOSED.
 Le journal d'effacement global est append-only et ne porte que l'UUID Customer, une version, un type
 d'événement et une date. Les futurs historiques transactionnels devront référencer ce même UUID sans
 dépendre d'une PII; aucun ledger n'est créé par FID-27.
+
+## FID-28 — programmes versionnés
+
+Un tenant possède au plus un `LoyaltyProgram` V1 ACTIVE, garanti en PostgreSQL. Chaque
+`ProgramVersion` choisit exactement `POINTS` ou `VISITS`; FID-28 stocke `expires_after_days` à `NULL`
+et n'applique aucune expiration, retour, dette ou allocation, car ADR-006 reste proposé.
+
+Le moteur V1 est volontairement minimal : trigger unique `QUALIFYING_ACTIVITY`, règle
+`FIXED_POINTS { units }` uniquement pour POINTS et règle `FIXED_VISIT` uniquement pour VISITS. Le
+preview ordonne par priorité puis identifiant, additionne des unités entières, explique chaque règle
+appliquée et ne crée aucune Activity, aucun compte ni ledger. FID-28 configure seulement le snapshot
+que les tickets ultérieurs référenceront par `program_version_id`.
 
 
 Source Confluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407899

@@ -156,7 +156,9 @@ Unicité : tenant_id,program_id,version. Une version publiée est immuable ; POI
 | trigger | text | Non | — |
 | config | jsonb | Non | — |
 
-Unicité : tenant_id,program_version_id,priority. Schéma JSON typé ; arrondis, cap et éligibilité explicites.
+Unicité : tenant_id,program_version_id,priority. FID-28 accepte uniquement
+`FIXED_POINTS { units }` en mode POINTS ou `FIXED_VISIT` en mode VISITS, avec le trigger
+`QUALIFYING_ACTIVITY`. Aucun arrondi, cap, expiration ou critère commercial n'est décidé ici.
 
 ### loyalty_account
 
