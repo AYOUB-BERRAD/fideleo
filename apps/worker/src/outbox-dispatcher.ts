@@ -1,4 +1,8 @@
-import type { ClaimedOutboxDelivery, PostgresOutboxDeliveryRepository } from '@fideleo/database';
+import {
+  AsyncReliabilityError,
+  type ClaimedOutboxDelivery,
+  type PostgresOutboxDeliveryRepository,
+} from '@fideleo/database';
 import type { Queue } from 'bullmq';
 
 export const OUTBOX_QUEUE_NAME = 'fideleo-domain-events';
@@ -40,6 +44,10 @@ export interface DispatchBatchResult {
   retried: number;
 }
 
+function isDeliveryLeaseLost(error: unknown): boolean {
+  return error instanceof AsyncReliabilityError && error.code === 'DELIVERY_LEASE_LOST';
+}
+
 export class OutboxDispatcher {
   constructor(
     private readonly repository: OutboxDeliveryStore,
@@ -67,24 +75,34 @@ export class OutboxDispatcher {
     for (const delivery of claimed) {
       try {
         await this.transport.enqueue(delivery);
-        const markedAt = now();
+      } catch {
+        const failedAt = now();
+        try {
+          await this.repository.retry({
+            deliveryId: delivery.deliveryId,
+            leaseOwner: this.options.leaseOwner,
+            now: failedAt,
+            availableAt: new Date(failedAt.getTime() + this.options.retryDelayMs),
+            errorCode: 'QUEUE_UNAVAILABLE',
+          });
+          retried += 1;
+        } catch (error) {
+          if (!isDeliveryLeaseLost(error)) throw error;
+        }
+        continue;
+      }
+
+      enqueued += 1;
+      const markedAt = now();
+      try {
         await this.repository.markEnqueued({
           deliveryId: delivery.deliveryId,
           leaseOwner: this.options.leaseOwner,
           now: markedAt,
           visibleAgainAt: new Date(markedAt.getTime() + this.options.visibilityTimeoutMs),
         });
-        enqueued += 1;
-      } catch {
-        const failedAt = now();
-        await this.repository.retry({
-          deliveryId: delivery.deliveryId,
-          leaseOwner: this.options.leaseOwner,
-          now: failedAt,
-          availableAt: new Date(failedAt.getTime() + this.options.retryDelayMs),
-          errorCode: 'QUEUE_UNAVAILABLE',
-        });
-        retried += 1;
+      } catch (error) {
+        if (!isDeliveryLeaseLost(error)) throw error;
       }
     }
     return { claimed: claimed.length, enqueued, retried };

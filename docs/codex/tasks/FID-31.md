@@ -415,6 +415,10 @@ Aucun merge sans revue indépendante puis instruction explicite `GO merge FID-31
 - L'adaptateur BullMQ envoie seulement `{eventId,consumerName}`. Le job id inclut delivery+attempt,
   donc un retry peut produire un doublon transport. `consumeEventOnce` relit et valide l'enveloppe,
   réserve le receipt, pose le tenant, exécute l'effet et finalise receipt/delivery dans une transaction.
+- Le correctif de revue sépare strictement l'enqueue BullMQ du mark PostgreSQL. Seul un échec
+  d'enqueue tente `QUEUE_UNAVAILABLE`; une perte de lease pendant ce retry laisse la delivery
+  récupérable. Après enqueue réussi, une perte de lease au mark est un état ambigu at-least-once
+  attendu et non fatal, sans retry mensonger. Toute autre erreur PostgreSQL du mark remonte.
 - Les tests PostgreSQL couvrent rollback commande+effet+outbox, commit/replay/mismatch, 12 commandes
   identiques, 12 corps concurrents, 12 claims concurrents, lease expirée, crash commit-avant-enqueue,
   claim-avant-enqueue, enqueue-avant-mark, Redis indisponible/reprise, 12 consommations concurrentes
@@ -422,12 +426,14 @@ Aucun merge sans revue indépendante puis instruction explicite `GO merge FID-31
   privilèges adversariaux. Les tests Redis 7/BullMQ réels vérifient payload minimal et doublon par
   tentative; aucun consumer métier de production n'est ajouté.
 - Validation locale Node 24.19.0, pnpm 10.34.5, PostgreSQL 18 et Redis 7 : base vierge 0001→0013,
-  second migrate et status `pending=[]`; `pnpm install --frozen-lockfile`, `pnpm check` (58 fichiers,
-  335 tests), `pnpm build` (12 tâches), probes compilées API live=200/ready=200/sans bearer=401 et
-  worker démarré puis arrêté par SIGTERM. OpenAPI et client généré sont inchangés.
+  second migrate et status `pending=[]`; `pnpm install --frozen-lockfile`, `pnpm check` (59 fichiers,
+  342 tests), `pnpm build` (12 tâches), probes compilées API live=200/ready=200/sans bearer=401 et
+  worker démarré puis arrêté par SIGTERM. Les tests de revue couvrent consumer rapide avant mark,
+  lease expirée après enqueue, Redis réellement inaccessible et lease perdue avant retry. OpenAPI,
+  client généré et migration `0013` sont inchangés.
 - FID-29/Activity, calcul de gain, POS, expiration/FIFO, retours/dette, rewards et purge restent hors
   scope. Garantie : transport at-least-once et effet local exactly-once via PostgreSQL; aucune
   garantie network exactly-once.
-- Implémentation validée au SHA `16257e6fcf2c368ca09d428e5cc39b4cdf7835ef`. PR GitHub `#15`
+- Implémentation initiale validée au SHA `16257e6fcf2c368ca09d428e5cc39b4cdf7835ef`. PR GitHub `#15`
   ouverte vers `main`, non mergée : <https://github.com/mahirattar/fideleo/pull/15>. Le run CI
   `35115681832` (`Fideleo quality gate`, PostgreSQL 18 + Redis 7) est terminé avec succès sur ce SHA.

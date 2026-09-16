@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { ClaimedOutboxDelivery } from '@fideleo/database';
+import { AsyncReliabilityError, type ClaimedOutboxDelivery } from '@fideleo/database';
 import { Queue } from 'bullmq';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
@@ -132,5 +132,113 @@ describe('outbox dispatcher state transitions', () => {
       errorCode: 'QUEUE_UNAVAILABLE',
     });
     expect(JSON.stringify(repository.retry.mock.calls)).not.toContain('secret details');
+  });
+
+  it('marks only the PostgreSQL delivery retryable when the BullMQ Redis endpoint is unavailable', async () => {
+    const repository = store();
+    const unavailableQueue = new Queue<OutboxJobData>(`fid31-unavailable-${randomUUID()}`, {
+      connection: {
+        host: '127.0.0.1',
+        port: 1,
+        connectTimeout: 100,
+        enableOfflineQueue: false,
+        maxRetriesPerRequest: 0,
+        retryStrategy: () => null,
+      },
+    });
+    unavailableQueue.on('error', () => undefined);
+    const dispatcher = new OutboxDispatcher(
+      repository,
+      new BullMqOutboxTransport(unavailableQueue),
+      {
+        leaseOwner: 'dispatcher-redis-down',
+        leaseDurationMs: 30_000,
+        visibilityTimeoutMs: 60_000,
+        retryDelayMs: 5_000,
+        batchSize: 25,
+        now: () => now,
+      },
+    );
+
+    try {
+      await expect(dispatcher.dispatchOnce()).resolves.toEqual({
+        claimed: 1,
+        enqueued: 0,
+        retried: 1,
+      });
+    } finally {
+      await unavailableQueue.close();
+    }
+    expect(repository.retry).toHaveBeenCalledWith(
+      expect.objectContaining({ errorCode: 'QUEUE_UNAVAILABLE' }),
+    );
+  });
+
+  it('accepts an ambiguous successful enqueue when the PostgreSQL lease was already lost', async () => {
+    const repository = store();
+    repository.markEnqueued.mockRejectedValue(
+      new AsyncReliabilityError('DELIVERY_LEASE_LOST', 'The delivery lease was lost.'),
+    );
+    const transport: OutboxTransport = { enqueue: vi.fn().mockResolvedValue(undefined) };
+    const dispatcher = new OutboxDispatcher(repository, transport, {
+      leaseOwner: 'dispatcher-mark-lost',
+      leaseDurationMs: 30_000,
+      visibilityTimeoutMs: 60_000,
+      retryDelayMs: 5_000,
+      batchSize: 25,
+      now: () => now,
+    });
+
+    await expect(dispatcher.dispatchOnce()).resolves.toEqual({
+      claimed: 1,
+      enqueued: 1,
+      retried: 0,
+    });
+    expect(repository.retry).not.toHaveBeenCalled();
+  });
+
+  it('does not relabel an unexpected PostgreSQL mark failure as queue unavailable', async () => {
+    const repository = store();
+    const databaseError = new Error('database unavailable');
+    repository.markEnqueued.mockRejectedValue(databaseError);
+    const transport: OutboxTransport = { enqueue: vi.fn().mockResolvedValue(undefined) };
+    const dispatcher = new OutboxDispatcher(repository, transport, {
+      leaseOwner: 'dispatcher-mark-error',
+      leaseDurationMs: 30_000,
+      visibilityTimeoutMs: 60_000,
+      retryDelayMs: 5_000,
+      batchSize: 25,
+      now: () => now,
+    });
+
+    await expect(dispatcher.dispatchOnce()).rejects.toBe(databaseError);
+    expect(repository.retry).not.toHaveBeenCalled();
+  });
+
+  it('leaves an enqueue failure recoverable when its lease is already lost before retry', async () => {
+    const repository = store();
+    repository.retry.mockRejectedValue(
+      new AsyncReliabilityError('DELIVERY_LEASE_LOST', 'The delivery lease was lost.'),
+    );
+    const transport: OutboxTransport = {
+      enqueue: vi.fn().mockRejectedValue(new Error('redis unavailable')),
+    };
+    const dispatcher = new OutboxDispatcher(repository, transport, {
+      leaseOwner: 'dispatcher-retry-lost',
+      leaseDurationMs: 30_000,
+      visibilityTimeoutMs: 60_000,
+      retryDelayMs: 5_000,
+      batchSize: 25,
+      now: () => now,
+    });
+
+    await expect(dispatcher.dispatchOnce()).resolves.toEqual({
+      claimed: 1,
+      enqueued: 0,
+      retried: 0,
+    });
+    expect(repository.retry).toHaveBeenCalledWith(
+      expect.objectContaining({ errorCode: 'QUEUE_UNAVAILABLE' }),
+    );
   });
 });
