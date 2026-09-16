@@ -144,18 +144,32 @@ describe('PostgreSQL versioned loyalty programs', () => {
         },
       ],
     });
-    const before = await ownerPool.query<{ versions: string; rules: string }>(
+    const before = await ownerPool.query<{
+      versions: string;
+      rules: string;
+      accounts: string;
+      entries: string;
+    }>(
       `SELECT
          (SELECT count(*) FROM program_version WHERE tenant_id = $1)::text AS versions,
-         (SELECT count(*) FROM earning_rule WHERE tenant_id = $1)::text AS rules`,
+         (SELECT count(*) FROM earning_rule WHERE tenant_id = $1)::text AS rules,
+         (SELECT count(*) FROM loyalty_account WHERE tenant_id = $1)::text AS accounts,
+         (SELECT count(*) FROM ledger_entry WHERE tenant_id = $1)::text AS entries`,
       [tenantA],
     );
     const first = await preview.execute(tenantA, programA, pointsVersion);
     const second = await preview.execute(tenantA, programA, pointsVersion);
-    const after = await ownerPool.query<{ versions: string; rules: string }>(
+    const after = await ownerPool.query<{
+      versions: string;
+      rules: string;
+      accounts: string;
+      entries: string;
+    }>(
       `SELECT
          (SELECT count(*) FROM program_version WHERE tenant_id = $1)::text AS versions,
-         (SELECT count(*) FROM earning_rule WHERE tenant_id = $1)::text AS rules`,
+         (SELECT count(*) FROM earning_rule WHERE tenant_id = $1)::text AS rules,
+         (SELECT count(*) FROM loyalty_account WHERE tenant_id = $1)::text AS accounts,
+         (SELECT count(*) FROM ledger_entry WHERE tenant_id = $1)::text AS entries`,
       [tenantA],
     );
     expect(first).toEqual(second);
@@ -165,8 +179,7 @@ describe('PostgreSQL versioned loyalty programs', () => {
     expect(configured.rules).toHaveLength(2);
     const operationalTables = await ownerPool.query<{ name: string; relation: string | null }>(
       `SELECT name, to_regclass('public.' || name)::text AS relation
-       FROM unnest(ARRAY['activity', 'loyalty_account', 'ledger_entry', 'point_lot',
-         'ledger_allocation']) AS names(name)`,
+       FROM unnest(ARRAY['activity', 'point_lot', 'ledger_allocation']) AS names(name)`,
     );
     expect(operationalTables.rows.every(({ relation }) => relation === null)).toBe(true);
   });

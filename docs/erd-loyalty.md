@@ -35,7 +35,10 @@ erDiagram
     uuid membership_id FK
     uuid program_id FK
     text unit
+    bigint balance
     bigint version
+    timestamptz created_at
+    timestamptz updated_at
   }
   activity {
     uuid id PK
@@ -65,14 +68,9 @@ erDiagram
     uuid id PK
     uuid tenant_id FK
     uuid account_id FK
-    uuid activity_id FK "nullable"
-    uuid reversal_id FK "nullable"
     text entry_kind
     bigint quantity
     text source_key
-    uuid reversal_of FK "nullable"
-    text actor_ref
-    text reason
     timestamptz occurred_at
     timestamptz recorded_at
   }
@@ -106,9 +104,6 @@ erDiagram
   activity ||--o{ activity_reversal : "activity_id"
   tenant ||--o{ ledger_entry : "tenant_id"
   loyalty_account ||--o{ ledger_entry : "account_id"
-  activity |o--o{ ledger_entry : "activity_id"
-  activity_reversal |o--o{ ledger_entry : "reversal_id"
-  ledger_entry |o--o{ ledger_entry : "reversal_of"
   tenant ||--o{ point_lot : "tenant_id"
   ledger_entry ||--o{ point_lot : "credit_entry_id"
   tenant ||--o{ ledger_allocation : "tenant_id"
@@ -169,9 +164,13 @@ Unicité : tenant_id,program_version_id,priority. FID-28 accepte uniquement
 | membership_id | uuid | Non | membership |
 | program_id | uuid | Non | loyalty_program |
 | unit | text | Non | — |
+| balance | bigint | Non | Projection reconstruisible |
 | version | bigint | Non | — |
+| created_at | timestamptz | Non | — |
+| updated_at | timestamptz | Non | — |
 
-Unicité : tenant_id,membership_id,program_id. Verrou d’agrégat ; solde dérivé du ledger ; mode stable.
+Unicité : tenant_id,id et tenant_id,membership_id,program_id. Verrou d’agrégat ; `balance` égale la
+somme du ledger ; mode stable. FKs composites vers Membership et LoyaltyProgram.
 
 ### activity
 
@@ -214,18 +213,15 @@ Unicité : tenant_id,source_ref. Somme des retours bornée à la source ; quanti
 | id | uuid | Non | PK |
 | tenant_id | uuid | Non | tenant |
 | account_id | uuid | Non | loyalty_account |
-| activity_id | uuid | Oui | activity |
-| reversal_id | uuid | Oui | activity_reversal |
 | entry_kind | text | Non | — |
 | quantity | bigint | Non | — |
 | source_key | text | Non | — |
-| reversal_of | uuid | Oui | ledger_entry |
-| actor_ref | text | Non | — |
-| reason | text | Non | — |
 | occurred_at | timestamptz | Non | — |
 | recorded_at | timestamptz | Non | — |
 
-Unicité : tenant_id,account_id,source_key. Append-only ; quantity non nulle ; FK compte et scope ; signe selon entry_kind ; compensation même compte/unité.
+Unicité : tenant_id,id et tenant_id,account_id,source_key. Append-only ; `CREDIT` positif, `DEBIT`
+négatif ; FK composite compte/scope. FID-30 ne crée pas encore les liens Activity, reversal, lots ou
+allocations montrés comme modèle futur dans les autres sections.
 
 ### point_lot
 

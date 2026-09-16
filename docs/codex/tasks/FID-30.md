@@ -272,3 +272,31 @@ Mentionner explicitement dans le corps que `ADR-006` reste proposé et n'est pas
 Ne pas merger la PR. Le merge intervient uniquement après revue indépendante et instruction explicite `GO merge FID-30`.
 
 Le handoff final doit donner : schéma/migration, unité/account model, ledger entry, primitive canonique de posting, projection/rebuild, source_key, RLS/privilèges, bigint, concurrence, tests exacts, migrations, CI, SHA, PR et risques/reprises.
+
+## État durable livré
+
+- Migration unique `0012_fid_30_loyalty_ledger.sql` : `loyalty_account` et `ledger_entry`, FKs
+  composites tenant-safe, RLS Business activée/forcée, `POINTS|VISITS`, quantités/balance/version
+  `bigint`, et aucune PII Customer. Les entry kinds internes sont exactement `CREDIT` positif et
+  `DEBIT` négatif; aucune règle de dette ou de solde minimal n'est ajoutée.
+- `fideleo_app` possède seulement `SELECT` sur les tables et `EXECUTE` sur les fonctions étroites
+  d'ensure/posting. `fideleo_post_loyalty_entry`, `SECURITY DEFINER` au
+  `search_path=pg_catalog`, vérifie le contexte Business/tenant, verrouille le compte, insère le
+  ledger puis incrémente balance/version atomiquement. UPDATE/DELETE/TRUNCATE/INSERT ledger brut et
+  UPDATE balance direct sont refusés au runtime.
+- `source_key` est unique localement par tenant/compte. Un replay au contenu identique retourne la
+  même écriture; un contenu différent est refusé. Ce mécanisme n'est pas l'idempotence distribuée
+  FID-31 et n'ajoute ni receipt, ni inbox/outbox.
+- `fideleo_rebuild_loyalty_account`, exécutable seulement par le propriétaire/migration ops,
+  verrouille le compte et remet `balance` à `SUM(quantity)` sans modifier le ledger ni `version`;
+  un second rebuild est sans effet.
+- Ports internes : ensure/get compte, posting, lecture de la projection et rebuilder ops séparé.
+  Aucun endpoint HTTP ni contrat OpenAPI n'est ajouté.
+- Validation locale Node 24.19.0 / pnpm 10.34.5 sur PostgreSQL 18.6 et Redis 7 : base vierge
+  0001→0012, second migrate et status `pending=[]`; 11 tests PostgreSQL FID-30 verts, dont bigint
+  exact `9007199378197780`, RLS/adversarial, Customer effacé, privilèges, rebuild, 12 postings
+  distincts sans perte et 12 retries concurrents d'une même source donnant une ligne; `pnpm check`
+  vert sur 56 fichiers / 316 tests réels; `pnpm build` et probes compilées live=200, ready=200,
+  requête sans bearer=401.
+- ADR-006 reste proposé. FID-30 ne crée aucune Activity, expiration FIFO, retour, dette, lot,
+  allocation, reward ou redemption. Le rollback d'une migration appliquée reste forward-only.
