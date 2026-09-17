@@ -326,7 +326,8 @@ BEGIN
     RETURN;
   END IF;
 
-  IF locked_account.balance + input_quantity < 0
+  IF input_entry_kind = 'DEBIT'
+    AND locked_account.balance + input_quantity < 0
     AND input_source_key !~* '^adjustment:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
   THEN
     RAISE EXCEPTION 'Only a validated loyalty adjustment may create debt.' USING ERRCODE = 'P3001';

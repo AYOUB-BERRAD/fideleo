@@ -416,12 +416,16 @@ Retourner :
   dérivés. `assertSpendable` refuse une quantité non positive, toute dépense en dette ou supérieure
   au disponible. Aucun second solde autoritaire, redemption, hold, lot, FIFO, allocation ou
   expiration n’est créé; FID-33 reste responsable de ces mécanismes.
+- La garde SQL de création/aggravation de dette vise uniquement les `DEBIT` non-adjustment. Un
+  `CREDIT` ordinaire ou FID-29 reste autorisé lorsque son résultat est encore négatif afin de
+  réduire progressivement la dette; les tests couvrent `-5 + 2 = -3`, `-3 + 3 = 0` et une Activity
+  FID-29 qui commite Activity, CREDIT et outbox tout en laissant `available=0`.
 - RLS `ENABLE` + `FORCE`; `fideleo_app` a SELECT seulement sur `activity_reversal` et EXECUTE sur la
   fonction étroite. UPDATE/DELETE/TRUNCATE et INSERT brut sont refusés. Les tests couvrent Tenant
   A/B, absence de contexte, Customer+Tenant, rollback et réutilisation d’un pool `max=1`.
 - Validation locale réelle sur Node 24.19.0, pnpm 10.34.5, PostgreSQL 18.6 et Redis 7.4.11 : base
   vierge `0001→0015`, second migrate `applied=[]`, status `pending=[]`; tests ciblés puis
-  `pnpm check` vert sur 66 fichiers / 419 tests réels; `pnpm build` vert sur 12 tâches. Secret scan,
+  `pnpm check` vert sur 66 fichiers / 420 tests réels; `pnpm build` vert sur 12 tâches. Secret scan,
   frontières d’architecture, OpenAPI, client généré reproductible et probes compilées
   live=200/ready=200/endpoint sans bearer=401 sont verts.
 - La concurrence réelle d’une Activity +7 donne exactement 7 succès, 5 refus

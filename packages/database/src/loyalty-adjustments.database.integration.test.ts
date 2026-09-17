@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import {
   assertSpendable,
   createLedgerEntry,
+  deriveLoyaltyPosition,
   type LoyaltyAdjustmentResult,
   type RecordActivityCommand,
   type RecordLoyaltyAdjustmentCommand,
@@ -55,6 +56,7 @@ describe('PostgreSQL returns, corrections and loyalty debt', () => {
     conflict: randomUUID(),
     idempotency: randomUUID(),
     debt: randomUUID(),
+    activityDebt: randomUUID(),
     historical: randomUUID(),
     rollback1: randomUUID(),
     rollback2: randomUUID(),
@@ -420,6 +422,24 @@ describe('PostgreSQL returns, corrections and loyalty debt', () => {
         }),
       );
     });
+    await expect(
+      withTenantTransaction(runtimePool, tenantA, async (client) => {
+        const ledger = new PostgresLoyaltyLedgerTransaction(client);
+        const attemptedAt = new Date();
+        await ledger.postEntry(
+          createLedgerEntry({
+            id: randomUUID(),
+            tenantId: tenantA,
+            accountId: source.accountId,
+            entryKind: 'DEBIT',
+            quantity: -3n,
+            sourceKey: `${prefix}:ordinary-debit-creating-debt`,
+            occurredAt: attemptedAt,
+            recordedAt: attemptedAt,
+          }),
+        );
+      }),
+    ).rejects.toMatchObject({ code: 'LOYALTY_ENTRY_INVALID' });
     const result = await adjustments.record(
       adjustmentCommand(source.activityId, { quantity: 7n, sourceRef: `${prefix}:debt-return` }),
     );
@@ -443,6 +463,138 @@ describe('PostgreSQL returns, corrections and loyalty debt', () => {
       new Date(),
     );
     expect(rebuilt.balance).toBe(-5n);
+
+    const partialCredit = await withTenantTransaction(runtimePool, tenantA, async (client) => {
+      const creditedAt = new Date();
+      return new PostgresLoyaltyLedgerTransaction(client).postEntry(
+        createLedgerEntry({
+          id: randomUUID(),
+          tenantId: tenantA,
+          accountId: source.accountId,
+          entryKind: 'CREDIT',
+          quantity: 2n,
+          sourceKey: `${prefix}:debt-credit-partial`,
+          occurredAt: creditedAt,
+          recordedAt: creditedAt,
+        }),
+      );
+    });
+    expect(partialCredit.balance).toBe(-3n);
+    expect(deriveLoyaltyPosition(partialCredit.balance)).toEqual({
+      balance: -3n,
+      available: 0n,
+      debt: 3n,
+    });
+    expect(() => assertSpendable(partialCredit.balance, 1n)).toThrowError(
+      expect.objectContaining({ code: 'LOYALTY_DEBT_OUTSTANDING' }),
+    );
+
+    const clearingCredit = await withTenantTransaction(runtimePool, tenantA, async (client) => {
+      const creditedAt = new Date();
+      return new PostgresLoyaltyLedgerTransaction(client).postEntry(
+        createLedgerEntry({
+          id: randomUUID(),
+          tenantId: tenantA,
+          accountId: source.accountId,
+          entryKind: 'CREDIT',
+          quantity: 3n,
+          sourceKey: `${prefix}:debt-credit-clearing`,
+          occurredAt: creditedAt,
+          recordedAt: creditedAt,
+        }),
+      );
+    });
+    expect(clearingCredit.balance).toBe(0n);
+    expect(deriveLoyaltyPosition(clearingCredit.balance)).toEqual({
+      balance: 0n,
+      available: 0n,
+      debt: 0n,
+    });
+  });
+
+  it('lets a FID-29 Activity CREDIT reduce debt while Activity, ledger and outbox commit', async () => {
+    const initial = earned.get('activityDebt')!;
+    const buffer = await activities.record(
+      activityCommand(members.activityDebt, storeA, `${prefix}:activity-debt-buffer`),
+    );
+    expect(buffer.result.balance).toBe('14');
+
+    await withTenantTransaction(runtimePool, tenantA, async (client) => {
+      const consumedAt = new Date();
+      const posting = await new PostgresLoyaltyLedgerTransaction(client).postEntry(
+        createLedgerEntry({
+          id: randomUUID(),
+          tenantId: tenantA,
+          accountId: initial.accountId,
+          entryKind: 'DEBIT',
+          quantity: -12n,
+          sourceKey: `${prefix}:activity-debt-consumption`,
+          occurredAt: consumedAt,
+          recordedAt: consumedAt,
+        }),
+      );
+      expect(posting.balance).toBe(2n);
+    });
+    await expect(
+      adjustments.record(
+        adjustmentCommand(initial.activityId, {
+          quantity: 7n,
+          sourceRef: `${prefix}:activity-debt-return-initial`,
+        }),
+      ),
+    ).resolves.toMatchObject({ result: { balance: '-5' } });
+    await expect(
+      adjustments.record(
+        adjustmentCommand(buffer.result.activityId, {
+          quantity: 7n,
+          sourceRef: `${prefix}:activity-debt-return-buffer`,
+        }),
+      ),
+    ).resolves.toMatchObject({ result: { balance: '-12' } });
+
+    const recovery = await activities.record(
+      activityCommand(members.activityDebt, storeA, `${prefix}:activity-debt-recovery`),
+    );
+    expect(recovery.result).toMatchObject({
+      status: 'ACCEPTED',
+      earnedQuantity: '7',
+      balance: '-5',
+    });
+    expect(deriveLoyaltyPosition(BigInt(recovery.result.balance))).toEqual({
+      balance: -5n,
+      available: 0n,
+      debt: 5n,
+    });
+
+    const committed = await ownerPool.query<{
+      activities: string;
+      credits: string;
+      events: string;
+      balance: string;
+    }>(
+      `SELECT count(DISTINCT activity.id)::text AS activities,
+              count(DISTINCT entry.id)::text AS credits,
+              count(DISTINCT event.id)::text AS events,
+              max(account.balance)::text AS balance
+       FROM activity
+       JOIN loyalty_account account
+         ON account.tenant_id = activity.tenant_id
+        AND account.membership_id = activity.membership_id
+       JOIN ledger_entry entry
+         ON entry.tenant_id = activity.tenant_id
+        AND entry.account_id = account.id
+        AND entry.entry_kind = 'CREDIT'
+        AND entry.source_key = 'activity:' || activity.id::text
+       JOIN outbox_event event
+         ON event.tenant_id = activity.tenant_id
+        AND event.aggregate_type = 'activity'
+        AND event.aggregate_id = activity.id
+        AND event.event_type = 'activity.accepted'
+       WHERE activity.tenant_id = $1 AND activity.id = $2
+       GROUP BY account.balance`,
+      [tenantA, recovery.result.activityId],
+    );
+    expect(committed.rows).toEqual([{ activities: '1', credits: '1', events: '1', balance: '-5' }]);
   });
 
   it('allows a historical correction after source Membership and store suspension', async () => {
