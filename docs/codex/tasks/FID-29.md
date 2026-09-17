@@ -485,5 +485,8 @@ Corps obligatoire :
   verts.
 - ADR-006 reste proposé. Aucun retour/dette, expiration/FIFO, lot/allocation, reward, redemption,
   POS provider complet, paiement ou wallet n'est ajouté. Le rollback d'une migration appliquée
-  reste forward-only. PR et CI GitHub seront renseignées après publication de la branche; aucun
-  merge n'est autorisé par ce handoff.
+  reste forward-only. Implémentation validée au SHA
+  `6eba027ce54f637f1ad05577367d0400b3c26741`; le correctif de stabilité du timeout du test de
+  contrat CI est `bd755065eda399d19286abe7e5f43ac425cb9bd0`. PR GitHub `#16` ouverte vers `main`,
+  non mergée : <https://github.com/mahirattar/fideleo/pull/16>. Le run CI `35198251286`
+  (`Fideleo quality gate`, PostgreSQL 18 + Redis 7) est terminé avec succès sur ce dernier SHA.
