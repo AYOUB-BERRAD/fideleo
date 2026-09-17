@@ -19,6 +19,7 @@ import {
   customerExportGrantResponseSchema,
   customerLifecycleResponseSchema,
   parseRecordActivityRequest,
+  parseLoyaltyAdjustmentRequest,
 } from './index';
 
 const envelope = {
@@ -98,6 +99,28 @@ describe('parseDomainEvent', () => {
     } as const;
     expect(parseDomainEvent(event)).toEqual(event);
     expect(JSON.stringify(event.payload)).not.toMatch(/observed|currency|email|phone/iu);
+  });
+
+  it('registers loyalty.adjusted v1 without the free-text reason', () => {
+    const event = {
+      ...envelope,
+      type: 'loyalty.adjusted',
+      aggregateType: 'activity-reversal',
+      payload: {
+        adjustmentId: envelope.aggregateId,
+        activityId: '1d84350f-8923-43c7-a05a-fc74ef579ac9',
+        accountId: '82e35f7f-4ae7-4687-a22a-837221acac18',
+        ledgerEntryId: 'c3a140f2-7c30-4121-a5a5-6ec8582f96c1',
+        kind: 'RETURN',
+        unit: 'POINTS',
+        quantity: '7',
+        balance: '-5',
+        available: '0',
+        debt: '5',
+      },
+    } as const;
+    expect(parseDomainEvent(event)).toEqual(event);
+    expect(JSON.stringify(event.payload)).not.toMatch(/reason|email|phone/iu);
   });
 
   it('rejects unknown event types and schema versions', () => {
@@ -217,6 +240,32 @@ describe('Activity request contracts', () => {
         ...(currency === undefined ? {} : { currency }),
       }),
     ).toThrow();
+  });
+});
+
+describe('Loyalty adjustment request contracts', () => {
+  const valid = {
+    activityId: '1d84350f-8923-43c7-a05a-fc74ef579ac9',
+    kind: 'RETURN',
+    sourceRef: 'return:receipt:42',
+    quantity: '7',
+    reason: 'Qualifying purchase returned.',
+  } as const;
+
+  it('accepts the strict lossless compensation body', () => {
+    expect(parseLoyaltyAdjustmentRequest(valid)).toEqual(valid);
+  });
+
+  it.each([
+    { quantity: '0' },
+    { quantity: '-1' },
+    { quantity: '9223372036854775808' },
+    { reason: '' },
+    { reason: ' reason ' },
+    { reason: 'line\nbreak' },
+    { reason: 'x'.repeat(501) },
+  ])('rejects invalid adjustment content %#', (override) => {
+    expect(() => parseLoyaltyAdjustmentRequest({ ...valid, ...override })).toThrow();
   });
 });
 

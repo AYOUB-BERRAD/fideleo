@@ -61,10 +61,15 @@ erDiagram
     uuid id PK
     uuid tenant_id FK
     uuid activity_id FK
+    uuid account_id FK
+    uuid ledger_entry_id FK
+    text kind
     text source_ref
     bigint quantity
     text reason
+    text actor_ref
     timestamptz occurred_at
+    timestamptz recorded_at
   }
   ledger_entry {
     uuid id PK
@@ -104,6 +109,8 @@ erDiagram
   program_version ||--o{ activity : "program_version_id"
   tenant ||--o{ activity_reversal : "tenant_id"
   activity ||--o{ activity_reversal : "activity_id"
+  loyalty_account ||--o{ activity_reversal : "account_id"
+  ledger_entry ||--o| activity_reversal : "ledger_entry_id"
   tenant ||--o{ ledger_entry : "tenant_id"
   loyalty_account ||--o{ ledger_entry : "account_id"
   tenant ||--o{ point_lot : "tenant_id"
@@ -205,12 +212,19 @@ résultat FID-28. Aucune donnée de carte ni opération de paiement.
 | id | uuid | Non | PK |
 | tenant_id | uuid | Non | tenant |
 | activity_id | uuid | Non | activity |
+| account_id | uuid | Non | loyalty_account |
+| ledger_entry_id | uuid | Non | ledger_entry |
+| kind | text | Non | RETURN ou CORRECTION |
 | source_ref | text | Non | — |
 | quantity | bigint | Non | — |
 | reason | text | Non | — |
+| actor_ref | text | Non | Référence Staff technique non-PII |
 | occurred_at | timestamptz | Non | — |
+| recorded_at | timestamptz | Non | — |
 
-Unicité : tenant_id,source_ref. Somme des retours bornée à la source ; quantité strictement positive.
+Unicité : tenant_id,id ; tenant_id,source_ref ; tenant_id,ledger_entry_id. Somme des retours bornée
+à la source sous verrou compte → Activity; quantité strictement positive. Le DEBIT exact
+`adjustment:<id>` et l’event `loyalty.adjusted` sont obligatoires au commit. Append-only et RLS forcée.
 
 ### ledger_entry
 

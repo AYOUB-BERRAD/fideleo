@@ -38,7 +38,10 @@ Campaign : draft → approved → scheduled → running → completed ; pause/ca
 AutomationVersion : draft → active → paused → retired. Chaque run fige la version.
 
 ## Événements métier
-CustomerRegistered v1 ; MembershipJoined v1 ; ConsentDecisionRecorded v1 ; ActivityAccepted v1 ; ActivityReversed v1 ; LoyaltyEntryPosted v1 ; RewardGranted v1 ; RedemptionReserved v1 ; RedemptionFulfilled v1 ; TierChanged v1 ; ChallengeCompleted v1 ; StreakChanged v1 ; CampaignApproved v1 ; CommunicationRequested v1.
+CustomerRegistered v1 ; MembershipJoined v1 ; ConsentDecisionRecorded v1 ; ActivityAccepted v1 ;
+`loyalty.adjusted` v1 ; LoyaltyEntryPosted v1 ; RewardGranted v1 ; RedemptionReserved v1 ;
+RedemptionFulfilled v1 ; TierChanged v1 ; ChallengeCompleted v1 ; StreakChanged v1 ; CampaignApproved
+v1 ; CommunicationRequested v1.
 Enveloppe : event_id UUID, type, schema_version, tenant_id (sauf identité), aggregate_type/id/version, occurred_at, recorded_at, correlation_id, causation_id, actor_ref, payload minimal. Aucune adresse email ou téléphone par défaut. Les payloads sont validés à l’entrée du consommateur.
 Un changement d’état métier et l’événement associé sont atomiques. Un événement bonus ne se qualifie pas automatiquement comme nouvelle visite. L’ordre par agrégat s’appuie sur aggregate_version ; les projections ignorent les versions appliquées ou reconstruisent une séquence lacunaire.
 
@@ -117,7 +120,20 @@ relit la version figée, y compris RETIRED, sans nouvelle écriture ledger.
 L'identité durable `(tenant_id,source,source_ref)` est distincte de l'`Idempotency-Key` HTTP. Une
 source identique relit le résultat déjà commité; un contenu différent est un conflit. Activity,
 ensure du compte, CREDIT ledger et `activity.accepted` v1 sont validés dans une transaction
-PostgreSQL unique. ADR-006 reste proposé : aucun retour, dette, lot, allocation ou expiration.
+PostgreSQL unique. FID-29 n’ajoutait encore aucun retour, dette, lot, allocation ou expiration.
+
+## FID-32 — retours, corrections et dette
+
+Une `ActivityReversal` append-only représente exclusivement un `RETURN` ou une `CORRECTION` lié à
+une Activity `ACCEPTED`. Sa quantité métier est un bigint strictement positif; son écriture ledger
+est un `DEBIT` de quantité opposée avec `source_key=adjustment:<reversalId>`. L’Activity et son CREDIT
+initial restent immuables. Les compensations cumulées sont sérialisées sous verrou compte puis
+Activity et ne dépassent jamais `earned_quantity`.
+
+La position canonique est dérivée de `loyalty_account.balance` : `available=max(balance,0)` et
+`debt=max(-balance,0)`. `assertSpendable` refuse toute quantité non positive, toute dépense en dette
+et toute quantité supérieure au disponible. FID-32 ne crée ni redemption, ni hold, ni lot/FIFO,
+allocation ou expiration; FID-33 reste responsable de ces mécanismes.
 
 
 Source Confluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407899

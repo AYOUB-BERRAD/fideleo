@@ -92,6 +92,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/business/loyalty-adjustments': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Compense un gain historique par un retour ou une correction
+     * @description Réservé au rôle MANAGER avec loyalty.adjust et le scope du magasin figé par l'Activity. Commit activity_reversal, DEBIT ledger et loyalty.adjusted dans une transaction PostgreSQL unique. La dette est dérivée du solde signé et available ne devient jamais négatif.
+     */
+    post: operations['recordBusinessLoyaltyAdjustment'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/business/programs': {
     parameters: {
       query?: never;
@@ -626,6 +646,9 @@ export interface components {
     };
     /** @enum {string} */
     ApiErrorCode:
+      | 'ADJUSTMENT_ACTIVITY_NOT_FOUND'
+      | 'ADJUSTMENT_INVALID'
+      | 'ADJUSTMENT_SOURCE_CONFLICT'
       | 'ACTIVITY_INVALID'
       | 'ACTIVITY_MEMBERSHIP_NOT_ELIGIBLE'
       | 'ACTIVITY_SOURCE_CONFLICT'
@@ -659,6 +682,7 @@ export interface components {
       | 'QR_SCOPE_INVALID'
       | 'QR_STATE_INVALID'
       | 'QR_TOKEN_INVALID'
+      | 'RETURN_QUANTITY_EXCEEDS_SOURCE'
       | 'SESSION_INVALID'
       | 'SESSION_REVOKED'
       | 'STAFF_ACCESS_DENIED'
@@ -945,6 +969,31 @@ export interface components {
       stage: 'scaffold';
       /** @constant */
       status: 'ok';
+    };
+    LoyaltyAdjustment: {
+      /** Format: uuid */
+      activityId: string;
+      /** Format: uuid */
+      adjustmentId: string;
+      available: string;
+      balance: string;
+      debt: string;
+      /** @enum {string} */
+      kind: 'RETURN' | 'CORRECTION';
+      /** Format: uuid */
+      ledgerEntryId: string;
+      quantity: string;
+      unit: components['schemas']['ProgramMode'];
+    };
+    LoyaltyAdjustmentRequest: {
+      /** Format: uuid */
+      activityId: string;
+      /** @enum {string} */
+      kind: 'RETURN' | 'CORRECTION';
+      /** @description Quantité métier positive bornée au bigint PostgreSQL; le DEBIT ledger porte son opposé signé */
+      quantity: string;
+      reason: string;
+      sourceRef: string;
     };
     LoyaltyProgram: {
       /** Format: date-time */
@@ -1447,6 +1496,65 @@ export interface operations {
         };
       };
       /** @description Activity ou en-têtes invalides */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      503: components['responses']['IdentityProviderProblem'];
+    };
+  };
+  recordBusinessLoyaltyAdjustment: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Clé opaque de retry HTTP; distincte de l'identité durable source/sourceRef */
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+        /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et programs.publish sont relus côté serveur. */
+        'X-Tenant-Id': components['parameters']['BusinessTenantId'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['LoyaltyAdjustmentRequest'];
+      };
+    };
+    responses: {
+      /** @description Compensation append-only créée exactement une fois */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['LoyaltyAdjustment'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['AuthorizationProblem'];
+      /** @description Activity absente ou hors tenant */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Source, idempotence ou borne cumulative incompatible */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Ajustement ou en-têtes invalides */
       422: {
         headers: {
           [name: string]: unknown;
