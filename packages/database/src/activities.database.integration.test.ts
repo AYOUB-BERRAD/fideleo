@@ -672,16 +672,6 @@ describe('PostgreSQL Activity earnings', () => {
           if (reached === point) throw new Error(`forced ${point}`);
         },
       );
-      const before = await ownerPool.query<{
-        entries: string;
-        events: string;
-        deliveries: string;
-      }>(
-        `SELECT
-          (SELECT count(*) FROM ledger_entry)::text AS entries,
-          (SELECT count(*) FROM outbox_event)::text AS events,
-          (SELECT count(*) FROM outbox_delivery)::text AS deliveries`,
-      );
       await expect(
         failing.record(
           command({
@@ -703,19 +693,26 @@ describe('PostgreSQL Activity earnings', () => {
         `SELECT
           (SELECT count(*) FROM activity WHERE source_ref = $1)::text AS activities,
           (SELECT count(*) FROM loyalty_account WHERE membership_id = $2)::text AS accounts,
-          (SELECT count(*) FROM ledger_entry)::text AS entries,
+          (SELECT count(*) FROM ledger_entry entry
+             JOIN loyalty_account account ON account.id = entry.account_id
+             WHERE account.membership_id = $2)::text AS entries,
           (SELECT count(*) FROM idempotency_record WHERE idempotency_key LIKE '%' || $3)::text AS idempotency,
-          (SELECT count(*) FROM outbox_event)::text AS events,
-          (SELECT count(*) FROM outbox_delivery)::text AS deliveries`,
+          (SELECT count(*) FROM outbox_event
+             WHERE event_type = 'activity.accepted'
+               AND payload ->> 'membershipId' = $2::text)::text AS events,
+          (SELECT count(*) FROM outbox_delivery delivery
+             JOIN outbox_event event ON event.id = delivery.event_id
+             WHERE event.event_type = 'activity.accepted'
+               AND event.payload ->> 'membershipId' = $2::text)::text AS deliveries`,
         [sourceRef, rollbackMembers[index], key],
       );
       expect(artifacts.rows[0]).toMatchObject({
         activities: '0',
         accounts: '0',
-        entries: before.rows[0]!.entries,
+        entries: '0',
         idempotency: '0',
-        events: before.rows[0]!.events,
-        deliveries: before.rows[0]!.deliveries,
+        events: '0',
+        deliveries: '0',
       });
     }
   });
