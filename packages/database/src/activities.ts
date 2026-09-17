@@ -209,9 +209,13 @@ async function findPublishedSnapshot(
      FROM program_version version
      JOIN loyalty_program program
        ON program.tenant_id = version.tenant_id AND program.id = version.program_id
-     WHERE program.status = 'ACTIVE' AND version.status = 'PUBLISHED'
+     WHERE program.status = 'ACTIVE'
+       AND version.status IN ('PUBLISHED', 'RETIRED')
+       AND version.published_at <= $1
        AND version.effective_from <= $1
-     ORDER BY version.effective_from DESC, version.version DESC
+       AND (version.retired_at IS NULL OR $1 < version.retired_at)
+     ORDER BY version.published_at DESC, version.effective_from DESC,
+              version.version DESC, version.id
      LIMIT 1
      FOR KEY SHARE OF version, program`,
     [occurredAt],

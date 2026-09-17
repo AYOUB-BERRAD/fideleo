@@ -145,7 +145,7 @@ Teste notamment : zéro, négatif, fractionnaire, overflow/non-lossless, currenc
 
 ## Sélection de la version de programme
 
-Pour une nouvelle Activity, sélectionner la version `PUBLISHED` du programme actif du tenant qui est effective à `occurred_at` selon les seules règles déjà décidées dans FID-28.
+Pour une nouvelle Activity, sélectionner la version du programme actif du tenant qui était réellement publiée et applicable à `occurred_at`, indépendamment de son état de publication courant. Les versions éligibles ont un statut courant `PUBLISHED` ou `RETIRED`, satisfont `published_at <= occurred_at` et `effective_from <= occurred_at`, puis `retired_at IS NULL OR occurred_at < retired_at`. La période de publication est demi-ouverte `[published_at, retired_at)` ; une version actuellement `PUBLISHED` n'a pas de borne supérieure. Ne jamais sélectionner un `DRAFT`. Si les dates de publication et d'effet laissent un intervalle sans version applicable, retourner `PROGRAM_VERSION_NOT_AVAILABLE`.
 
 Ne réinterprète jamais une Activity existante avec la version actuellement publiée.
 
@@ -457,11 +457,15 @@ Corps obligatoire :
   `POS/PURCHASE` avec `observedMinor` chaîne décimale bigint strictement positive et bornée à
   PostgreSQL, plus devise ISO-4217 reconnue et normalisée. Aucun float, FX, paiement ou payload POS
   brut n'est accepté/persisté dans l'événement.
-- Une nouvelle Activity sélectionne la version `PUBLISHED` de l'unique programme `ACTIVE` dont
-  `effective_from <= occurred_at`, fige son `program_version_id`, puis appelle le moteur pur FID-28
-  (`QUALIFYING_ACTIVITY`, `FIXED_POINTS` ou `FIXED_VISIT`, ordre priorité puis UUID). La primitive
-  SQL vérifie aussi que le gain fourni correspond aux règles publiées. Le replay explicatif relit
-  cette version précise, y compris `RETIRED`, et n'écrit aucun ledger.
+- Une nouvelle Activity sélectionne la version de l'unique programme `ACTIVE` qui était publiée et
+  applicable à `occurred_at`, même si elle est désormais `RETIRED` : statut courant dans
+  `PUBLISHED|RETIRED`, `published_at <= occurred_at`, `effective_from <= occurred_at` et intervalle
+  demi-ouvert `retired_at IS NULL OR occurred_at < retired_at`. Un `DRAFT` n'est jamais choisi et
+  un intervalle temporel vide retourne `PROGRAM_VERSION_NOT_AVAILABLE`. La sélection applicative et
+  `fideleo_insert_accepted_activity` appliquent les mêmes gardes. L'Activity fige ensuite son
+  `program_version_id` et appelle le moteur pur FID-28 (`QUALIFYING_ACTIVITY`, `FIXED_POINTS` ou
+  `FIXED_VISIT`, ordre priorité puis UUID). Le replay explicatif relit cette version précise et
+  n'écrit aucun ledger.
 - `PostgresAsyncCommandExecutor` porte réservation idempotente, Activity, ensure compte FID-30,
   CREDIT canonique `activity:<activityId>`, `activity.accepted` v1 et résultat replayable sur un
   unique `PoolClient` et un unique commit. Des triggers différés imposent Activity ↔ bon
@@ -476,17 +480,17 @@ Corps obligatoire :
   DELETE/TRUNCATE arbitraire. L'historique ACCEPTED est immutable.
 - Validation locale réelle : Node 24.19.0, pnpm 10.34.5, PostgreSQL 18.6 et Redis 7.4.11. Base
   vierge `0001→0014`, second migrate et status `pending=[]`; `pnpm install --frozen-lockfile`,
-  `pnpm check` (62 fichiers / 371 tests) et `pnpm build` (12 tâches) verts. Les tests FID-29 couvrent
+  `pnpm check` (62 fichiers / 372 tests) et `pnpm build` (12 tâches) verts. Les tests FID-29 couvrent
   Staff/RBAC/store/Membership/cross-tenant, POS lossless, RLS/FKs/privilèges, immutabilité, quatre
-  rollbacks injectés, replay historique et les concurrences 12x : même source = 1 Activity, 1
-  ledger, 1 crédit, 1 event, balance exacte et tenant B inchangé; contenus divergents = 1 gagnant
-  et 11 conflits stables sans corruption. Secret scan, frontières, OpenAPI contre `origin/main`,
-  double génération client et probes compilées live=200/ready=200/Activity sans bearer=401 sont
-  verts.
+  rollbacks injectés, replay historique et Activity POS retardée après retrait de sa version. Ce
+  dernier scénario vérifie gain 7 sur N au lieu de 11 sur N+1, exactement 1 Activity/CREDIT/event,
+  les frontières avant `published_at`, juste avant et exactement à `retired_at`, le propre
+  `effective_from` de N+1, la défense SQL et le replay par nouvelle Idempotency-Key après N+2 sans
+  nouvel effet. Les concurrences 12x restent couvertes : même source = 1 Activity, 1 ledger, 1
+  crédit, 1 event, balance exacte et tenant B inchangé; contenus divergents = 1 gagnant et 11
+  conflits stables sans corruption. Secret scan, frontières, OpenAPI contre `origin/main`, double
+  génération client et probes compilées live=200/ready=200/Activity sans bearer=401 sont verts.
 - ADR-006 reste proposé. Aucun retour/dette, expiration/FIFO, lot/allocation, reward, redemption,
   POS provider complet, paiement ou wallet n'est ajouté. Le rollback d'une migration appliquée
-  reste forward-only. Implémentation validée au SHA
-  `6eba027ce54f637f1ad05577367d0400b3c26741`; le correctif de stabilité du timeout du test de
-  contrat CI est `bd755065eda399d19286abe7e5f43ac425cb9bd0`. PR GitHub `#16` ouverte vers `main`,
-  non mergée : <https://github.com/mahirattar/fideleo/pull/16>. Le run CI `35198251286`
-  (`Fideleo quality gate`, PostgreSQL 18 + Redis 7) est terminé avec succès sur ce dernier SHA.
+  reste forward-only. La PR GitHub `#16` reste ouverte vers `main` et ne doit pas être mergée :
+  <https://github.com/mahirattar/fideleo/pull/16>.

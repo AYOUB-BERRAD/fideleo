@@ -25,9 +25,11 @@ describe('PostgreSQL Activity earnings', () => {
   const gateway = new PostgresActivityCommandGateway(concurrencyPool);
   const tenantA = randomUUID();
   const tenantB = randomUUID();
+  const tenantLate = randomUUID();
   const storeA = randomUUID();
   const storeSuspended = randomUUID();
   const storeB = randomUUID();
+  const storeLate = randomUUID();
   const memberA = randomUUID();
   const memberSameSource = randomUUID();
   const memberConflicts = randomUUID();
@@ -35,11 +37,14 @@ describe('PostgreSQL Activity earnings', () => {
   const memberSuspended = randomUUID();
   const memberClosed = randomUUID();
   const memberB = randomUUID();
+  const memberLate = randomUUID();
   const rollbackMembers = Array.from({ length: 4 }, randomUUID);
   const programA = randomUUID();
   const versionA1 = randomUUID();
   const programB = randomUUID();
   const versionB1 = randomUUID();
+  const programLate = randomUUID();
+  const versionLate1 = randomUUID();
   const actorRef = `staff-membership:${randomUUID()}`;
   let historicalActivityId = '';
 
@@ -69,14 +74,26 @@ describe('PostgreSQL Activity earnings', () => {
     mode: 'POINTS' | 'VISITS';
     units: number;
     expected: number;
+    publishedAt?: Date;
+    effectiveFrom?: Date;
   }) {
-    const now = new Date(`2026-09-16T0${input.version + 1}:00:00.000Z`);
+    const publishedAt =
+      input.publishedAt ?? new Date(`2026-09-16T0${input.version + 1}:00:00.000Z`);
+    const effectiveFrom = input.effectiveFrom ?? publishedAt;
     await ownerPool.query(
       `INSERT INTO program_version (
          id, tenant_id, program_id, version, mode, status, timezone, effective_from,
          expires_after_days, created_at, updated_at, published_at, retired_at
-       ) VALUES ($1, $2, $3, $4, $5, 'DRAFT', 'UTC', $6, NULL, $6, $6, NULL, NULL)`,
-      [input.versionId, input.tenantId, input.programId, input.version, input.mode, now],
+       ) VALUES ($1, $2, $3, $4, $5, 'DRAFT', 'UTC', $6, NULL, $7, $7, NULL, NULL)`,
+      [
+        input.versionId,
+        input.tenantId,
+        input.programId,
+        input.version,
+        input.mode,
+        effectiveFrom,
+        publishedAt,
+      ],
     );
     await ownerPool.query(
       `INSERT INTO earning_rule (
@@ -89,7 +106,7 @@ describe('PostgreSQL Activity earnings', () => {
         input.mode === 'POINTS'
           ? { type: 'FIXED_POINTS', units: input.units }
           : { type: 'FIXED_VISIT' },
-        now,
+        publishedAt,
       ],
     );
     await withTenantTransaction(runtimePool, input.tenantId, (client) =>
@@ -98,7 +115,7 @@ describe('PostgreSQL Activity earnings', () => {
         input.programId,
         input.versionId,
         input.expected,
-        now,
+        publishedAt,
       ]),
     );
   }
@@ -108,6 +125,7 @@ describe('PostgreSQL Activity earnings', () => {
     for (const [tenantId, suffix] of [
       [tenantA, 'a'],
       [tenantB, 'b'],
+      [tenantLate, 'late'],
     ]) {
       await ownerPool.query(
         `INSERT INTO tenant (
@@ -120,6 +138,7 @@ describe('PostgreSQL Activity earnings', () => {
       [storeA, tenantA, 'active-a', 'ACTIVE'],
       [storeSuspended, tenantA, 'suspended-a', 'SUSPENDED'],
       [storeB, tenantB, 'active-b', 'ACTIVE'],
+      [storeLate, tenantLate, 'active-late', 'ACTIVE'],
     ]) {
       await ownerPool.query(
         `INSERT INTO store (
@@ -138,6 +157,7 @@ describe('PostgreSQL Activity earnings', () => {
       [memberSuspended, tenantA, 'SUSPENDED'],
       [memberClosed, tenantA, 'CLOSED'],
       [memberB, tenantB, 'ACTIVE'],
+      [memberLate, tenantLate, 'ACTIVE'],
       ...rollbackMembers.map((id) => [id, tenantA, 'ACTIVE'] as const),
     ];
     for (const [membershipId, tenantId, status] of memberships) {
@@ -169,6 +189,7 @@ describe('PostgreSQL Activity earnings', () => {
     for (const [tenantId, programId, name] of [
       [tenantA, programA, 'Points'],
       [tenantB, programB, 'Visits'],
+      [tenantLate, programLate, 'Late points'],
     ]) {
       await ownerPool.query(
         `INSERT INTO loyalty_program (id, tenant_id, name, status, created_at, updated_at)
@@ -193,6 +214,17 @@ describe('PostgreSQL Activity earnings', () => {
       mode: 'VISITS',
       units: 1,
       expected: 0,
+    });
+    await seedVersion({
+      tenantId: tenantLate,
+      programId: programLate,
+      versionId: versionLate1,
+      version: 1,
+      mode: 'POINTS',
+      units: 7,
+      expected: 0,
+      publishedAt: new Date('2026-09-16T10:00:00.000Z'),
+      effectiveFrom: new Date('2026-09-16T10:00:00.000Z'),
     });
   });
 
@@ -252,6 +284,218 @@ describe('PostgreSQL Activity earnings', () => {
       }),
     );
     expect(visit.result).toMatchObject({ unit: 'VISITS', earnedQuantity: '1', balance: '1' });
+  });
+
+  it('uses the historical publication interval for a late-arriving POS Activity', async () => {
+    const versionLate2 = randomUUID();
+    const versionLate3 = randomUUID();
+    const sourceRef = `${prefix}:late-pos`;
+    const lateCommand = command({
+      tenantId: tenantLate,
+      membershipId: memberLate,
+      storeId: storeLate,
+      source: 'POS',
+      kind: 'PURCHASE',
+      sourceRef,
+      occurredAt: new Date('2026-09-16T10:30:00.000Z'),
+      observedMinor: 12_345n,
+      currency: 'EUR',
+    });
+
+    await seedVersion({
+      tenantId: tenantLate,
+      programId: programLate,
+      versionId: versionLate2,
+      version: 2,
+      mode: 'POINTS',
+      units: 11,
+      expected: 1,
+      publishedAt: new Date('2026-09-16T11:00:00.000Z'),
+      effectiveFrom: new Date('2026-09-16T11:15:00.000Z'),
+    });
+    expect(
+      (
+        await ownerPool.query<{ status: string; retired_at: Date }>(
+          'SELECT status, retired_at FROM program_version WHERE id = $1',
+          [versionLate1],
+        )
+      ).rows,
+    ).toEqual([{ status: 'RETIRED', retired_at: new Date('2026-09-16T11:00:00.000Z') }]);
+
+    const late = await gateway.record(lateCommand);
+    expect(late).toMatchObject({
+      replayed: false,
+      result: {
+        status: 'ACCEPTED',
+        programVersionId: versionLate1,
+        earnedQuantity: '7',
+        balance: '7',
+      },
+    });
+    const lateArtifacts = await ownerPool.query<{
+      activities: string;
+      credits: string;
+      events: string;
+      program_version_id: string;
+      earned_quantity: string;
+      balance: string;
+    }>(
+      `SELECT count(DISTINCT activity.id)::text AS activities,
+              count(DISTINCT entry.id)::text AS credits,
+              count(DISTINCT event.id)::text AS events,
+              activity.program_version_id::text AS program_version_id,
+              activity.earned_quantity::text AS earned_quantity,
+              account.balance::text AS balance
+       FROM activity
+       JOIN program_version version ON version.id = activity.program_version_id
+       JOIN loyalty_account account
+         ON account.tenant_id = activity.tenant_id
+        AND account.membership_id = activity.membership_id
+        AND account.program_id = version.program_id
+       LEFT JOIN ledger_entry entry
+         ON entry.tenant_id = activity.tenant_id
+        AND entry.account_id = account.id
+        AND entry.entry_kind = 'CREDIT'
+        AND entry.quantity = 7
+        AND entry.source_key = 'activity:' || activity.id::text
+       LEFT JOIN outbox_event event
+         ON event.tenant_id = activity.tenant_id
+        AND event.aggregate_type = 'activity'
+        AND event.aggregate_id = activity.id
+        AND event.event_type = 'activity.accepted'
+       WHERE activity.tenant_id = $1 AND activity.source = 'POS' AND activity.source_ref = $2
+       GROUP BY activity.program_version_id, activity.earned_quantity, account.balance`,
+      [tenantLate, sourceRef],
+    );
+    expect(lateArtifacts.rows).toEqual([
+      {
+        activities: '1',
+        credits: '1',
+        events: '1',
+        program_version_id: versionLate1,
+        earned_quantity: '7',
+        balance: '7',
+      },
+    ]);
+
+    await expect(
+      gateway.record(
+        command({
+          tenantId: tenantLate,
+          membershipId: memberLate,
+          storeId: storeLate,
+          sourceRef: `${prefix}:before-published-at`,
+          occurredAt: new Date('2026-09-16T09:59:59.999Z'),
+        }),
+      ),
+    ).rejects.toMatchObject({ code: 'PROGRAM_VERSION_NOT_AVAILABLE' });
+
+    const justBeforeRetirement = await gateway.record(
+      command({
+        tenantId: tenantLate,
+        membershipId: memberLate,
+        storeId: storeLate,
+        sourceRef: `${prefix}:before-retired-at`,
+        occurredAt: new Date('2026-09-16T10:59:59.999Z'),
+      }),
+    );
+    expect(justBeforeRetirement.result).toMatchObject({
+      programVersionId: versionLate1,
+      earnedQuantity: '7',
+    });
+
+    await expect(
+      gateway.record(
+        command({
+          tenantId: tenantLate,
+          membershipId: memberLate,
+          storeId: storeLate,
+          sourceRef: `${prefix}:at-retired-at`,
+          occurredAt: new Date('2026-09-16T11:00:00.000Z'),
+        }),
+      ),
+    ).rejects.toMatchObject({ code: 'PROGRAM_VERSION_NOT_AVAILABLE' });
+    await expect(
+      gateway.record(
+        command({
+          tenantId: tenantLate,
+          membershipId: memberLate,
+          storeId: storeLate,
+          sourceRef: `${prefix}:before-next-effective-from`,
+          occurredAt: new Date('2026-09-16T11:14:59.999Z'),
+        }),
+      ),
+    ).rejects.toMatchObject({ code: 'PROGRAM_VERSION_NOT_AVAILABLE' });
+
+    await expect(
+      withTenantTransaction(runtimePool, tenantLate, (client) =>
+        client.query(
+          `SELECT fideleo_insert_accepted_activity(
+             $1, $2, $3, $4, $5, 'VISIT', 'STAFF', $6, $7, $8, NULL, NULL, 'POINTS', 7
+           )`,
+          [
+            randomUUID(),
+            tenantLate,
+            memberLate,
+            storeLate,
+            versionLate1,
+            `${prefix}:sql-at-retired-at`,
+            new Date('2026-09-16T11:00:00.000Z'),
+            new Date('2026-09-16T11:00:01.000Z'),
+          ],
+        ),
+      ),
+    ).rejects.toMatchObject({ code: 'P2904' });
+
+    const nextEffective = await gateway.record(
+      command({
+        tenantId: tenantLate,
+        membershipId: memberLate,
+        storeId: storeLate,
+        sourceRef: `${prefix}:next-effective-from`,
+        occurredAt: new Date('2026-09-16T11:15:00.000Z'),
+      }),
+    );
+    expect(nextEffective.result).toMatchObject({
+      programVersionId: versionLate2,
+      earnedQuantity: '11',
+    });
+
+    await seedVersion({
+      tenantId: tenantLate,
+      programId: programLate,
+      versionId: versionLate3,
+      version: 3,
+      mode: 'POINTS',
+      units: 13,
+      expected: 2,
+      publishedAt: new Date('2026-09-16T12:00:00.000Z'),
+      effectiveFrom: new Date('2026-09-16T12:00:00.000Z'),
+    });
+    const replay = await gateway.record({
+      ...lateCommand,
+      idempotencyKey: randomUUID(),
+      requestId: randomUUID(),
+    });
+    expect(replay).toEqual({ replayed: true, result: late.result });
+    expect(
+      (
+        await ownerPool.query(
+          `SELECT
+             count(DISTINCT activity.id)::text AS activities,
+             count(DISTINCT entry.id)::text AS credits,
+             count(DISTINCT event.id)::text AS events
+           FROM activity
+           LEFT JOIN ledger_entry entry ON entry.source_key = 'activity:' || activity.id::text
+           LEFT JOIN outbox_event event
+             ON event.aggregate_type = 'activity'
+            AND event.aggregate_id = activity.id
+            AND event.event_type = 'activity.accepted'
+           WHERE activity.tenant_id = $1 AND activity.source = 'POS' AND activity.source_ref = $2`,
+          [tenantLate, sourceRef],
+        )
+      ).rows,
+    ).toEqual([{ activities: '1', credits: '1', events: '1' }]);
   });
 
   it('serializes 12 calls for one durable source into one Activity, credit and logical event', async () => {

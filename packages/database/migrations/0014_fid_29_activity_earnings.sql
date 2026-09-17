@@ -118,8 +118,10 @@ BEGIN
     ON program.tenant_id = version.tenant_id AND program.id = version.program_id
   WHERE version.tenant_id = input_tenant_id
     AND version.id = input_program_version_id
-    AND version.status = 'PUBLISHED'
+    AND version.status IN ('PUBLISHED', 'RETIRED')
+    AND version.published_at <= input_occurred_at
     AND version.effective_from <= input_occurred_at
+    AND (version.retired_at IS NULL OR input_occurred_at < version.retired_at)
     AND program.status = 'ACTIVE'
   FOR KEY SHARE OF version, program;
   IF version_mode IS NULL OR version_mode IS DISTINCT FROM input_unit THEN
