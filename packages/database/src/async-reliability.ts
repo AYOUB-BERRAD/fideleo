@@ -103,6 +103,7 @@ interface BeginCommandRow {
 export interface IdempotentCommandContext {
   readonly client: PoolClient;
   publish(event: DomainEvent, consumerNames: readonly string[]): Promise<void>;
+  replayFrom(existingCommandId: string, aggregateId: string): Promise<JsonValue>;
 }
 
 export interface ExecuteIdempotentCommandInput<Result> {
@@ -129,7 +130,7 @@ export class PostgresAsyncCommandExecutor {
     private readonly uuid: () => string = randomUUID,
   ) {}
 
-  async execute<Result extends JsonValue>(
+  async execute<Result>(
     input: ExecuteIdempotentCommandInput<Result>,
   ): Promise<IdempotentCommandResult<Result>> {
     const requestHash = canonicalRequestHash(input.validatedRequest);
@@ -162,6 +163,7 @@ export class PostgresAsyncCommandExecutor {
         }
 
         let published = 0;
+        let sourceReplay: JsonValue | undefined;
         const context: IdempotentCommandContext = {
           client,
           publish: async (event, consumerNames) => {
@@ -198,9 +200,33 @@ export class PostgresAsyncCommandExecutor {
             );
             published += 1;
           },
+          replayFrom: async (existingCommandId, aggregateId) => {
+            if (published !== 0 || sourceReplay !== undefined) {
+              throw new AsyncReliabilityError(
+                'EVENT_INVALID',
+                'A command replay cannot also publish a durable event.',
+              );
+            }
+            const replay = await client.query<{ command_result: JsonValue }>(
+              `SELECT fideleo_complete_idempotent_replay($1, $2, $3, $4, $5)
+                 AS command_result`,
+              [input.tenantId, reservationToken, existingCommandId, aggregateId, this.now()],
+            );
+            sourceReplay = replay.rows[0]!.command_result;
+            return sourceReplay;
+          },
         };
 
         const result = await input.execute(context);
+        if (sourceReplay !== undefined) {
+          if (canonicalJson(result) !== canonicalJson(sourceReplay)) {
+            throw new AsyncReliabilityError(
+              'EVENT_INVALID',
+              'A source replay must return the original durable result.',
+            );
+          }
+          return { replayed: true, result };
+        }
         if (published === 0) {
           throw new AsyncReliabilityError(
             'EVENT_INVALID',

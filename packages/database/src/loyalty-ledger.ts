@@ -96,7 +96,7 @@ function mapLedgerError(error: unknown): never {
   throw error;
 }
 
-class PostgresLoyaltyLedgerTransaction implements LoyaltyLedgerTransaction {
+export class PostgresLoyaltyLedgerTransaction implements LoyaltyLedgerTransaction {
   constructor(private readonly client: PoolClient) {}
 
   async ensureAccount({ candidate }: { candidate: LoyaltyAccount }): Promise<LoyaltyAccount> {

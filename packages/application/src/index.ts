@@ -8,3 +8,4 @@ export * from './memberships';
 export * from './consents';
 export * from './programs';
 export * from './loyalty-ledger';
+export * from './activities';

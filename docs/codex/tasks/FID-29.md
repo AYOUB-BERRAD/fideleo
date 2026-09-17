@@ -442,3 +442,48 @@ Corps obligatoire :
 - SHA ;
 - PR ;
 - risques/reprises.
+
+## État durable livré
+
+- Migration unique `0014_fid_29_activity_earnings.sql` : table `activity` tenant-owned avec
+  `id`, `tenant_id`, `membership_id`, `store_id`, `program_version_id`, `kind`, `source`,
+  `source_ref`, `occurred_at`, `received_at`, `status`, `observed_minor`, `currency`, `unit` et
+  `earned_quantity`. Les FKs Membership/Store/ProgramVersion sont composites tenant-safe;
+  `UNIQUE(tenant_id,id)` et `UNIQUE(tenant_id,source,source_ref)` sont effectifs. Les vocabulaires
+  exacts sont `VISIT|PURCHASE`, `STAFF|POS` et `RECEIVED|ACCEPTED|REJECTED`; la commande persiste
+  uniquement `ACCEPTED`.
+- Le contrat HTTP est `POST /v1/business/activities`, Staff-only sous `loyalty.earn`,
+  `X-Tenant-Id` et `Idempotency-Key`. Le body est une union stricte `STAFF/VISIT` sans montant ou
+  `POS/PURCHASE` avec `observedMinor` chaîne décimale bigint strictement positive et bornée à
+  PostgreSQL, plus devise ISO-4217 reconnue et normalisée. Aucun float, FX, paiement ou payload POS
+  brut n'est accepté/persisté dans l'événement.
+- Une nouvelle Activity sélectionne la version `PUBLISHED` de l'unique programme `ACTIVE` dont
+  `effective_from <= occurred_at`, fige son `program_version_id`, puis appelle le moteur pur FID-28
+  (`QUALIFYING_ACTIVITY`, `FIXED_POINTS` ou `FIXED_VISIT`, ordre priorité puis UUID). La primitive
+  SQL vérifie aussi que le gain fourni correspond aux règles publiées. Le replay explicatif relit
+  cette version précise, y compris `RETIRED`, et n'écrit aucun ledger.
+- `PostgresAsyncCommandExecutor` porte réservation idempotente, Activity, ensure compte FID-30,
+  CREDIT canonique `activity:<activityId>`, `activity.accepted` v1 et résultat replayable sur un
+  unique `PoolClient` et un unique commit. Des triggers différés imposent Activity ↔ bon
+  compte/programme/unité/ledger ↔ outbox. Le payload événement contient seulement les UUID utiles,
+  l'unité et `earnedQuantity` décimale lossless; aucune delivery fictive n'est créée sans consumer.
+- L'`Idempotency-Key` est scoped par tenant, commande et principal Staff. L'unicité durable
+  `(tenant_id,source,source_ref)` est sérialisée par advisory lock : contenu identique copie le
+  résultat original dans la nouvelle clé sans effet ni event supplémentaire; contenu incompatible
+  retourne `ACTIVITY_SOURCE_CONFLICT`. Un replay est lié explicitement à l'Activity source.
+- `activity` a RLS `ENABLE` + `FORCE`, policy Business sans perspective Customer. `fideleo_app` a
+  seulement `SELECT` sur la table et `EXECUTE` sur les fonctions étroites; aucun INSERT/UPDATE/
+  DELETE/TRUNCATE arbitraire. L'historique ACCEPTED est immutable.
+- Validation locale réelle : Node 24.19.0, pnpm 10.34.5, PostgreSQL 18.6 et Redis 7.4.11. Base
+  vierge `0001→0014`, second migrate et status `pending=[]`; `pnpm install --frozen-lockfile`,
+  `pnpm check` (62 fichiers / 371 tests) et `pnpm build` (12 tâches) verts. Les tests FID-29 couvrent
+  Staff/RBAC/store/Membership/cross-tenant, POS lossless, RLS/FKs/privilèges, immutabilité, quatre
+  rollbacks injectés, replay historique et les concurrences 12x : même source = 1 Activity, 1
+  ledger, 1 crédit, 1 event, balance exacte et tenant B inchangé; contenus divergents = 1 gagnant
+  et 11 conflits stables sans corruption. Secret scan, frontières, OpenAPI contre `origin/main`,
+  double génération client et probes compilées live=200/ready=200/Activity sans bearer=401 sont
+  verts.
+- ADR-006 reste proposé. Aucun retour/dette, expiration/FIFO, lot/allocation, reward, redemption,
+  POS provider complet, paiement ou wallet n'est ajouté. Le rollback d'une migration appliquée
+  reste forward-only. PR et CI GitHub seront renseignées après publication de la branche; aucun
+  merge n'est autorisé par ce handoff.

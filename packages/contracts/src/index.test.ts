@@ -18,6 +18,7 @@ import {
   customerDataExportResponseSchema,
   customerExportGrantResponseSchema,
   customerLifecycleResponseSchema,
+  parseRecordActivityRequest,
 } from './index';
 
 const envelope = {
@@ -77,6 +78,26 @@ describe('parseDomainEvent', () => {
     } as const;
     expect(parseDomainEvent(event)).toEqual(event);
     expect(JSON.stringify(event.payload)).not.toMatch(/emailAddress|phone|subject/iu);
+  });
+
+  it('registers ActivityAccepted v1 with lossless units and no raw POS payload', () => {
+    const event = {
+      ...envelope,
+      type: 'activity.accepted',
+      aggregateType: 'activity',
+      payload: {
+        activityId: envelope.aggregateId,
+        membershipId: '1d84350f-8923-43c7-a05a-fc74ef579ac9',
+        storeId: 'b55d8ceb-5e67-423c-8eff-6ba4b0904a1f',
+        programVersionId: '29cc5eab-02da-4161-ab33-5591955fe405',
+        unit: 'POINTS',
+        earnedQuantity: '9007199254740993',
+        accountId: '82e35f7f-4ae7-4687-a22a-837221acac18',
+        ledgerEntryId: 'c3a140f2-7c30-4121-a5a5-6ec8582f96c1',
+      },
+    } as const;
+    expect(parseDomainEvent(event)).toEqual(event);
+    expect(JSON.stringify(event.payload)).not.toMatch(/observed|currency|email|phone/iu);
   });
 
   it('rejects unknown event types and schema versions', () => {
@@ -148,6 +169,53 @@ describe('API problem contract', () => {
     ).toThrow();
     expect(() =>
       problemDetailSchema.parse({ ...base, code: 'VALIDATION_FAILED', status: 409 }),
+    ).toThrow();
+  });
+});
+
+describe('Activity request contracts', () => {
+  it('normalizes a recognized POS currency while preserving a bigint amount as text', () => {
+    expect(
+      parseRecordActivityRequest({
+        source: 'POS',
+        kind: 'PURCHASE',
+        sourceRef: 'pos:receipt:42',
+        membershipId: '1d84350f-8923-43c7-a05a-fc74ef579ac9',
+        storeId: 'b55d8ceb-5e67-423c-8eff-6ba4b0904a1f',
+        occurredAt: '2026-09-16T10:00:00Z',
+        observedMinor: '9007199254740993',
+        currency: 'mru',
+      }),
+    ).toMatchObject({ observedMinor: '9007199254740993', currency: 'MRU' });
+  });
+
+  it.each(['0', '-1', '1.5', '9223372036854775808'])('rejects POS amount %s', (amount) => {
+    expect(() =>
+      parseRecordActivityRequest({
+        source: 'POS',
+        kind: 'PURCHASE',
+        sourceRef: 'pos:invalid',
+        membershipId: '1d84350f-8923-43c7-a05a-fc74ef579ac9',
+        storeId: 'b55d8ceb-5e67-423c-8eff-6ba4b0904a1f',
+        occurredAt: '2026-09-16T10:00:00Z',
+        observedMinor: amount,
+        currency: 'EUR',
+      }),
+    ).toThrow();
+  });
+
+  it.each([undefined, 'EU', 'ZZZ'])('rejects POS currency %s', (currency) => {
+    expect(() =>
+      parseRecordActivityRequest({
+        source: 'POS',
+        kind: 'PURCHASE',
+        sourceRef: 'pos:invalid-currency',
+        membershipId: '1d84350f-8923-43c7-a05a-fc74ef579ac9',
+        storeId: 'b55d8ceb-5e67-423c-8eff-6ba4b0904a1f',
+        occurredAt: '2026-09-16T10:00:00Z',
+        observedMinor: '1',
+        ...(currency === undefined ? {} : { currency }),
+      }),
     ).toThrow();
   });
 });

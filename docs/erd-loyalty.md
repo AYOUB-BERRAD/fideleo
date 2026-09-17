@@ -54,6 +54,8 @@ erDiagram
     text status
     bigint observed_minor "nullable"
     text currency "nullable"
+    text unit
+    bigint earned_quantity
   }
   activity_reversal {
     uuid id PK
@@ -189,8 +191,12 @@ somme du ledger ; mode stable. FKs composites vers Membership et LoyaltyProgram.
 | status | text | Non | — |
 | observed_minor | bigint | Oui | — |
 | currency | text | Oui | — |
+| unit | text | Non | — |
+| earned_quantity | bigint | Non | — |
 
-Unicité : tenant_id,source,source_ref. Aucune donnée de carte ni opération de paiement ; source POS inclut connexion stable.
+Unicité : tenant_id,source,source_ref. `STAFF` implique `VISIT` sans montant; `POS` implique
+`PURCHASE`, un montant mineur positif et une devise ISO-4217. `unit` et `earned_quantity` figent le
+résultat FID-28. Aucune donnée de carte ni opération de paiement.
 
 ### activity_reversal
 

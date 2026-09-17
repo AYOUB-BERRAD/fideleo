@@ -79,5 +79,20 @@ son délai de visibilité sont re-réclamables. `consumer_receipt`, unique sur
 commités et receipts finalisés ne sont ni supprimables ni réécrits par les rôles runtime; aucune
 purge destructive n'est définie par FID-31.
 
+## FID-29 — Activity et gain atomique
+
+La migration `0014_fid_29_activity_earnings.sql` crée `activity`, tenant-owned, avec FKs composites
+vers Membership, Store et ProgramVersion, RLS activée/forcée et unicité durable
+`(tenant_id,source,source_ref)`. Les couples fermés sont `STAFF`/`VISIT` sans montant et
+`POS`/`PURCHASE` avec `observed_minor bigint > 0` et devise ISO-4217 normalisée. L'unité et
+`earned_quantity bigint > 0` snapshotent le résultat fixe FID-28.
+
+Le runtime possède uniquement SELECT et EXECUTE sur la fonction étroite d'insertion; toute mutation,
+suppression ou troncature est refusée. Des triggers de contrainte différés vérifient au commit la
+présence du CREDIT `activity:<uuid>` et de l'outbox `activity.accepted`, et réciproquement tout
+posting portant cette forme de source doit référencer l'Activity. Une nouvelle clé HTTP rejouant la
+même source copie le résultat idempotent original sans nouvel event ni nouvel effet. L'outbox accepte
+zéro delivery tant qu'aucun consumer FID-29 réel n'existe, plutôt que créer une destination fictive.
+
 
 Source Confluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3375137

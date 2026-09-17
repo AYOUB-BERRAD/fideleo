@@ -76,6 +76,12 @@ export interface ProgramPreview {
   explanations: readonly PreviewExplanation[];
 }
 
+export interface ProgramEarning {
+  mode: ProgramMode;
+  units: number;
+  explanations: readonly PreviewExplanation[];
+}
+
 export type ProgramErrorCode =
   | 'PROGRAM_ALREADY_EXISTS'
   | 'PROGRAM_DRAFT_INCOMPLETE'
@@ -283,9 +289,7 @@ export function reconstituteEarningRule(rule: EarningRule, mode: ProgramMode): E
   return { ...base, updatedAt: new Date(rule.updatedAt) };
 }
 
-export function previewProgramVersion(snapshot: ProgramVersionSnapshot): ProgramPreview {
-  if (snapshot.version.status !== 'DRAFT')
-    throw new ProgramError('PROGRAM_VERSION_NOT_DRAFT', 'Only a DRAFT can be previewed.');
+export function calculateProgramEarning(snapshot: ProgramVersionSnapshot): ProgramEarning {
   const rules = [...snapshot.rules].sort(
     (left, right) => left.priority - right.priority || left.id.localeCompare(right.id),
   );
@@ -310,6 +314,12 @@ export function previewProgramVersion(snapshot: ProgramVersionSnapshot): Program
   if (!Number.isSafeInteger(units))
     throw new ProgramError('PROGRAM_RULE_INVALID', 'Preview units exceed the safe integer range.');
   return { mode: snapshot.version.mode, units, explanations };
+}
+
+export function previewProgramVersion(snapshot: ProgramVersionSnapshot): ProgramPreview {
+  if (snapshot.version.status !== 'DRAFT')
+    throw new ProgramError('PROGRAM_VERSION_NOT_DRAFT', 'Only a DRAFT can be previewed.');
+  return calculateProgramEarning(snapshot);
 }
 
 export interface ProgramTransaction {

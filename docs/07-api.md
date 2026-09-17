@@ -87,6 +87,17 @@ valeur dans `If-Match`; une valeur obsolète retourne 412
 `PROGRAM_VERSION_PRECONDITION_FAILED` sans mutation. `updated_at` et le numéro du DRAFT ne servent
 jamais de précondition. Le preview n'a aucun effet métier et n'expose aucun endpoint Customer.
 
+`POST /v1/business/activities` exige un bearer Staff, `X-Tenant-Id`, la permission
+`loyalty.earn`, un store ACTIVE dans le scope et `Idempotency-Key`. Le body est une union stricte :
+`STAFF` + `VISIT`, ou `POS` + `PURCHASE`. Cette dernière porte `observedMinor` sous forme de chaîne
+décimale bigint strictement positive et une `currency` ISO-4217 reconnue. La réponse sérialise gain
+et balance en chaînes décimales, expose la ProgramVersion figée et aucune PII Customer.
+
+Une même clé et un DTO canonique identique rejouent la réponse; une autre valeur produit
+`IDEMPOTENCY_KEY_REUSED`. Indépendamment, `(tenant,source,sourceRef)` survit aux nouvelles clés :
+même contenu rejoue l'Activity existante, contenu incompatible produit `ACTIVITY_SOURCE_CONFLICT`.
+Le POS V1 n'est ni un paiement ni une intégration fournisseur complète et n'effectue aucun FX.
+
 ## Codes et erreurs
 200 lecture/modification ; 201 création ; 202 travail asynchrone avec operationId ; 204 suppression autorisée d’un brouillon ; 400 format ; 401 session ; 403 permission ; 404 ressource absente ou hors scope ; 409 conflit métier ; 412 version ; 422 validation sémantique ; 429 quota avec Retry-After ; 503 dépendance indisponible.
 Format application/problem+json : type, title, status, code stable, detail non sensible, instance, requestId, errors[{path,code}]. Pas de stack, SQL, email ou secret. Les réponses de succès contiennent la ressource utile ; une opération async expose GET /v1/operations/{id}, lui-même protégé.
