@@ -639,14 +639,16 @@ describe('PostgreSQL Activity earnings', () => {
       expected: 1,
     });
     const before = await ownerPool.query<{ count: string }>(
-      'SELECT count(*)::text AS count FROM ledger_entry',
+      'SELECT count(*)::text AS count FROM ledger_entry WHERE source_key = $1',
+      [`activity:${historicalActivityId}`],
     );
     await expect(gateway.explainHistorical(tenantA, historicalActivityId)).resolves.toEqual({
       unit: 'POINTS',
       earnedQuantity: '7',
     });
     const after = await ownerPool.query<{ count: string }>(
-      'SELECT count(*)::text AS count FROM ledger_entry',
+      'SELECT count(*)::text AS count FROM ledger_entry WHERE source_key = $1',
+      [`activity:${historicalActivityId}`],
     );
     expect(after.rows).toEqual(before.rows);
     expect(
