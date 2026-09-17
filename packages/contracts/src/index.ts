@@ -2,6 +2,16 @@ import { z } from 'zod';
 
 export const decimalIntegerSchema = z.string().regex(/^-?(?:0|[1-9]\d*)$/u);
 export const positiveDecimalIntegerSchema = z.string().regex(/^[1-9]\d*$/u);
+const postgresPositiveBigintSchema = positiveDecimalIntegerSchema.refine(
+  (value) => BigInt(value) <= 9_223_372_036_854_775_807n,
+  'Value exceeds PostgreSQL bigint.',
+);
+const iso4217Currencies = new Set(Intl.supportedValuesOf('currency'));
+export const iso4217CurrencySchema = z
+  .string()
+  .regex(/^[A-Za-z]{3}$/u)
+  .transform((value) => value.toUpperCase())
+  .refine((value) => iso4217Currencies.has(value), 'Currency must be a recognized ISO-4217 code.');
 const hexColorSchema = z
   .string()
   .regex(/^#[0-9a-fA-F]{6}$/u)
@@ -513,6 +523,62 @@ export const programPreviewResponseSchema = z
   .strict();
 export type ProgramPreviewResponse = z.infer<typeof programPreviewResponseSchema>;
 
+const activitySourceRefSchema = z
+  .string()
+  .min(1)
+  .max(200)
+  .refine((value) => value.trim() === value && !/\p{Cc}/u.test(value));
+
+export const staffVisitActivityRequestSchema = z
+  .object({
+    source: z.literal('STAFF'),
+    kind: z.literal('VISIT'),
+    sourceRef: activitySourceRefSchema,
+    membershipId: z.string().uuid(),
+    storeId: z.string().uuid(),
+    occurredAt: z.string().datetime({ offset: true }),
+  })
+  .strict();
+
+export const posPurchaseActivityRequestSchema = z
+  .object({
+    source: z.literal('POS'),
+    kind: z.literal('PURCHASE'),
+    sourceRef: activitySourceRefSchema,
+    membershipId: z.string().uuid(),
+    storeId: z.string().uuid(),
+    occurredAt: z.string().datetime({ offset: true }),
+    observedMinor: postgresPositiveBigintSchema,
+    currency: iso4217CurrencySchema,
+  })
+  .strict();
+
+export const recordActivityRequestSchema = z.discriminatedUnion('source', [
+  staffVisitActivityRequestSchema,
+  posPurchaseActivityRequestSchema,
+]);
+export type RecordActivityRequest = z.infer<typeof recordActivityRequestSchema>;
+
+export const activityResponseSchema = z
+  .object({
+    activityId: z.string().uuid(),
+    status: z.literal('ACCEPTED'),
+    programVersionId: z.string().uuid(),
+    programVersion: z.number().int().positive(),
+    unit: programModeSchema,
+    earnedQuantity: positiveDecimalIntegerSchema,
+    accountId: z.string().uuid(),
+    ledgerEntryId: z.string().uuid(),
+    balance: decimalIntegerSchema,
+    occurredAt: z.string().datetime({ offset: true }),
+  })
+  .strict();
+export type ActivityResponse = z.infer<typeof activityResponseSchema>;
+
+export function parseRecordActivityRequest(value: unknown): RecordActivityRequest {
+  return recordActivityRequestSchema.parse(value);
+}
+
 export function parseCreateLoyaltyProgramRequest(value: unknown): CreateLoyaltyProgramRequest {
   return createLoyaltyProgramRequestSchema.parse(value);
 }
@@ -530,6 +596,9 @@ export function parseReplaceProgramRulesRequest(value: unknown): ReplaceProgramR
 }
 
 export const apiErrorCodeValues = [
+  'ACTIVITY_INVALID',
+  'ACTIVITY_MEMBERSHIP_NOT_ELIGIBLE',
+  'ACTIVITY_SOURCE_CONFLICT',
   'AUTHENTICATION_REQUIRED',
   'CONSENT_INVALID',
   'CONSENT_MEMBERSHIP_CLOSED',
@@ -540,6 +609,8 @@ export const apiErrorCodeValues = [
   'CUSTOMER_EXPORT_INVALID',
   'CUSTOMER_EXPORT_UNAVAILABLE',
   'IDENTITY_PROVIDER_UNAVAILABLE',
+  'IDEMPOTENCY_KEY_REUSED',
+  'IDEMPOTENCY_NOT_REPLAYABLE',
   'MEMBERSHIP_CLOSED',
   'MEMBERSHIP_INVALID',
   'MEMBERSHIP_JOIN_UNAVAILABLE',
@@ -554,6 +625,7 @@ export const apiErrorCodeValues = [
   'PROGRAM_VERSION_NOT_FOUND',
   'PROGRAM_VERSION_PRECONDITION_FAILED',
   'PROGRAM_VERSION_REQUIRED',
+  'PROGRAM_VERSION_NOT_AVAILABLE',
   'QR_SCOPE_INVALID',
   'QR_STATE_INVALID',
   'QR_TOKEN_INVALID',
@@ -582,6 +654,9 @@ export const apiErrorCodeSchema = z.enum(apiErrorCodeValues);
 export type ApiErrorCode = z.infer<typeof apiErrorCodeSchema>;
 
 export const apiErrorStatuses = {
+  ACTIVITY_INVALID: [422],
+  ACTIVITY_MEMBERSHIP_NOT_ELIGIBLE: [409],
+  ACTIVITY_SOURCE_CONFLICT: [409],
   AUTHENTICATION_REQUIRED: [401],
   CONSENT_INVALID: [422],
   CONSENT_MEMBERSHIP_CLOSED: [409],
@@ -592,6 +667,8 @@ export const apiErrorStatuses = {
   CUSTOMER_EXPORT_INVALID: [409],
   CUSTOMER_EXPORT_UNAVAILABLE: [404],
   IDENTITY_PROVIDER_UNAVAILABLE: [503],
+  IDEMPOTENCY_KEY_REUSED: [409],
+  IDEMPOTENCY_NOT_REPLAYABLE: [409],
   MEMBERSHIP_CLOSED: [409],
   MEMBERSHIP_INVALID: [422],
   MEMBERSHIP_JOIN_UNAVAILABLE: [409],
@@ -606,6 +683,7 @@ export const apiErrorStatuses = {
   PROGRAM_VERSION_NOT_FOUND: [404],
   PROGRAM_VERSION_PRECONDITION_FAILED: [412],
   PROGRAM_VERSION_REQUIRED: [428],
+  PROGRAM_VERSION_NOT_AVAILABLE: [409],
   QR_SCOPE_INVALID: [403],
   QR_STATE_INVALID: [409],
   QR_TOKEN_INVALID: [409],
@@ -705,6 +783,19 @@ export const consentDecisionRecordedEventV1PayloadSchema = z
   })
   .strict();
 
+export const activityAcceptedEventV1PayloadSchema = z
+  .object({
+    activityId: z.string().uuid(),
+    membershipId: z.string().uuid(),
+    storeId: z.string().uuid(),
+    programVersionId: z.string().uuid(),
+    unit: programModeSchema,
+    earnedQuantity: positiveDecimalIntegerSchema,
+    accountId: z.string().uuid(),
+    ledgerEntryId: z.string().uuid(),
+  })
+  .strict();
+
 export const tenantCreatedEventV1Schema = domainEventMetadataSchema
   .extend({
     type: z.literal('tenant.created'),
@@ -745,7 +836,23 @@ export const consentDecisionRecordedEventV1Schema = domainEventMetadataSchema
   })
   .strict();
 
+export const activityAcceptedEventV1Schema = domainEventMetadataSchema
+  .extend({
+    type: z.literal('activity.accepted'),
+    schemaVersion: z.literal(1),
+    tenantId: z.string().uuid(),
+    aggregateType: z.literal('activity'),
+    payload: activityAcceptedEventV1PayloadSchema,
+  })
+  .strict();
+
 export const domainEventRegistry = {
+  'activity.accepted': {
+    1: {
+      eventSchema: activityAcceptedEventV1Schema,
+      payloadSchema: activityAcceptedEventV1PayloadSchema,
+    },
+  },
   'consent.decision-recorded': {
     1: {
       eventSchema: consentDecisionRecordedEventV1Schema,
@@ -770,6 +877,7 @@ export const domainEventRegistry = {
 } as const;
 
 export const domainEventEnvelopeSchema = z.union([
+  activityAcceptedEventV1Schema,
   consentDecisionRecordedEventV1Schema,
   membershipJoinedEventV1Schema,
   storeCreatedEventV1Schema,
@@ -786,6 +894,8 @@ export type ConsentDecisionRecordedEventV1Payload = z.infer<
   typeof consentDecisionRecordedEventV1PayloadSchema
 >;
 export type ConsentDecisionRecordedEventV1 = z.infer<typeof consentDecisionRecordedEventV1Schema>;
+export type ActivityAcceptedEventV1Payload = z.infer<typeof activityAcceptedEventV1PayloadSchema>;
+export type ActivityAcceptedEventV1 = z.infer<typeof activityAcceptedEventV1Schema>;
 export type DomainEvent = z.infer<typeof domainEventEnvelopeSchema>;
 export type DomainEventType = keyof typeof domainEventRegistry;
 

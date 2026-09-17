@@ -173,3 +173,18 @@ Une delivery enqueued n'est finale qu'après receipt. Son délai de visibilité 
 Redis perd le job; le doublon éventuel est absorbé par le receipt. Il s'agit d'un transport
 at-least-once avec effet local exactly-once, pas d'une garantie network exactly-once. Aucun endpoint
 HTTP ni mécanisme de purge n'est ajouté.
+
+## FID-29 — Activity et gains
+
+`0014_fid_29_activity_earnings.sql` ajoute `activity` avec FKs composites tenant-safe, unicité
+`(tenant_id,source,source_ref)` et RLS Business activée/forcée. `fideleo_app` ne peut que lire la
+table; l'insertion ACCEPTED passe par `fideleo_insert_accepted_activity`. Les triggers différés
+refusent au commit une Activity sans CREDIT `activity:<id>` ou sans outbox `activity.accepted`, ainsi
+qu'un crédit Activity sans ligne source correspondante.
+
+`PostgresActivityCommandGateway` utilise `PostgresAsyncCommandExecutor` et son unique `PoolClient`.
+Il prend un advisory lock transactionnel sur l'identité source, relit ou insère l'Activity, appelle
+`PostgresLoyaltyLedgerTransaction` client-scoped, puis écrit l'event sans delivery tant qu'aucun
+consumer réel n'est défini. `fideleo_complete_idempotent_replay` rattache une nouvelle clé au
+résultat d'une même source déjà commitée sans dupliquer l'outbox. Aucun retour, dette, expiration,
+lot ou allocation ADR-006 n'est ajouté.

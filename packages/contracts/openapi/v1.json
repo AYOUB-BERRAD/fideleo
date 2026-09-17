@@ -1264,6 +1264,58 @@
           "503": { "$ref": "#/components/responses/IdentityProviderProblem" }
         }
       }
+    },
+    "/business/activities": {
+      "post": {
+        "operationId": "recordBusinessActivity",
+        "summary": "Enregistre une visite Staff ou une observation POS et crédite le gain",
+        "description": "Fige la ProgramVersion publiée applicable, calcule uniquement les règles fixes FID-28, puis commit Activity, compte/ledger et ActivityAccepted dans une transaction PostgreSQL. Le montant POS est observé mais ne modifie pas encore le gain.",
+        "security": [{ "workOsBearer": [] }],
+        "parameters": [
+          { "$ref": "#/components/parameters/BusinessTenantId" },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/RecordActivityRequest" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Activity acceptée et gain crédité exactement une fois",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Activity" } }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "403": { "$ref": "#/components/responses/AuthorizationProblem" },
+          "409": {
+            "description": "Source, idempotence, Membership, Store ou version de programme incompatible",
+            "x-fideleo-error-codes": [
+              "ACTIVITY_MEMBERSHIP_NOT_ELIGIBLE",
+              "ACTIVITY_SOURCE_CONFLICT",
+              "IDEMPOTENCY_KEY_REUSED",
+              "IDEMPOTENCY_NOT_REPLAYABLE",
+              "PROGRAM_VERSION_NOT_AVAILABLE",
+              "STORE_NOT_OPERATIONAL"
+            ],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "422": {
+            "description": "Activity ou en-têtes invalides",
+            "x-fideleo-error-codes": ["ACTIVITY_INVALID", "VALIDATION_FAILED"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "503": { "$ref": "#/components/responses/IdentityProviderProblem" }
+        }
+      }
     }
   },
   "components": {
@@ -1396,6 +1448,13 @@
         "required": true,
         "description": "Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et programs.publish sont relus côté serveur.",
         "schema": { "type": "string", "format": "uuid" }
+      },
+      "IdempotencyKey": {
+        "name": "Idempotency-Key",
+        "in": "header",
+        "required": true,
+        "description": "Clé opaque de retry HTTP; distincte de l'identité durable source/sourceRef",
+        "schema": { "type": "string", "minLength": 1, "maxLength": 120 }
       },
       "ProgramId": {
         "name": "programId",
@@ -2123,9 +2182,98 @@
         },
         "additionalProperties": false
       },
+      "ActivityCommon": {
+        "type": "object",
+        "required": ["source", "kind", "sourceRef", "membershipId", "storeId", "occurredAt"],
+        "properties": {
+          "sourceRef": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "membershipId": { "type": "string", "format": "uuid" },
+          "storeId": { "type": "string", "format": "uuid" },
+          "occurredAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "StaffVisitActivityRequest": {
+        "allOf": [
+          { "$ref": "#/components/schemas/ActivityCommon" },
+          {
+            "type": "object",
+            "required": ["source", "kind"],
+            "properties": { "source": { "const": "STAFF" }, "kind": { "const": "VISIT" } }
+          }
+        ],
+        "unevaluatedProperties": false
+      },
+      "PosPurchaseActivityRequest": {
+        "allOf": [
+          { "$ref": "#/components/schemas/ActivityCommon" },
+          {
+            "type": "object",
+            "required": ["source", "kind", "observedMinor", "currency"],
+            "properties": {
+              "source": { "const": "POS" },
+              "kind": { "const": "PURCHASE" },
+              "observedMinor": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,18}$",
+                "description": "Unités mineures strictement positives, bornées au bigint PostgreSQL; jamais un number JSON"
+              },
+              "currency": {
+                "type": "string",
+                "pattern": "^[A-Za-z]{3}$",
+                "description": "Code ISO-4217 reconnu, normalisé en majuscules"
+              }
+            }
+          }
+        ],
+        "unevaluatedProperties": false
+      },
+      "RecordActivityRequest": {
+        "oneOf": [
+          { "$ref": "#/components/schemas/StaffVisitActivityRequest" },
+          { "$ref": "#/components/schemas/PosPurchaseActivityRequest" }
+        ],
+        "discriminator": {
+          "propertyName": "source",
+          "mapping": {
+            "STAFF": "#/components/schemas/StaffVisitActivityRequest",
+            "POS": "#/components/schemas/PosPurchaseActivityRequest"
+          }
+        }
+      },
+      "Activity": {
+        "type": "object",
+        "required": [
+          "activityId",
+          "status",
+          "programVersionId",
+          "programVersion",
+          "unit",
+          "earnedQuantity",
+          "accountId",
+          "ledgerEntryId",
+          "balance",
+          "occurredAt"
+        ],
+        "properties": {
+          "activityId": { "type": "string", "format": "uuid" },
+          "status": { "const": "ACCEPTED" },
+          "programVersionId": { "type": "string", "format": "uuid" },
+          "programVersion": { "type": "integer", "minimum": 1 },
+          "unit": { "$ref": "#/components/schemas/ProgramMode" },
+          "earnedQuantity": { "type": "string", "pattern": "^[1-9][0-9]*$" },
+          "accountId": { "type": "string", "format": "uuid" },
+          "ledgerEntryId": { "type": "string", "format": "uuid" },
+          "balance": { "type": "string", "pattern": "^-?(0|[1-9][0-9]*)$" },
+          "occurredAt": { "type": "string", "format": "date-time" }
+        },
+        "additionalProperties": false
+      },
       "ApiErrorCode": {
         "type": "string",
         "enum": [
+          "ACTIVITY_INVALID",
+          "ACTIVITY_MEMBERSHIP_NOT_ELIGIBLE",
+          "ACTIVITY_SOURCE_CONFLICT",
           "AUTHENTICATION_REQUIRED",
           "CONSENT_INVALID",
           "CONSENT_MEMBERSHIP_CLOSED",
@@ -2136,6 +2284,8 @@
           "CUSTOMER_EXPORT_INVALID",
           "CUSTOMER_EXPORT_UNAVAILABLE",
           "IDENTITY_PROVIDER_UNAVAILABLE",
+          "IDEMPOTENCY_KEY_REUSED",
+          "IDEMPOTENCY_NOT_REPLAYABLE",
           "MEMBERSHIP_CLOSED",
           "MEMBERSHIP_INVALID",
           "MEMBERSHIP_JOIN_UNAVAILABLE",
@@ -2150,6 +2300,7 @@
           "PROGRAM_VERSION_NOT_FOUND",
           "PROGRAM_VERSION_PRECONDITION_FAILED",
           "PROGRAM_VERSION_REQUIRED",
+          "PROGRAM_VERSION_NOT_AVAILABLE",
           "QR_SCOPE_INVALID",
           "QR_STATE_INVALID",
           "QR_TOKEN_INVALID",
@@ -2174,6 +2325,9 @@
           "VALIDATION_FAILED"
         ],
         "x-fideleo-statuses": {
+          "ACTIVITY_INVALID": [422],
+          "ACTIVITY_MEMBERSHIP_NOT_ELIGIBLE": [409],
+          "ACTIVITY_SOURCE_CONFLICT": [409],
           "AUTHENTICATION_REQUIRED": [401],
           "CONSENT_INVALID": [422],
           "CONSENT_MEMBERSHIP_CLOSED": [409],
@@ -2184,6 +2338,8 @@
           "CUSTOMER_EXPORT_INVALID": [409],
           "CUSTOMER_EXPORT_UNAVAILABLE": [404],
           "IDENTITY_PROVIDER_UNAVAILABLE": [503],
+          "IDEMPOTENCY_KEY_REUSED": [409],
+          "IDEMPOTENCY_NOT_REPLAYABLE": [409],
           "MEMBERSHIP_CLOSED": [409],
           "MEMBERSHIP_INVALID": [422],
           "MEMBERSHIP_JOIN_UNAVAILABLE": [409],
@@ -2198,6 +2354,7 @@
           "PROGRAM_VERSION_NOT_FOUND": [404],
           "PROGRAM_VERSION_PRECONDITION_FAILED": [412],
           "PROGRAM_VERSION_REQUIRED": [428],
+          "PROGRAM_VERSION_NOT_AVAILABLE": [409],
           "QR_SCOPE_INVALID": [403],
           "QR_STATE_INVALID": [409],
           "QR_TOKEN_INVALID": [409],

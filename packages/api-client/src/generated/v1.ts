@@ -72,6 +72,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/business/activities': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Enregistre une visite Staff ou une observation POS et crédite le gain
+     * @description Fige la ProgramVersion publiée applicable, calcule uniquement les règles fixes FID-28, puis commit Activity, compte/ledger et ActivityAccepted dans une transaction PostgreSQL. Le montant POS est observé mais ne modifie pas encore le gain.
+     */
+    post: operations['recordBusinessActivity'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/business/programs': {
     parameters: {
       query?: never;
@@ -577,8 +597,38 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    Activity: {
+      /** Format: uuid */
+      accountId: string;
+      /** Format: uuid */
+      activityId: string;
+      balance: string;
+      earnedQuantity: string;
+      /** Format: uuid */
+      ledgerEntryId: string;
+      /** Format: date-time */
+      occurredAt: string;
+      programVersion: number;
+      /** Format: uuid */
+      programVersionId: string;
+      /** @constant */
+      status: 'ACCEPTED';
+      unit: components['schemas']['ProgramMode'];
+    };
+    ActivityCommon: {
+      /** Format: uuid */
+      membershipId: string;
+      /** Format: date-time */
+      occurredAt: string;
+      sourceRef: string;
+      /** Format: uuid */
+      storeId: string;
+    };
     /** @enum {string} */
     ApiErrorCode:
+      | 'ACTIVITY_INVALID'
+      | 'ACTIVITY_MEMBERSHIP_NOT_ELIGIBLE'
+      | 'ACTIVITY_SOURCE_CONFLICT'
       | 'AUTHENTICATION_REQUIRED'
       | 'CONSENT_INVALID'
       | 'CONSENT_MEMBERSHIP_CLOSED'
@@ -589,6 +639,8 @@ export interface components {
       | 'CUSTOMER_EXPORT_INVALID'
       | 'CUSTOMER_EXPORT_UNAVAILABLE'
       | 'IDENTITY_PROVIDER_UNAVAILABLE'
+      | 'IDEMPOTENCY_KEY_REUSED'
+      | 'IDEMPOTENCY_NOT_REPLAYABLE'
       | 'MEMBERSHIP_CLOSED'
       | 'MEMBERSHIP_INVALID'
       | 'MEMBERSHIP_JOIN_UNAVAILABLE'
@@ -603,6 +655,7 @@ export interface components {
       | 'PROGRAM_VERSION_NOT_FOUND'
       | 'PROGRAM_VERSION_PRECONDITION_FAILED'
       | 'PROGRAM_VERSION_REQUIRED'
+      | 'PROGRAM_VERSION_NOT_AVAILABLE'
       | 'QR_SCOPE_INVALID'
       | 'QR_STATE_INVALID'
       | 'QR_TOKEN_INVALID'
@@ -930,6 +983,22 @@ export interface components {
       closesAt: string;
       opensAt: string;
     };
+    PosPurchaseActivityRequest: components['schemas']['ActivityCommon'] & {
+      /** @description Code ISO-4217 reconnu, normalisé en majuscules */
+      currency: string;
+      /** @constant */
+      kind: 'PURCHASE';
+      /** @description Unités mineures strictement positives, bornées au bigint PostgreSQL; jamais un number JSON */
+      observedMinor: string;
+      /** @constant */
+      source: 'POS';
+    } & {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      source: 'POS';
+    };
     Problem: {
       code: components['schemas']['ApiErrorCode'];
       detail: string;
@@ -1001,12 +1070,27 @@ export interface components {
       /** @constant */
       status: 'not_ready';
     };
+    RecordActivityRequest:
+      | components['schemas']['StaffVisitActivityRequest']
+      | components['schemas']['PosPurchaseActivityRequest'];
     RecordConsentDecisionRequest: {
       decision: components['schemas']['ConsentDecision'];
       policyVersion: string;
     };
     ReplaceProgramRulesRequest: {
       rules: components['schemas']['EarningRuleInput'][];
+    };
+    StaffVisitActivityRequest: components['schemas']['ActivityCommon'] & {
+      /** @constant */
+      kind: 'VISIT';
+      /** @constant */
+      source: 'STAFF';
+    } & {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      source: 'STAFF';
     };
     Store: {
       brandConfiguration: components['schemas']['BrandConfiguration'];
@@ -1176,6 +1260,8 @@ export interface components {
   parameters: {
     /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et programs.publish sont relus côté serveur. */
     BusinessTenantId: string;
+    /** @description Clé opaque de retry HTTP; distincte de l'identité durable source/sourceRef */
+    IdempotencyKey: string;
     MembershipId: string;
     ProgramId: string;
     ProgramVersionId: string;
@@ -1319,6 +1405,56 @@ export interface operations {
         content?: never;
       };
       401: components['responses']['AuthenticationProblem'];
+      503: components['responses']['IdentityProviderProblem'];
+    };
+  };
+  recordBusinessActivity: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Clé opaque de retry HTTP; distincte de l'identité durable source/sourceRef */
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+        /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et programs.publish sont relus côté serveur. */
+        'X-Tenant-Id': components['parameters']['BusinessTenantId'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RecordActivityRequest'];
+      };
+    };
+    responses: {
+      /** @description Activity acceptée et gain crédité exactement une fois */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Activity'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['AuthorizationProblem'];
+      /** @description Source, idempotence, Membership, Store ou version de programme incompatible */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Activity ou en-têtes invalides */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
       503: components['responses']['IdentityProviderProblem'];
     };
   };

@@ -181,7 +181,11 @@ describe('PostgreSQL versioned loyalty programs', () => {
       `SELECT name, to_regclass('public.' || name)::text AS relation
        FROM unnest(ARRAY['activity', 'point_lot', 'ledger_allocation']) AS names(name)`,
     );
-    expect(operationalTables.rows.every(({ relation }) => relation === null)).toBe(true);
+    expect(operationalTables.rows).toEqual([
+      { name: 'activity', relation: 'activity' },
+      { name: 'point_lot', relation: null },
+      { name: 'ledger_allocation', relation: null },
+    ]);
   });
 
   it('rejects invalid and mode-incompatible rules', async () => {

@@ -101,5 +101,23 @@ FID-31.
 FID-30 ne crée aucune Activity, lot, allocation, expiration, compensation métier, retour, dette,
 reward ou redemption. ADR-006 reste proposé.
 
+## FID-29 — activités et gains
+
+Une `Activity` V1 distingue exactement `VISIT`/`STAFF` et `PURCHASE`/`POS`. Une Activity acceptée
+fige son `program_version_id`, son unité et sa quantité gagnée; elle est ensuite immutable. Les
+états réservés sont `RECEIVED`, `ACCEPTED` et `REJECTED`, mais la commande atomique ne persiste que
+le résultat terminal `ACCEPTED`.
+
+Le calcul appelle le moteur FID-28 sur le snapshot publié applicable à `occurred_at` :
+`FIXED_POINTS` en mode POINTS et `FIXED_VISIT` en mode VISITS, trigger unique
+`QUALIFYING_ACTIVITY`. Le montant POS en unités mineures et sa devise sont des observations
+historiques; aucune règle V1 ne les utilise, aucun arrondi ou FX n'est appliqué. Un replay explicatif
+relit la version figée, y compris RETIRED, sans nouvelle écriture ledger.
+
+L'identité durable `(tenant_id,source,source_ref)` est distincte de l'`Idempotency-Key` HTTP. Une
+source identique relit le résultat déjà commité; un contenu différent est un conflit. Activity,
+ensure du compte, CREDIT ledger et `activity.accepted` v1 sont validés dans une transaction
+PostgreSQL unique. ADR-006 reste proposé : aucun retour, dette, lot, allocation ou expiration.
+
 
 Source Confluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407899

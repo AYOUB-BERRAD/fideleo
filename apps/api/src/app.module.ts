@@ -46,6 +46,11 @@ import {
   type CustomerDataRightsOperations,
 } from './customer-data-rights.controller';
 import { ProgramDependencies, ProgramsController } from './programs.controller';
+import {
+  ActivitiesController,
+  ActivityDependencies,
+  type ActivityOperations,
+} from './activities.controller';
 
 @Controller('health')
 @PublicRoute()
@@ -76,6 +81,7 @@ export class AppModule {
       consentOperations?: ConsentOperations;
       customerQrOperations?: CustomerQrOperations;
       customerDataRightsOperations?: CustomerDataRightsOperations;
+      activityOperations?: ActivityOperations;
     } = {},
   ): DynamicModule {
     return {
@@ -94,12 +100,16 @@ export class AppModule {
         TenantsController,
         StoresController,
         ProgramsController,
+        ActivitiesController,
       ],
       providers: [
         TenantDependencies,
         StoreDependencies,
         StaffAuthorization,
         ProgramDependencies,
+        options.activityOperations
+          ? { provide: ActivityDependencies, useValue: options.activityOperations }
+          : ActivityDependencies,
         {
           provide: SESSION_AUTHENTICATOR,
           useValue: options.sessionAuthenticator ?? createWorkOsSessionAuthenticator(),

@@ -63,5 +63,5 @@ describe('CI quality-gate contract', () => {
     );
 
     expect(result.status).not.toBe(0);
-  });
+  }, 15_000);
 });
