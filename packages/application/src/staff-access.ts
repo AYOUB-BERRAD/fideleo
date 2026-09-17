@@ -1,5 +1,6 @@
 import {
   assertStaffAuthorized,
+  assertStaffPermission,
   createStaffMembership,
   createStaffUser,
   createTenant,
@@ -36,6 +37,22 @@ export class AuthorizeStaffAccess {
       );
     }
     assertStaffAuthorized(access, permission, storeId);
+    return { access, actorRef: `staff-membership:${access.membership.id}` };
+  }
+
+  async executeTenantPermission(
+    identity: ExternalStaffIdentity,
+    tenantId: string,
+    permission: StaffPermission,
+  ): Promise<AuthenticatedStaffContext> {
+    const access = await this.repository.findAccess(identity, tenantId);
+    if (!access) {
+      throw new StaffAccessError(
+        'STAFF_ACCESS_DENIED',
+        'No active staff membership exists for this tenant.',
+      );
+    }
+    assertStaffPermission(access, permission);
     return { access, actorRef: `staff-membership:${access.membership.id}` };
   }
 }

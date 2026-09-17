@@ -390,3 +390,43 @@ Retourner :
 - migrations ;
 - CI ;
 - risques/reprises.
+
+## État durable livré
+
+- Migration unique `0015_fid_32_returns_corrections_debt.sql` : `activity_reversal` contient
+  `id`, `tenant_id`, `activity_id`, `account_id`, `ledger_entry_id`, `kind`, `source_ref`,
+  `quantity`, `reason`, `actor_ref`, `occurred_at` et `recorded_at`. Les FKs sont composites et
+  tenant-safe; `(tenant_id,id)`, `(tenant_id,source_ref)` et `(tenant_id,ledger_entry_id)` sont
+  uniques. `kind=RETURN|CORRECTION`, quantité positive, motif borné à 500 caractères.
+- La commande FID-31 utilise un seul `PoolClient` : idempotence, advisory lock de source, verrou
+  compte puis Activity `ACCEPTED`, borne cumulée, reversal, posting FID-30, outbox, résultat et
+  commit. Les triggers différés imposent reversal ↔ `DEBIT adjustment:<reversalId>` exact ↔ event
+  `loyalty.adjusted` v1; aucun INSERT direct applicatif dans `ledger_entry`.
+- `(tenant_id,source_ref)` reste durable au-delà de l’idempotence HTTP. Même source/contenu rejoue
+  le résultat original; un autre contenu lève `ADJUSTMENT_SOURCE_CONFLICT`. La clé HTTP est scoped
+  par tenant, commande et actor; un autre body lève `IDEMPOTENCY_KEY_REUSED`.
+- Endpoint exact `POST /v1/business/loyalty-adjustments`, bearer Staff, `X-Tenant-Id` et
+  `Idempotency-Key`. Body strict : `activityId`, `kind`, `sourceRef`, `quantity` string positive,
+  `reason`. Réponse : `adjustmentId`, `activityId`, `kind`, `unit`, `quantity`, `ledgerEntryId`,
+  `balance`, `available`, `debt`. Le store vient exclusivement de l’Activity.
+- `loyalty.adjust` est maintenant strictement Manager-only : MANAGER actif et magasin historique
+  dans son scope; OWNER, CASHIER, MARKETING et ANALYST sont refusés. Une Membership Customer ou un
+  store source suspendu après le gain ne bloque pas la compensation historique.
+- `balance` reste la vérité ledger. `available=max(balance,0)` et `debt=max(-balance,0)` sont
+  dérivés. `assertSpendable` refuse une quantité non positive, toute dépense en dette ou supérieure
+  au disponible. Aucun second solde autoritaire, redemption, hold, lot, FIFO, allocation ou
+  expiration n’est créé; FID-33 reste responsable de ces mécanismes.
+- RLS `ENABLE` + `FORCE`; `fideleo_app` a SELECT seulement sur `activity_reversal` et EXECUTE sur la
+  fonction étroite. UPDATE/DELETE/TRUNCATE et INSERT brut sont refusés. Les tests couvrent Tenant
+  A/B, absence de contexte, Customer+Tenant, rollback et réutilisation d’un pool `max=1`.
+- Validation locale réelle sur Node 24.19.0, pnpm 10.34.5, PostgreSQL 18.6 et Redis 7.4.11 : base
+  vierge `0001→0015`, second migrate `applied=[]`, status `pending=[]`; tests ciblés puis
+  `pnpm check` vert sur 66 fichiers / 419 tests réels; `pnpm build` vert sur 12 tâches. Secret scan,
+  frontières d’architecture, OpenAPI, client généré reproductible et probes compilées
+  live=200/ready=200/endpoint sans bearer=401 sont verts.
+- La concurrence réelle d’une Activity +7 donne exactement 7 succès, 5 refus
+  `RETURN_QUANTITY_EXCEEDS_SOURCE`, 7 reversals et 7 DEBITs. Douze appels de même source donnent un
+  reversal, un DEBIT et un event logique. Le scénario CREDIT +7, consommation -5, retour -7 donne
+  `balance=-5`, `available=0`, `debt=5`; le rebuild conserve -5 et `assertSpendable(1)` refuse.
+- Le rollback d’une migration appliquée reste forward-only. Le workflow GitHub PostgreSQL 18 +
+  Redis 7 doit confirmer ces mêmes contrôles sur la PR; aucune purge destructive n’est ajoutée.

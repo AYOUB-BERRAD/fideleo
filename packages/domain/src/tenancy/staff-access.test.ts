@@ -63,6 +63,18 @@ describe('staff authorization policy', () => {
     }
   });
 
+  it('grants loyalty.adjust only to Manager', () => {
+    expect(() =>
+      assertStaffAuthorized(access('MANAGER', false, ['store-a']), 'loyalty.adjust', 'store-a'),
+    ).not.toThrow();
+    for (const role of ['OWNER', 'CASHIER', 'MARKETING', 'ANALYST'] as const) {
+      const allStores = role === 'OWNER' || role === 'MARKETING';
+      expect(() =>
+        assertStaffAuthorized(access(role, allStores, ['store-a']), 'loyalty.adjust', 'store-a'),
+      ).toThrowError(expect.objectContaining({ code: 'STAFF_ACCESS_DENIED' }));
+    }
+  });
+
   it('forbids analyst nominative exports by default', () => {
     expect(() =>
       assertStaffAuthorized(access('ANALYST', false, ['store-a']), 'customers.export', 'store-a'),

@@ -1316,6 +1316,65 @@
           "503": { "$ref": "#/components/responses/IdentityProviderProblem" }
         }
       }
+    },
+    "/business/loyalty-adjustments": {
+      "post": {
+        "operationId": "recordBusinessLoyaltyAdjustment",
+        "summary": "Compense un gain historique par un retour ou une correction",
+        "description": "Réservé au rôle MANAGER avec loyalty.adjust et le scope du magasin figé par l'Activity. Commit activity_reversal, DEBIT ledger et loyalty.adjusted dans une transaction PostgreSQL unique. La dette est dérivée du solde signé et available ne devient jamais négatif.",
+        "security": [{ "workOsBearer": [] }],
+        "parameters": [
+          { "$ref": "#/components/parameters/BusinessTenantId" },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/LoyaltyAdjustmentRequest" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Compensation append-only créée exactement une fois",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/LoyaltyAdjustment" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "403": { "$ref": "#/components/responses/AuthorizationProblem" },
+          "404": {
+            "description": "Activity absente ou hors tenant",
+            "x-fideleo-error-codes": ["ADJUSTMENT_ACTIVITY_NOT_FOUND"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "409": {
+            "description": "Source, idempotence ou borne cumulative incompatible",
+            "x-fideleo-error-codes": [
+              "ADJUSTMENT_SOURCE_CONFLICT",
+              "IDEMPOTENCY_KEY_REUSED",
+              "IDEMPOTENCY_NOT_REPLAYABLE",
+              "RETURN_QUANTITY_EXCEEDS_SOURCE"
+            ],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "422": {
+            "description": "Ajustement ou en-têtes invalides",
+            "x-fideleo-error-codes": ["ADJUSTMENT_INVALID", "VALIDATION_FAILED"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "503": { "$ref": "#/components/responses/IdentityProviderProblem" }
+        }
+      }
     }
   },
   "components": {
@@ -2268,9 +2327,54 @@
         },
         "additionalProperties": false
       },
+      "LoyaltyAdjustmentRequest": {
+        "type": "object",
+        "required": ["activityId", "kind", "sourceRef", "quantity", "reason"],
+        "properties": {
+          "activityId": { "type": "string", "format": "uuid" },
+          "kind": { "type": "string", "enum": ["RETURN", "CORRECTION"] },
+          "sourceRef": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "quantity": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "description": "Quantité métier positive bornée au bigint PostgreSQL; le DEBIT ledger porte son opposé signé"
+          },
+          "reason": { "type": "string", "minLength": 1, "maxLength": 500 }
+        },
+        "additionalProperties": false
+      },
+      "LoyaltyAdjustment": {
+        "type": "object",
+        "required": [
+          "adjustmentId",
+          "activityId",
+          "kind",
+          "unit",
+          "quantity",
+          "ledgerEntryId",
+          "balance",
+          "available",
+          "debt"
+        ],
+        "properties": {
+          "adjustmentId": { "type": "string", "format": "uuid" },
+          "activityId": { "type": "string", "format": "uuid" },
+          "kind": { "type": "string", "enum": ["RETURN", "CORRECTION"] },
+          "unit": { "$ref": "#/components/schemas/ProgramMode" },
+          "quantity": { "type": "string", "pattern": "^[1-9][0-9]*$" },
+          "ledgerEntryId": { "type": "string", "format": "uuid" },
+          "balance": { "type": "string", "pattern": "^-?(0|[1-9][0-9]*)$" },
+          "available": { "type": "string", "pattern": "^(0|[1-9][0-9]*)$" },
+          "debt": { "type": "string", "pattern": "^(0|[1-9][0-9]*)$" }
+        },
+        "additionalProperties": false
+      },
       "ApiErrorCode": {
         "type": "string",
         "enum": [
+          "ADJUSTMENT_ACTIVITY_NOT_FOUND",
+          "ADJUSTMENT_INVALID",
+          "ADJUSTMENT_SOURCE_CONFLICT",
           "ACTIVITY_INVALID",
           "ACTIVITY_MEMBERSHIP_NOT_ELIGIBLE",
           "ACTIVITY_SOURCE_CONFLICT",
@@ -2304,6 +2408,7 @@
           "QR_SCOPE_INVALID",
           "QR_STATE_INVALID",
           "QR_TOKEN_INVALID",
+          "RETURN_QUANTITY_EXCEEDS_SOURCE",
           "SESSION_INVALID",
           "SESSION_REVOKED",
           "STAFF_ACCESS_DENIED",
@@ -2325,6 +2430,9 @@
           "VALIDATION_FAILED"
         ],
         "x-fideleo-statuses": {
+          "ADJUSTMENT_ACTIVITY_NOT_FOUND": [404],
+          "ADJUSTMENT_INVALID": [422],
+          "ADJUSTMENT_SOURCE_CONFLICT": [409],
           "ACTIVITY_INVALID": [422],
           "ACTIVITY_MEMBERSHIP_NOT_ELIGIBLE": [409],
           "ACTIVITY_SOURCE_CONFLICT": [409],
@@ -2358,6 +2466,7 @@
           "QR_SCOPE_INVALID": [403],
           "QR_STATE_INVALID": [409],
           "QR_TOKEN_INVALID": [409],
+          "RETURN_QUANTITY_EXCEEDS_SOURCE": [409],
           "SESSION_INVALID": [401],
           "SESSION_REVOKED": [401],
           "STAFF_ACCESS_DENIED": [403],

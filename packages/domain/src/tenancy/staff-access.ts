@@ -29,7 +29,7 @@ export const staffPermissions = [
 export type StaffPermission = (typeof staffPermissions)[number];
 
 const permissionsByRole: Record<StaffRole, ReadonlySet<StaffPermission>> = {
-  OWNER: new Set(staffPermissions),
+  OWNER: new Set(staffPermissions.filter((permission) => permission !== 'loyalty.adjust')),
   MANAGER: new Set([
     'stores.read',
     'stores.manage',
@@ -200,18 +200,22 @@ export function assertStaffAuthorized(
   permission: StaffPermission,
   storeId?: string,
 ): void {
-  if (access.user.status !== 'ACTIVE')
-    throw new StaffAccessError('STAFF_IDENTITY_REVOKED', 'Staff identity is revoked.');
-  if (access.membership.status !== 'ACTIVE')
-    throw new StaffAccessError('STAFF_MEMBERSHIP_REVOKED', 'Staff membership is not active.');
-  if (!permissionsForRole(access.membership.role).has(permission))
-    throw new StaffAccessError('STAFF_ACCESS_DENIED', 'Staff permission is not granted.');
+  assertStaffPermission(access, permission);
   if (permission === 'memberships.read' || permission === 'memberships.manage') return;
   if (access.membership.allStores) return;
   if (!storeId)
     throw new StaffAccessError('STAFF_SCOPE_REQUIRED', 'An explicit store scope is required.');
   if (!access.storeIds.includes(storeId))
     throw new StaffAccessError('STAFF_STORE_FORBIDDEN', 'Store is outside the staff scope.');
+}
+
+export function assertStaffPermission(access: StaffAccess, permission: StaffPermission): void {
+  if (access.user.status !== 'ACTIVE')
+    throw new StaffAccessError('STAFF_IDENTITY_REVOKED', 'Staff identity is revoked.');
+  if (access.membership.status !== 'ACTIVE')
+    throw new StaffAccessError('STAFF_MEMBERSHIP_REVOKED', 'Staff membership is not active.');
+  if (!permissionsForRole(access.membership.role).has(permission))
+    throw new StaffAccessError('STAFF_ACCESS_DENIED', 'Staff permission is not granted.');
 }
 
 export interface ExternalStaffIdentity {

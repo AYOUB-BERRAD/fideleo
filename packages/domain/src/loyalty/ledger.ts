@@ -36,8 +36,10 @@ export interface LoyaltyPostingResult {
 }
 
 export type LoyaltyLedgerErrorCode =
+  | 'LOYALTY_DEBT_OUTSTANDING'
   | 'LOYALTY_ACCOUNT_NOT_FOUND'
   | 'LOYALTY_ENTRY_INVALID'
+  | 'LOYALTY_INSUFFICIENT_AVAILABLE'
   | 'LOYALTY_INVALID'
   | 'LOYALTY_SOURCE_CONFLICT'
   | 'LOYALTY_UNIT_MISMATCH';
@@ -50,6 +52,43 @@ export class LoyaltyLedgerError extends Error {
     super(message);
     this.name = 'LoyaltyLedgerError';
   }
+}
+
+export interface LoyaltyPosition {
+  balance: bigint;
+  available: bigint;
+  debt: bigint;
+}
+
+export function deriveLoyaltyPosition(balance: bigint): LoyaltyPosition {
+  return {
+    balance,
+    available: balance > 0n ? balance : 0n,
+    debt: balance < 0n ? -balance : 0n,
+  };
+}
+
+export function assertSpendable(balance: bigint, requestedQuantity: bigint): LoyaltyPosition {
+  if (requestedQuantity <= 0n) {
+    throw new LoyaltyLedgerError(
+      'LOYALTY_ENTRY_INVALID',
+      'Spendable quantity must be strictly positive.',
+    );
+  }
+  const position = deriveLoyaltyPosition(balance);
+  if (position.debt > 0n) {
+    throw new LoyaltyLedgerError(
+      'LOYALTY_DEBT_OUTSTANDING',
+      'Loyalty debt must be cleared before spending.',
+    );
+  }
+  if (requestedQuantity > position.available) {
+    throw new LoyaltyLedgerError(
+      'LOYALTY_INSUFFICIENT_AVAILABLE',
+      'Requested quantity exceeds the available loyalty balance.',
+    );
+  }
+  return position;
 }
 
 function invalid(message: string): never {

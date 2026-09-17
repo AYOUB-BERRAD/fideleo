@@ -1,9 +1,27 @@
 import { describe, expect, it } from 'vitest';
-import { createLedgerEntry, createLoyaltyAccount, reconstituteLoyaltyAccount } from './ledger';
+import {
+  assertSpendable,
+  createLedgerEntry,
+  createLoyaltyAccount,
+  deriveLoyaltyPosition,
+  reconstituteLoyaltyAccount,
+} from './ledger';
 
 const now = new Date('2026-09-16T12:00:00.000Z');
 
 describe('loyalty ledger', () => {
+  it('derives available and debt and refuses spending while indebted', () => {
+    expect(deriveLoyaltyPosition(2n)).toEqual({ balance: 2n, available: 2n, debt: 0n });
+    expect(deriveLoyaltyPosition(-5n)).toEqual({ balance: -5n, available: 0n, debt: 5n });
+    expect(assertSpendable(2n, 2n)).toEqual({ balance: 2n, available: 2n, debt: 0n });
+    expect(() => assertSpendable(-5n, 1n)).toThrowError(
+      expect.objectContaining({ code: 'LOYALTY_DEBT_OUTSTANDING' }),
+    );
+    expect(() => assertSpendable(2n, 3n)).toThrowError(
+      expect.objectContaining({ code: 'LOYALTY_INSUFFICIENT_AVAILABLE' }),
+    );
+  });
+
   it('creates POINTS and VISITS accounts with bigint projections', () => {
     const points = createLoyaltyAccount({
       id: 'points-account',

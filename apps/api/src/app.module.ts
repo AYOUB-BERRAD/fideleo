@@ -51,6 +51,11 @@ import {
   ActivityDependencies,
   type ActivityOperations,
 } from './activities.controller';
+import {
+  LoyaltyAdjustmentDependencies,
+  type LoyaltyAdjustmentOperations,
+  LoyaltyAdjustmentsController,
+} from './loyalty-adjustments.controller';
 
 @Controller('health')
 @PublicRoute()
@@ -82,6 +87,7 @@ export class AppModule {
       customerQrOperations?: CustomerQrOperations;
       customerDataRightsOperations?: CustomerDataRightsOperations;
       activityOperations?: ActivityOperations;
+      loyaltyAdjustmentOperations?: LoyaltyAdjustmentOperations;
     } = {},
   ): DynamicModule {
     return {
@@ -101,6 +107,7 @@ export class AppModule {
         StoresController,
         ProgramsController,
         ActivitiesController,
+        LoyaltyAdjustmentsController,
       ],
       providers: [
         TenantDependencies,
@@ -110,6 +117,12 @@ export class AppModule {
         options.activityOperations
           ? { provide: ActivityDependencies, useValue: options.activityOperations }
           : ActivityDependencies,
+        options.loyaltyAdjustmentOperations
+          ? {
+              provide: LoyaltyAdjustmentDependencies,
+              useValue: options.loyaltyAdjustmentOperations,
+            }
+          : LoyaltyAdjustmentDependencies,
         {
           provide: SESSION_AUTHENTICATOR,
           useValue: options.sessionAuthenticator ?? createWorkOsSessionAuthenticator(),

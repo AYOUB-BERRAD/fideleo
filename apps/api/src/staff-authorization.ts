@@ -1,7 +1,12 @@
 import { AuthorizeStaffAccess, type AuthenticatedStaffContext } from '@fideleo/application';
 import { parseApiEnvironment } from '@fideleo/config';
 import { PostgresStaffAccessRepository } from '@fideleo/database';
-import { CustomerError, StaffAccessError, type StaffPermission } from '@fideleo/domain';
+import {
+  assertStaffAuthorized,
+  CustomerError,
+  StaffAccessError,
+  type StaffPermission,
+} from '@fideleo/domain';
 import { Inject, Injectable, type OnModuleDestroy } from '@nestjs/common';
 import { Pool } from 'pg';
 import {
@@ -37,6 +42,29 @@ export class StaffAuthorization implements OnModuleDestroy {
     );
     if (options.sensitive) await this.sessions.assertActive(identity);
     return context;
+  }
+
+  async authorizeTenantPermission(
+    identity: AuthenticatedIdentity,
+    tenantId: string,
+    permission: StaffPermission,
+    options: { sensitive?: boolean } = {},
+  ): Promise<AuthenticatedStaffContext> {
+    const context = await this.authorizeStaff.executeTenantPermission(
+      identity,
+      tenantId,
+      permission,
+    );
+    if (options.sensitive) await this.sessions.assertActive(identity);
+    return context;
+  }
+
+  assertStoreScope(
+    context: AuthenticatedStaffContext,
+    permission: StaffPermission,
+    storeId: string,
+  ): void {
+    assertStaffAuthorized(context.access, permission, storeId);
   }
 
   async onModuleDestroy(): Promise<void> {

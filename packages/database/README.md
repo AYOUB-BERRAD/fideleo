@@ -151,8 +151,8 @@ met à jour balance/version atomiquement. Ces fonctions `SECURITY DEFINER` verro
 Le runtime ne peut ni INSERT/UPDATE/DELETE/TRUNCATE directement le ledger, ni modifier directement
 le solde. `fideleo_rebuild_loyalty_account` est réservé au rôle propriétaire/migration pour remettre
 la projection à la somme exacte du ledger; il ne modifie aucune écriture et n'incrémente pas la
-version de posting. Après application, tout rollback reste forward-only. ADR-006 reste proposé :
-aucun lot FIFO, retour, dette, expiration ou allocation n'est implémenté.
+version de posting. Après application, tout rollback reste forward-only. FID-30 n'implémentait
+encore aucun lot FIFO, retour, dette, expiration ou allocation.
 
 ## FID-31 — idempotence, outbox et receipts
 
@@ -188,3 +188,18 @@ Il prend un advisory lock transactionnel sur l'identité source, relit ou insèr
 consumer réel n'est défini. `fideleo_complete_idempotent_replay` rattache une nouvelle clé au
 résultat d'une même source déjà commitée sans dupliquer l'outbox. Aucun retour, dette, expiration,
 lot ou allocation ADR-006 n'est ajouté.
+
+## FID-32 — retours, corrections et dette
+
+`0015_fid_32_returns_corrections_debt.sql` ajoute `activity_reversal`, append-only et tenant-owned.
+La primitive `fideleo_insert_activity_reversal` verrouille compte puis Activity, exige une Activity
+`ACCEPTED`, borne la somme des quantités positives au gain initial et conserve motif/acteur. Le
+gateway client-scoped réutilise ensuite `PostgresLoyaltyLedgerTransaction` pour poster exactement un
+`DEBIT` `adjustment:<reversalId>`, puis écrit `loyalty.adjusted` dans l’outbox de la même commande
+FID-31.
+
+Des triggers différés rendent reversal, débit et événement indissociables au commit. Le runtime a
+seulement SELECT sur `activity_reversal` et EXECUTE sur la fonction étroite; RLS est activée/forcée,
+et toute mutation/suppression/troncature brute est refusée. `balance` reste la vérité; `available`
+et `debt` sont dérivés sans table supplémentaire. FIFO, lots, allocations, holds et expiration
+restent FID-33.

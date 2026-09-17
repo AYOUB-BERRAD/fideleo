@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 export const decimalIntegerSchema = z.string().regex(/^-?(?:0|[1-9]\d*)$/u);
 export const positiveDecimalIntegerSchema = z.string().regex(/^[1-9]\d*$/u);
+export const nonNegativeDecimalIntegerSchema = z.string().regex(/^(?:0|[1-9]\d*)$/u);
 const postgresPositiveBigintSchema = positiveDecimalIntegerSchema.refine(
   (value) => BigInt(value) <= 9_223_372_036_854_775_807n,
   'Value exceeds PostgreSQL bigint.',
@@ -579,6 +580,43 @@ export function parseRecordActivityRequest(value: unknown): RecordActivityReques
   return recordActivityRequestSchema.parse(value);
 }
 
+const adjustmentTextSchema = (maximum: number) =>
+  z
+    .string()
+    .min(1)
+    .max(maximum)
+    .refine((value) => value.trim() === value && !/\p{Cc}/u.test(value));
+
+export const loyaltyAdjustmentRequestSchema = z
+  .object({
+    activityId: z.string().uuid(),
+    kind: z.enum(['RETURN', 'CORRECTION']),
+    sourceRef: adjustmentTextSchema(200),
+    quantity: postgresPositiveBigintSchema,
+    reason: adjustmentTextSchema(500),
+  })
+  .strict();
+export type LoyaltyAdjustmentRequest = z.infer<typeof loyaltyAdjustmentRequestSchema>;
+
+export const loyaltyAdjustmentResponseSchema = z
+  .object({
+    adjustmentId: z.string().uuid(),
+    activityId: z.string().uuid(),
+    kind: z.enum(['RETURN', 'CORRECTION']),
+    unit: programModeSchema,
+    quantity: positiveDecimalIntegerSchema,
+    ledgerEntryId: z.string().uuid(),
+    balance: decimalIntegerSchema,
+    available: nonNegativeDecimalIntegerSchema,
+    debt: nonNegativeDecimalIntegerSchema,
+  })
+  .strict();
+export type LoyaltyAdjustmentResponse = z.infer<typeof loyaltyAdjustmentResponseSchema>;
+
+export function parseLoyaltyAdjustmentRequest(value: unknown): LoyaltyAdjustmentRequest {
+  return loyaltyAdjustmentRequestSchema.parse(value);
+}
+
 export function parseCreateLoyaltyProgramRequest(value: unknown): CreateLoyaltyProgramRequest {
   return createLoyaltyProgramRequestSchema.parse(value);
 }
@@ -596,6 +634,9 @@ export function parseReplaceProgramRulesRequest(value: unknown): ReplaceProgramR
 }
 
 export const apiErrorCodeValues = [
+  'ADJUSTMENT_ACTIVITY_NOT_FOUND',
+  'ADJUSTMENT_INVALID',
+  'ADJUSTMENT_SOURCE_CONFLICT',
   'ACTIVITY_INVALID',
   'ACTIVITY_MEMBERSHIP_NOT_ELIGIBLE',
   'ACTIVITY_SOURCE_CONFLICT',
@@ -629,6 +670,7 @@ export const apiErrorCodeValues = [
   'QR_SCOPE_INVALID',
   'QR_STATE_INVALID',
   'QR_TOKEN_INVALID',
+  'RETURN_QUANTITY_EXCEEDS_SOURCE',
   'SESSION_INVALID',
   'SESSION_REVOKED',
   'STAFF_ACCESS_DENIED',
@@ -654,6 +696,9 @@ export const apiErrorCodeSchema = z.enum(apiErrorCodeValues);
 export type ApiErrorCode = z.infer<typeof apiErrorCodeSchema>;
 
 export const apiErrorStatuses = {
+  ADJUSTMENT_ACTIVITY_NOT_FOUND: [404],
+  ADJUSTMENT_INVALID: [422],
+  ADJUSTMENT_SOURCE_CONFLICT: [409],
   ACTIVITY_INVALID: [422],
   ACTIVITY_MEMBERSHIP_NOT_ELIGIBLE: [409],
   ACTIVITY_SOURCE_CONFLICT: [409],
@@ -687,6 +732,7 @@ export const apiErrorStatuses = {
   QR_SCOPE_INVALID: [403],
   QR_STATE_INVALID: [409],
   QR_TOKEN_INVALID: [409],
+  RETURN_QUANTITY_EXCEEDS_SOURCE: [409],
   SESSION_INVALID: [401],
   SESSION_REVOKED: [401],
   STAFF_ACCESS_DENIED: [403],
@@ -796,6 +842,21 @@ export const activityAcceptedEventV1PayloadSchema = z
   })
   .strict();
 
+export const loyaltyAdjustedEventV1PayloadSchema = z
+  .object({
+    adjustmentId: z.string().uuid(),
+    activityId: z.string().uuid(),
+    accountId: z.string().uuid(),
+    ledgerEntryId: z.string().uuid(),
+    kind: z.enum(['RETURN', 'CORRECTION']),
+    unit: programModeSchema,
+    quantity: positiveDecimalIntegerSchema,
+    balance: decimalIntegerSchema,
+    available: nonNegativeDecimalIntegerSchema,
+    debt: nonNegativeDecimalIntegerSchema,
+  })
+  .strict();
+
 export const tenantCreatedEventV1Schema = domainEventMetadataSchema
   .extend({
     type: z.literal('tenant.created'),
@@ -846,11 +907,27 @@ export const activityAcceptedEventV1Schema = domainEventMetadataSchema
   })
   .strict();
 
+export const loyaltyAdjustedEventV1Schema = domainEventMetadataSchema
+  .extend({
+    type: z.literal('loyalty.adjusted'),
+    schemaVersion: z.literal(1),
+    tenantId: z.string().uuid(),
+    aggregateType: z.literal('activity-reversal'),
+    payload: loyaltyAdjustedEventV1PayloadSchema,
+  })
+  .strict();
+
 export const domainEventRegistry = {
   'activity.accepted': {
     1: {
       eventSchema: activityAcceptedEventV1Schema,
       payloadSchema: activityAcceptedEventV1PayloadSchema,
+    },
+  },
+  'loyalty.adjusted': {
+    1: {
+      eventSchema: loyaltyAdjustedEventV1Schema,
+      payloadSchema: loyaltyAdjustedEventV1PayloadSchema,
     },
   },
   'consent.decision-recorded': {
@@ -878,6 +955,7 @@ export const domainEventRegistry = {
 
 export const domainEventEnvelopeSchema = z.union([
   activityAcceptedEventV1Schema,
+  loyaltyAdjustedEventV1Schema,
   consentDecisionRecordedEventV1Schema,
   membershipJoinedEventV1Schema,
   storeCreatedEventV1Schema,
@@ -896,6 +974,8 @@ export type ConsentDecisionRecordedEventV1Payload = z.infer<
 export type ConsentDecisionRecordedEventV1 = z.infer<typeof consentDecisionRecordedEventV1Schema>;
 export type ActivityAcceptedEventV1Payload = z.infer<typeof activityAcceptedEventV1PayloadSchema>;
 export type ActivityAcceptedEventV1 = z.infer<typeof activityAcceptedEventV1Schema>;
+export type LoyaltyAdjustedEventV1Payload = z.infer<typeof loyaltyAdjustedEventV1PayloadSchema>;
+export type LoyaltyAdjustedEventV1 = z.infer<typeof loyaltyAdjustedEventV1Schema>;
 export type DomainEvent = z.infer<typeof domainEventEnvelopeSchema>;
 export type DomainEventType = keyof typeof domainEventRegistry;
 

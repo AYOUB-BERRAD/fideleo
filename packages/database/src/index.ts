@@ -28,3 +28,4 @@ export {
 } from './loyalty-ledger';
 export * from './async-reliability';
 export * from './activities';
+export * from './loyalty-adjustments';

@@ -32,6 +32,12 @@ web serveur. MFA requis pour Owner/support. WorkOS fait foi pour l'identité et 
 memberships, rôles, permissions et scopes magasins restent relus dans PostgreSQL. Aucun claim de rôle
 WorkOS n'accorde directement une permission métier Fideleo.
 
+FID-32 applique une exception stricte à toute capacité Owner générale : `loyalty.adjust` appartient
+uniquement à `MANAGER`. OWNER, CASHIER, MARKETING et ANALYST sont refusés. Le magasin n’est jamais
+fourni par le body : il est relu depuis l’Activity historique, puis vérifié dans le scope du Manager.
+La suspension ultérieure de la Membership Customer ou du magasin source n’empêche pas la correction
+comptable, dès lors que le Manager courant et son scope restent actifs.
+
 ## Défense PostgreSQL
 Toutes les tables tenant-owned portent tenant_id NOT NULL. Le rôle applicatif n’est ni propriétaire, ni superuser, ni BYPASSRLS ; rôle de migration séparé. ENABLE et FORCE ROW LEVEL SECURITY, USING et WITH CHECK selon le tenant authentifié. `set_config('app.tenant_id', value, true)` est posé dans chaque transaction, jamais un SET de session qui fuit dans le pool.
 La table `membership` ajoute exclusivement un second principal transaction-local

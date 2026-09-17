@@ -94,5 +94,23 @@ posting portant cette forme de source doit référencer l'Activity. Une nouvelle
 même source copie le résultat idempotent original sans nouvel event ni nouvel effet. L'outbox accepte
 zéro delivery tant qu'aucun consumer FID-29 réel n'existe, plutôt que créer une destination fictive.
 
+## FID-32 — compensations et dette dérivée
+
+La migration `0015_fid_32_returns_corrections_debt.sql` crée `activity_reversal` avec FKs composites
+tenant-safe vers Activity, compte et écriture ledger. `(tenant_id,source_ref)` est l’identité métier
+durable; `(tenant_id,ledger_entry_id)` est unique. `kind` vaut exactement `RETURN|CORRECTION`,
+`quantity` reste positive, et le motif/acteur/horodatages sont conservés pour audit.
+
+La fonction étroite d’insertion verrouille d’abord le compte puis l’Activity `ACCEPTED`, calcule la
+somme déjà compensée et refuse tout dépassement de `earned_quantity`. Le débit est exclusivement
+posté par `fideleo_post_loyalty_entry` avec `source_key=adjustment:<reversalId>`. Des contraintes
+différées imposent reversal ↔ DEBIT exact ↔ `loyalty.adjusted` v1 au commit. Le rôle runtime ne peut
+que lire la table et exécuter la fonction; RLS est activée et forcée, et UPDATE/DELETE/TRUNCATE sont
+interdits.
+
+Le ledger reste l’unique vérité : un solde négatif n’est autorisé que pour un débit d’ajustement
+validé. `available=max(balance,0)` et `debt=max(-balance,0)` ne sont pas persistés comme seconde
+projection. Aucun lot, FIFO, allocation, hold ou expiration n’est ajouté par FID-32.
+
 
 Source Confluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3375137
