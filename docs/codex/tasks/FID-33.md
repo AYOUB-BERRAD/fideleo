@@ -516,15 +516,30 @@ Mentionner explicitement :
 
 - Node `24.19.0`, pnpm `10.34.5`, PostgreSQL `18`, Redis `7-alpine`.
 - `pnpm install --frozen-lockfile` : vert.
-- Revue blockers démarrée depuis le HEAD imposé
-  `da10dd2416f46bae9d3959aee784d8002a0b1e36`; base et merge-base inchangés à
+- Dernière revue blockers démarrée depuis le HEAD imposé
+  `be019a978a8cc8becfd0ec91eec32b2409cfa522`; base et merge-base inchangés à
   `60a2d7bd5ffb4b0c3b0252bece00302ab9071455`.
 - Base PostgreSQL `18.6` vierge : migrations 0001→0016 appliquées ; second migrate
   `{"applied":[],"pending":[]}` ; status `{"applied":[],"pending":[]}`. Redis réel observé en
   version `7.4.11`.
 - Backfill réel depuis une base arrêtée à 0015 : comptes +10, 0 et -4 reconstruits, aucun ledger
-  modifié ; scénario +10/-6/RETURN -8 puis CREDIT +5 donne balance 1, debt 0, available 1 ; second
-  rapprochement sans effet.
+  modifié ; chaque ledger historique reçoit une opération FIFO dans l'ordre legacy
+  `recorded_at,id`, avec séquences par compte continues, uniques et démarrant à 1. Le scénario
+  +10/-6/RETURN -8 puis CREDIT +5 donne balance 1, debt 0, available 1 ; second rapprochement sans
+  effet.
+- Ordre post-0016 : `loyalty_fifo_operation` append-only attribue sous verrou compte une séquence
+  commune aux CREDIT, DEBIT, adjustment, expiration et création de hold. Les replays conservent la
+  séquence existante. Deux DEBITs et un couple CREDIT/DEBIT au même timestamp avec ordre UUID inverse
+  sont rapprochés selon leur ordre de verrou ; hold puis DEBIT et DEBIT puis hold au même timestamp
+  sont tous deux acceptés. Douze opérations concurrentes au même timestamp ont produit 24 séquences
+  compte (12 crédits de seed + 12 débits) uniques et continues, avec allocations dans l'ordre de
+  séquence ; rapprochement vert.
+- Adjustment sous hold ACTIVE : retour refusé avec `LOYALTY_FIFO_ACTIVE_HOLD_CONFLICT`; transaction
+  entièrement rollbackée (0 reversal, 0 DEBIT, 0 event, 0 idempotency record, balance et hold
+  inchangés). Le même retour réussit après release ou à l'expiration exacte de la hold, alloue 7/7 et
+  laisse balance/remaining à 0. La course hold/RETURN commit exactement un gagnant : hold gagnante →
+  RETURN refusé ; RETURN gagnant → hold refusée faute de disponibilité ; aucun état fantôme et
+  rapprochement vert. Un DEBIT ordinaire est aussi refusé physiquement si `balance + quantity < 0`.
 - Position canonique : sous verrou compte, une lecture à la borne exacte d'une hold règle la seconde
   tranche sans worker et retourne balance 0, activeHolds 0, available 0, debt 0. Le scénario produit
   exactement deux DEBITs, deux allocations et deux events ; un worker ultérieur produit zéro tranche.
@@ -546,7 +561,7 @@ Mentionner explicitement :
 - Course hold/expiration : allocation ledger + hold active toujours `<= 10`; retry du loser
   `SKIP LOCKED` sans double effet. Course RETURN/expiration/spend : trois opérations commitées,
   balance = somme ledger = 0, zéro lot suralloué, exactement une expiration/event.
-- `pnpm check` : 69 fichiers, 452 tests verts ; secret scan, frontières d'architecture, lint,
+- `pnpm check` : 69 fichiers, 460 tests verts ; secret scan, frontières d'architecture, lint,
   typecheck, contrats et format inclus.
 - `pnpm build` : 12 tâches vertes.
 - Compatibilité OpenAPI contre `origin/main` : verte. Deux générations client successives : SHA-256
@@ -554,6 +569,6 @@ Mentionner explicitement :
 - Probes compilés : API live 200, ready 200, création tenant anonyme 401 ; worker démarré puis arrêté
   par SIGTERM avec exit 0.
 - PR GitHub : `#19`, https://github.com/mahirattar/fideleo/pull/19, ouverte vers `main` et non
-  mergée. Run CI `35304401491` vert en 2 min 52 s sur le commit correctif
-  `c3a5b67da2c4911e29069d72e1abf472ac77dfa5`, incluant métadonnées PR, secret scan, compatibilité
-  OpenAPI, migrations, `pnpm check`, build et probes API/worker. Aucun blocker fonctionnel restant.
+  mergée. Run CI `35320597902` vert en 3 min 19 s sur le commit fonctionnel
+  `9e11224bfd09f842fc2a0e42a0b3b121b4c0356d`, incluant métadonnées PR, secret scan,
+  compatibilité OpenAPI, migrations, 460 tests, build et probes API/worker.
