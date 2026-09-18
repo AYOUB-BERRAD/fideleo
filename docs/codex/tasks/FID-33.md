@@ -587,6 +587,6 @@ Mentionner explicitement :
 - Probes compilés : API live 200, ready 200, création tenant anonyme 401 ; worker démarré puis arrêté
   par SIGTERM avec exit 0.
 - PR GitHub : `#19`, https://github.com/mahirattar/fideleo/pull/19, ouverte vers `main` et non
-  mergée. Run CI `35325882978` vert en 3 min sur le commit fonctionnel
-  `d5a1def00bb33fe5efea64cb4b00088714f912a0`, incluant métadonnées PR, secret scan,
-  compatibilité OpenAPI, migrations, 465 tests, build et probes API/worker.
+  mergée. Run CI `35329150079` vert en 3 min 10 s sur le commit fonctionnel
+  `ecbe2d439e5cd16811bd69d9c3a890085b355e6b`, incluant métadonnées PR, secret scan,
+  compatibilité OpenAPI, migrations, 468 tests, build et probes API/worker.
