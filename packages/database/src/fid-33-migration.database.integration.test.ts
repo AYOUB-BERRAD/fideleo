@@ -235,6 +235,30 @@ describe('FID-33 migration backfill from FID-32 data', () => {
       `SELECT id, quantity::text AS quantity FROM ledger_entry ORDER BY id`,
     );
     expect(ledgerAfter.rows).toEqual(ledgerBefore.rows);
+    const sequenceBackfill = await ownerPool.query<{
+      missing_operations: string;
+      invalid_sequences: string;
+    }>(
+      `SELECT
+         (SELECT count(*)::text FROM ledger_entry entry
+          WHERE entry.tenant_id = $1 AND NOT EXISTS (
+            SELECT 1 FROM loyalty_fifo_operation operation
+            WHERE operation.tenant_id = entry.tenant_id
+              AND operation.account_id = entry.account_id
+              AND operation.resource_id = entry.id
+          )) AS missing_operations,
+         (SELECT count(*)::text FROM (
+            SELECT account_id FROM loyalty_fifo_operation
+            WHERE tenant_id = $1 GROUP BY account_id
+            HAVING min(sequence) <> 1 OR max(sequence) <> count(*)
+              OR count(DISTINCT sequence) <> count(*)
+          ) invalid) AS invalid_sequences`,
+      [tenantId],
+    );
+    expect(sequenceBackfill.rows[0]).toEqual({
+      missing_operations: '0',
+      invalid_sequences: '0',
+    });
 
     const backfilled = await ownerPool.query<{
       account_id: string;

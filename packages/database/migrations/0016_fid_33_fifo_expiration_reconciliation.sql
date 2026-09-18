@@ -107,6 +107,32 @@ CREATE TABLE loyalty_hold_allocation (
 CREATE INDEX loyalty_hold_allocation_lot_idx
   ON loyalty_hold_allocation (tenant_id, point_lot_id, created_at, id);
 
+-- This append-only history is the authoritative order in which FIFO operations acquired the
+-- account lock. Timestamps remain business/audit data; sequence is the serialization order.
+CREATE TABLE loyalty_fifo_operation (
+  id uuid PRIMARY KEY,
+  tenant_id uuid NOT NULL REFERENCES tenant(id) ON DELETE RESTRICT,
+  account_id uuid NOT NULL,
+  sequence bigint NOT NULL CHECK (sequence > 0),
+  operation_kind text NOT NULL CHECK (
+    operation_kind IN ('CREDIT', 'DEBIT', 'ADJUSTMENT', 'EXPIRATION', 'HOLD')
+  ),
+  resource_id uuid NOT NULL,
+  occurred_at timestamptz NOT NULL,
+  recorded_at timestamptz NOT NULL,
+  created_at timestamptz NOT NULL,
+  CONSTRAINT loyalty_fifo_operation_tenant_id_id_key UNIQUE (tenant_id, id),
+  CONSTRAINT loyalty_fifo_operation_account_sequence_key
+    UNIQUE (tenant_id, account_id, sequence),
+  CONSTRAINT loyalty_fifo_operation_resource_key
+    UNIQUE (tenant_id, account_id, operation_kind, resource_id),
+  CONSTRAINT loyalty_fifo_operation_account_fkey FOREIGN KEY (tenant_id, account_id)
+    REFERENCES loyalty_account(tenant_id, id) ON DELETE RESTRICT
+);
+
+CREATE INDEX loyalty_fifo_operation_resource_idx
+  ON loyalty_fifo_operation (tenant_id, account_id, resource_id);
+
 CREATE FUNCTION fideleo_fifo_projection_append_only()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -125,6 +151,9 @@ BEFORE UPDATE OR DELETE ON ledger_allocation
 FOR EACH ROW EXECUTE FUNCTION fideleo_fifo_projection_append_only();
 CREATE TRIGGER loyalty_hold_allocation_append_only
 BEFORE UPDATE OR DELETE ON loyalty_hold_allocation
+FOR EACH ROW EXECUTE FUNCTION fideleo_fifo_projection_append_only();
+CREATE TRIGGER loyalty_fifo_operation_append_only
+BEFORE UPDATE OR DELETE ON loyalty_fifo_operation
 FOR EACH ROW EXECUTE FUNCTION fideleo_fifo_projection_append_only();
 
 CREATE FUNCTION fideleo_loyalty_hold_guard()
@@ -343,6 +372,100 @@ CREATE CONSTRAINT TRIGGER loyalty_hold_projection_integrity
 AFTER INSERT OR UPDATE ON loyalty_hold DEFERRABLE INITIALLY DEFERRED
 FOR EACH ROW EXECUTE FUNCTION fideleo_hold_projection_integrity();
 
+-- Internal only. Every caller already owns the account FOR UPDATE lock, so max(sequence)+1 is
+-- gap-free for committed operations and cannot race within one account. A replay returns the
+-- existing sequence and never appends a second history row.
+CREATE FUNCTION fideleo_append_loyalty_fifo_operation(
+  input_tenant_id uuid,
+  input_account_id uuid,
+  input_operation_kind text,
+  input_resource_id uuid,
+  input_occurred_at timestamptz,
+  input_recorded_at timestamptz
+)
+RETURNS bigint
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog
+AS $$
+DECLARE
+  existing_operation public.loyalty_fifo_operation%ROWTYPE;
+  next_sequence bigint;
+BEGIN
+  IF input_operation_kind NOT IN ('CREDIT', 'DEBIT', 'ADJUSTMENT', 'EXPIRATION', 'HOLD')
+    OR input_tenant_id IS NULL OR input_account_id IS NULL OR input_resource_id IS NULL
+    OR input_occurred_at IS NULL OR input_recorded_at IS NULL
+  THEN
+    RAISE EXCEPTION 'FIFO operation input is invalid.' USING ERRCODE = 'P3307';
+  END IF;
+
+  -- Reentrant for supported callers and defensive for every future internal caller: sequence
+  -- allocation is physically serialized by the account row before max(sequence)+1 is computed.
+  PERFORM 1 FROM public.loyalty_account account
+  WHERE account.tenant_id = input_tenant_id AND account.id = input_account_id
+  FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Loyalty account was not found.' USING ERRCODE = 'P3302';
+  END IF;
+
+  SELECT operation.* INTO existing_operation
+  FROM public.loyalty_fifo_operation operation
+  WHERE operation.tenant_id = input_tenant_id
+    AND operation.account_id = input_account_id
+    AND operation.operation_kind = input_operation_kind
+    AND operation.resource_id = input_resource_id;
+  IF FOUND THEN
+    IF existing_operation.occurred_at IS DISTINCT FROM input_occurred_at
+      OR existing_operation.recorded_at IS DISTINCT FROM input_recorded_at
+    THEN
+      RAISE EXCEPTION 'FIFO operation replay has different content.' USING ERRCODE = 'P3307';
+    END IF;
+    RETURN existing_operation.sequence;
+  END IF;
+
+  IF input_operation_kind = 'HOLD' THEN
+    IF NOT EXISTS (
+      SELECT 1 FROM public.loyalty_hold hold
+      WHERE hold.tenant_id = input_tenant_id AND hold.account_id = input_account_id
+        AND hold.id = input_resource_id AND hold.created_at = input_recorded_at
+    ) THEN
+      RAISE EXCEPTION 'FIFO hold operation has no matching hold.' USING ERRCODE = 'P3307';
+    END IF;
+  ELSIF NOT EXISTS (
+    SELECT 1 FROM public.ledger_entry entry
+    WHERE entry.tenant_id = input_tenant_id AND entry.account_id = input_account_id
+      AND entry.id = input_resource_id
+      AND entry.occurred_at = input_occurred_at AND entry.recorded_at = input_recorded_at
+      AND CASE input_operation_kind
+        WHEN 'CREDIT' THEN entry.entry_kind = 'CREDIT'
+        WHEN 'ADJUSTMENT' THEN entry.entry_kind = 'DEBIT'
+          AND entry.source_key LIKE 'adjustment:%'
+        WHEN 'EXPIRATION' THEN entry.entry_kind = 'DEBIT'
+          AND entry.source_key LIKE 'expiration:%'
+        WHEN 'DEBIT' THEN entry.entry_kind = 'DEBIT'
+          AND entry.source_key NOT LIKE 'adjustment:%'
+          AND entry.source_key NOT LIKE 'expiration:%'
+        ELSE false
+      END
+  ) THEN
+    RAISE EXCEPTION 'FIFO ledger operation has no matching entry.' USING ERRCODE = 'P3307';
+  END IF;
+
+  SELECT COALESCE(max(operation.sequence), 0) + 1 INTO next_sequence
+  FROM public.loyalty_fifo_operation operation
+  WHERE operation.tenant_id = input_tenant_id AND operation.account_id = input_account_id;
+  INSERT INTO public.loyalty_fifo_operation (
+    id, tenant_id, account_id, sequence, operation_kind, resource_id,
+    occurred_at, recorded_at, created_at
+  ) VALUES (
+    gen_random_uuid(), input_tenant_id, input_account_id, next_sequence,
+    input_operation_kind, input_resource_id, input_occurred_at, input_recorded_at,
+    input_recorded_at
+  );
+  RETURN next_sequence;
+END;
+$$;
+
 -- This internal helper is deliberately not granted. Its caller has already locked the account;
 -- it locks lots in FIFO order, expires ended holds, and posts deterministic expiration slices.
 CREATE FUNCTION fideleo_expire_account_lots_internal(
@@ -429,6 +552,9 @@ BEGIN
     ) VALUES (
       gen_random_uuid(), input_tenant_id, input_account_id, entry_id, lot_record.id,
       expirable_quantity, input_now
+    );
+    PERFORM public.fideleo_append_loyalty_fifo_operation(
+      input_tenant_id, input_account_id, 'EXPIRATION', entry_id, input_now, input_now
     );
     UPDATE public.loyalty_account
     SET balance = balance - expirable_quantity, version = version + 1, updated_at = input_now
@@ -588,6 +714,11 @@ BEGIN
     remaining := debt_to_absorb;
     FOR debit_record IN
       SELECT entry.* FROM public.ledger_entry entry
+      JOIN public.loyalty_fifo_operation operation
+        ON operation.tenant_id = entry.tenant_id
+        AND operation.account_id = entry.account_id
+        AND operation.resource_id = entry.id
+        AND operation.operation_kind IN ('DEBIT', 'ADJUSTMENT', 'EXPIRATION')
       WHERE entry.tenant_id = input_tenant_id AND entry.account_id = input_account_id
         AND entry.entry_kind = 'DEBIT'
         AND -entry.quantity > COALESCE((
@@ -595,7 +726,7 @@ BEGIN
           WHERE allocation.tenant_id = input_tenant_id
             AND allocation.debit_entry_id = entry.id
         ), 0)
-      ORDER BY entry.recorded_at, entry.id
+      ORDER BY operation.sequence
     LOOP
       EXIT WHEN remaining = 0;
       SELECT -debit_record.quantity - COALESCE(sum(quantity), 0) INTO available_on_lot
@@ -615,6 +746,10 @@ BEGIN
     IF remaining <> 0 THEN
       RAISE EXCEPTION 'Historical loyalty debt cannot be allocated.' USING ERRCODE = 'P3307';
     END IF;
+    PERFORM public.fideleo_append_loyalty_fifo_operation(
+      input_tenant_id, input_account_id, 'CREDIT', input_entry_id,
+      input_occurred_at, input_recorded_at
+    );
   ELSE
     is_adjustment := input_source_key ~* '^adjustment:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$';
     PERFORM public.fideleo_expire_account_lots_internal(
@@ -622,8 +757,18 @@ BEGIN
     );
     SELECT * INTO locked_account FROM public.loyalty_account
     WHERE tenant_id = input_tenant_id AND id = input_account_id;
+    IF is_adjustment AND EXISTS (
+      SELECT 1 FROM public.loyalty_hold hold
+      WHERE hold.tenant_id = input_tenant_id AND hold.account_id = input_account_id
+        AND hold.status = 'ACTIVE' AND input_recorded_at < hold.expires_at
+    ) THEN
+      RAISE EXCEPTION 'An active loyalty hold prevents this adjustment.' USING ERRCODE = 'P3310';
+    END IF;
     IF NOT is_adjustment AND locked_account.balance < 0 THEN
       RAISE EXCEPTION 'Loyalty debt must be cleared before spending.' USING ERRCODE = 'P3304';
+    END IF;
+    IF NOT is_adjustment AND locked_account.balance + input_quantity < 0 THEN
+      RAISE EXCEPTION 'Ordinary debit cannot create loyalty debt.' USING ERRCODE = 'P3303';
     END IF;
 
     -- Lock every eligible lot in the canonical FIFO order before checking or allocating.
@@ -687,6 +832,11 @@ BEGIN
     IF NOT is_adjustment AND remaining <> 0 THEN
       RAISE EXCEPTION 'Ordinary debit could not be allocated completely.' USING ERRCODE = 'P3307';
     END IF;
+    PERFORM public.fideleo_append_loyalty_fifo_operation(
+      input_tenant_id, input_account_id,
+      CASE WHEN is_adjustment THEN 'ADJUSTMENT' ELSE 'DEBIT' END,
+      input_entry_id, input_occurred_at, input_recorded_at
+    );
   END IF;
 
   UPDATE public.loyalty_account
@@ -798,6 +948,9 @@ BEGIN
   IF remaining <> 0 THEN
     RAISE EXCEPTION 'Requested hold exceeds available loyalty units.' USING ERRCODE = 'P3303';
   END IF;
+  PERFORM public.fideleo_append_loyalty_fifo_operation(
+    input_tenant_id, input_account_id, 'HOLD', input_hold_id, input_now, input_now
+  );
   RETURN QUERY SELECT input_hold_id, 'ACTIVE'::text, input_quantity, input_expires_at;
 END;
 $$;
@@ -946,6 +1099,30 @@ BEGIN
   SELECT gen_random_uuid(), entry.tenant_id, entry.account_id, entry.id,
     entry.quantity, NULL, entry.recorded_at
   FROM public.ledger_entry entry WHERE entry.entry_kind = 'CREDIT';
+
+  -- Before FID-33 no holds existed and no serialization sequence was persisted. Record the only
+  -- available deterministic legacy order once; every post-0016 operation is sequenced live while
+  -- holding its account lock.
+  INSERT INTO public.loyalty_fifo_operation (
+    id, tenant_id, account_id, sequence, operation_kind, resource_id,
+    occurred_at, recorded_at, created_at
+  )
+  SELECT gen_random_uuid(), ordered.tenant_id, ordered.account_id, ordered.sequence,
+    CASE
+      WHEN ordered.entry_kind = 'CREDIT' THEN 'CREDIT'
+      WHEN ordered.source_key LIKE 'adjustment:%' THEN 'ADJUSTMENT'
+      WHEN ordered.source_key LIKE 'expiration:%' THEN 'EXPIRATION'
+      ELSE 'DEBIT'
+    END,
+    ordered.id, ordered.occurred_at, ordered.recorded_at, ordered.recorded_at
+  FROM (
+    SELECT entry.*,
+      row_number() OVER (
+        PARTITION BY entry.tenant_id, entry.account_id
+        ORDER BY entry.recorded_at, entry.id
+      )::bigint AS sequence
+    FROM public.ledger_entry entry
+  ) ordered;
 
   FOR account_record IN
     SELECT account.tenant_id, account.id, account.balance
@@ -1147,6 +1324,66 @@ BEGIN
     RAISE EXCEPTION 'Loyalty reconstruction found contradictory projections.' USING ERRCODE = 'P3309';
   END IF;
 
+  -- Sequence, not timestamps or UUIDs, is the persisted serialization history. Missing, duplicate
+  -- or misclassified operations are contradictions because their real order cannot be inferred.
+  IF EXISTS (
+    SELECT 1 FROM public.ledger_entry entry
+    WHERE entry.tenant_id = input_tenant_id AND entry.account_id = input_account_id
+      AND NOT EXISTS (
+        SELECT 1 FROM public.loyalty_fifo_operation operation
+        WHERE operation.tenant_id = entry.tenant_id
+          AND operation.account_id = entry.account_id
+          AND operation.resource_id = entry.id
+          AND operation.occurred_at = entry.occurred_at
+          AND operation.recorded_at = entry.recorded_at
+          AND operation.operation_kind = CASE
+            WHEN entry.entry_kind = 'CREDIT' THEN 'CREDIT'
+            WHEN entry.source_key LIKE 'adjustment:%' THEN 'ADJUSTMENT'
+            WHEN entry.source_key LIKE 'expiration:%' THEN 'EXPIRATION'
+            ELSE 'DEBIT'
+          END
+      )
+  ) OR EXISTS (
+    SELECT 1 FROM public.loyalty_hold hold
+    WHERE hold.tenant_id = input_tenant_id AND hold.account_id = input_account_id
+      AND NOT EXISTS (
+        SELECT 1 FROM public.loyalty_fifo_operation operation
+        WHERE operation.tenant_id = hold.tenant_id
+          AND operation.account_id = hold.account_id
+          AND operation.operation_kind = 'HOLD'
+          AND operation.resource_id = hold.id
+          AND operation.occurred_at = hold.created_at
+          AND operation.recorded_at = hold.created_at
+      )
+  ) OR EXISTS (
+    SELECT 1 FROM public.loyalty_fifo_operation operation
+    WHERE operation.tenant_id = input_tenant_id AND operation.account_id = input_account_id
+      AND NOT (
+        (operation.operation_kind = 'HOLD' AND EXISTS (
+          SELECT 1 FROM public.loyalty_hold hold
+          WHERE hold.tenant_id = operation.tenant_id
+            AND hold.account_id = operation.account_id AND hold.id = operation.resource_id
+            AND hold.created_at = operation.recorded_at
+            AND hold.created_at = operation.occurred_at
+        )) OR (operation.operation_kind <> 'HOLD' AND EXISTS (
+          SELECT 1 FROM public.ledger_entry entry
+          WHERE entry.tenant_id = operation.tenant_id
+            AND entry.account_id = operation.account_id AND entry.id = operation.resource_id
+            AND entry.occurred_at = operation.occurred_at
+            AND entry.recorded_at = operation.recorded_at
+            AND operation.operation_kind = CASE
+              WHEN entry.entry_kind = 'CREDIT' THEN 'CREDIT'
+              WHEN entry.source_key LIKE 'adjustment:%' THEN 'ADJUSTMENT'
+              WHEN entry.source_key LIKE 'expiration:%' THEN 'EXPIRATION'
+              ELSE 'DEBIT'
+            END
+        ))
+      )
+  ) THEN
+    RAISE EXCEPTION 'Loyalty reconstruction found contradictory FIFO operation history.'
+      USING ERRCODE = 'P3309';
+  END IF;
+
   SELECT count(*) INTO ledger_count FROM public.ledger_allocation
   WHERE tenant_id = input_tenant_id AND account_id = input_account_id;
   IF ledger_count = 0 AND EXISTS (
@@ -1170,22 +1407,33 @@ BEGIN
       remaining bigint;
       capacity bigint;
     BEGIN
-      FOR entry_record IN SELECT * FROM public.ledger_entry
-        WHERE tenant_id = input_tenant_id AND account_id = input_account_id
-        ORDER BY recorded_at, id
+      FOR event_record IN
+        SELECT operation.sequence, operation.resource_id
+        FROM public.loyalty_fifo_operation operation
+        WHERE operation.tenant_id = input_tenant_id
+          AND operation.account_id = input_account_id
+          AND operation.operation_kind <> 'HOLD'
+        ORDER BY operation.sequence
       LOOP
+        SELECT * INTO entry_record FROM public.ledger_entry
+        WHERE tenant_id = input_tenant_id AND id = event_record.resource_id;
         IF entry_record.entry_kind = 'CREDIT' THEN
           remaining := LEAST(GREATEST(-running, 0), entry_record.quantity);
           SELECT * INTO lot_record FROM public.point_lot
           WHERE tenant_id = input_tenant_id AND credit_entry_id = entry_record.id;
           FOR debit_record IN SELECT debit.* FROM public.ledger_entry debit
+            JOIN public.loyalty_fifo_operation debit_operation
+              ON debit_operation.tenant_id = debit.tenant_id
+              AND debit_operation.account_id = debit.account_id
+              AND debit_operation.resource_id = debit.id
+              AND debit_operation.operation_kind IN ('DEBIT', 'ADJUSTMENT', 'EXPIRATION')
             WHERE debit.tenant_id = input_tenant_id AND debit.account_id = input_account_id
               AND debit.entry_kind = 'DEBIT'
-              AND (debit.recorded_at, debit.id) < (entry_record.recorded_at, entry_record.id)
+              AND debit_operation.sequence < event_record.sequence
               AND -debit.quantity > COALESCE((SELECT sum(a.quantity)
                 FROM public.ledger_allocation a WHERE a.tenant_id = input_tenant_id
                   AND a.debit_entry_id = debit.id), 0)
-            ORDER BY debit.recorded_at, debit.id
+            ORDER BY debit_operation.sequence
           LOOP
             EXIT WHEN remaining = 0;
             SELECT -debit_record.quantity - COALESCE(sum(quantity), 0) INTO capacity
@@ -1207,10 +1455,13 @@ BEGIN
         ELSE
           remaining := -entry_record.quantity;
           FOR lot_record IN SELECT lot.* FROM public.point_lot lot
-            JOIN public.ledger_entry credit ON credit.tenant_id = lot.tenant_id
-              AND credit.id = lot.credit_entry_id
+            JOIN public.loyalty_fifo_operation credit_operation
+              ON credit_operation.tenant_id = lot.tenant_id
+              AND credit_operation.account_id = lot.account_id
+              AND credit_operation.resource_id = lot.credit_entry_id
+              AND credit_operation.operation_kind = 'CREDIT'
             WHERE lot.tenant_id = input_tenant_id AND lot.account_id = input_account_id
-              AND (credit.recorded_at, credit.id) < (entry_record.recorded_at, entry_record.id)
+              AND credit_operation.sequence < event_record.sequence
               AND (lot.expires_at IS NULL OR entry_record.recorded_at < lot.expires_at)
               AND lot.granted_quantity > COALESCE((SELECT sum(a.quantity)
                 FROM public.ledger_allocation a WHERE a.tenant_id = input_tenant_id
@@ -1273,24 +1524,17 @@ BEGIN
     PRIMARY KEY (hold_id, point_lot_id)
   ) ON COMMIT DROP;
 
-  -- Replay ledger and hold creations as one deterministic history. Ledger rows keep their required
-  -- (recorded_at,id) order; holds keep (created_at,id). Ledger wins an exact cross-type timestamp.
+  -- Replay the actual order allocated while each writer held the account lock. Business timestamps
+  -- and UUIDs deliberately have no ordering role here.
   FOR event_record IN
-    SELECT event_kind, event_at, event_id FROM (
-      SELECT 'LEDGER'::text AS event_kind, entry.recorded_at AS event_at,
-        entry.id AS event_id, 0 AS event_priority
-      FROM public.ledger_entry entry
-      WHERE entry.tenant_id = input_tenant_id AND entry.account_id = input_account_id
-      UNION ALL
-      SELECT 'HOLD'::text, hold.created_at, hold.id, 1
-      FROM public.loyalty_hold hold
-      WHERE hold.tenant_id = input_tenant_id AND hold.account_id = input_account_id
-    ) history
-    ORDER BY event_at, event_priority, event_id
+    SELECT operation.sequence, operation.operation_kind, operation.resource_id
+    FROM public.loyalty_fifo_operation operation
+    WHERE operation.tenant_id = input_tenant_id AND operation.account_id = input_account_id
+    ORDER BY operation.sequence
   LOOP
-    IF event_record.event_kind = 'LEDGER' THEN
+    IF event_record.operation_kind <> 'HOLD' THEN
       SELECT * INTO entry_record FROM public.ledger_entry
-      WHERE tenant_id = input_tenant_id AND id = event_record.event_id;
+      WHERE tenant_id = input_tenant_id AND id = event_record.resource_id;
 
       IF entry_record.entry_kind = 'CREDIT' THEN
         SELECT * INTO lot_record FROM public.point_lot
@@ -1302,15 +1546,20 @@ BEGIN
         remaining := LEAST(GREATEST(-running_balance, 0), entry_record.quantity);
         FOR debit_record IN
           SELECT debit.* FROM public.ledger_entry debit
+          JOIN public.loyalty_fifo_operation debit_operation
+            ON debit_operation.tenant_id = debit.tenant_id
+            AND debit_operation.account_id = debit.account_id
+            AND debit_operation.resource_id = debit.id
+            AND debit_operation.operation_kind IN ('DEBIT', 'ADJUSTMENT', 'EXPIRATION')
           WHERE debit.tenant_id = input_tenant_id AND debit.account_id = input_account_id
             AND debit.entry_kind = 'DEBIT'
-            AND (debit.recorded_at, debit.id) < (entry_record.recorded_at, entry_record.id)
+            AND debit_operation.sequence < event_record.sequence
             AND -debit.quantity > COALESCE((
               SELECT sum(expected.quantity)
               FROM pg_temp.fideleo_expected_ledger_allocation expected
               WHERE expected.debit_entry_id = debit.id
             ), 0)
-          ORDER BY debit.recorded_at, debit.id
+          ORDER BY debit_operation.sequence
         LOOP
           EXIT WHEN remaining = 0;
           SELECT -debit_record.quantity - COALESCE(sum(expected.quantity), 0)::bigint
@@ -1376,10 +1625,13 @@ BEGIN
         remaining := -entry_record.quantity;
         FOR lot_record IN
           SELECT lot.* FROM public.point_lot lot
-          JOIN public.ledger_entry credit
-            ON credit.tenant_id = lot.tenant_id AND credit.id = lot.credit_entry_id
+          JOIN public.loyalty_fifo_operation credit_operation
+            ON credit_operation.tenant_id = lot.tenant_id
+            AND credit_operation.account_id = lot.account_id
+            AND credit_operation.resource_id = lot.credit_entry_id
+            AND credit_operation.operation_kind = 'CREDIT'
           WHERE lot.tenant_id = input_tenant_id AND lot.account_id = input_account_id
-            AND (credit.recorded_at, credit.id) < (entry_record.recorded_at, entry_record.id)
+            AND credit_operation.sequence < event_record.sequence
             AND (lot.expires_at IS NULL OR entry_record.recorded_at < lot.expires_at)
             AND lot.granted_quantity >
               COALESCE((SELECT sum(expected.quantity)
@@ -1423,14 +1675,17 @@ BEGIN
       running_balance := running_balance + entry_record.quantity;
     ELSE
       SELECT * INTO hold_record FROM public.loyalty_hold
-      WHERE tenant_id = input_tenant_id AND id = event_record.event_id;
+      WHERE tenant_id = input_tenant_id AND id = event_record.resource_id;
       remaining := hold_record.quantity;
       FOR lot_record IN
         SELECT lot.* FROM public.point_lot lot
-        JOIN public.ledger_entry credit
-          ON credit.tenant_id = lot.tenant_id AND credit.id = lot.credit_entry_id
+        JOIN public.loyalty_fifo_operation credit_operation
+          ON credit_operation.tenant_id = lot.tenant_id
+          AND credit_operation.account_id = lot.account_id
+          AND credit_operation.resource_id = lot.credit_entry_id
+          AND credit_operation.operation_kind = 'CREDIT'
         WHERE lot.tenant_id = input_tenant_id AND lot.account_id = input_account_id
-          AND credit.recorded_at <= hold_record.created_at
+          AND credit_operation.sequence < event_record.sequence
           AND (lot.expires_at IS NULL OR hold_record.created_at < lot.expires_at)
           AND lot.granted_quantity >
             COALESCE((SELECT sum(expected.quantity)
@@ -1553,12 +1808,23 @@ ALTER TABLE loyalty_hold_allocation FORCE ROW LEVEL SECURITY;
 CREATE POLICY loyalty_hold_allocation_business_policy ON loyalty_hold_allocation
   USING (fideleo_current_customer_id() IS NULL AND tenant_id = fideleo_current_tenant_id())
   WITH CHECK (fideleo_current_customer_id() IS NULL AND tenant_id = fideleo_current_tenant_id());
+ALTER TABLE loyalty_fifo_operation ENABLE ROW LEVEL SECURITY;
+ALTER TABLE loyalty_fifo_operation FORCE ROW LEVEL SECURITY;
+CREATE POLICY loyalty_fifo_operation_business_policy ON loyalty_fifo_operation
+  USING (fideleo_current_customer_id() IS NULL AND tenant_id = fideleo_current_tenant_id())
+  WITH CHECK (fideleo_current_customer_id() IS NULL AND tenant_id = fideleo_current_tenant_id());
 
-GRANT SELECT ON point_lot, ledger_allocation, loyalty_hold, loyalty_hold_allocation TO fideleo_app;
+GRANT SELECT ON point_lot, ledger_allocation, loyalty_hold, loyalty_hold_allocation,
+  loyalty_fifo_operation TO fideleo_app;
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE
-  ON point_lot, ledger_allocation, loyalty_hold, loyalty_hold_allocation FROM fideleo_app;
-REVOKE ALL ON point_lot, ledger_allocation, loyalty_hold, loyalty_hold_allocation FROM fideleo_worker;
+  ON point_lot, ledger_allocation, loyalty_hold, loyalty_hold_allocation,
+  loyalty_fifo_operation FROM fideleo_app;
+REVOKE ALL ON point_lot, ledger_allocation, loyalty_hold, loyalty_hold_allocation,
+  loyalty_fifo_operation FROM fideleo_worker;
 
+REVOKE ALL ON FUNCTION fideleo_append_loyalty_fifo_operation(
+  uuid, uuid, text, uuid, timestamptz, timestamptz
+) FROM PUBLIC, fideleo_app, fideleo_worker;
 REVOKE ALL ON FUNCTION fideleo_expire_account_lots_internal(uuid, uuid, timestamptz) FROM PUBLIC;
 REVOKE ALL ON FUNCTION fideleo_expire_account_lots_internal(uuid, uuid, timestamptz)
   FROM fideleo_app, fideleo_worker;

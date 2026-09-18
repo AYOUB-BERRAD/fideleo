@@ -36,6 +36,7 @@ export interface LoyaltyPostingResult {
 }
 
 export type LoyaltyLedgerErrorCode =
+  | 'LOYALTY_FIFO_ACTIVE_HOLD_CONFLICT'
   | 'LOYALTY_DEBT_OUTSTANDING'
   | 'LOYALTY_ACCOUNT_NOT_FOUND'
   | 'LOYALTY_ENTRY_INVALID'

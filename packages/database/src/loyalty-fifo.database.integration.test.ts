@@ -130,6 +130,7 @@ describe('PostgreSQL FIFO lots, holds, expiration and reconciliation', () => {
     accountId: string;
     kind: 'CREDIT' | 'DEBIT';
     quantity: bigint;
+    entryId?: string;
     sourceKey?: string;
     at?: Date;
     tenantId?: string;
@@ -140,7 +141,7 @@ describe('PostgreSQL FIFO lots, holds, expiration and reconciliation', () => {
     return (input.selected ?? ledger).transaction(tenantId, (transaction) =>
       transaction.postEntry(
         createLedgerEntry({
-          id: randomUUID(),
+          id: input.entryId ?? randomUUID(),
           tenantId,
           accountId: input.accountId,
           entryKind: input.kind,
@@ -193,6 +194,15 @@ describe('PostgreSQL FIFO lots, holds, expiration and reconciliation', () => {
           input.expiresAt,
           input.createdAt,
         ],
+      );
+      await client.query(
+        `INSERT INTO loyalty_fifo_operation (
+           id, tenant_id, account_id, sequence, operation_kind, resource_id,
+           occurred_at, recorded_at, created_at
+         )
+         SELECT $1, $2, $3, COALESCE(max(sequence), 0) + 1, 'CREDIT', $4, $5, $5, $5
+         FROM loyalty_fifo_operation WHERE tenant_id = $2 AND account_id = $3`,
+        [randomUUID(), tenantId, input.accountId, creditId, input.createdAt],
       );
       await client.query(
         `UPDATE loyalty_account
@@ -282,6 +292,15 @@ describe('PostgreSQL FIFO lots, holds, expiration and reconciliation', () => {
           expiresAt,
           input.recordedAt,
         ],
+      );
+      await client.query(
+        `INSERT INTO loyalty_fifo_operation (
+           id, tenant_id, account_id, sequence, operation_kind, resource_id,
+           occurred_at, recorded_at, created_at
+         )
+         SELECT $1, $2, $3, COALESCE(max(sequence), 0) + 1, 'CREDIT', $4, $5, $6, $6
+         FROM loyalty_fifo_operation WHERE tenant_id = $2 AND account_id = $3`,
+        [randomUUID(), tenantA, input.accountId, creditId, input.occurredAt, input.recordedAt],
       );
       await client.query(
         `UPDATE loyalty_account SET balance = balance + $3::bigint,
@@ -396,12 +415,18 @@ describe('PostgreSQL FIFO lots, holds, expiration and reconciliation', () => {
         tenantId,
       });
       expect(replay.entry.id).toBe(first.entry.id);
-      const lots = await ownerPool.query<{ count: string; expires_at: Date | null }>(
-        `SELECT count(*)::text AS count, max(expires_at) AS expires_at
+      const lots = await ownerPool.query<{
+        count: string;
+        expires_at: Date | null;
+        operations: string;
+      }>(
+        `SELECT count(*)::text AS count, max(expires_at) AS expires_at,
+           (SELECT count(*)::text FROM loyalty_fifo_operation operation
+            WHERE operation.tenant_id = $1 AND operation.account_id = $2) AS operations
          FROM point_lot WHERE tenant_id = $1 AND account_id = $2`,
         [tenantId, accountId],
       );
-      expect(lots.rows[0]).toEqual({ count: '1', expires_at: null });
+      expect(lots.rows[0]).toEqual({ count: '1', expires_at: null, operations: '1' });
     }
   });
 
@@ -728,6 +753,29 @@ describe('PostgreSQL FIFO lots, holds, expiration and reconciliation', () => {
     expect(state.rows[0]).toEqual({ allocated: '12', balance: '0' });
   }, 20_000);
 
+  it('physically refuses an ordinary debit that would make the account balance negative', async () => {
+    const { accountId } = await seedAccount();
+    await seedLot({ accountId, quantity: 5n, expiresAt: null, createdAt: base });
+    await ownerPool.query('UPDATE loyalty_account SET balance = 0 WHERE id = $1', [accountId]);
+    await expect(
+      post({
+        accountId,
+        kind: 'DEBIT',
+        quantity: -1n,
+        sourceKey: `${prefix}:physical-debt-defense:${accountId}`,
+        at: new Date(base.getTime() + 60_000),
+      }),
+    ).rejects.toMatchObject({ code: 'LOYALTY_INSUFFICIENT_AVAILABLE' });
+    const state = await ownerPool.query<{ balance: string; debits: string }>(
+      `SELECT account.balance::text AS balance,
+         (SELECT count(*)::text FROM ledger_entry entry
+          WHERE entry.account_id = account.id AND entry.entry_kind = 'DEBIT') AS debits
+       FROM loyalty_account account WHERE account.id = $1`,
+      [accountId],
+    );
+    expect(state.rows[0]).toEqual({ balance: '0', debits: '0' });
+  });
+
   it('serializes 12 holds without double reservation', async () => {
     const { accountId } = await seedAccount();
     const { lotId } = await seedLot({ accountId, quantity: 12n, expiresAt: null, createdAt: base });
@@ -871,6 +919,219 @@ describe('PostgreSQL FIFO lots, holds, expiration and reconciliation', () => {
     }
   });
 
+  it('reconciles same-timestamp debits by persisted lock order instead of UUID order', async () => {
+    const { accountId } = await seedAccount();
+    const firstLot = await seedLot({ accountId, quantity: 5n, expiresAt: null, createdAt: base });
+    const secondLot = await seedLot({
+      accountId,
+      quantity: 5n,
+      expiresAt: null,
+      createdAt: new Date(base.getTime() + 1),
+    });
+    const [lowId, highId] = [randomUUID(), randomUUID()].sort() as [string, string];
+    const at = new Date(base.getTime() + 5_000);
+    const high = await post({
+      accountId,
+      entryId: highId,
+      kind: 'DEBIT',
+      quantity: -5n,
+      sourceKey: `${prefix}:same-time-high:${accountId}`,
+      at,
+    });
+    const low = await post({
+      accountId,
+      entryId: lowId,
+      kind: 'DEBIT',
+      quantity: -5n,
+      sourceKey: `${prefix}:same-time-low:${accountId}`,
+      at,
+    });
+    const allocations = await ownerPool.query<{ debit_entry_id: string; point_lot_id: string }>(
+      `SELECT debit_entry_id, point_lot_id FROM ledger_allocation
+       WHERE debit_entry_id = ANY($1::uuid[]) ORDER BY debit_entry_id`,
+      [[high.entry.id, low.entry.id]],
+    );
+    expect(allocations.rows).toEqual([
+      { debit_entry_id: lowId, point_lot_id: secondLot.lotId },
+      { debit_entry_id: highId, point_lot_id: firstLot.lotId },
+    ]);
+    const reconciler = new PostgresLoyaltyReconciler(ownerPool);
+    const expected = {
+      balance: 0n,
+      available: 0n,
+      debt: 0n,
+      createdLots: 0,
+      createdAllocations: 0,
+    };
+    expect(await reconciler.reconcile(tenantA, accountId, new Date(at.getTime() + 1))).toEqual(
+      expected,
+    );
+    expect(await reconciler.reconcile(tenantA, accountId, new Date(at.getTime() + 2))).toEqual(
+      expected,
+    );
+  });
+
+  it('reconciles same-timestamp credit then debit even when UUID order is inverse', async () => {
+    const { accountId } = await seedAccount();
+    const [lowId, highId] = [randomUUID(), randomUUID()].sort() as [string, string];
+    const at = new Date(base.getTime() + 6_000);
+    await post({
+      accountId,
+      entryId: highId,
+      kind: 'CREDIT',
+      quantity: 5n,
+      sourceKey: `${prefix}:same-time-credit:${accountId}`,
+      at,
+    });
+    await post({
+      accountId,
+      entryId: lowId,
+      kind: 'DEBIT',
+      quantity: -5n,
+      sourceKey: `${prefix}:same-time-debit:${accountId}`,
+      at,
+    });
+    const operations = await ownerPool.query<{ resource_id: string; sequence: string }>(
+      `SELECT resource_id, sequence::text FROM loyalty_fifo_operation
+       WHERE account_id = $1 ORDER BY sequence`,
+      [accountId],
+    );
+    expect(operations.rows).toEqual([
+      { resource_id: highId, sequence: '1' },
+      { resource_id: lowId, sequence: '2' },
+    ]);
+    await expect(
+      new PostgresLoyaltyReconciler(ownerPool).reconcile(
+        tenantA,
+        accountId,
+        new Date(at.getTime() + 1),
+      ),
+    ).resolves.toMatchObject({ balance: 0n, createdLots: 0, createdAllocations: 0 });
+  });
+
+  it('accepts both real same-timestamp serialization orders between a hold and a debit', async () => {
+    const at = new Date(base.getTime() + 7_000);
+    for (const holdFirst of [true, false]) {
+      const { accountId } = await seedAccount();
+      const first = await seedLot({ accountId, quantity: 5n, expiresAt: null, createdAt: base });
+      const second = await seedLot({
+        accountId,
+        quantity: 5n,
+        expiresAt: null,
+        createdAt: new Date(base.getTime() + 1),
+      });
+      const gateway = new PostgresLoyaltyHoldGateway(concurrencyPool, () => at);
+      const createHold = () =>
+        gateway.create({
+          tenantId: tenantA,
+          accountId,
+          sourceKey: `${prefix}:same-time-hold:${holdFirst}:${accountId}`,
+          quantity: 4n,
+          expiresAt: new Date(at.getTime() + 60_000),
+        });
+      const createDebit = () =>
+        post({
+          accountId,
+          kind: 'DEBIT',
+          quantity: -6n,
+          sourceKey: `${prefix}:same-time-spend:${holdFirst}:${accountId}`,
+          at,
+          selected: concurrentLedger,
+        });
+      const hold = holdFirst ? await createHold() : undefined;
+      const debit = await createDebit();
+      const finalHold = hold ?? (await createHold());
+      const ledgerProjection = await ownerPool.query<{ point_lot_id: string; quantity: string }>(
+        `SELECT allocation.point_lot_id, allocation.quantity::text
+         FROM ledger_allocation allocation
+         JOIN point_lot lot ON lot.id = allocation.point_lot_id
+         WHERE allocation.debit_entry_id = $1 ORDER BY lot.created_at, lot.id`,
+        [debit.entry.id],
+      );
+      const holdProjection = await ownerPool.query<{ point_lot_id: string; quantity: string }>(
+        `SELECT allocation.point_lot_id, allocation.quantity::text
+         FROM loyalty_hold_allocation allocation
+         JOIN point_lot lot ON lot.id = allocation.point_lot_id
+         WHERE allocation.hold_id = $1 ORDER BY lot.created_at, lot.id`,
+        [finalHold.id],
+      );
+      if (holdFirst) {
+        expect(ledgerProjection.rows).toEqual([
+          { point_lot_id: first.lotId, quantity: '1' },
+          { point_lot_id: second.lotId, quantity: '5' },
+        ]);
+        expect(holdProjection.rows).toEqual([{ point_lot_id: first.lotId, quantity: '4' }]);
+      } else {
+        expect(ledgerProjection.rows).toEqual([
+          { point_lot_id: first.lotId, quantity: '5' },
+          { point_lot_id: second.lotId, quantity: '1' },
+        ]);
+        expect(holdProjection.rows).toEqual([{ point_lot_id: second.lotId, quantity: '4' }]);
+      }
+      await expect(
+        new PostgresLoyaltyReconciler(ownerPool).reconcile(
+          tenantA,
+          accountId,
+          new Date(at.getTime() + 1),
+        ),
+      ).resolves.toMatchObject({ balance: 4n, available: 0n });
+    }
+  });
+
+  it('assigns unique continuous FIFO sequences to concurrent same-timestamp operations', async () => {
+    const { accountId } = await seedAccount();
+    const lots = [];
+    for (let index = 0; index < 12; index += 1) {
+      lots.push(
+        await seedLot({
+          accountId,
+          quantity: 1n,
+          expiresAt: null,
+          createdAt: new Date(base.getTime() + index),
+        }),
+      );
+    }
+    const at = new Date(base.getTime() + 8_000);
+    await Promise.all(
+      Array.from({ length: 12 }, (_, index) =>
+        post({
+          accountId,
+          kind: 'DEBIT',
+          quantity: -1n,
+          sourceKey: `${prefix}:sequenced-concurrent:${accountId}:${index}`,
+          at,
+          selected: concurrentLedger,
+        }),
+      ),
+    );
+    const operations = await ownerPool.query<{
+      sequence: string;
+      operation_kind: string;
+      point_lot_id: string | null;
+    }>(
+      `SELECT operation.sequence::text, operation.operation_kind, allocation.point_lot_id
+       FROM loyalty_fifo_operation operation
+       LEFT JOIN ledger_allocation allocation ON allocation.debit_entry_id = operation.resource_id
+       WHERE operation.account_id = $1 ORDER BY operation.sequence`,
+      [accountId],
+    );
+    expect(operations.rows.map(({ sequence }) => Number(sequence))).toEqual(
+      Array.from({ length: 24 }, (_, index) => index + 1),
+    );
+    expect(
+      operations.rows
+        .filter(({ operation_kind }) => operation_kind === 'DEBIT')
+        .map(({ point_lot_id }) => point_lot_id),
+    ).toEqual(lots.map(({ lotId }) => lotId));
+    await expect(
+      new PostgresLoyaltyReconciler(ownerPool).reconcile(
+        tenantA,
+        accountId,
+        new Date(at.getTime() + 1),
+      ),
+    ).resolves.toMatchObject({ balance: 0n, available: 0n });
+  }, 20_000);
+
   it('reconstructs missing deterministic projections without changing ledger history', async () => {
     const { accountId } = await seedAccount();
     const creditId = randomUUID();
@@ -892,6 +1153,24 @@ describe('PostgreSQL FIFO lots, holds, expiration and reconciliation', () => {
           accountId,
           `${prefix}:reconcile-credit`,
           `${prefix}:reconcile-debit`,
+          new Date(base.getTime() + 1_000),
+          new Date(base.getTime() + 2_000),
+        ],
+      );
+      await client.query(
+        `INSERT INTO loyalty_fifo_operation (
+           id, tenant_id, account_id, sequence, operation_kind, resource_id,
+           occurred_at, recorded_at, created_at
+         ) VALUES
+           ($1, $5, $6, 1, 'CREDIT', $3, $7, $7, $7),
+           ($2, $5, $6, 2, 'DEBIT', $4, $8, $8, $8)`,
+        [
+          randomUUID(),
+          randomUUID(),
+          creditId,
+          debitId,
+          tenantA,
+          accountId,
           new Date(base.getTime() + 1_000),
           new Date(base.getTime() + 2_000),
         ],
@@ -1216,10 +1495,18 @@ describe('PostgreSQL FIFO lots, holds, expiration and reconciliation', () => {
       tenantId: tenantB,
     });
     expect((await runtimePool.query('SELECT id FROM point_lot')).rows).toEqual([]);
+    expect((await runtimePool.query('SELECT id FROM loyalty_fifo_operation')).rows).toEqual([]);
     await withTenantTransaction(runtimePool, tenantA, async (client) => {
       expect(
         (await client.query('SELECT id FROM point_lot WHERE account_id = $1', [accountA.accountId]))
           .rows,
+      ).toHaveLength(1);
+      expect(
+        (
+          await client.query('SELECT id FROM loyalty_fifo_operation WHERE account_id = $1', [
+            accountA.accountId,
+          ])
+        ).rows,
       ).toHaveLength(1);
       await expect(client.query('DELETE FROM point_lot')).rejects.toMatchObject({ code: '42501' });
     });
@@ -1228,6 +1515,7 @@ describe('PostgreSQL FIFO lots, holds, expiration and reconciliation', () => {
       'ledger_allocation',
       'loyalty_hold',
       'loyalty_hold_allocation',
+      'loyalty_fifo_operation',
     ]) {
       await expect(
         withTenantTransaction(runtimePool, tenantA, (client) =>
@@ -1260,6 +1548,7 @@ describe('PostgreSQL FIFO lots, holds, expiration and reconciliation', () => {
       tenantA,
       async (client) => {
         expect((await client.query('SELECT id FROM point_lot')).rows).toEqual([]);
+        expect((await client.query('SELECT id FROM loyalty_fifo_operation')).rows).toEqual([]);
         await expect(
           client.query('SELECT * FROM fideleo_loyalty_position($1, $2, now())', [
             tenantA,
@@ -1283,6 +1572,9 @@ describe('PostgreSQL FIFO lots, holds, expiration and reconciliation', () => {
       ),
     ).rejects.toMatchObject({ code: '23503' });
     await expect(workerPool.query('SELECT id FROM point_lot')).rejects.toMatchObject({
+      code: '42501',
+    });
+    await expect(workerPool.query('SELECT id FROM loyalty_fifo_operation')).rejects.toMatchObject({
       code: '42501',
     });
     await expect(

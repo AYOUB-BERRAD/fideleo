@@ -18,6 +18,7 @@ import {
   PostgresLoyaltyLedgerTransaction,
   PostgresLoyaltyProjectionRebuilder,
 } from './loyalty-ledger';
+import { PostgresLoyaltyHoldGateway, PostgresLoyaltyReconciler } from './loyalty-fifo';
 import { withCustomerTenantTransaction, withTenantTransaction } from './tenant-context';
 
 const runtimeUrl =
@@ -61,6 +62,9 @@ describe('PostgreSQL returns, corrections and loyalty debt', () => {
     rollback1: randomUUID(),
     rollback2: randomUUID(),
     rollback3: randomUUID(),
+    holdConflictRelease: randomUUID(),
+    holdConflictExpiry: randomUUID(),
+    holdReturnRace: randomUUID(),
     tenantB: randomUUID(),
   };
   const actorRef = `staff-membership:${randomUUID()}`;
@@ -609,6 +613,197 @@ describe('PostgreSQL returns, corrections and loyalty debt', () => {
       ),
     ).resolves.toMatchObject({ result: { balance: '0', available: '0', debt: '0' } });
   });
+
+  it('rolls back an adjustment behind an active hold and succeeds unchanged after release', async () => {
+    const source = earned.get('holdConflictRelease')!;
+    const holdAt = new Date('2026-09-18T10:00:00.000Z');
+    const returnAt = new Date('2026-09-18T11:00:00.000Z');
+    const holdGateway = new PostgresLoyaltyHoldGateway(runtimePool, () => holdAt);
+    const hold = await holdGateway.create({
+      tenantId: tenantA,
+      accountId: source.accountId,
+      sourceKey: `${prefix}:adjustment-hold-release`,
+      quantity: 4n,
+      expiresAt: new Date('2026-09-19T10:00:00.000Z'),
+    });
+    const command = adjustmentCommand(source.activityId, {
+      idempotencyKey: `${prefix}:active-hold-conflict`,
+      sourceRef: `${prefix}:active-hold-return`,
+      quantity: 7n,
+    });
+    const deterministicAdjustments = new PostgresLoyaltyAdjustmentCommandGateway(
+      concurrencyPool,
+      () => returnAt,
+    );
+
+    await expect(deterministicAdjustments.record(command)).rejects.toMatchObject({
+      code: 'LOYALTY_FIFO_ACTIVE_HOLD_CONFLICT',
+    });
+    const rolledBack = await ownerPool.query<{
+      reversals: string;
+      debits: string;
+      events: string;
+      idempotency: string;
+      balance: string;
+      hold_status: string;
+    }>(
+      `SELECT
+         (SELECT count(*)::text FROM activity_reversal WHERE source_ref = $1) AS reversals,
+         (SELECT count(*)::text FROM ledger_entry entry
+          WHERE entry.account_id = $2 AND entry.source_key LIKE 'adjustment:%') AS debits,
+         (SELECT count(*)::text FROM outbox_event event
+          WHERE event.event_type = 'loyalty.adjusted'
+            AND event.payload ->> 'activityId' = $3) AS events,
+         (SELECT count(*)::text FROM idempotency_record record
+          WHERE record.command_name = 'loyalty.adjust.v1'
+            AND record.idempotency_key = $4) AS idempotency,
+         (SELECT balance::text FROM loyalty_account WHERE id = $2) AS balance,
+         (SELECT status FROM loyalty_hold WHERE id = $5) AS hold_status`,
+      [
+        command.sourceRef,
+        source.accountId,
+        source.activityId,
+        `${actorRef}:${command.idempotencyKey}`,
+        hold.id,
+      ],
+    );
+    expect(rolledBack.rows[0]).toEqual({
+      reversals: '0',
+      debits: '0',
+      events: '0',
+      idempotency: '0',
+      balance: '7',
+      hold_status: 'ACTIVE',
+    });
+    await expect(
+      new PostgresLoyaltyReconciler(ownerPool).reconcile(tenantA, source.accountId, returnAt),
+    ).resolves.toMatchObject({ balance: 7n, available: 3n });
+
+    await new PostgresLoyaltyHoldGateway(
+      runtimePool,
+      () => new Date('2026-09-18T10:30:00.000Z'),
+    ).release(tenantA, hold.id);
+    const retried = await deterministicAdjustments.record(command);
+    expect(retried.result).toMatchObject({ balance: '0', available: '0', debt: '0' });
+    const allocation = await ownerPool.query<{ allocated: string; remaining: string }>(
+      `SELECT
+         (SELECT sum(allocation.quantity)::text FROM ledger_allocation allocation
+          JOIN activity_reversal reversal ON reversal.ledger_entry_id = allocation.debit_entry_id
+          WHERE reversal.source_ref = $1) AS allocated,
+         (SELECT sum(lot.granted_quantity - COALESCE((
+           SELECT sum(allocation.quantity) FROM ledger_allocation allocation
+           WHERE allocation.point_lot_id = lot.id
+         ), 0))::text FROM point_lot lot WHERE lot.account_id = $2) AS remaining`,
+      [command.sourceRef, source.accountId],
+    );
+    expect(allocation.rows[0]).toEqual({ allocated: '7', remaining: '0' });
+    const reconciler = new PostgresLoyaltyReconciler(ownerPool);
+    await expect(reconciler.reconcile(tenantA, source.accountId, returnAt)).resolves.toMatchObject({
+      balance: 0n,
+      available: 0n,
+    });
+    await expect(
+      reconciler.reconcile(tenantA, source.accountId, new Date(returnAt.getTime() + 1)),
+    ).resolves.toMatchObject({ balance: 0n, available: 0n });
+  });
+
+  it('allows the same adjustment after the protecting hold expires automatically', async () => {
+    const source = earned.get('holdConflictExpiry')!;
+    const holdAt = new Date('2026-09-18T12:00:00.000Z');
+    const expiresAt = new Date('2026-09-18T13:00:00.000Z');
+    const hold = await new PostgresLoyaltyHoldGateway(runtimePool, () => holdAt).create({
+      tenantId: tenantA,
+      accountId: source.accountId,
+      sourceKey: `${prefix}:adjustment-hold-expiry`,
+      quantity: 4n,
+      expiresAt,
+    });
+    const command = adjustmentCommand(source.activityId, {
+      idempotencyKey: `${prefix}:expired-hold-retry`,
+      sourceRef: `${prefix}:expired-hold-return`,
+      quantity: 7n,
+    });
+    const result = await new PostgresLoyaltyAdjustmentCommandGateway(
+      concurrencyPool,
+      () => expiresAt,
+    ).record(command);
+    expect(result.result).toMatchObject({ balance: '0', available: '0', debt: '0' });
+    const state = await ownerPool.query<{ status: string; allocated: string }>(
+      `SELECT hold.status,
+         (SELECT sum(allocation.quantity)::text FROM ledger_allocation allocation
+          JOIN activity_reversal reversal ON reversal.ledger_entry_id = allocation.debit_entry_id
+          WHERE reversal.source_ref = $2) AS allocated
+       FROM loyalty_hold hold WHERE hold.id = $1`,
+      [hold.id, command.sourceRef],
+    );
+    expect(state.rows[0]).toEqual({ status: 'EXPIRED', allocated: '7' });
+    await expect(
+      new PostgresLoyaltyReconciler(ownerPool).reconcile(tenantA, source.accountId, expiresAt),
+    ).resolves.toMatchObject({ balance: 0n, available: 0n });
+  });
+
+  it('serializes concurrent hold creation against RETURN without phantom units', async () => {
+    const source = earned.get('holdReturnRace')!;
+    const at = new Date('2026-09-18T14:00:00.000Z');
+    const holdGateway = new PostgresLoyaltyHoldGateway(concurrencyPool, () => at);
+    const raceAdjustments = new PostgresLoyaltyAdjustmentCommandGateway(concurrencyPool, () => at);
+    const [holdResult, returnResult] = await Promise.allSettled([
+      holdGateway.create({
+        tenantId: tenantA,
+        accountId: source.accountId,
+        sourceKey: `${prefix}:hold-return-race`,
+        quantity: 4n,
+        expiresAt: new Date(at.getTime() + 60_000),
+      }),
+      raceAdjustments.record(
+        adjustmentCommand(source.activityId, {
+          idempotencyKey: `${prefix}:hold-return-race`,
+          sourceRef: `${prefix}:hold-return-race`,
+          quantity: 7n,
+        }),
+      ),
+    ]);
+    expect([holdResult, returnResult].filter(({ status }) => status === 'fulfilled')).toHaveLength(
+      1,
+    );
+    if (holdResult.status === 'fulfilled') {
+      expect(returnResult).toMatchObject({
+        status: 'rejected',
+        reason: { code: 'LOYALTY_FIFO_ACTIVE_HOLD_CONFLICT' },
+      });
+    } else {
+      expect(holdResult.reason).toMatchObject({ code: 'LOYALTY_FIFO_INSUFFICIENT_AVAILABLE' });
+      expect(returnResult.status).toBe('fulfilled');
+    }
+    const state = await ownerPool.query<{
+      balance: string;
+      active_holds: string;
+      adjustment_allocated: string;
+    }>(
+      `SELECT account.balance::text AS balance,
+         (SELECT COALESCE(sum(hold.quantity), 0)::text FROM loyalty_hold hold
+          WHERE hold.account_id = account.id AND hold.status = 'ACTIVE' AND $2 < hold.expires_at)
+           AS active_holds,
+         (SELECT COALESCE(sum(allocation.quantity), 0)::text FROM ledger_allocation allocation
+          JOIN ledger_entry entry ON entry.id = allocation.debit_entry_id
+          WHERE entry.account_id = account.id AND entry.source_key LIKE 'adjustment:%')
+           AS adjustment_allocated
+       FROM loyalty_account account WHERE account.id = $1`,
+      [source.accountId, at],
+    );
+    expect(state.rows[0]).toEqual(
+      holdResult.status === 'fulfilled'
+        ? { balance: '7', active_holds: '4', adjustment_allocated: '0' }
+        : { balance: '0', active_holds: '0', adjustment_allocated: '7' },
+    );
+    await expect(
+      new PostgresLoyaltyReconciler(ownerPool).reconcile(
+        tenantA,
+        source.accountId,
+        new Date(at.getTime() + 1),
+      ),
+    ).resolves.toMatchObject({ balance: BigInt(state.rows[0]!.balance) });
+  }, 20_000);
 
   it('rolls back reversal, ledger and outbox together at every injected failure point', async () => {
     const points: LoyaltyAdjustmentFailurePoint[] = [

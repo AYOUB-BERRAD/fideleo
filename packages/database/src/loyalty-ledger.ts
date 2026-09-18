@@ -111,6 +111,12 @@ function mapLedgerError(error: unknown): never {
       'Loyalty FIFO allocation is inconsistent.',
     );
   }
+  if (code === 'P3310') {
+    throw new LoyaltyLedgerError(
+      'LOYALTY_FIFO_ACTIVE_HOLD_CONFLICT',
+      'An active loyalty hold prevents this adjustment.',
+    );
+  }
   throw error;
 }
 
