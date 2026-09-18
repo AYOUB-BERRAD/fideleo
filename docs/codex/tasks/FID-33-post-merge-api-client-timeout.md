@@ -66,6 +66,25 @@ ADR: N/A
 - CI GitHub verte dès la tentative 1 ;
 - ne jamais merger la PR.
 
+### Résultats du hotfix
+
+- le test de génération conserve ses deux générations, leur comparaison bit-à-bit et le contrôle
+  de l'en-tête, avec un timeout local de `15_000` ms ;
+- 10 processus Vitest indépendants du test de génération : 10 réussites, 1 test réussi par
+  passage, entre 1,80 s et 2,25 s, sans timeout ;
+- après chaque passage, `packages/api-client/src/generated/v1.ts` est resté sans diff et son SHA-256
+  est resté `65ac7ee5a821a621176d00cbc8299a82916195a7ea541299307f33b9afde6aa5` ;
+- les trois scénarios d'ajustement sensibles à l'heure utilisent une base lue depuis PostgreSQL,
+  strictement postérieure à l'horloge et aux timestamps du compte, puis des offsets relatifs ;
+- 10 processus Vitest indépendants de `loyalty-adjustments.database.integration.test.ts` :
+  10 réussites, 14 tests réussis par passage, entre 908 ms et 1,13 s ;
+- `pnpm install --frozen-lockfile` : réussi avec pnpm 10.34.5, lockfile inchangé ;
+- `pnpm check` sur une base PostgreSQL 18 fraîche migrée de `0001` à `0016` : réussi, secret scan,
+  frontières d'architecture, OpenAPI/client, lint, types et formatage verts, 69 fichiers et
+  468 tests réussis ;
+- `pnpm build` : réussi, 12 tâches sur 12 ;
+- aucune modification du client généré, d'OpenAPI, des migrations ou du code métier.
+
 ## Hors scope
 
 - migration `0017` ;
