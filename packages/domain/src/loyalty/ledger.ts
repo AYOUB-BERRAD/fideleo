@@ -82,21 +82,36 @@ export function deriveLoyaltyPosition(
   return activeHolds === undefined ? position : { ...position, activeHolds };
 }
 
-export function assertSpendable(balance: bigint, requestedQuantity: bigint): LoyaltyPosition {
-  if (requestedQuantity <= 0n) {
+export function assertSpendable(balance: bigint, requestedQuantity: bigint): LoyaltyPosition;
+export function assertSpendable(
+  balance: bigint,
+  activeHolds: bigint,
+  requestedQuantity: bigint,
+): HeldLoyaltyPosition;
+export function assertSpendable(
+  balance: bigint,
+  activeHoldsOrRequestedQuantity: bigint,
+  requestedQuantity?: bigint,
+): LoyaltyPosition | HeldLoyaltyPosition {
+  const activeHolds = requestedQuantity === undefined ? undefined : activeHoldsOrRequestedQuantity;
+  const requested = requestedQuantity ?? activeHoldsOrRequestedQuantity;
+  if (requested <= 0n) {
     throw new LoyaltyLedgerError(
       'LOYALTY_ENTRY_INVALID',
       'Spendable quantity must be strictly positive.',
     );
   }
-  const position = deriveLoyaltyPosition(balance);
+  const position =
+    activeHolds === undefined
+      ? deriveLoyaltyPosition(balance)
+      : deriveLoyaltyPosition(balance, activeHolds);
   if (position.debt > 0n) {
     throw new LoyaltyLedgerError(
       'LOYALTY_DEBT_OUTSTANDING',
       'Loyalty debt must be cleared before spending.',
     );
   }
-  if (requestedQuantity > position.available) {
+  if (requested > position.available) {
     throw new LoyaltyLedgerError(
       'LOYALTY_INSUFFICIENT_AVAILABLE',
       'Requested quantity exceeds the available loyalty balance.',

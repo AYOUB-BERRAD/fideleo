@@ -728,12 +728,18 @@ BEGIN
     OR input_source_key IS NULL OR char_length(input_source_key) NOT BETWEEN 1 AND 200
     OR input_source_key IS DISTINCT FROM btrim(input_source_key)
     OR input_source_key ~ '[[:cntrl:]]' OR input_now IS NULL
-    OR input_expires_at IS NULL OR input_expires_at <= input_now
+    OR input_expires_at IS NULL
   THEN RAISE EXCEPTION 'Loyalty hold input is invalid.' USING ERRCODE = 'P3301'; END IF;
 
   SELECT * INTO account_record FROM public.loyalty_account
   WHERE tenant_id = input_tenant_id AND id = input_account_id FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'Loyalty account was not found.' USING ERRCODE = 'P3302'; END IF;
+
+  -- Settle first, including an expired replay. The existing row is read only after ended holds
+  -- have transitioned and their formerly protected expired lots have been debited.
+  PERFORM public.fideleo_expire_account_lots_internal(input_tenant_id, input_account_id, input_now);
+  SELECT * INTO account_record FROM public.loyalty_account
+  WHERE tenant_id = input_tenant_id AND id = input_account_id;
   SELECT * INTO existing_hold FROM public.loyalty_hold
   WHERE tenant_id = input_tenant_id AND account_id = input_account_id
     AND source_key = input_source_key;
@@ -746,9 +752,10 @@ BEGIN
     RETURN;
   END IF;
 
-  PERFORM public.fideleo_expire_account_lots_internal(input_tenant_id, input_account_id, input_now);
-  SELECT * INTO account_record FROM public.loyalty_account
-  WHERE tenant_id = input_tenant_id AND id = input_account_id;
+  IF input_expires_at <= input_now THEN
+    RAISE EXCEPTION 'Loyalty hold input is invalid.' USING ERRCODE = 'P3301';
+  END IF;
+
   IF account_record.balance < 0 THEN
     RAISE EXCEPTION 'Loyalty debt must be cleared before reserving.' USING ERRCODE = 'P3304';
   END IF;
@@ -835,22 +842,33 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = pg_catalog
 AS $$
-DECLARE account_balance bigint; held bigint;
+DECLARE account_record public.loyalty_account%ROWTYPE; held bigint;
 BEGIN
+  IF input_now IS NULL THEN
+    RAISE EXCEPTION 'Loyalty position timestamp is invalid.' USING ERRCODE = 'P3308';
+  END IF;
   IF public.fideleo_current_customer_id() IS NOT NULL
     OR input_tenant_id IS DISTINCT FROM public.fideleo_current_tenant_id()
   THEN RAISE EXCEPTION 'Loyalty position scope is invalid.' USING ERRCODE = 'insufficient_privilege'; END IF;
-  SELECT account.balance INTO account_balance FROM public.loyalty_account account
-  WHERE account.tenant_id = input_tenant_id AND account.id = input_account_id;
+
+  SELECT account.* INTO account_record FROM public.loyalty_account account
+  WHERE account.tenant_id = input_tenant_id AND account.id = input_account_id
+  FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'Loyalty account was not found.' USING ERRCODE = 'P3302'; END IF;
+
+  -- The account lock is retained until the caller transaction commits. Expiration, balance and
+  -- holds therefore belong to one serialized snapshot.
+  PERFORM public.fideleo_expire_account_lots_internal(input_tenant_id, input_account_id, input_now);
+  SELECT account.* INTO account_record FROM public.loyalty_account account
+  WHERE account.tenant_id = input_tenant_id AND account.id = input_account_id;
   SELECT COALESCE(sum(allocation.quantity), 0)::bigint INTO held
   FROM public.loyalty_hold_allocation allocation
   JOIN public.loyalty_hold hold
     ON hold.tenant_id = allocation.tenant_id AND hold.id = allocation.hold_id
   WHERE allocation.tenant_id = input_tenant_id AND allocation.account_id = input_account_id
     AND hold.status = 'ACTIVE' AND input_now < hold.expires_at;
-  RETURN QUERY SELECT account_balance, held, GREATEST(account_balance - held, 0),
-    GREATEST(-account_balance, 0);
+  RETURN QUERY SELECT account_record.balance, held, GREATEST(account_record.balance - held, 0),
+    GREATEST(-account_record.balance, 0);
 END;
 $$;
 
@@ -1054,6 +1072,17 @@ DECLARE
   ledger_count bigint;
   held bigint;
   remaining_lots bigint;
+  entry_record public.ledger_entry%ROWTYPE;
+  debit_record public.ledger_entry%ROWTYPE;
+  hold_record public.loyalty_hold%ROWTYPE;
+  lot_record public.point_lot%ROWTYPE;
+  event_record record;
+  running_balance bigint := 0;
+  remaining bigint;
+  capacity bigint;
+  expected_quantity bigint;
+  expiration_cursor bigint;
+  expiration_lot_id uuid;
 BEGIN
   IF input_rebuilt_at IS NULL THEN
     RAISE EXCEPTION 'Loyalty reconciliation input is invalid.' USING ERRCODE = 'P3309';
@@ -1091,12 +1120,22 @@ BEGIN
   GET DIAGNOSTICS lot_count = ROW_COUNT;
 
   IF EXISTS (
-    SELECT 1 FROM public.point_lot lot JOIN public.ledger_entry credit
+    SELECT 1 FROM public.point_lot lot
+    JOIN public.ledger_entry credit
       ON credit.tenant_id = lot.tenant_id AND credit.id = lot.credit_entry_id
+    LEFT JOIN public.activity activity
+      ON activity.tenant_id = credit.tenant_id
+      AND credit.source_key = 'activity:' || activity.id::text
+    LEFT JOIN public.program_version version
+      ON version.tenant_id = activity.tenant_id AND version.id = activity.program_version_id
     WHERE lot.tenant_id = input_tenant_id AND lot.account_id = input_account_id
       AND (credit.account_id IS DISTINCT FROM input_account_id OR credit.entry_kind <> 'CREDIT'
         OR credit.quantity IS DISTINCT FROM lot.granted_quantity
-        OR credit.recorded_at IS DISTINCT FROM lot.created_at)
+        OR credit.recorded_at IS DISTINCT FROM lot.created_at
+        OR lot.expires_at IS DISTINCT FROM CASE
+          WHEN activity.id IS NULL OR version.expires_after_days IS NULL THEN NULL
+          ELSE credit.occurred_at + version.expires_after_days * interval '1 day'
+        END)
   ) OR EXISTS (
     SELECT 1 FROM public.loyalty_hold hold
     WHERE hold.tenant_id = input_tenant_id AND hold.account_id = input_account_id
@@ -1113,6 +1152,12 @@ BEGIN
   IF ledger_count = 0 AND EXISTS (
     SELECT 1 FROM public.ledger_entry WHERE tenant_id = input_tenant_id
       AND account_id = input_account_id AND entry_kind = 'DEBIT'
+  ) AND NOT EXISTS (
+    SELECT 1 FROM public.loyalty_hold WHERE tenant_id = input_tenant_id
+      AND account_id = input_account_id
+  ) AND NOT EXISTS (
+    SELECT 1 FROM public.ledger_entry WHERE tenant_id = input_tenant_id
+      AND account_id = input_account_id AND source_key LIKE 'expiration:%'
   ) THEN
     -- Reuse the proven migration replay in a scoped recursive call by refusing ambiguity: the
     -- deterministic empty-allocation case is repaired by replaying entries through temporary debt.
@@ -1155,6 +1200,10 @@ BEGIN
               allocation_count := allocation_count + 1; remaining := remaining - capacity;
             END IF;
           END LOOP;
+          IF remaining <> 0 THEN
+            RAISE EXCEPTION 'Loyalty reconstruction cannot explain historical debt.'
+              USING ERRCODE = 'P3309';
+          END IF;
         ELSE
           remaining := -entry_record.quantity;
           FOR lot_record IN SELECT lot.* FROM public.point_lot lot
@@ -1162,6 +1211,7 @@ BEGIN
               AND credit.id = lot.credit_entry_id
             WHERE lot.tenant_id = input_tenant_id AND lot.account_id = input_account_id
               AND (credit.recorded_at, credit.id) < (entry_record.recorded_at, entry_record.id)
+              AND (lot.expires_at IS NULL OR entry_record.recorded_at < lot.expires_at)
               AND lot.granted_quantity > COALESCE((SELECT sum(a.quantity)
                 FROM public.ledger_allocation a WHERE a.tenant_id = input_tenant_id
                   AND a.point_lot_id = lot.id), 0)
@@ -1198,20 +1248,267 @@ BEGIN
     RAISE EXCEPTION 'Loyalty reconstruction found contradictory allocations.' USING ERRCODE = 'P3309';
   END IF;
 
-  IF EXISTS (
-    SELECT 1 FROM public.ledger_entry debit
-    WHERE debit.tenant_id = input_tenant_id AND debit.account_id = input_account_id
-      AND debit.entry_kind = 'DEBIT'
-      AND (
-        COALESCE((SELECT sum(a.quantity) FROM public.ledger_allocation a
-          WHERE a.tenant_id = debit.tenant_id AND a.debit_entry_id = debit.id), 0) > -debit.quantity
-        OR (debit.source_key NOT LIKE 'adjustment:%'
-          AND COALESCE((SELECT sum(a.quantity) FROM public.ledger_allocation a
-            WHERE a.tenant_id = debit.tenant_id AND a.debit_entry_id = debit.id), 0)
-            <> -debit.quantity)
-      )
-  ) THEN
-    RAISE EXCEPTION 'Loyalty reconstruction found incomplete or excessive debit allocations.'
+  -- A reconciliation position is canonical only after all slices due at rebuilt_at are settled.
+  -- Any contradiction detected below aborts this transaction, including these tentative effects.
+  PERFORM public.fideleo_expire_account_lots_internal(
+    input_tenant_id, input_account_id, input_rebuilt_at
+  );
+  SELECT * INTO account_record FROM public.loyalty_account
+  WHERE tenant_id = input_tenant_id AND id = input_account_id;
+
+  DROP TABLE IF EXISTS pg_temp.fideleo_expected_ledger_allocation;
+  DROP TABLE IF EXISTS pg_temp.fideleo_expected_hold_allocation;
+  CREATE TEMP TABLE fideleo_expected_ledger_allocation (
+    debit_entry_id uuid NOT NULL,
+    point_lot_id uuid NOT NULL,
+    quantity bigint NOT NULL,
+    created_at timestamptz NOT NULL,
+    PRIMARY KEY (debit_entry_id, point_lot_id)
+  ) ON COMMIT DROP;
+  CREATE TEMP TABLE fideleo_expected_hold_allocation (
+    hold_id uuid NOT NULL,
+    point_lot_id uuid NOT NULL,
+    quantity bigint NOT NULL,
+    created_at timestamptz NOT NULL,
+    PRIMARY KEY (hold_id, point_lot_id)
+  ) ON COMMIT DROP;
+
+  -- Replay ledger and hold creations as one deterministic history. Ledger rows keep their required
+  -- (recorded_at,id) order; holds keep (created_at,id). Ledger wins an exact cross-type timestamp.
+  FOR event_record IN
+    SELECT event_kind, event_at, event_id FROM (
+      SELECT 'LEDGER'::text AS event_kind, entry.recorded_at AS event_at,
+        entry.id AS event_id, 0 AS event_priority
+      FROM public.ledger_entry entry
+      WHERE entry.tenant_id = input_tenant_id AND entry.account_id = input_account_id
+      UNION ALL
+      SELECT 'HOLD'::text, hold.created_at, hold.id, 1
+      FROM public.loyalty_hold hold
+      WHERE hold.tenant_id = input_tenant_id AND hold.account_id = input_account_id
+    ) history
+    ORDER BY event_at, event_priority, event_id
+  LOOP
+    IF event_record.event_kind = 'LEDGER' THEN
+      SELECT * INTO entry_record FROM public.ledger_entry
+      WHERE tenant_id = input_tenant_id AND id = event_record.event_id;
+
+      IF entry_record.entry_kind = 'CREDIT' THEN
+        SELECT * INTO lot_record FROM public.point_lot
+        WHERE tenant_id = input_tenant_id AND credit_entry_id = entry_record.id;
+        IF NOT FOUND THEN
+          RAISE EXCEPTION 'Loyalty reconstruction found a missing credit lot.'
+            USING ERRCODE = 'P3309';
+        END IF;
+        remaining := LEAST(GREATEST(-running_balance, 0), entry_record.quantity);
+        FOR debit_record IN
+          SELECT debit.* FROM public.ledger_entry debit
+          WHERE debit.tenant_id = input_tenant_id AND debit.account_id = input_account_id
+            AND debit.entry_kind = 'DEBIT'
+            AND (debit.recorded_at, debit.id) < (entry_record.recorded_at, entry_record.id)
+            AND -debit.quantity > COALESCE((
+              SELECT sum(expected.quantity)
+              FROM pg_temp.fideleo_expected_ledger_allocation expected
+              WHERE expected.debit_entry_id = debit.id
+            ), 0)
+          ORDER BY debit.recorded_at, debit.id
+        LOOP
+          EXIT WHEN remaining = 0;
+          SELECT -debit_record.quantity - COALESCE(sum(expected.quantity), 0)::bigint
+            INTO capacity
+          FROM pg_temp.fideleo_expected_ledger_allocation expected
+          WHERE expected.debit_entry_id = debit_record.id;
+          capacity := LEAST(capacity, remaining);
+          IF capacity > 0 THEN
+            INSERT INTO pg_temp.fideleo_expected_ledger_allocation (
+              debit_entry_id, point_lot_id, quantity, created_at
+            ) VALUES (debit_record.id, lot_record.id, capacity, entry_record.recorded_at);
+            remaining := remaining - capacity;
+          END IF;
+        END LOOP;
+        IF remaining <> 0 THEN
+          RAISE EXCEPTION 'Loyalty reconstruction cannot explain historical debt.'
+            USING ERRCODE = 'P3309';
+        END IF;
+      ELSIF entry_record.source_key LIKE 'expiration:%' THEN
+        IF entry_record.source_key !~* '^expiration:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}:[0-9]+$' THEN
+          RAISE EXCEPTION 'Loyalty reconstruction found an invalid expiration source.'
+            USING ERRCODE = 'P3309';
+        END IF;
+        expiration_lot_id := split_part(entry_record.source_key, ':', 2)::uuid;
+        expiration_cursor := split_part(entry_record.source_key, ':', 3)::bigint;
+        SELECT COALESCE(sum(expected.quantity), 0)::bigint INTO expected_quantity
+        FROM pg_temp.fideleo_expected_ledger_allocation expected
+        JOIN public.ledger_entry debit
+          ON debit.tenant_id = input_tenant_id AND debit.id = expected.debit_entry_id
+        WHERE expected.point_lot_id = expiration_lot_id
+          AND debit.source_key LIKE 'expiration:' || expiration_lot_id::text || ':%';
+        IF expiration_cursor IS DISTINCT FROM expected_quantity THEN
+          RAISE EXCEPTION 'Loyalty reconstruction found an invalid expiration cursor.'
+            USING ERRCODE = 'P3309';
+        END IF;
+        SELECT lot.* INTO lot_record FROM public.point_lot lot
+        WHERE lot.tenant_id = input_tenant_id AND lot.account_id = input_account_id
+          AND lot.id = expiration_lot_id AND lot.expires_at <= entry_record.recorded_at;
+        IF NOT FOUND THEN
+          RAISE EXCEPTION 'Loyalty reconstruction found an invalid expiration lot.'
+            USING ERRCODE = 'P3309';
+        END IF;
+        SELECT lot_record.granted_quantity
+          - COALESCE((SELECT sum(expected.quantity)
+              FROM pg_temp.fideleo_expected_ledger_allocation expected
+              WHERE expected.point_lot_id = lot_record.id), 0)
+          - COALESCE((SELECT sum(expected.quantity)
+              FROM pg_temp.fideleo_expected_hold_allocation expected
+              JOIN public.loyalty_hold hold ON hold.id = expected.hold_id
+              WHERE expected.point_lot_id = lot_record.id
+                AND entry_record.recorded_at < hold.expires_at
+                AND (hold.released_at IS NULL OR entry_record.recorded_at < hold.released_at)
+                AND (hold.expired_at IS NULL OR entry_record.recorded_at < hold.expired_at)), 0)
+          INTO capacity;
+        IF capacity < -entry_record.quantity THEN
+          RAISE EXCEPTION 'Loyalty reconstruction found an excessive expiration slice.'
+            USING ERRCODE = 'P3309';
+        END IF;
+        INSERT INTO pg_temp.fideleo_expected_ledger_allocation (
+          debit_entry_id, point_lot_id, quantity, created_at
+        ) VALUES (entry_record.id, lot_record.id, -entry_record.quantity, entry_record.recorded_at);
+      ELSE
+        remaining := -entry_record.quantity;
+        FOR lot_record IN
+          SELECT lot.* FROM public.point_lot lot
+          JOIN public.ledger_entry credit
+            ON credit.tenant_id = lot.tenant_id AND credit.id = lot.credit_entry_id
+          WHERE lot.tenant_id = input_tenant_id AND lot.account_id = input_account_id
+            AND (credit.recorded_at, credit.id) < (entry_record.recorded_at, entry_record.id)
+            AND (lot.expires_at IS NULL OR entry_record.recorded_at < lot.expires_at)
+            AND lot.granted_quantity >
+              COALESCE((SELECT sum(expected.quantity)
+                FROM pg_temp.fideleo_expected_ledger_allocation expected
+                WHERE expected.point_lot_id = lot.id), 0)
+              + COALESCE((SELECT sum(expected.quantity)
+                FROM pg_temp.fideleo_expected_hold_allocation expected
+                JOIN public.loyalty_hold hold ON hold.id = expected.hold_id
+                WHERE expected.point_lot_id = lot.id
+                  AND entry_record.recorded_at < hold.expires_at
+                  AND (hold.released_at IS NULL OR entry_record.recorded_at < hold.released_at)
+                  AND (hold.expired_at IS NULL OR entry_record.recorded_at < hold.expired_at)), 0)
+          ORDER BY lot.expires_at ASC NULLS LAST, lot.created_at, lot.id
+        LOOP
+          EXIT WHEN remaining = 0;
+          SELECT lot_record.granted_quantity
+            - COALESCE((SELECT sum(expected.quantity)
+                FROM pg_temp.fideleo_expected_ledger_allocation expected
+                WHERE expected.point_lot_id = lot_record.id), 0)
+            - COALESCE((SELECT sum(expected.quantity)
+                FROM pg_temp.fideleo_expected_hold_allocation expected
+                JOIN public.loyalty_hold hold ON hold.id = expected.hold_id
+                WHERE expected.point_lot_id = lot_record.id
+                  AND entry_record.recorded_at < hold.expires_at
+                  AND (hold.released_at IS NULL OR entry_record.recorded_at < hold.released_at)
+                  AND (hold.expired_at IS NULL OR entry_record.recorded_at < hold.expired_at)), 0)
+            INTO capacity;
+          capacity := LEAST(GREATEST(capacity, 0), remaining);
+          IF capacity > 0 THEN
+            INSERT INTO pg_temp.fideleo_expected_ledger_allocation (
+              debit_entry_id, point_lot_id, quantity, created_at
+            ) VALUES (entry_record.id, lot_record.id, capacity, entry_record.recorded_at);
+            remaining := remaining - capacity;
+          END IF;
+        END LOOP;
+        IF remaining <> 0 AND entry_record.source_key NOT LIKE 'adjustment:%' THEN
+          RAISE EXCEPTION 'Loyalty reconstruction cannot allocate an ordinary debit.'
+            USING ERRCODE = 'P3309';
+        END IF;
+      END IF;
+      running_balance := running_balance + entry_record.quantity;
+    ELSE
+      SELECT * INTO hold_record FROM public.loyalty_hold
+      WHERE tenant_id = input_tenant_id AND id = event_record.event_id;
+      remaining := hold_record.quantity;
+      FOR lot_record IN
+        SELECT lot.* FROM public.point_lot lot
+        JOIN public.ledger_entry credit
+          ON credit.tenant_id = lot.tenant_id AND credit.id = lot.credit_entry_id
+        WHERE lot.tenant_id = input_tenant_id AND lot.account_id = input_account_id
+          AND credit.recorded_at <= hold_record.created_at
+          AND (lot.expires_at IS NULL OR hold_record.created_at < lot.expires_at)
+          AND lot.granted_quantity >
+            COALESCE((SELECT sum(expected.quantity)
+              FROM pg_temp.fideleo_expected_ledger_allocation expected
+              WHERE expected.point_lot_id = lot.id), 0)
+            + COALESCE((SELECT sum(expected.quantity)
+              FROM pg_temp.fideleo_expected_hold_allocation expected
+              JOIN public.loyalty_hold prior_hold ON prior_hold.id = expected.hold_id
+              WHERE expected.point_lot_id = lot.id
+                AND hold_record.created_at < prior_hold.expires_at
+                AND (prior_hold.released_at IS NULL
+                  OR hold_record.created_at < prior_hold.released_at)
+                AND (prior_hold.expired_at IS NULL
+                  OR hold_record.created_at < prior_hold.expired_at)), 0)
+        ORDER BY lot.expires_at ASC NULLS LAST, lot.created_at, lot.id
+      LOOP
+        EXIT WHEN remaining = 0;
+        SELECT lot_record.granted_quantity
+          - COALESCE((SELECT sum(expected.quantity)
+              FROM pg_temp.fideleo_expected_ledger_allocation expected
+              WHERE expected.point_lot_id = lot_record.id), 0)
+          - COALESCE((SELECT sum(expected.quantity)
+              FROM pg_temp.fideleo_expected_hold_allocation expected
+              JOIN public.loyalty_hold prior_hold ON prior_hold.id = expected.hold_id
+              WHERE expected.point_lot_id = lot_record.id
+                AND hold_record.created_at < prior_hold.expires_at
+                AND (prior_hold.released_at IS NULL
+                  OR hold_record.created_at < prior_hold.released_at)
+                AND (prior_hold.expired_at IS NULL
+                  OR hold_record.created_at < prior_hold.expired_at)), 0)
+          INTO capacity;
+        capacity := LEAST(GREATEST(capacity, 0), remaining);
+        IF capacity > 0 THEN
+          INSERT INTO pg_temp.fideleo_expected_hold_allocation (
+            hold_id, point_lot_id, quantity, created_at
+          ) VALUES (hold_record.id, lot_record.id, capacity, hold_record.created_at);
+          remaining := remaining - capacity;
+        END IF;
+      END LOOP;
+      IF remaining <> 0 THEN
+        RAISE EXCEPTION 'Loyalty reconstruction cannot allocate a hold exactly.'
+          USING ERRCODE = 'P3309';
+      END IF;
+    END IF;
+  END LOOP;
+
+  IF running_balance IS DISTINCT FROM account_record.balance
+    OR (SELECT count(*) FROM public.ledger_allocation
+        WHERE tenant_id = input_tenant_id AND account_id = input_account_id)
+      IS DISTINCT FROM (SELECT count(*) FROM pg_temp.fideleo_expected_ledger_allocation)
+    OR EXISTS (
+      SELECT 1
+      FROM public.ledger_allocation stored
+      FULL JOIN pg_temp.fideleo_expected_ledger_allocation expected
+        ON expected.debit_entry_id = stored.debit_entry_id
+        AND expected.point_lot_id = stored.point_lot_id
+      WHERE (stored.tenant_id = input_tenant_id AND stored.account_id = input_account_id
+          OR stored.id IS NULL)
+        AND (stored.id IS NULL OR expected.debit_entry_id IS NULL
+          OR stored.quantity IS DISTINCT FROM expected.quantity
+          OR stored.created_at IS DISTINCT FROM expected.created_at)
+    )
+    OR (SELECT count(*) FROM public.loyalty_hold_allocation
+        WHERE tenant_id = input_tenant_id AND account_id = input_account_id)
+      IS DISTINCT FROM (SELECT count(*) FROM pg_temp.fideleo_expected_hold_allocation)
+    OR EXISTS (
+      SELECT 1
+      FROM public.loyalty_hold_allocation stored
+      FULL JOIN pg_temp.fideleo_expected_hold_allocation expected
+        ON expected.hold_id = stored.hold_id AND expected.point_lot_id = stored.point_lot_id
+      WHERE (stored.tenant_id = input_tenant_id AND stored.account_id = input_account_id
+          OR stored.id IS NULL)
+        AND (stored.id IS NULL OR expected.hold_id IS NULL
+          OR stored.quantity IS DISTINCT FROM expected.quantity
+          OR stored.created_at IS DISTINCT FROM expected.created_at)
+    )
+  THEN
+    RAISE EXCEPTION 'Loyalty reconstruction found a non-FIFO projection.'
       USING ERRCODE = 'P3309';
   END IF;
 
