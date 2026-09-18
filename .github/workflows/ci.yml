@@ -94,6 +94,21 @@ jobs:
           test "$ready_status" = "200"
           test "$unauthorized_status" = "401"
           echo "compiled API probes: live=$live_status ready=$ready_status unauthenticated_tenant_create=$unauthorized_status"
+      - name: Probe worker and graceful SIGTERM
+        run: |
+          worker_log="$(mktemp)"
+          node --env-file=.env.example --env-file-if-exists=.env apps/worker/dist/main.js >"$worker_log" 2>&1 &
+          worker_pid=$!
+          trap 'kill -KILL "$worker_pid" 2>/dev/null || true' EXIT
+          sleep 2
+          if ! kill -0 "$worker_pid" 2>/dev/null; then
+            cat "$worker_log"
+            exit 1
+          fi
+          kill -TERM "$worker_pid"
+          wait "$worker_pid"
+          trap - EXIT
+          echo "compiled worker: started and stopped cleanly on SIGTERM"
 
 # Unit and PostgreSQL integration tests run in pnpm check.
 # Pin action SHAs and deployment image digests before production release.

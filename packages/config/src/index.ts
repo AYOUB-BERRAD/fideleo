@@ -21,6 +21,8 @@ const workerEnvironmentSchema = commonEnvironmentSchema.extend({
   OUTBOX_VISIBILITY_TIMEOUT_MS: z.coerce.number().int().min(1_000).max(86_400_000).default(300_000),
   OUTBOX_RETRY_DELAY_MS: z.coerce.number().int().min(0).max(86_400_000).default(5_000),
   OUTBOX_BATCH_SIZE: z.coerce.number().int().min(1).max(100).default(25),
+  EXPIRATION_POLL_MS: z.coerce.number().int().min(50).max(60_000).default(1_000),
+  EXPIRATION_BATCH_SIZE: z.coerce.number().int().min(1).max(100).default(25),
 });
 
 const apiEnvironmentSchema = commonEnvironmentSchema.extend({

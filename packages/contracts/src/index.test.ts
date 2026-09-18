@@ -20,6 +20,9 @@ import {
   customerLifecycleResponseSchema,
   parseRecordActivityRequest,
   parseLoyaltyAdjustmentRequest,
+  createProgramDraftRequestSchema,
+  programVersionResponseSchema,
+  updateProgramDraftRequestSchema,
 } from './index';
 
 const envelope = {
@@ -39,6 +42,26 @@ const envelope = {
 } as const;
 
 describe('parseDomainEvent', () => {
+  it('registers loyalty.expired v1 with decimal strings and no PII', () => {
+    const event = {
+      ...envelope,
+      type: 'loyalty.expired',
+      aggregateType: 'point-lot',
+      payload: {
+        lotId: envelope.aggregateId,
+        accountId: '82e35f7f-4ae7-4687-a22a-837221acac18',
+        ledgerEntryId: 'c3a140f2-7c30-4121-a5a5-6ec8582f96c1',
+        quantity: '6',
+        balance: '4',
+        available: '0',
+        debt: '0',
+        expiredAt: '2026-09-18T12:00:00Z',
+      },
+    } as const;
+    expect(parseDomainEvent(event)).toEqual(event);
+    expect(JSON.stringify(event.payload)).not.toMatch(/email|phone|subject/iu);
+  });
+
   it('accepts a known type, version, and valid payload', () => {
     expect(parseDomainEvent(envelope)).toEqual(envelope);
     expect(
@@ -432,6 +455,61 @@ describe('Membership request contracts', () => {
     expect(parseMembershipListQuery({})).toEqual({ limit: 25 });
     expect(parseMembershipListQuery({ limit: '100' })).toEqual({ limit: 100 });
     expect(() => parseMembershipListQuery({ limit: '101' })).toThrow();
+  });
+});
+
+describe('Program expiration policy contracts', () => {
+  const base = {
+    mode: 'POINTS',
+    timezone: 'UTC',
+    effectiveFrom: '2026-10-01T00:00:00.000Z',
+  } as const;
+
+  it('accepts omitted and explicit NEVER policies', () => {
+    expect(createProgramDraftRequestSchema.parse(base)).toEqual(base);
+    expect(
+      createProgramDraftRequestSchema.parse({
+        ...base,
+        expirationPolicy: { kind: 'NEVER' },
+      }).expirationPolicy,
+    ).toEqual({ kind: 'NEVER' });
+  });
+
+  it('accepts bounded AFTER_DAYS and rejects zero, negative, or excessive values', () => {
+    expect(
+      updateProgramDraftRequestSchema.parse({
+        expirationPolicy: { kind: 'AFTER_DAYS', days: 30 },
+      }),
+    ).toEqual({ expirationPolicy: { kind: 'AFTER_DAYS', days: 30 } });
+    for (const days of [0, -1, 36_501]) {
+      expect(() =>
+        createProgramDraftRequestSchema.parse({
+          ...base,
+          expirationPolicy: { kind: 'AFTER_DAYS', days },
+        }),
+      ).toThrow();
+    }
+  });
+
+  it('keeps the v1 placeholder null while exposing the additive policy', () => {
+    const response = programVersionResponseSchema.parse({
+      id: '318d3f88-9349-4d8e-aee4-d1514c1431e8',
+      programId: '7755b135-2f6a-448d-a1d9-dff079678913',
+      version: 1,
+      mode: 'POINTS',
+      status: 'DRAFT',
+      timezone: 'UTC',
+      effectiveFrom: '2026-10-01T00:00:00.000Z',
+      expiresAfterDays: null,
+      expirationPolicy: { kind: 'AFTER_DAYS', days: 30 },
+      createdAt: '2026-09-18T00:00:00.000Z',
+      updatedAt: '2026-09-18T00:00:00.000Z',
+      publishedAt: null,
+      retiredAt: null,
+      rules: [],
+    });
+    expect(response.expiresAfterDays).toBeNull();
+    expect(response.expirationPolicy).toEqual({ kind: 'AFTER_DAYS', days: 30 });
   });
 });
 

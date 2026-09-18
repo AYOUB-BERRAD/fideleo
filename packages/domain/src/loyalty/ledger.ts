@@ -60,12 +60,26 @@ export interface LoyaltyPosition {
   debt: bigint;
 }
 
-export function deriveLoyaltyPosition(balance: bigint): LoyaltyPosition {
-  return {
+export interface HeldLoyaltyPosition extends LoyaltyPosition {
+  activeHolds: bigint;
+}
+
+export function deriveLoyaltyPosition(balance: bigint): LoyaltyPosition;
+export function deriveLoyaltyPosition(balance: bigint, activeHolds: bigint): HeldLoyaltyPosition;
+export function deriveLoyaltyPosition(
+  balance: bigint,
+  activeHolds?: bigint,
+): LoyaltyPosition | HeldLoyaltyPosition {
+  if (activeHolds !== undefined && activeHolds < 0n) {
+    throw new LoyaltyLedgerError('LOYALTY_INVALID', 'Active holds cannot be negative.');
+  }
+  const held = activeHolds ?? 0n;
+  const position: LoyaltyPosition = {
     balance,
-    available: balance > 0n ? balance : 0n,
+    available: balance > held ? balance - held : 0n,
     debt: balance < 0n ? -balance : 0n,
   };
+  return activeHolds === undefined ? position : { ...position, activeHolds };
 }
 
 export function assertSpendable(balance: bigint, requestedQuantity: bigint): LoyaltyPosition {

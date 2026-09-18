@@ -7,6 +7,8 @@ export type ProgramMode = (typeof programModes)[number];
 export const programVersionStatuses = ['DRAFT', 'PUBLISHED', 'RETIRED'] as const;
 export type ProgramVersionStatus = (typeof programVersionStatuses)[number];
 
+export const maximumExpirationDays = 36_500;
+
 export const earningRuleTriggers = ['QUALIFYING_ACTIVITY'] as const;
 export type EarningRuleTrigger = (typeof earningRuleTriggers)[number];
 
@@ -83,6 +85,7 @@ export interface ProgramEarning {
 }
 
 export type ProgramErrorCode =
+  | 'PROGRAM_EXPIRATION_POLICY_INVALID'
   | 'PROGRAM_ALREADY_EXISTS'
   | 'PROGRAM_DRAFT_INCOMPLETE'
   | 'PROGRAM_INVALID'
@@ -105,6 +108,19 @@ export class ProgramError extends Error {
 
 function invalid(message: string): never {
   throw new ProgramError('PROGRAM_INVALID', message);
+}
+
+export function validateExpirationDays(value: number | null): number | null {
+  if (
+    value !== null &&
+    (!Number.isSafeInteger(value) || value < 1 || value > maximumExpirationDays)
+  ) {
+    throw new ProgramError(
+      'PROGRAM_EXPIRATION_POLICY_INVALID',
+      `Expiration days must be an integer between 1 and ${maximumExpirationDays}.`,
+    );
+  }
+  return value;
 }
 
 function copyDate(value: Date, field: string): Date {
@@ -166,6 +182,7 @@ export function createProgramVersion(input: {
   mode: ProgramMode;
   timezone: string;
   effectiveFrom: Date;
+  expiresAfterDays?: number | null;
   now: Date;
 }): ProgramVersion {
   if (!Number.isSafeInteger(input.version) || input.version < 1)
@@ -181,7 +198,7 @@ export function createProgramVersion(input: {
     status: 'DRAFT',
     timezone: validateProgramTimezone(input.timezone),
     effectiveFrom: copyDate(input.effectiveFrom, 'Program effective date'),
-    expiresAfterDays: null,
+    expiresAfterDays: validateExpirationDays(input.expiresAfterDays ?? null),
     createdAt: now,
     updatedAt: new Date(now),
     publishedAt: null,
@@ -198,11 +215,11 @@ export function reconstituteProgramVersion(version: ProgramVersion): ProgramVers
     mode: version.mode,
     timezone: version.timezone,
     effectiveFrom: version.effectiveFrom,
+    expiresAfterDays: version.expiresAfterDays,
     now: version.createdAt,
   });
   if (
     !programVersionStatuses.includes(version.status) ||
-    version.expiresAfterDays !== null ||
     version.updatedAt < version.createdAt ||
     (version.status === 'DRAFT' && (version.publishedAt !== null || version.retiredAt !== null)) ||
     (version.status === 'PUBLISHED' &&

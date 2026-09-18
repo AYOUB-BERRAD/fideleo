@@ -487,3 +487,52 @@ Mentionner explicitement :
 - expiration at-least-once avec effet local idempotent ;
 - aucune Reward/Redemption publique dans FID-33 ;
 - placeholder OpenAPI v1 `expiresAfterDays` conservé pour compatibilité et `expirationPolicy` ajouté.
+
+## État d'implémentation — 2026-09-18
+
+- Branche et base vérifiées avant écriture :
+  `feature/FID-33-fifo-expiration-reconciliation` à
+  `b2bb8527d706e16013f257dc51836a9891dc4de2`, avec `origin/main` et merge-base à
+  `60a2d7bd5ffb4b0c3b0252bece00302ab9071455`.
+- Migration unique ajoutée : `0016_fid_33_fifo_expiration_reconciliation.sql`; aucune migration
+  0001–0015 modifiée.
+- Le posting FID-30 reste canonique. CREDIT crée un lot et absorbe la dette ; DEBIT ordinaire solde
+  les expirations dues puis alloue intégralement FIFO ; adjustment alloue le disponible et conserve
+  le reliquat de dette.
+- Tables ajoutées : `point_lot`, `ledger_allocation`, `loyalty_hold`,
+  `loyalty_hold_allocation`, avec FKs composites, RLS forcée, projections append-only et triggers
+  différés de cohérence au commit.
+- Ordre appliqué : compte → lots (`expires_at NULLS LAST`, `created_at`, `id`) →
+  holds/allocations ; le chemin reversal conserve compte → Activity → lots.
+- Expiration PostgreSQL-first par tranches `expiration:<lotId>:<cursor>`, avec DEBIT, allocation,
+  idempotency record et `loyalty.expired` v1 atomiques. Le worker claim les comptes par
+  `FOR UPDATE SKIP LOCKED` ; Redis ne décide jamais l'effet.
+- Primitive hold interne rejouable/libérable/expirable, sans endpoint HTTP. La reconstruction est
+  exposée uniquement par CLI ops et ne réécrit jamais le ledger.
+- OpenAPI v1 : `expiresAfterDays` reste requis, toujours `null` et déprécié ; le champ optionnel
+  additif `expirationPolicy` expose `NEVER` ou `AFTER_DAYS` (1..36500). Aucun `/v2` ajouté.
+
+### Preuves locales observées
+
+- Node `24.19.0`, pnpm `10.34.5`, PostgreSQL `18`, Redis `7-alpine`.
+- `pnpm install --frozen-lockfile` : vert.
+- Base vierge : migrations 0001→0016 appliquées ; second migrate
+  `{"applied":[],"pending":[]}` ; status `{"applied":[],"pending":[]}`.
+- Backfill réel depuis une base arrêtée à 0015 : comptes +10, 0 et -4 reconstruits, aucun ledger
+  modifié ; scénario +10/-6/RETURN -8 puis CREDIT +5 donne balance 1, debt 0, available 1 ; second
+  rapprochement sans effet.
+- Concurrence 12 dépenses : 6 succès de 2 sur 12 disponibles, 6 refus stables, allocation 12,
+  balance 0. Concurrence 12 holds : 6 succès de 2, 6 refus stables, réservation 12. Concurrence 12
+  workers : somme des tranches 1, exactement 1 DEBIT, 1 allocation et 1 event.
+- Course hold/expiration : allocation ledger + hold active toujours `<= 10`; retry du loser
+  `SKIP LOCKED` sans double effet. Course RETURN/expiration/spend : trois opérations commitées,
+  balance = somme ledger = 0, zéro lot suralloué, exactement une expiration/event.
+- `pnpm check` : 69 fichiers, 443 tests verts ; secret scan, frontières d'architecture, lint,
+  typecheck, contrats et format inclus.
+- `pnpm build` : 12 tâches vertes.
+- Compatibilité OpenAPI contre `origin/main` : verte. Deux générations client successives : SHA-256
+  identique `b605dd8a0b9c3f02781f200fc936c09b6707b4adb5ab4a69dfe972f13916797e`, diff 0 octet.
+- Probes compilés : API live 200, ready 200, création tenant anonyme 401 ; worker démarré puis arrêté
+  par SIGTERM avec exit 0.
+- PR et CI GitHub : à renseigner après le premier push. Aucun risque fonctionnel connu ; la PR ne
+  doit pas être mergée automatiquement.

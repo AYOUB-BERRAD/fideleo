@@ -14,6 +14,8 @@
 | Activity | Visite ou observation POS validée | Identité source unique et version de règle figée |
 | LoyaltyAccount | Unités d’un membre dans un programme | Une unité POINTS ou VISITS, jamais devise ; balance projetée depuis le ledger |
 | LedgerEntry | Mouvement comptable interne CREDIT ou DEBIT | Append-only ; quantité signée et `source_key` stable |
+| PointLot / LedgerAllocation | Projection FIFO d'un CREDIT et consommation par DEBIT | Un lot immutable par CREDIT ; allocations positives et bornées |
+| LoyaltyHold | Réservation interne temporaire d'unités | Protège `[created_at,expires_at)` sans remplacer le ledger |
 | Reward / RewardGrant | Définition d’un avantage / droit individuel | Conditions historiques préservées |
 | Redemption | Réservation puis remise d’un avantage | Une seule confirmation réussie |
 | TierAssignment | Niveau d’un membre dans une période | Historique explicable et reconstituable |
@@ -39,7 +41,7 @@ AutomationVersion : draft → active → paused → retired. Chaque run fige la 
 
 ## Événements métier
 CustomerRegistered v1 ; MembershipJoined v1 ; ConsentDecisionRecorded v1 ; ActivityAccepted v1 ;
-`loyalty.adjusted` v1 ; LoyaltyEntryPosted v1 ; RewardGranted v1 ; RedemptionReserved v1 ;
+`loyalty.adjusted` v1 ; `loyalty.expired` v1 ; LoyaltyEntryPosted v1 ; RewardGranted v1 ; RedemptionReserved v1 ;
 RedemptionFulfilled v1 ; TierChanged v1 ; ChallengeCompleted v1 ; StreakChanged v1 ; CampaignApproved
 v1 ; CommunicationRequested v1.
 Enveloppe : event_id UUID, type, schema_version, tenant_id (sauf identité), aggregate_type/id/version, occurred_at, recorded_at, correlation_id, causation_id, actor_ref, payload minimal. Aucune adresse email ou téléphone par défaut. Les payloads sont validés à l’entrée du consommateur.
@@ -134,6 +136,29 @@ La position canonique est dérivée de `loyalty_account.balance` : `available=ma
 `debt=max(-balance,0)`. `assertSpendable` refuse toute quantité non positive, toute dépense en dette
 et toute quantité supérieure au disponible. FID-32 ne crée ni redemption, ni hold, ni lot/FIFO,
 allocation ou expiration; FID-33 reste responsable de ces mécanismes.
+
+## FID-33 — FIFO, holds et expiration
+
+Chaque CREDIT crée dans la même transaction un `PointLot` immutable, pour POINTS comme VISITS.
+L'expiration du lot est soit absente, soit exactement
+`credit.occurred_at + expires_after_days * interval '1 day'` depuis la ProgramVersion historique de
+l'Activity. Il s'agit d'une durée UTC écoulée, jamais d'une fin de journée locale.
+
+Les DEBITs consomment les lots selon `expires_at ASC NULLS LAST`, puis `created_at`, puis `id`. Un
+DEBIT ordinaire est entièrement alloué et ne crée jamais de dette. Un ajustement FID-32 alloue ce
+qui reste et peut conserver un reliquat de dette ; les CREDITs suivants l'absorbent avant de devenir
+disponibles. Le ledger reste la seule vérité comptable : `balance=SUM(ledger_entry.quantity)`.
+
+Une `LoyaltyHold` interne réserve une quantité sur `[created_at,expires_at)`. À la borne exacte elle
+ne protège plus rien. `available=max(0,balance-activeHolds)` et `debt=max(0,-balance)`. La création
+d'une dépense ou hold est refusée tant qu'une dette existe. Les holds n'exposent aucun endpoint et
+ne constituent pas une Redemption.
+
+L'expiration produit des tranches idempotentes `expiration:<lotId>:<cumulativeExpiredBefore>` : une
+partie couverte par une hold est reportée, puis expirée après la fin de la hold. Chaque tranche écrit
+DEBIT, allocation et `loyalty.expired` v1 atomiquement. L'ordre de verrouillage est compte → lots
+FIFO → holds/allocations ; un reversal conserve compte → Activity → lots. La reconstruction ops ne
+réécrit jamais le ledger et refuse les contradictions.
 
 
 Source Confluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407899

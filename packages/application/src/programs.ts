@@ -31,6 +31,7 @@ export interface CreateDraftCommand {
   mode: ProgramMode;
   timezone: string;
   effectiveFrom: Date;
+  expiresAfterDays?: number | null;
 }
 
 export interface UpdateDraftCommand {
@@ -40,6 +41,7 @@ export interface UpdateDraftCommand {
   mode?: ProgramMode;
   timezone?: string;
   effectiveFrom?: Date;
+  expiresAfterDays?: number | null;
 }
 
 export interface EarningRuleInput {
@@ -162,6 +164,10 @@ export class UpdateProgramDraft {
         mode: command.mode ?? snapshot.version.mode,
         timezone: command.timezone ?? snapshot.version.timezone,
         effectiveFrom: command.effectiveFrom ?? snapshot.version.effectiveFrom,
+        expiresAfterDays:
+          command.expiresAfterDays === undefined
+            ? snapshot.version.expiresAfterDays
+            : command.expiresAfterDays,
         updatedAt: this.dependencies.now(),
       });
       for (const rule of snapshot.rules) {

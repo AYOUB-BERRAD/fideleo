@@ -101,10 +101,39 @@ describe('versioned loyalty programs API', () => {
         mode: 'POINTS',
         timezone: 'Africa/Nouakchott',
         effectiveFrom: '2026-10-01T00:00:00.000Z',
+        expirationPolicy: { kind: 'AFTER_DAYS', days: 30 },
       },
     });
     expect(draft.statusCode).toBe(201);
+    expect(draft.json()).toMatchObject({
+      expiresAfterDays: null,
+      expirationPolicy: { kind: 'AFTER_DAYS', days: 30 },
+    });
     firstVersionId = draft.json<{ id: string }>().id;
+
+    const updatedPolicy = await server.inject({
+      method: 'PATCH',
+      url: `/v1/business/programs/${programId}/versions/${firstVersionId}`,
+      headers: { ...ownerHeaders, 'x-tenant-id': tenantA },
+      payload: { expirationPolicy: { kind: 'NEVER' } },
+    });
+    expect(updatedPolicy.statusCode).toBe(200);
+    expect(updatedPolicy.json()).toMatchObject({
+      expiresAfterDays: null,
+      expirationPolicy: { kind: 'NEVER' },
+    });
+    for (const days of [0, -1, 36_501]) {
+      const invalidPolicy = await server.inject({
+        method: 'PATCH',
+        url: `/v1/business/programs/${programId}/versions/${firstVersionId}`,
+        headers: { ...ownerHeaders, 'x-tenant-id': tenantA },
+        payload: { expirationPolicy: { kind: 'AFTER_DAYS', days } },
+      });
+      expect(invalidPolicy.statusCode).toBe(422);
+      expect(invalidPolicy.json()).toMatchObject({
+        code: 'PROGRAM_EXPIRATION_POLICY_INVALID',
+      });
+    }
 
     const rules = await server.inject({
       method: 'PUT',
@@ -155,7 +184,7 @@ describe('versioned loyalty programs API', () => {
       method: 'PATCH',
       url: `/v1/business/programs/${programId}/versions/${firstVersionId}`,
       headers: { ...ownerHeaders, 'x-tenant-id': tenantA },
-      payload: { timezone: 'UTC' },
+      payload: { expirationPolicy: { kind: 'AFTER_DAYS', days: 15 } },
     });
     expect(immutable.statusCode).toBe(409);
     expect(immutable.json()).toMatchObject({ code: 'PROGRAM_VERSION_NOT_DRAFT' });

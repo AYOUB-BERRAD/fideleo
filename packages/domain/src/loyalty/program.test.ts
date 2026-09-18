@@ -18,6 +18,43 @@ function version(mode: 'POINTS' | 'VISITS') {
 }
 
 describe('versioned loyalty program rules', () => {
+  it('defaults expiration to NEVER and accepts a bounded AFTER_DAYS policy', () => {
+    expect(version('POINTS').expiresAfterDays).toBeNull();
+    expect(
+      createProgramVersion({
+        id: 'expiring-version',
+        tenantId: 'tenant-id',
+        programId: 'program-id',
+        version: 2,
+        mode: 'POINTS',
+        timezone: 'UTC',
+        effectiveFrom: now,
+        expiresAfterDays: 30,
+        now,
+      }).expiresAfterDays,
+    ).toBe(30);
+  });
+
+  it.each([0, -1, 36_501, 1.5])('rejects invalid expiration duration %s', (expiresAfterDays) => {
+    expect(() =>
+      createProgramVersion({
+        id: 'invalid-expiration',
+        tenantId: 'tenant-id',
+        programId: 'program-id',
+        version: 2,
+        mode: 'POINTS',
+        timezone: 'UTC',
+        effectiveFrom: now,
+        expiresAfterDays,
+        now,
+      }),
+    ).toThrowError(
+      expect.objectContaining<Partial<ProgramError>>({
+        code: 'PROGRAM_EXPIRATION_POLICY_INVALID',
+      }),
+    );
+  });
+
   it('previews POINTS rules in deterministic priority order', () => {
     const draft = version('POINTS');
     const high = createEarningRule({

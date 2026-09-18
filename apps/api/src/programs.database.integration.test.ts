@@ -183,8 +183,8 @@ describe('PostgreSQL versioned loyalty programs', () => {
     );
     expect(operationalTables.rows).toEqual([
       { name: 'activity', relation: 'activity' },
-      { name: 'point_lot', relation: null },
-      { name: 'ledger_allocation', relation: null },
+      { name: 'point_lot', relation: 'point_lot' },
+      { name: 'ledger_allocation', relation: 'ledger_allocation' },
     ]);
   });
 
@@ -208,41 +208,37 @@ describe('PostgreSQL versioned loyalty programs', () => {
     ).rejects.toMatchObject({ code: '23514' });
   });
 
-  it('keeps expiry NULL and rejects an incompatible DRAFT mode at the PostgreSQL boundary', async () => {
-    await expect(
-      withTenantTransaction(runtimePool, tenantA, (client) =>
-        client.query(
-          `INSERT INTO program_version (
-             id, tenant_id, program_id, version, mode, status, timezone, effective_from,
-             expires_after_days, created_at, updated_at, published_at, retired_at
-           ) VALUES ($1, $2, $3, 800, 'POINTS', 'DRAFT', 'UTC', now(),
-             30, now(), now(), NULL, NULL)`,
-          [randomUUID(), tenantA, programA],
-        ),
-      ),
-    ).rejects.toMatchObject({ code: '23514' });
-    await expect(
-      withTenantTransaction(runtimePool, tenantA, (client) =>
-        client.query('UPDATE program_version SET expires_after_days = 30 WHERE id = $1', [
-          pointsVersion,
-        ]),
-      ),
-    ).rejects.toMatchObject({ code: '42501' });
-    await expect(
-      ownerPool.query('UPDATE program_version SET expires_after_days = 30 WHERE id = $1', [
+  it('allows bounded DRAFT expiration and rejects invalid values or incompatible mode', async () => {
+    await withTenantTransaction(runtimePool, tenantA, (client) =>
+      client.query('UPDATE program_version SET expires_after_days = 30 WHERE id = $1', [
         pointsVersion,
       ]),
-    ).rejects.toMatchObject({ code: '23514' });
+    );
+    expect(
+      (await new GetProgramVersion(dependencies()).execute(tenantA, programA, pointsVersion))
+        .version.expiresAfterDays,
+    ).toBe(30);
+    for (const invalid of [0, -1, 36_501]) {
+      await expect(
+        withTenantTransaction(runtimePool, tenantA, (client) =>
+          client.query('UPDATE program_version SET expires_after_days = $2 WHERE id = $1', [
+            pointsVersion,
+            invalid,
+          ]),
+        ),
+      ).rejects.toMatchObject({ code: '23514' });
+    }
     await expect(
       withTenantTransaction(runtimePool, tenantA, (client) =>
         client.query("UPDATE program_version SET mode = 'VISITS' WHERE id = $1", [pointsVersion]),
       ),
     ).rejects.toMatchObject({ code: '23514' });
 
-    const persisted = await ownerPool.query<{ count: string }>(
-      'SELECT count(*) FROM program_version WHERE expires_after_days IS NOT NULL',
+    await withTenantTransaction(runtimePool, tenantA, (client) =>
+      client.query('UPDATE program_version SET expires_after_days = NULL WHERE id = $1', [
+        pointsVersion,
+      ]),
     );
-    expect(persisted.rows[0]?.count).toBe('0');
     const snapshot = await new GetProgramVersion(dependencies()).execute(
       tenantA,
       programA,
@@ -351,6 +347,20 @@ describe('PostgreSQL versioned loyalty programs', () => {
   });
 
   it('enforces PUBLISHED/RETIRED version and rule immutability in PostgreSQL for runtime', async () => {
+    await expect(
+      withTenantTransaction(runtimePool, tenantA, (client) =>
+        client.query('UPDATE program_version SET expires_after_days = 30 WHERE id = $1', [
+          pointsVersion,
+        ]),
+      ),
+    ).rejects.toMatchObject({ code: '23514' });
+    await expect(
+      withTenantTransaction(runtimePool, tenantA, (client) =>
+        client.query('UPDATE program_version SET expires_after_days = 30 WHERE id = $1', [
+          visitsVersion,
+        ]),
+      ),
+    ).rejects.toMatchObject({ code: '23514' });
     await expect(
       withTenantTransaction(runtimePool, tenantA, (client) =>
         client.query("UPDATE program_version SET timezone = 'UTC' WHERE id = $1", [pointsVersion]),
@@ -636,7 +646,7 @@ describe('PostgreSQL versioned loyalty programs', () => {
       Object.fromEntries(privileges.rows.map(({ column_name, allowed }) => [column_name, allowed])),
     ).toEqual({
       effective_from: true,
-      expires_after_days: false,
+      expires_after_days: true,
       mode: true,
       published_at: false,
       retired_at: false,

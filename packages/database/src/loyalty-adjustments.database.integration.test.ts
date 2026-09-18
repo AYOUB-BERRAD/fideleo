@@ -439,7 +439,7 @@ describe('PostgreSQL returns, corrections and loyalty debt', () => {
           }),
         );
       }),
-    ).rejects.toMatchObject({ code: 'LOYALTY_ENTRY_INVALID' });
+    ).rejects.toMatchObject({ code: 'LOYALTY_INSUFFICIENT_AVAILABLE' });
     const result = await adjustments.record(
       adjustmentCommand(source.activityId, { quantity: 7n, sourceRef: `${prefix}:debt-return` }),
     );
@@ -791,6 +791,6 @@ describe('PostgreSQL returns, corrections and loyalty debt', () => {
           }),
         );
       }),
-    ).rejects.toMatchObject({ code: 'LOYALTY_ENTRY_INVALID' });
+    ).rejects.toMatchObject({ code: 'LOYALTY_INSUFFICIENT_AVAILABLE' });
   });
 });
