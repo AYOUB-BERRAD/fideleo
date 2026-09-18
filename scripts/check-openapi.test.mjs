@@ -112,6 +112,34 @@ describe('OpenAPI v1 semantic compatibility', () => {
     expect(findBreakingChanges(candidate, baseline)).toEqual([]);
   });
 
+  it('accepts a declared problem code addition registered for the response status', () => {
+    const baseline = problemContract(['EXISTING_CONFLICT'], {
+      EXISTING_CONFLICT: [409],
+    });
+    const candidate = problemContract(
+      ['EXISTING_CONFLICT', 'NEW_CONFLICT'],
+      { EXISTING_CONFLICT: [409], NEW_CONFLICT: [409] },
+      ['EXISTING_CONFLICT', 'NEW_CONFLICT'],
+    );
+
+    expect(findBreakingChanges(baseline, candidate)).toEqual([]);
+  });
+
+  it('rejects a declared problem code addition not registered for the response status', () => {
+    const baseline = problemContract(['EXISTING_CONFLICT'], {
+      EXISTING_CONFLICT: [409],
+    });
+    const candidate = problemContract(
+      ['EXISTING_CONFLICT', 'NEW_CONFLICT'],
+      { EXISTING_CONFLICT: [409], NEW_CONFLICT: [422] },
+      ['EXISTING_CONFLICT', 'NEW_CONFLICT'],
+    );
+
+    expect(findBreakingChanges(baseline, candidate)).toContain(
+      'POST /adjustments response 409 application/problem+json.code: response enum values were added.',
+    );
+  });
+
   it('accepts widening an input type and rejects the inverse narrowing', async () => {
     const baseline = await fixture('baseline');
     const candidate = structuredClone(baseline);
@@ -134,3 +162,41 @@ describe('OpenAPI v1 semantic compatibility', () => {
     );
   });
 });
+
+function problemContract(codes, statuses, responseCodes = ['EXISTING_CONFLICT']) {
+  return {
+    openapi: '3.1.0',
+    paths: {
+      '/adjustments': {
+        post: {
+          responses: {
+            409: {
+              description: 'Conflict',
+              'x-fideleo-error-codes': responseCodes,
+              content: {
+                'application/problem+json': {
+                  schema: { $ref: '#/components/schemas/Problem' },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+    components: {
+      schemas: {
+        Problem: {
+          type: 'object',
+          properties: {
+            code: { $ref: '#/components/schemas/ApiErrorCode' },
+          },
+        },
+        ApiErrorCode: {
+          type: 'string',
+          enum: codes,
+          'x-fideleo-statuses': statuses,
+        },
+      },
+    },
+  };
+}

@@ -516,8 +516,8 @@ Mentionner explicitement :
 
 - Node `24.19.0`, pnpm `10.34.5`, PostgreSQL `18`, Redis `7-alpine`.
 - `pnpm install --frozen-lockfile` : vert.
-- Dernière revue blockers démarrée depuis le HEAD imposé
-  `e9b51525c6f348617f00f7d49af935076b0a276a`; base et merge-base inchangés à
+- Dernière revue contrat démarrée depuis le HEAD imposé
+  `1c742c12648e64326413f1943f4e4a51a2422764`; base et merge-base inchangés à
   `60a2d7bd5ffb4b0c3b0252bece00302ab9071455`.
 - Base PostgreSQL `18.6` vierge : migrations 0001→0016 appliquées ; second migrate
   `{"applied":[],"pending":[]}` ; status `{"applied":[],"pending":[]}`. Redis réel observé en
@@ -575,7 +575,11 @@ Mentionner explicitement :
 - Course hold/expiration : allocation ledger + hold active toujours `<= 10`; retry du loser
   `SKIP LOCKED` sans double effet. Course RETURN/expiration/spend : trois opérations commitées,
   balance = somme ledger = 0, zéro lot suralloué, exactement une expiration/event.
-- `pnpm check` : 69 fichiers, 465 tests verts ; secret scan, frontières d'architecture, lint,
+- Contrat adjustment 409 : la liste machine-readable annonce désormais explicitement les cinq
+  codes, dont `LOYALTY_FIFO_ACTIVE_HOLD_CONFLICT`. Le test de cohérence vérifie la liste exacte ; le
+  checker de compatibilité n'accepte un code Problem additif que s'il est déclaré sur la réponse,
+  enregistré globalement et autorisé pour le même statut HTTP.
+- `pnpm check` : 69 fichiers, 468 tests verts ; secret scan, frontières d'architecture, lint,
   typecheck, contrats et format inclus.
 - `pnpm build` : 12 tâches vertes.
 - Compatibilité OpenAPI contre `origin/main` : verte. Deux générations client successives : SHA-256

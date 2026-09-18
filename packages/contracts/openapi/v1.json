@@ -1359,6 +1359,7 @@
               "ADJUSTMENT_SOURCE_CONFLICT",
               "IDEMPOTENCY_KEY_REUSED",
               "IDEMPOTENCY_NOT_REPLAYABLE",
+              "LOYALTY_FIFO_ACTIVE_HOLD_CONFLICT",
               "RETURN_QUANTITY_EXCEEDS_SOURCE"
             ],
             "content": {

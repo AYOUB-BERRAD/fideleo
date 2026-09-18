@@ -363,12 +363,30 @@ function compareResponses(baselineDocument, candidateDocument, oldOperation, new
         : [];
       const declaredCodesUnchanged =
         oldCodes.length === newCodes.length && oldCodes.every((code) => newCodes.includes(code));
+      const oldCodesRetained = oldCodes.every((code) => newCodes.includes(code));
+      const addedCodes = newCodes.filter((code) => !oldCodes.includes(code));
+      const problemSchema = resolveLocalReference(candidateDocument, record(newMedia).schema);
+      const problemCodeSchema = resolveLocalReference(
+        candidateDocument,
+        record(problemSchema.properties).code,
+      );
+      const problemCodeValues = enumValues(problemCodeSchema) ?? [];
+      const problemCodeStatuses = record(problemCodeSchema['x-fideleo-statuses']);
+      const declaredCodeAdditionCompatible =
+        oldCodesRetained &&
+        addedCodes.length > 0 &&
+        addedCodes.every(
+          (code) =>
+            problemCodeValues.includes(code) &&
+            Array.isArray(problemCodeStatuses[code]) &&
+            problemCodeStatuses[code].includes(Number(status)),
+        );
       failures.push(
         ...schemaFailures.filter(
           (failure) =>
             !(
               mediaType === 'application/problem+json' &&
-              declaredCodesUnchanged &&
+              (declaredCodesUnchanged || declaredCodeAdditionCompatible) &&
               failure ===
                 `${path} response ${status} ${mediaType}.code: response enum values were added.`
             ),
