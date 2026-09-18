@@ -534,5 +534,7 @@ Mentionner explicitement :
   identique `b605dd8a0b9c3f02781f200fc936c09b6707b4adb5ab4a69dfe972f13916797e`, diff 0 octet.
 - Probes compilés : API live 200, ready 200, création tenant anonyme 401 ; worker démarré puis arrêté
   par SIGTERM avec exit 0.
-- PR et CI GitHub : à renseigner après le premier push. Aucun risque fonctionnel connu ; la PR ne
-  doit pas être mergée automatiquement.
+- PR GitHub : `#19`, https://github.com/mahirattar/fideleo/pull/19, ouverte vers `main` et non
+  mergée. Run CI `35288264599` vert en 3 min 14 s sur le commit
+  `a49aa9840294fc269a23c618ebcbdfb70ea18ca1`, incluant métadonnées PR, secret scan, compatibilité
+  OpenAPI, migrations, `pnpm check`, build et probes API/worker. Aucun risque fonctionnel connu.
