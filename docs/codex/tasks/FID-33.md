@@ -516,18 +516,37 @@ Mentionner explicitement :
 
 - Node `24.19.0`, pnpm `10.34.5`, PostgreSQL `18`, Redis `7-alpine`.
 - `pnpm install --frozen-lockfile` : vert.
-- Base vierge : migrations 0001→0016 appliquées ; second migrate
-  `{"applied":[],"pending":[]}` ; status `{"applied":[],"pending":[]}`.
+- Revue blockers démarrée depuis le HEAD imposé
+  `da10dd2416f46bae9d3959aee784d8002a0b1e36`; base et merge-base inchangés à
+  `60a2d7bd5ffb4b0c3b0252bece00302ab9071455`.
+- Base PostgreSQL `18.6` vierge : migrations 0001→0016 appliquées ; second migrate
+  `{"applied":[],"pending":[]}` ; status `{"applied":[],"pending":[]}`. Redis réel observé en
+  version `7.4.11`.
 - Backfill réel depuis une base arrêtée à 0015 : comptes +10, 0 et -4 reconstruits, aucun ledger
   modifié ; scénario +10/-6/RETURN -8 puis CREDIT +5 donne balance 1, debt 0, available 1 ; second
   rapprochement sans effet.
+- Position canonique : sous verrou compte, une lecture à la borne exacte d'une hold règle la seconde
+  tranche sans worker et retourne balance 0, activeHolds 0, available 0, debt 0. Le scénario produit
+  exactement deux DEBITs, deux allocations et deux events ; un worker ultérieur produit zéro tranche.
+  Une position sur lot dû sans worker expire une seule fois ; les lectures concurrentes avec six
+  workers retournent toutes le snapshot final ; `input_now=NULL` retourne `P3308`.
+- Replay d'une hold à son échéance : même id, statut `EXPIRED`, une seule hold et une seule allocation ;
+  aucune réactivation. Le helper domaine conserve `assertSpendable(balance, requestedQuantity)` et
+  ajoute `assertSpendable(balance, activeHolds, requestedQuantity)` ; 10/7/4 est refusé et 10/7/3
+  accepté.
+- Rapprochement FIFO : replay attendu indépendant du ledger et des holds par ordre temporel, lots
+  `expires_at NULLS LAST, created_at, id`, puis comparaison exacte des paires, quantités et dates.
+  Les projections complètes mais affectées au mauvais lot (échéance, tie-break `created_at`, tie-break
+  UUID), l'échéance Activity corrompue et la hold non FIFO retournent toutes `P3309`; une projection
+  correcte ne modifie ni ledger ni allocation sur deux passages. Le rapprochement règle aussi les
+  expirations dues avant de retourner sa position.
 - Concurrence 12 dépenses : 6 succès de 2 sur 12 disponibles, 6 refus stables, allocation 12,
   balance 0. Concurrence 12 holds : 6 succès de 2, 6 refus stables, réservation 12. Concurrence 12
   workers : somme des tranches 1, exactement 1 DEBIT, 1 allocation et 1 event.
 - Course hold/expiration : allocation ledger + hold active toujours `<= 10`; retry du loser
   `SKIP LOCKED` sans double effet. Course RETURN/expiration/spend : trois opérations commitées,
   balance = somme ledger = 0, zéro lot suralloué, exactement une expiration/event.
-- `pnpm check` : 69 fichiers, 443 tests verts ; secret scan, frontières d'architecture, lint,
+- `pnpm check` : 69 fichiers, 452 tests verts ; secret scan, frontières d'architecture, lint,
   typecheck, contrats et format inclus.
 - `pnpm build` : 12 tâches vertes.
 - Compatibilité OpenAPI contre `origin/main` : verte. Deux générations client successives : SHA-256
@@ -535,6 +554,6 @@ Mentionner explicitement :
 - Probes compilés : API live 200, ready 200, création tenant anonyme 401 ; worker démarré puis arrêté
   par SIGTERM avec exit 0.
 - PR GitHub : `#19`, https://github.com/mahirattar/fideleo/pull/19, ouverte vers `main` et non
-  mergée. Run CI `35288264599` vert en 3 min 14 s sur le commit
-  `a49aa9840294fc269a23c618ebcbdfb70ea18ca1`, incluant métadonnées PR, secret scan, compatibilité
-  OpenAPI, migrations, `pnpm check`, build et probes API/worker. Aucun risque fonctionnel connu.
+  mergée. Run CI `35304401491` vert en 2 min 52 s sur le commit correctif
+  `c3a5b67da2c4911e29069d72e1abf472ac77dfa5`, incluant métadonnées PR, secret scan, compatibilité
+  OpenAPI, migrations, `pnpm check`, build et probes API/worker. Aucun blocker fonctionnel restant.
