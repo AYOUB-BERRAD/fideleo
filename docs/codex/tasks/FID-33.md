@@ -517,7 +517,7 @@ Mentionner explicitement :
 - Node `24.19.0`, pnpm `10.34.5`, PostgreSQL `18`, Redis `7-alpine`.
 - `pnpm install --frozen-lockfile` : vert.
 - Dernière revue blockers démarrée depuis le HEAD imposé
-  `be019a978a8cc8becfd0ec91eec32b2409cfa522`; base et merge-base inchangés à
+  `e9b51525c6f348617f00f7d49af935076b0a276a`; base et merge-base inchangés à
   `60a2d7bd5ffb4b0c3b0252bece00302ab9071455`.
 - Base PostgreSQL `18.6` vierge : migrations 0001→0016 appliquées ; second migrate
   `{"applied":[],"pending":[]}` ; status `{"applied":[],"pending":[]}`. Redis réel observé en
@@ -528,18 +528,29 @@ Mentionner explicitement :
   +10/-6/RETURN -8 puis CREDIT +5 donne balance 1, debt 0, available 1 ; second rapprochement sans
   effet.
 - Ordre post-0016 : `loyalty_fifo_operation` append-only attribue sous verrou compte une séquence
-  commune aux CREDIT, DEBIT, adjustment, expiration et création de hold. Les replays conservent la
-  séquence existante. Deux DEBITs et un couple CREDIT/DEBIT au même timestamp avec ordre UUID inverse
-  sont rapprochés selon leur ordre de verrou ; hold puis DEBIT et DEBIT puis hold au même timestamp
-  sont tous deux acceptés. Douze opérations concurrentes au même timestamp ont produit 24 séquences
-  compte (12 crédits de seed + 12 débits) uniques et continues, avec allocations dans l'ordre de
-  séquence ; rapprochement vert.
+  commune aux CREDIT, DEBIT, adjustment, expiration, création de hold, `HOLD_RELEASE` et
+  `HOLD_EXPIRE`. Les replays conservent la séquence existante et chaque transition terminale est
+  unique par hold/type. Deux DEBITs et un couple CREDIT/DEBIT au même timestamp avec ordre UUID
+  inverse sont rapprochés selon leur ordre de verrou ; hold puis DEBIT et DEBIT puis hold au même
+  timestamp sont tous deux acceptés. Douze opérations concurrentes au même timestamp ont produit 24
+  séquences compte (12 crédits de seed + 12 débits) uniques et continues, avec allocations dans
+  l'ordre de séquence ; rapprochement vert.
+- Transitions de hold au même timestamp : DEBIT avant release alloue le lot B protégé tardivement et
+  séquence `HOLD_RELEASE` après le DEBIT ; release avant DEBIT libère A et séquence la transition
+  avant le DEBIT. Nouvelle hold avant release de l'ancienne utilise B ; release avant nouvelle hold
+  réutilise A. La course réelle release/DEBIT produit l'un de ces deux états selon le verrou compte,
+  puis le rapprochement passe. Une échéance crée exactement un `HOLD_EXPIRE`; worker, position et
+  rapprochement rejoués n'en créent aucun second.
 - Adjustment sous hold ACTIVE : retour refusé avec `LOYALTY_FIFO_ACTIVE_HOLD_CONFLICT`; transaction
   entièrement rollbackée (0 reversal, 0 DEBIT, 0 event, 0 idempotency record, balance et hold
   inchangés). Le même retour réussit après release ou à l'expiration exacte de la hold, alloue 10/10 et
   laisse balance/remaining à 0. La course hold/RETURN commit exactement un gagnant : hold gagnante →
   RETURN refusé ; RETURN gagnant → hold refusée faute de disponibilité ; aucun état fantôme et
   rapprochement vert. Un DEBIT ordinaire est aussi refusé physiquement si `balance + quantity < 0`.
+- API adjustment sous hold ACTIVE : HTTP 409, code exact
+  `LOYALTY_FIFO_ACTIVE_HOLD_CONFLICT` et détail non sensible. Le test e2e observe après refus 0
+  reversal, 0 event et 0 idempotency record pour la commande, sans DEBIT supplémentaire ; après
+  release, la même requête et la même clé réussissent en 201.
 - Position canonique : sous verrou compte, une lecture à la borne exacte d'une hold règle la seconde
   tranche sans worker et retourne balance 0, activeHolds 0, available 0, debt 0. Le scénario produit
   exactement deux DEBITs, deux allocations et deux events ; un worker ultérieur produit zéro tranche.
@@ -549,8 +560,11 @@ Mentionner explicitement :
   aucune réactivation. Le helper domaine conserve `assertSpendable(balance, requestedQuantity)` et
   ajoute `assertSpendable(balance, activeHolds, requestedQuantity)` ; 10/7/4 est refusé et 10/7/3
   accepté.
-- Rapprochement FIFO : replay attendu indépendant du ledger et des holds par ordre temporel, lots
+- Rapprochement FIFO : replay attendu indépendant du ledger et des holds par ordre de séquence, lots
   `expires_at NULLS LAST, created_at, id`, puis comparaison exacte des paires, quantités et dates.
+  Une hold protège une opération ledger de séquence N seulement si sa création `HOLD` précède N et
+  qu'aucun `HOLD_RELEASE`/`HOLD_EXPIRE` ne précède N ; les timestamps valident uniquement le cycle de
+  vie.
   Les projections complètes mais affectées au mauvais lot (échéance, tie-break `created_at`, tie-break
   UUID), l'échéance Activity corrompue et la hold non FIFO retournent toutes `P3309`; une projection
   correcte ne modifie ni ledger ni allocation sur deux passages. Le rapprochement règle aussi les
@@ -561,11 +575,11 @@ Mentionner explicitement :
 - Course hold/expiration : allocation ledger + hold active toujours `<= 10`; retry du loser
   `SKIP LOCKED` sans double effet. Course RETURN/expiration/spend : trois opérations commitées,
   balance = somme ledger = 0, zéro lot suralloué, exactement une expiration/event.
-- `pnpm check` : 69 fichiers, 460 tests verts ; secret scan, frontières d'architecture, lint,
+- `pnpm check` : 69 fichiers, 465 tests verts ; secret scan, frontières d'architecture, lint,
   typecheck, contrats et format inclus.
 - `pnpm build` : 12 tâches vertes.
 - Compatibilité OpenAPI contre `origin/main` : verte. Deux générations client successives : SHA-256
-  identique `b605dd8a0b9c3f02781f200fc936c09b6707b4adb5ab4a69dfe972f13916797e`, diff 0 octet.
+  identique `65ac7ee5a821a621176d00cbc8299a82916195a7ea541299307f33b9afde6aa5`, diff 0 octet.
 - Probes compilés : API live 200, ready 200, création tenant anonyme 401 ; worker démarré puis arrêté
   par SIGTERM avec exit 0.
 - PR GitHub : `#19`, https://github.com/mahirattar/fideleo/pull/19, ouverte vers `main` et non

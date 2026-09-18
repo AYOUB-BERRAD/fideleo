@@ -1354,7 +1354,7 @@
             }
           },
           "409": {
-            "description": "Source, idempotence ou borne cumulative incompatible",
+            "description": "Source, idempotence ou borne cumulative incompatible. Une hold active retourne explicitement LOYALTY_FIFO_ACTIVE_HOLD_CONFLICT.",
             "x-fideleo-error-codes": [
               "ADJUSTMENT_SOURCE_CONFLICT",
               "IDEMPOTENCY_KEY_REUSED",
@@ -2414,6 +2414,7 @@
           "IDENTITY_PROVIDER_UNAVAILABLE",
           "IDEMPOTENCY_KEY_REUSED",
           "IDEMPOTENCY_NOT_REPLAYABLE",
+          "LOYALTY_FIFO_ACTIVE_HOLD_CONFLICT",
           "MEMBERSHIP_CLOSED",
           "MEMBERSHIP_INVALID",
           "MEMBERSHIP_JOIN_UNAVAILABLE",
@@ -2473,6 +2474,7 @@
           "IDENTITY_PROVIDER_UNAVAILABLE": [503],
           "IDEMPOTENCY_KEY_REUSED": [409],
           "IDEMPOTENCY_NOT_REPLAYABLE": [409],
+          "LOYALTY_FIFO_ACTIVE_HOLD_CONFLICT": [409],
           "MEMBERSHIP_CLOSED": [409],
           "MEMBERSHIP_INVALID": [422],
           "MEMBERSHIP_JOIN_UNAVAILABLE": [409],

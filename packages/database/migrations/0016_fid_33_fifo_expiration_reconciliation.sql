@@ -115,7 +115,10 @@ CREATE TABLE loyalty_fifo_operation (
   account_id uuid NOT NULL,
   sequence bigint NOT NULL CHECK (sequence > 0),
   operation_kind text NOT NULL CHECK (
-    operation_kind IN ('CREDIT', 'DEBIT', 'ADJUSTMENT', 'EXPIRATION', 'HOLD')
+    operation_kind IN (
+      'CREDIT', 'DEBIT', 'ADJUSTMENT', 'EXPIRATION',
+      'HOLD', 'HOLD_RELEASE', 'HOLD_EXPIRE'
+    )
   ),
   resource_id uuid NOT NULL,
   occurred_at timestamptz NOT NULL,
@@ -392,7 +395,10 @@ DECLARE
   existing_operation public.loyalty_fifo_operation%ROWTYPE;
   next_sequence bigint;
 BEGIN
-  IF input_operation_kind NOT IN ('CREDIT', 'DEBIT', 'ADJUSTMENT', 'EXPIRATION', 'HOLD')
+  IF input_operation_kind NOT IN (
+      'CREDIT', 'DEBIT', 'ADJUSTMENT', 'EXPIRATION',
+      'HOLD', 'HOLD_RELEASE', 'HOLD_EXPIRE'
+    )
     OR input_tenant_id IS NULL OR input_account_id IS NULL OR input_resource_id IS NULL
     OR input_occurred_at IS NULL OR input_recorded_at IS NULL
   THEN
@@ -423,13 +429,25 @@ BEGIN
     RETURN existing_operation.sequence;
   END IF;
 
-  IF input_operation_kind = 'HOLD' THEN
+  IF input_operation_kind IN ('HOLD', 'HOLD_RELEASE', 'HOLD_EXPIRE') THEN
     IF NOT EXISTS (
       SELECT 1 FROM public.loyalty_hold hold
       WHERE hold.tenant_id = input_tenant_id AND hold.account_id = input_account_id
-        AND hold.id = input_resource_id AND hold.created_at = input_recorded_at
+        AND hold.id = input_resource_id
+        AND CASE input_operation_kind
+          WHEN 'HOLD' THEN hold.created_at = input_occurred_at
+            AND hold.created_at = input_recorded_at
+          WHEN 'HOLD_RELEASE' THEN hold.status = 'RELEASED'
+            AND hold.released_at = input_occurred_at
+            AND hold.released_at = input_recorded_at
+          WHEN 'HOLD_EXPIRE' THEN hold.status = 'EXPIRED'
+            AND hold.expired_at = input_occurred_at
+            AND hold.expired_at = input_recorded_at
+          ELSE false
+        END
     ) THEN
-      RAISE EXCEPTION 'FIFO hold operation has no matching hold.' USING ERRCODE = 'P3307';
+      RAISE EXCEPTION 'FIFO hold operation has no matching hold lifecycle state.'
+        USING ERRCODE = 'P3307';
     END IF;
   ELSIF NOT EXISTS (
     SELECT 1 FROM public.ledger_entry entry
@@ -480,6 +498,7 @@ SET search_path = pg_catalog
 AS $$
 DECLARE
   lot_record public.point_lot%ROWTYPE;
+  hold_record public.loyalty_hold%ROWTYPE;
   allocated_quantity bigint;
   protected_quantity bigint;
   expired_before bigint;
@@ -496,10 +515,23 @@ BEGIN
     RAISE EXCEPTION 'Expiration timestamp is invalid.' USING ERRCODE = 'P3308';
   END IF;
 
-  UPDATE public.loyalty_hold
-  SET status = 'EXPIRED', updated_at = input_now, expired_at = input_now
-  WHERE tenant_id = input_tenant_id AND account_id = input_account_id
-    AND status = 'ACTIVE' AND expires_at <= input_now;
+  -- The account is already locked by every supported caller. Lock and transition due holds in a
+  -- deterministic order, then append their terminal state to the same per-account FIFO timeline.
+  FOR hold_record IN
+    SELECT hold.* FROM public.loyalty_hold hold
+    WHERE hold.tenant_id = input_tenant_id AND hold.account_id = input_account_id
+      AND hold.status = 'ACTIVE' AND hold.expires_at <= input_now
+    ORDER BY hold.expires_at, hold.id
+    FOR UPDATE
+  LOOP
+    UPDATE public.loyalty_hold
+    SET status = 'EXPIRED', updated_at = input_now, expired_at = input_now
+    WHERE tenant_id = input_tenant_id AND id = hold_record.id;
+    PERFORM public.fideleo_append_loyalty_fifo_operation(
+      input_tenant_id, input_account_id, 'HOLD_EXPIRE', hold_record.id,
+      input_now, input_now
+    );
+  END LOOP;
 
   FOR lot_record IN
     SELECT lot.* FROM public.point_lot lot
@@ -965,22 +997,38 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = pg_catalog
 AS $$
-DECLARE hold_record public.loyalty_hold%ROWTYPE;
+DECLARE
+  hold_record public.loyalty_hold%ROWTYPE;
+  hold_account_id uuid;
 BEGIN
   IF public.fideleo_current_customer_id() IS NOT NULL
     OR input_tenant_id IS DISTINCT FROM public.fideleo_current_tenant_id()
   THEN RAISE EXCEPTION 'Loyalty hold scope is invalid.' USING ERRCODE = 'insufficient_privilege'; END IF;
-  SELECT hold.* INTO hold_record FROM public.loyalty_account account
-  JOIN public.loyalty_hold hold
-    ON hold.tenant_id = account.tenant_id AND hold.account_id = account.id
-  WHERE account.tenant_id = input_tenant_id AND hold.id = input_hold_id
-  FOR UPDATE OF account, hold;
+  IF input_now IS NULL THEN
+    RAISE EXCEPTION 'Loyalty hold input is invalid.' USING ERRCODE = 'P3301';
+  END IF;
+  SELECT hold.account_id INTO hold_account_id FROM public.loyalty_hold hold
+  WHERE hold.tenant_id = input_tenant_id AND hold.id = input_hold_id;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Loyalty hold was not found.' USING ERRCODE = 'P3302'; END IF;
+  PERFORM 1 FROM public.loyalty_account account
+  WHERE account.tenant_id = input_tenant_id AND account.id = hold_account_id
+  FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Loyalty hold was not found.' USING ERRCODE = 'P3302'; END IF;
+  SELECT hold.* INTO hold_record FROM public.loyalty_hold hold
+  WHERE hold.tenant_id = input_tenant_id AND hold.id = input_hold_id
+    AND hold.account_id = hold_account_id
+  FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'Loyalty hold was not found.' USING ERRCODE = 'P3302'; END IF;
   IF hold_record.status <> 'ACTIVE' OR hold_record.expires_at <= input_now THEN
     RAISE EXCEPTION 'Loyalty hold is not active.' USING ERRCODE = 'P3306';
   END IF;
   UPDATE public.loyalty_hold SET status = 'RELEASED', updated_at = input_now,
-    released_at = input_now WHERE id = input_hold_id;
+    released_at = input_now
+  WHERE tenant_id = input_tenant_id AND id = input_hold_id;
+  PERFORM public.fideleo_append_loyalty_fifo_operation(
+    input_tenant_id, hold_account_id, 'HOLD_RELEASE', input_hold_id,
+    input_now, input_now
+  );
   RETURN QUERY SELECT input_hold_id, 'RELEASED'::text;
 END;
 $$;
@@ -1346,14 +1394,41 @@ BEGIN
   ) OR EXISTS (
     SELECT 1 FROM public.loyalty_hold hold
     WHERE hold.tenant_id = input_tenant_id AND hold.account_id = input_account_id
-      AND NOT EXISTS (
-        SELECT 1 FROM public.loyalty_fifo_operation operation
-        WHERE operation.tenant_id = hold.tenant_id
-          AND operation.account_id = hold.account_id
-          AND operation.operation_kind = 'HOLD'
-          AND operation.resource_id = hold.id
-          AND operation.occurred_at = hold.created_at
-          AND operation.recorded_at = hold.created_at
+      AND (
+        NOT EXISTS (
+          SELECT 1 FROM public.loyalty_fifo_operation operation
+          WHERE operation.tenant_id = hold.tenant_id
+            AND operation.account_id = hold.account_id
+            AND operation.operation_kind = 'HOLD'
+            AND operation.resource_id = hold.id
+            AND operation.occurred_at = hold.created_at
+            AND operation.recorded_at = hold.created_at
+        )
+        OR (hold.status = 'ACTIVE' AND EXISTS (
+          SELECT 1 FROM public.loyalty_fifo_operation operation
+          WHERE operation.tenant_id = hold.tenant_id
+            AND operation.account_id = hold.account_id
+            AND operation.resource_id = hold.id
+            AND operation.operation_kind IN ('HOLD_RELEASE', 'HOLD_EXPIRE')
+        ))
+        OR (hold.status = 'RELEASED' AND NOT EXISTS (
+          SELECT 1 FROM public.loyalty_fifo_operation operation
+          WHERE operation.tenant_id = hold.tenant_id
+            AND operation.account_id = hold.account_id
+            AND operation.resource_id = hold.id
+            AND operation.operation_kind = 'HOLD_RELEASE'
+            AND operation.occurred_at = hold.released_at
+            AND operation.recorded_at = hold.released_at
+        ))
+        OR (hold.status = 'EXPIRED' AND NOT EXISTS (
+          SELECT 1 FROM public.loyalty_fifo_operation operation
+          WHERE operation.tenant_id = hold.tenant_id
+            AND operation.account_id = hold.account_id
+            AND operation.resource_id = hold.id
+            AND operation.operation_kind = 'HOLD_EXPIRE'
+            AND operation.occurred_at = hold.expired_at
+            AND operation.recorded_at = hold.expired_at
+        ))
       )
   ) OR EXISTS (
     SELECT 1 FROM public.loyalty_fifo_operation operation
@@ -1365,7 +1440,21 @@ BEGIN
             AND hold.account_id = operation.account_id AND hold.id = operation.resource_id
             AND hold.created_at = operation.recorded_at
             AND hold.created_at = operation.occurred_at
-        )) OR (operation.operation_kind <> 'HOLD' AND EXISTS (
+        )) OR (operation.operation_kind = 'HOLD_RELEASE' AND EXISTS (
+          SELECT 1 FROM public.loyalty_hold hold
+          WHERE hold.tenant_id = operation.tenant_id
+            AND hold.account_id = operation.account_id AND hold.id = operation.resource_id
+            AND hold.status = 'RELEASED'
+            AND hold.released_at = operation.recorded_at
+            AND hold.released_at = operation.occurred_at
+        )) OR (operation.operation_kind = 'HOLD_EXPIRE' AND EXISTS (
+          SELECT 1 FROM public.loyalty_hold hold
+          WHERE hold.tenant_id = operation.tenant_id
+            AND hold.account_id = operation.account_id AND hold.id = operation.resource_id
+            AND hold.status = 'EXPIRED'
+            AND hold.expired_at = operation.recorded_at
+            AND hold.expired_at = operation.occurred_at
+        )) OR (operation.operation_kind NOT IN ('HOLD', 'HOLD_RELEASE', 'HOLD_EXPIRE') AND EXISTS (
           SELECT 1 FROM public.ledger_entry entry
           WHERE entry.tenant_id = operation.tenant_id
             AND entry.account_id = operation.account_id AND entry.id = operation.resource_id
@@ -1509,6 +1598,7 @@ BEGIN
 
   DROP TABLE IF EXISTS pg_temp.fideleo_expected_ledger_allocation;
   DROP TABLE IF EXISTS pg_temp.fideleo_expected_hold_allocation;
+  DROP TABLE IF EXISTS pg_temp.fideleo_expected_hold_state;
   CREATE TEMP TABLE fideleo_expected_ledger_allocation (
     debit_entry_id uuid NOT NULL,
     point_lot_id uuid NOT NULL,
@@ -1523,6 +1613,10 @@ BEGIN
     created_at timestamptz NOT NULL,
     PRIMARY KEY (hold_id, point_lot_id)
   ) ON COMMIT DROP;
+  CREATE TEMP TABLE fideleo_expected_hold_state (
+    hold_id uuid PRIMARY KEY,
+    status text NOT NULL CHECK (status IN ('ACTIVE', 'RELEASED', 'EXPIRED'))
+  ) ON COMMIT DROP;
 
   -- Replay the actual order allocated while each writer held the account lock. Business timestamps
   -- and UUIDs deliberately have no ordering role here.
@@ -1532,7 +1626,18 @@ BEGIN
     WHERE operation.tenant_id = input_tenant_id AND operation.account_id = input_account_id
     ORDER BY operation.sequence
   LOOP
-    IF event_record.operation_kind <> 'HOLD' THEN
+    IF event_record.operation_kind IN ('HOLD_RELEASE', 'HOLD_EXPIRE') THEN
+      UPDATE pg_temp.fideleo_expected_hold_state
+      SET status = CASE event_record.operation_kind
+        WHEN 'HOLD_RELEASE' THEN 'RELEASED'
+        ELSE 'EXPIRED'
+      END
+      WHERE hold_id = event_record.resource_id AND status = 'ACTIVE';
+      IF NOT FOUND THEN
+        RAISE EXCEPTION 'Loyalty reconstruction found an invalid hold transition sequence.'
+          USING ERRCODE = 'P3309';
+      END IF;
+    ELSIF event_record.operation_kind <> 'HOLD' THEN
       SELECT * INTO entry_record FROM public.ledger_entry
       WHERE tenant_id = input_tenant_id AND id = event_record.resource_id;
 
@@ -1608,11 +1713,10 @@ BEGIN
               WHERE expected.point_lot_id = lot_record.id), 0)
           - COALESCE((SELECT sum(expected.quantity)
               FROM pg_temp.fideleo_expected_hold_allocation expected
-              JOIN public.loyalty_hold hold ON hold.id = expected.hold_id
+              JOIN pg_temp.fideleo_expected_hold_state hold_state
+                ON hold_state.hold_id = expected.hold_id
               WHERE expected.point_lot_id = lot_record.id
-                AND entry_record.recorded_at < hold.expires_at
-                AND (hold.released_at IS NULL OR entry_record.recorded_at < hold.released_at)
-                AND (hold.expired_at IS NULL OR entry_record.recorded_at < hold.expired_at)), 0)
+                AND hold_state.status = 'ACTIVE'), 0)
           INTO capacity;
         IF capacity < -entry_record.quantity THEN
           RAISE EXCEPTION 'Loyalty reconstruction found an excessive expiration slice.'
@@ -1639,11 +1743,10 @@ BEGIN
                 WHERE expected.point_lot_id = lot.id), 0)
               + COALESCE((SELECT sum(expected.quantity)
                 FROM pg_temp.fideleo_expected_hold_allocation expected
-                JOIN public.loyalty_hold hold ON hold.id = expected.hold_id
+                JOIN pg_temp.fideleo_expected_hold_state hold_state
+                  ON hold_state.hold_id = expected.hold_id
                 WHERE expected.point_lot_id = lot.id
-                  AND entry_record.recorded_at < hold.expires_at
-                  AND (hold.released_at IS NULL OR entry_record.recorded_at < hold.released_at)
-                  AND (hold.expired_at IS NULL OR entry_record.recorded_at < hold.expired_at)), 0)
+                  AND hold_state.status = 'ACTIVE'), 0)
           ORDER BY lot.expires_at ASC NULLS LAST, lot.created_at, lot.id
         LOOP
           EXIT WHEN remaining = 0;
@@ -1653,11 +1756,10 @@ BEGIN
                 WHERE expected.point_lot_id = lot_record.id), 0)
             - COALESCE((SELECT sum(expected.quantity)
                 FROM pg_temp.fideleo_expected_hold_allocation expected
-                JOIN public.loyalty_hold hold ON hold.id = expected.hold_id
+                JOIN pg_temp.fideleo_expected_hold_state hold_state
+                  ON hold_state.hold_id = expected.hold_id
                 WHERE expected.point_lot_id = lot_record.id
-                  AND entry_record.recorded_at < hold.expires_at
-                  AND (hold.released_at IS NULL OR entry_record.recorded_at < hold.released_at)
-                  AND (hold.expired_at IS NULL OR entry_record.recorded_at < hold.expired_at)), 0)
+                  AND hold_state.status = 'ACTIVE'), 0)
             INTO capacity;
           capacity := LEAST(GREATEST(capacity, 0), remaining);
           IF capacity > 0 THEN
@@ -1693,13 +1795,10 @@ BEGIN
               WHERE expected.point_lot_id = lot.id), 0)
             + COALESCE((SELECT sum(expected.quantity)
               FROM pg_temp.fideleo_expected_hold_allocation expected
-              JOIN public.loyalty_hold prior_hold ON prior_hold.id = expected.hold_id
+              JOIN pg_temp.fideleo_expected_hold_state prior_hold_state
+                ON prior_hold_state.hold_id = expected.hold_id
               WHERE expected.point_lot_id = lot.id
-                AND hold_record.created_at < prior_hold.expires_at
-                AND (prior_hold.released_at IS NULL
-                  OR hold_record.created_at < prior_hold.released_at)
-                AND (prior_hold.expired_at IS NULL
-                  OR hold_record.created_at < prior_hold.expired_at)), 0)
+                AND prior_hold_state.status = 'ACTIVE'), 0)
         ORDER BY lot.expires_at ASC NULLS LAST, lot.created_at, lot.id
       LOOP
         EXIT WHEN remaining = 0;
@@ -1709,13 +1808,10 @@ BEGIN
               WHERE expected.point_lot_id = lot_record.id), 0)
           - COALESCE((SELECT sum(expected.quantity)
               FROM pg_temp.fideleo_expected_hold_allocation expected
-              JOIN public.loyalty_hold prior_hold ON prior_hold.id = expected.hold_id
+              JOIN pg_temp.fideleo_expected_hold_state prior_hold_state
+                ON prior_hold_state.hold_id = expected.hold_id
               WHERE expected.point_lot_id = lot_record.id
-                AND hold_record.created_at < prior_hold.expires_at
-                AND (prior_hold.released_at IS NULL
-                  OR hold_record.created_at < prior_hold.released_at)
-                AND (prior_hold.expired_at IS NULL
-                  OR hold_record.created_at < prior_hold.expired_at)), 0)
+                AND prior_hold_state.status = 'ACTIVE'), 0)
           INTO capacity;
         capacity := LEAST(GREATEST(capacity, 0), remaining);
         IF capacity > 0 THEN
@@ -1729,6 +1825,8 @@ BEGIN
         RAISE EXCEPTION 'Loyalty reconstruction cannot allocate a hold exactly.'
           USING ERRCODE = 'P3309';
       END IF;
+      INSERT INTO pg_temp.fideleo_expected_hold_state (hold_id, status)
+      VALUES (hold_record.id, 'ACTIVE');
     END IF;
   END LOOP;
 

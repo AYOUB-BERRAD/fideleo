@@ -664,6 +664,7 @@ export interface components {
       | 'IDENTITY_PROVIDER_UNAVAILABLE'
       | 'IDEMPOTENCY_KEY_REUSED'
       | 'IDEMPOTENCY_NOT_REPLAYABLE'
+      | 'LOYALTY_FIFO_ACTIVE_HOLD_CONFLICT'
       | 'MEMBERSHIP_CLOSED'
       | 'MEMBERSHIP_INVALID'
       | 'MEMBERSHIP_JOIN_UNAVAILABLE'
@@ -1563,7 +1564,7 @@ export interface operations {
           'application/problem+json': components['schemas']['Problem'];
         };
       };
-      /** @description Source, idempotence ou borne cumulative incompatible */
+      /** @description Source, idempotence ou borne cumulative incompatible. Une hold active retourne explicitement LOYALTY_FIFO_ACTIVE_HOLD_CONFLICT. */
       409: {
         headers: {
           [name: string]: unknown;

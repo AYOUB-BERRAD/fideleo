@@ -1,5 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { PostgresActivityCommandGateway, withTenantTransaction } from '@fideleo/database';
+import {
+  PostgresActivityCommandGateway,
+  PostgresLoyaltyHoldGateway,
+  withTenantTransaction,
+} from '@fideleo/database';
 import type { StaffRole } from '@fideleo/domain';
 import type { FastifyInstance } from 'fastify';
 import { Pool } from 'pg';
@@ -41,6 +45,7 @@ describe('Loyalty adjustments API', () => {
   let activityA = '';
   let activityHistorical = '';
   let activityOutside = '';
+  let activityWithHold = '';
   let activityB = '';
   let server: FastifyInstance;
   let closeApplication: () => Promise<void>;
@@ -173,6 +178,7 @@ describe('Loyalty adjustments API', () => {
     activityA = await record(tenantA, memberA, storeA, 'a');
     activityHistorical = await record(tenantA, memberA, storeHistorical, 'historical');
     activityOutside = await record(tenantA, memberA, storeOutside, 'outside');
+    activityWithHold = await record(tenantA, memberA, storeA, 'with-hold');
     activityB = await record(tenantB, memberB, storeB, 'b');
 
     for (const role of roles) {
@@ -353,6 +359,97 @@ describe('Loyalty adjustments API', () => {
     });
     expect(sourceConflict.statusCode).toBe(409);
     expect(sourceConflict.json()).toMatchObject({ code: 'ADJUSTMENT_SOURCE_CONFLICT' });
+  });
+
+  it('returns the explicit hold conflict and leaves no durable adjustment before a successful retry', async () => {
+    const account = await ownerPool.query<{ account_id: string }>(
+      `SELECT account_id FROM ledger_entry
+       WHERE tenant_id = $1 AND source_key = 'activity:' || $2::text`,
+      [tenantA, activityWithHold],
+    );
+    const accountId = account.rows[0]!.account_id;
+    const holdAt = new Date('2026-09-18T08:00:00.000Z');
+    const holdGateway = new PostgresLoyaltyHoldGateway(runtimePool, () => holdAt);
+    const hold = await holdGateway.create({
+      tenantId: tenantA,
+      accountId,
+      sourceKey: `${prefix}:api-active-hold`,
+      quantity: 4n,
+      expiresAt: new Date('2099-01-01T00:00:00.000Z'),
+    });
+    const key = `${prefix}:active-hold-conflict`;
+    const body = payload(activityWithHold, {
+      sourceRef: `${prefix}:active-hold-return`,
+      quantity: '7',
+    });
+    const before = await ownerPool.query<{
+      reversals: string;
+      debits: string;
+      events: string;
+      idempotency: string;
+    }>(
+      `SELECT
+         (SELECT count(*)::text FROM activity_reversal WHERE activity_id = $1) AS reversals,
+         (SELECT count(*)::text FROM ledger_entry
+            WHERE account_id = $2 AND entry_kind = 'DEBIT') AS debits,
+         (SELECT count(*)::text FROM outbox_event
+            WHERE event_type = 'loyalty.adjusted'
+              AND payload->>'activityId' = $1::text) AS events,
+         (SELECT count(*)::text FROM idempotency_record
+            WHERE tenant_id = $3 AND command_name = 'loyalty.adjust.v1'
+              AND idempotency_key LIKE '%:' || $4) AS idempotency`,
+      [activityWithHold, accountId, tenantA, key],
+    );
+
+    const blocked = await server.inject({
+      method: 'POST',
+      url: '/v1/business/loyalty-adjustments',
+      headers: headers('MANAGER', key),
+      payload: body,
+    });
+    expect(blocked.statusCode).toBe(409);
+    expect(blocked.json()).toMatchObject({
+      code: 'LOYALTY_FIFO_ACTIVE_HOLD_CONFLICT',
+      detail: 'An active loyalty hold must be released or expire before this adjustment.',
+    });
+    const afterBlocked = await ownerPool.query<{
+      reversals: string;
+      debits: string;
+      events: string;
+      idempotency: string;
+    }>(
+      `SELECT
+         (SELECT count(*)::text FROM activity_reversal WHERE activity_id = $1) AS reversals,
+         (SELECT count(*)::text FROM ledger_entry
+            WHERE account_id = $2 AND entry_kind = 'DEBIT') AS debits,
+         (SELECT count(*)::text FROM outbox_event
+            WHERE event_type = 'loyalty.adjusted'
+              AND payload->>'activityId' = $1::text) AS events,
+         (SELECT count(*)::text FROM idempotency_record
+            WHERE tenant_id = $3 AND command_name = 'loyalty.adjust.v1'
+              AND idempotency_key LIKE '%:' || $4) AS idempotency`,
+      [activityWithHold, accountId, tenantA, key],
+    );
+    expect(afterBlocked.rows[0]).toEqual(before.rows[0]);
+    expect(afterBlocked.rows[0]).toMatchObject({
+      reversals: '0',
+      events: '0',
+      idempotency: '0',
+    });
+
+    await holdGateway.release(tenantA, hold.id);
+    const retried = await server.inject({
+      method: 'POST',
+      url: '/v1/business/loyalty-adjustments',
+      headers: headers('MANAGER', key),
+      payload: body,
+    });
+    expect(retried.statusCode).toBe(201);
+    expect(retried.json()).toMatchObject({
+      activityId: activityWithHold,
+      kind: 'RETURN',
+      quantity: '7',
+    });
   });
 
   it.each([

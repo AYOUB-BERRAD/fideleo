@@ -524,14 +524,16 @@ describe('PostgreSQL FIFO lots, holds, expiration and reconciliation', () => {
   });
 
   it('expires a free slice, protects a hold until the exact boundary, then expires the remainder once', async () => {
-    const { accountId } = await seedAccount();
+    const { accountId, membershipId } = await seedAccount();
     const lotExpiry = new Date('2030-01-02T00:00:00Z');
     const holdExpiry = new Date('2030-01-03T00:00:00Z');
-    const { lotId } = await seedLot({
+    const { lotId } = await seedActivityLot({
       accountId,
+      membershipId,
       quantity: 10n,
-      expiresAt: lotExpiry,
-      createdAt: base,
+      expiresAfterDays: 1,
+      occurredAt: base,
+      recordedAt: base,
     });
     const holdGateway = new PostgresLoyaltyHoldGateway(
       runtimePool,
@@ -568,6 +570,7 @@ describe('PostgreSQL FIFO lots, holds, expiration and reconciliation', () => {
       allocations: string;
       hold_allocations: string;
       events: string;
+      hold_expirations: string;
       balance: string;
       keys: string[];
     }>(
@@ -582,6 +585,8 @@ describe('PostgreSQL FIFO lots, holds, expiration and reconciliation', () => {
             WHERE hold_id = $3) AS hold_allocations,
          (SELECT count(*) FROM outbox_event WHERE aggregate_id = $2
             AND event_type = 'loyalty.expired')::text AS events,
+         (SELECT count(*)::text FROM loyalty_fifo_operation
+            WHERE resource_id = $3 AND operation_kind = 'HOLD_EXPIRE') AS hold_expirations,
          (SELECT balance::text FROM loyalty_account WHERE id = $1) AS balance,
          (SELECT array_agg(source_key ORDER BY source_key) FROM ledger_entry
             WHERE account_id = $1 AND source_key LIKE 'expiration:%') AS keys`,
@@ -593,6 +598,7 @@ describe('PostgreSQL FIFO lots, holds, expiration and reconciliation', () => {
       allocations: '2',
       hold_allocations: '1',
       events: '2',
+      hold_expirations: '1',
       balance: '0',
       keys: [`expiration:${lotId}:0`, `expiration:${lotId}:6`],
     });
@@ -614,6 +620,24 @@ describe('PostgreSQL FIFO lots, holds, expiration and reconciliation', () => {
         )
       ).rows[0]?.count,
     ).toBe('0');
+    const reconciler = new PostgresLoyaltyReconciler(ownerPool);
+    await expect(reconciler.reconcile(tenantA, accountId, holdExpiry)).resolves.toMatchObject({
+      balance: 0n,
+      available: 0n,
+      debt: 0n,
+    });
+    await expect(
+      reconciler.reconcile(tenantA, accountId, new Date(holdExpiry.getTime() + 1)),
+    ).resolves.toMatchObject({ balance: 0n, available: 0n, debt: 0n });
+    expect(
+      (
+        await ownerPool.query<{ count: string }>(
+          `SELECT count(*)::text AS count FROM loyalty_fifo_operation
+           WHERE resource_id = $1 AND operation_kind = 'HOLD_EXPIRE'`,
+          [hold.id],
+        )
+      ).rows[0]?.count,
+    ).toBe('1');
   });
 
   it('settles an already expired lot from the canonical position exactly once without a worker', async () => {
@@ -1076,6 +1100,265 @@ describe('PostgreSQL FIFO lots, holds, expiration and reconciliation', () => {
         ),
       ).resolves.toMatchObject({ balance: 4n, available: 0n });
     }
+  });
+
+  it('reconciles a same-timestamp debit before hold release from the persisted sequence', async () => {
+    const { accountId } = await seedAccount();
+    const first = await seedLot({ accountId, quantity: 5n, expiresAt: null, createdAt: base });
+    const second = await seedLot({
+      accountId,
+      quantity: 5n,
+      expiresAt: null,
+      createdAt: new Date(base.getTime() + 1),
+    });
+    const at = new Date(base.getTime() + 9_000);
+    const holdGateway = new PostgresLoyaltyHoldGateway(
+      runtimePool,
+      () => new Date(at.getTime() - 1),
+    );
+    const hold = await holdGateway.create({
+      tenantId: tenantA,
+      accountId,
+      sourceKey: `${prefix}:debit-before-release:${accountId}`,
+      quantity: 5n,
+      expiresAt: new Date(at.getTime() + 60_000),
+    });
+    const debit = await post({
+      accountId,
+      kind: 'DEBIT',
+      quantity: -5n,
+      sourceKey: `${prefix}:debit-before-release-spend:${accountId}`,
+      at,
+    });
+    await new PostgresLoyaltyHoldGateway(runtimePool, () => at).release(tenantA, hold.id);
+
+    const state = await ownerPool.query<{
+      point_lot_id: string;
+      debit_sequence: string;
+      release_sequence: string;
+    }>(
+      `SELECT allocation.point_lot_id,
+         debit_operation.sequence::text AS debit_sequence,
+         release_operation.sequence::text AS release_sequence
+       FROM ledger_allocation allocation
+       JOIN loyalty_fifo_operation debit_operation
+         ON debit_operation.resource_id = allocation.debit_entry_id
+        AND debit_operation.operation_kind = 'DEBIT'
+       JOIN loyalty_fifo_operation release_operation
+         ON release_operation.resource_id = $2
+        AND release_operation.operation_kind = 'HOLD_RELEASE'
+       WHERE allocation.debit_entry_id = $1`,
+      [debit.entry.id, hold.id],
+    );
+    expect(state.rows).toEqual([
+      {
+        point_lot_id: second.lotId,
+        debit_sequence: expect.any(String),
+        release_sequence: expect.any(String),
+      },
+    ]);
+    expect(BigInt(state.rows[0]!.debit_sequence)).toBeLessThan(
+      BigInt(state.rows[0]!.release_sequence),
+    );
+    expect(first.lotId).not.toBe(second.lotId);
+
+    const reconciler = new PostgresLoyaltyReconciler(ownerPool);
+    await expect(
+      reconciler.reconcile(tenantA, accountId, new Date(at.getTime() + 1)),
+    ).resolves.toMatchObject({ balance: 5n, available: 5n });
+    await expect(
+      reconciler.reconcile(tenantA, accountId, new Date(at.getTime() + 2)),
+    ).resolves.toMatchObject({ balance: 5n, available: 5n, createdLots: 0, createdAllocations: 0 });
+  });
+
+  it('reconciles a same-timestamp hold release before debit from the persisted sequence', async () => {
+    const { accountId } = await seedAccount();
+    const first = await seedLot({ accountId, quantity: 5n, expiresAt: null, createdAt: base });
+    await seedLot({
+      accountId,
+      quantity: 5n,
+      expiresAt: null,
+      createdAt: new Date(base.getTime() + 1),
+    });
+    const at = new Date(base.getTime() + 10_000);
+    const hold = await new PostgresLoyaltyHoldGateway(
+      runtimePool,
+      () => new Date(at.getTime() - 1),
+    ).create({
+      tenantId: tenantA,
+      accountId,
+      sourceKey: `${prefix}:release-before-debit:${accountId}`,
+      quantity: 5n,
+      expiresAt: new Date(at.getTime() + 60_000),
+    });
+    await new PostgresLoyaltyHoldGateway(runtimePool, () => at).release(tenantA, hold.id);
+    const debit = await post({
+      accountId,
+      kind: 'DEBIT',
+      quantity: -5n,
+      sourceKey: `${prefix}:release-before-debit-spend:${accountId}`,
+      at,
+    });
+
+    const state = await ownerPool.query<{
+      point_lot_id: string;
+      debit_sequence: string;
+      release_sequence: string;
+    }>(
+      `SELECT allocation.point_lot_id,
+         debit_operation.sequence::text AS debit_sequence,
+         release_operation.sequence::text AS release_sequence
+       FROM ledger_allocation allocation
+       JOIN loyalty_fifo_operation debit_operation
+         ON debit_operation.resource_id = allocation.debit_entry_id
+        AND debit_operation.operation_kind = 'DEBIT'
+       JOIN loyalty_fifo_operation release_operation
+         ON release_operation.resource_id = $2
+        AND release_operation.operation_kind = 'HOLD_RELEASE'
+       WHERE allocation.debit_entry_id = $1`,
+      [debit.entry.id, hold.id],
+    );
+    expect(state.rows[0]?.point_lot_id).toBe(first.lotId);
+    expect(BigInt(state.rows[0]!.release_sequence)).toBeLessThan(
+      BigInt(state.rows[0]!.debit_sequence),
+    );
+
+    const reconciler = new PostgresLoyaltyReconciler(ownerPool);
+    await expect(
+      reconciler.reconcile(tenantA, accountId, new Date(at.getTime() + 1)),
+    ).resolves.toMatchObject({ balance: 5n, available: 5n });
+    await expect(
+      reconciler.reconcile(tenantA, accountId, new Date(at.getTime() + 2)),
+    ).resolves.toMatchObject({ balance: 5n, available: 5n, createdLots: 0, createdAllocations: 0 });
+  });
+
+  it('replays new-hold versus old-hold release by sequence at the same timestamp', async () => {
+    const at = new Date(base.getTime() + 11_000);
+    for (const newHoldFirst of [true, false]) {
+      const { accountId } = await seedAccount();
+      const first = await seedLot({ accountId, quantity: 5n, expiresAt: null, createdAt: base });
+      const second = await seedLot({
+        accountId,
+        quantity: 5n,
+        expiresAt: null,
+        createdAt: new Date(base.getTime() + 1),
+      });
+      const oldHold = await new PostgresLoyaltyHoldGateway(
+        runtimePool,
+        () => new Date(at.getTime() - 1),
+      ).create({
+        tenantId: tenantA,
+        accountId,
+        sourceKey: `${prefix}:old-hold:${newHoldFirst}:${accountId}`,
+        quantity: 5n,
+        expiresAt: new Date(at.getTime() + 60_000),
+      });
+      const atGateway = new PostgresLoyaltyHoldGateway(runtimePool, () => at);
+      const createNewHold = () =>
+        atGateway.create({
+          tenantId: tenantA,
+          accountId,
+          sourceKey: `${prefix}:new-hold:${newHoldFirst}:${accountId}`,
+          quantity: 5n,
+          expiresAt: new Date(at.getTime() + 60_000),
+        });
+      const newHold = newHoldFirst ? await createNewHold() : undefined;
+      await atGateway.release(tenantA, oldHold.id);
+      const finalNewHold = newHold ?? (await createNewHold());
+
+      const state = await ownerPool.query<{
+        point_lot_id: string;
+        hold_sequence: string;
+        release_sequence: string;
+      }>(
+        `SELECT allocation.point_lot_id,
+           hold_operation.sequence::text AS hold_sequence,
+           release_operation.sequence::text AS release_sequence
+         FROM loyalty_hold_allocation allocation
+         JOIN loyalty_fifo_operation hold_operation
+           ON hold_operation.resource_id = allocation.hold_id
+          AND hold_operation.operation_kind = 'HOLD'
+         JOIN loyalty_fifo_operation release_operation
+           ON release_operation.resource_id = $2
+          AND release_operation.operation_kind = 'HOLD_RELEASE'
+         WHERE allocation.hold_id = $1`,
+        [finalNewHold.id, oldHold.id],
+      );
+      expect(state.rows[0]?.point_lot_id).toBe(newHoldFirst ? second.lotId : first.lotId);
+      expect(BigInt(state.rows[0]!.hold_sequence) < BigInt(state.rows[0]!.release_sequence)).toBe(
+        newHoldFirst,
+      );
+      await expect(
+        new PostgresLoyaltyReconciler(ownerPool).reconcile(
+          tenantA,
+          accountId,
+          new Date(at.getTime() + 1),
+        ),
+      ).resolves.toMatchObject({ balance: 10n, available: 5n });
+    }
+  });
+
+  it('serializes concurrent same-timestamp release and debit into a reconciliable state', async () => {
+    const { accountId } = await seedAccount();
+    const first = await seedLot({ accountId, quantity: 5n, expiresAt: null, createdAt: base });
+    const second = await seedLot({
+      accountId,
+      quantity: 5n,
+      expiresAt: null,
+      createdAt: new Date(base.getTime() + 1),
+    });
+    const at = new Date(base.getTime() + 12_000);
+    const hold = await new PostgresLoyaltyHoldGateway(
+      runtimePool,
+      () => new Date(at.getTime() - 1),
+    ).create({
+      tenantId: tenantA,
+      accountId,
+      sourceKey: `${prefix}:concurrent-release:${accountId}`,
+      quantity: 5n,
+      expiresAt: new Date(at.getTime() + 60_000),
+    });
+    const releaseGateway = new PostgresLoyaltyHoldGateway(concurrencyPool, () => at);
+    const [release, debit] = await Promise.all([
+      releaseGateway.release(tenantA, hold.id),
+      post({
+        accountId,
+        kind: 'DEBIT',
+        quantity: -5n,
+        sourceKey: `${prefix}:concurrent-release-spend:${accountId}`,
+        at,
+        selected: concurrentLedger,
+      }),
+    ]);
+    expect(release.status).toBe('RELEASED');
+    const state = await ownerPool.query<{
+      point_lot_id: string;
+      debit_sequence: string;
+      release_sequence: string;
+    }>(
+      `SELECT allocation.point_lot_id,
+         debit_operation.sequence::text AS debit_sequence,
+         release_operation.sequence::text AS release_sequence
+       FROM ledger_allocation allocation
+       JOIN loyalty_fifo_operation debit_operation
+         ON debit_operation.resource_id = allocation.debit_entry_id
+        AND debit_operation.operation_kind = 'DEBIT'
+       JOIN loyalty_fifo_operation release_operation
+         ON release_operation.resource_id = $2
+        AND release_operation.operation_kind = 'HOLD_RELEASE'
+       WHERE allocation.debit_entry_id = $1`,
+      [debit.entry.id, hold.id],
+    );
+    const debitWon =
+      BigInt(state.rows[0]!.debit_sequence) < BigInt(state.rows[0]!.release_sequence);
+    expect(state.rows[0]?.point_lot_id).toBe(debitWon ? second.lotId : first.lotId);
+    await expect(
+      new PostgresLoyaltyReconciler(ownerPool).reconcile(
+        tenantA,
+        accountId,
+        new Date(at.getTime() + 1),
+      ),
+    ).resolves.toMatchObject({ balance: 5n, available: 5n });
   });
 
   it('assigns unique continuous FIFO sequences to concurrent same-timestamp operations', async () => {
