@@ -49,6 +49,7 @@ describe('PostgreSQL returns, corrections and loyalty debt', () => {
   const programA = randomUUID();
   const programB = randomUUID();
   const versionA = randomUUID();
+  const holdConflictVersionA = randomUUID();
   const versionB = randomUUID();
   const members = {
     main: randomUUID(),
@@ -223,6 +224,13 @@ describe('PostgreSQL returns, corrections and loyalty debt', () => {
     for (const [name, membershipId] of Object.entries(members) as Array<
       [keyof typeof members, string]
     >) {
+      if (
+        name === 'holdConflictRelease' ||
+        name === 'holdConflictExpiry' ||
+        name === 'holdReturnRace'
+      ) {
+        continue;
+      }
       const isTenantB = name === 'tenantB';
       const result = await activities.record(
         activityCommand(
@@ -233,6 +241,59 @@ describe('PostgreSQL returns, corrections and loyalty debt', () => {
         ),
       );
       earned.set(name, {
+        adjustmentId: result.result.activityId,
+        activityId: result.result.activityId,
+        kind: 'RETURN',
+        unit: result.result.unit,
+        quantity: result.result.earnedQuantity,
+        ledgerEntryId: result.result.ledgerEntryId,
+        balance: result.result.balance,
+        available: result.result.balance,
+        debt: '0',
+        accountId: result.result.accountId,
+      });
+    }
+
+    const holdPolicyAt = new Date(occurredAt.getTime() + 1);
+    await ownerPool.query(
+      `INSERT INTO program_version (
+         id, tenant_id, program_id, version, mode, status, timezone, effective_from,
+         expires_after_days, created_at, updated_at, published_at, retired_at
+       ) VALUES ($1, $2, $3, 2, 'POINTS', 'DRAFT', 'UTC', $4, NULL, $4, $4, NULL, NULL)`,
+      [holdConflictVersionA, tenantA, programA, holdPolicyAt],
+    );
+    await ownerPool.query(
+      `INSERT INTO earning_rule (
+         id, tenant_id, program_version_id, priority, trigger, config, created_at, updated_at
+       ) VALUES ($1, $2, $3, 1, 'QUALIFYING_ACTIVITY', $4, $5, $5)`,
+      [
+        randomUUID(),
+        tenantA,
+        holdConflictVersionA,
+        { type: 'FIXED_POINTS', units: 10 },
+        holdPolicyAt,
+      ],
+    );
+    await withTenantTransaction(runtimePool, tenantA, (client) =>
+      client.query('SELECT fideleo_publish_program_version($1, $2, $3, 1, $4)', [
+        tenantA,
+        programA,
+        holdConflictVersionA,
+        holdPolicyAt,
+      ]),
+    );
+    for (const [index, name] of [
+      'holdConflictRelease',
+      'holdConflictExpiry',
+      'holdReturnRace',
+    ].entries()) {
+      const membershipId = members[name as keyof typeof members];
+      const specialOccurredAt = new Date(holdPolicyAt.getTime() + index + 1);
+      const result = await activities.record({
+        ...activityCommand(membershipId, storeA, `${prefix}:activity:${name}`),
+        occurredAt: specialOccurredAt,
+      });
+      earned.set(name as keyof typeof members, {
         adjustmentId: result.result.activityId,
         activityId: result.result.activityId,
         kind: 'RETURN',
@@ -629,7 +690,7 @@ describe('PostgreSQL returns, corrections and loyalty debt', () => {
     const command = adjustmentCommand(source.activityId, {
       idempotencyKey: `${prefix}:active-hold-conflict`,
       sourceRef: `${prefix}:active-hold-return`,
-      quantity: 7n,
+      quantity: 10n,
     });
     const deterministicAdjustments = new PostgresLoyaltyAdjustmentCommandGateway(
       concurrencyPool,
@@ -672,12 +733,12 @@ describe('PostgreSQL returns, corrections and loyalty debt', () => {
       debits: '0',
       events: '0',
       idempotency: '0',
-      balance: '7',
+      balance: '10',
       hold_status: 'ACTIVE',
     });
     await expect(
       new PostgresLoyaltyReconciler(ownerPool).reconcile(tenantA, source.accountId, returnAt),
-    ).resolves.toMatchObject({ balance: 7n, available: 3n });
+    ).resolves.toMatchObject({ balance: 10n, available: 6n });
 
     await new PostgresLoyaltyHoldGateway(
       runtimePool,
@@ -696,7 +757,7 @@ describe('PostgreSQL returns, corrections and loyalty debt', () => {
          ), 0))::text FROM point_lot lot WHERE lot.account_id = $2) AS remaining`,
       [command.sourceRef, source.accountId],
     );
-    expect(allocation.rows[0]).toEqual({ allocated: '7', remaining: '0' });
+    expect(allocation.rows[0]).toEqual({ allocated: '10', remaining: '0' });
     const reconciler = new PostgresLoyaltyReconciler(ownerPool);
     await expect(reconciler.reconcile(tenantA, source.accountId, returnAt)).resolves.toMatchObject({
       balance: 0n,
@@ -721,7 +782,7 @@ describe('PostgreSQL returns, corrections and loyalty debt', () => {
     const command = adjustmentCommand(source.activityId, {
       idempotencyKey: `${prefix}:expired-hold-retry`,
       sourceRef: `${prefix}:expired-hold-return`,
-      quantity: 7n,
+      quantity: 10n,
     });
     const result = await new PostgresLoyaltyAdjustmentCommandGateway(
       concurrencyPool,
@@ -736,7 +797,7 @@ describe('PostgreSQL returns, corrections and loyalty debt', () => {
        FROM loyalty_hold hold WHERE hold.id = $1`,
       [hold.id, command.sourceRef],
     );
-    expect(state.rows[0]).toEqual({ status: 'EXPIRED', allocated: '7' });
+    expect(state.rows[0]).toEqual({ status: 'EXPIRED', allocated: '10' });
     await expect(
       new PostgresLoyaltyReconciler(ownerPool).reconcile(tenantA, source.accountId, expiresAt),
     ).resolves.toMatchObject({ balance: 0n, available: 0n });
@@ -759,7 +820,7 @@ describe('PostgreSQL returns, corrections and loyalty debt', () => {
         adjustmentCommand(source.activityId, {
           idempotencyKey: `${prefix}:hold-return-race`,
           sourceRef: `${prefix}:hold-return-race`,
-          quantity: 7n,
+          quantity: 10n,
         }),
       ),
     ]);
@@ -793,8 +854,8 @@ describe('PostgreSQL returns, corrections and loyalty debt', () => {
     );
     expect(state.rows[0]).toEqual(
       holdResult.status === 'fulfilled'
-        ? { balance: '7', active_holds: '4', adjustment_allocated: '0' }
-        : { balance: '0', active_holds: '0', adjustment_allocated: '7' },
+        ? { balance: '10', active_holds: '4', adjustment_allocated: '0' }
+        : { balance: '0', active_holds: '0', adjustment_allocated: '10' },
     );
     await expect(
       new PostgresLoyaltyReconciler(ownerPool).reconcile(

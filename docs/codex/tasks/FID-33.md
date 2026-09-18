@@ -536,7 +536,7 @@ Mentionner explicitement :
   séquence ; rapprochement vert.
 - Adjustment sous hold ACTIVE : retour refusé avec `LOYALTY_FIFO_ACTIVE_HOLD_CONFLICT`; transaction
   entièrement rollbackée (0 reversal, 0 DEBIT, 0 event, 0 idempotency record, balance et hold
-  inchangés). Le même retour réussit après release ou à l'expiration exacte de la hold, alloue 7/7 et
+  inchangés). Le même retour réussit après release ou à l'expiration exacte de la hold, alloue 10/10 et
   laisse balance/remaining à 0. La course hold/RETURN commit exactement un gagnant : hold gagnante →
   RETURN refusé ; RETURN gagnant → hold refusée faute de disponibilité ; aucun état fantôme et
   rapprochement vert. Un DEBIT ordinaire est aussi refusé physiquement si `balance + quantity < 0`.
