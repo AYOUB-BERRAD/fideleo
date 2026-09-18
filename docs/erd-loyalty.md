@@ -84,16 +84,40 @@ erDiagram
   point_lot {
     uuid id PK
     uuid tenant_id FK
+    uuid account_id FK
     uuid credit_entry_id FK
     timestamptz expires_at "nullable"
     bigint granted_quantity
+    timestamptz created_at
   }
   ledger_allocation {
     uuid id PK
     uuid tenant_id FK
+    uuid account_id FK
     uuid debit_entry_id FK
     uuid point_lot_id FK
     bigint quantity
+    timestamptz created_at
+  }
+  loyalty_hold {
+    uuid id PK
+    uuid tenant_id FK
+    uuid account_id FK
+    text source_key
+    bigint quantity
+    text status
+    timestamptz expires_at
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  loyalty_hold_allocation {
+    uuid id PK
+    uuid tenant_id FK
+    uuid account_id FK
+    uuid hold_id FK
+    uuid point_lot_id FK
+    bigint quantity
+    timestamptz created_at
   }
   tenant ||--o{ loyalty_program : "tenant_id"
   tenant ||--o{ program_version : "tenant_id"
@@ -114,10 +138,18 @@ erDiagram
   tenant ||--o{ ledger_entry : "tenant_id"
   loyalty_account ||--o{ ledger_entry : "account_id"
   tenant ||--o{ point_lot : "tenant_id"
+  loyalty_account ||--o{ point_lot : "account_id"
   ledger_entry ||--o{ point_lot : "credit_entry_id"
   tenant ||--o{ ledger_allocation : "tenant_id"
+  loyalty_account ||--o{ ledger_allocation : "account_id"
   ledger_entry ||--o{ ledger_allocation : "debit_entry_id"
   point_lot ||--o{ ledger_allocation : "point_lot_id"
+  tenant ||--o{ loyalty_hold : "tenant_id"
+  loyalty_account ||--o{ loyalty_hold : "account_id"
+  tenant ||--o{ loyalty_hold_allocation : "tenant_id"
+  loyalty_account ||--o{ loyalty_hold_allocation : "account_id"
+  loyalty_hold ||--o{ loyalty_hold_allocation : "hold_id"
+  point_lot ||--o{ loyalty_hold_allocation : "point_lot_id"
 ```
 
 ## Dictionnaire
@@ -162,7 +194,8 @@ Unicité : tenant_id,program_id,version. Une version publiée est immuable ; POI
 
 Unicité : tenant_id,program_version_id,priority. FID-28 accepte uniquement
 `FIXED_POINTS { units }` en mode POINTS ou `FIXED_VISIT` en mode VISITS, avec le trigger
-`QUALIFYING_ACTIVITY`. Aucun arrondi, cap, expiration ou critère commercial n'est décidé ici.
+`QUALIFYING_ACTIVITY`. Aucun arrondi, cap ou critère commercial n'est décidé ici. FID-33 utilise
+seulement `expires_after_days` (`NULL` ou 1..36500) pour la durée UTC d'un lot.
 
 ### loyalty_account
 
@@ -240,8 +273,8 @@ Unicité : tenant_id,id ; tenant_id,source_ref ; tenant_id,ledger_entry_id. Somm
 | recorded_at | timestamptz | Non | — |
 
 Unicité : tenant_id,id et tenant_id,account_id,source_key. Append-only ; `CREDIT` positif, `DEBIT`
-négatif ; FK composite compte/scope. FID-30 ne crée pas encore les liens Activity, reversal, lots ou
-allocations montrés comme modèle futur dans les autres sections.
+négatif ; FK composite compte/scope. Depuis FID-33, chaque CREDIT possède un lot exact et chaque
+DEBIT non-adjustment est entièrement alloué au commit.
 
 ### point_lot
 
@@ -249,9 +282,11 @@ allocations montrés comme modèle futur dans les autres sections.
 |---|---|---|---|
 | id | uuid | Non | PK |
 | tenant_id | uuid | Non | tenant |
+| account_id | uuid | Non | loyalty_account |
 | credit_entry_id | uuid | Non | ledger_entry |
 | expires_at | timestamptz | Oui | — |
 | granted_quantity | bigint | Non | — |
+| created_at | timestamptz | Non | — |
 
 Unicité : tenant_id,credit_entry_id. Quantité initiale positive, inchangée ; restant reconstruit depuis allocations et holds.
 
@@ -261,11 +296,47 @@ Unicité : tenant_id,credit_entry_id. Quantité initiale positive, inchangée ; 
 |---|---|---|---|
 | id | uuid | Non | PK |
 | tenant_id | uuid | Non | tenant |
+| account_id | uuid | Non | loyalty_account |
 | debit_entry_id | uuid | Non | ledger_entry |
 | point_lot_id | uuid | Non | point_lot |
 | quantity | bigint | Non | — |
+| created_at | timestamptz | Non | — |
 
 Unicité : tenant_id,debit_entry_id,point_lot_id. Allocation append-only positive ; annulation représentée par nouvelle compensation, pas update.
+
+### loyalty_hold
+
+| Champ | Type | Nullable | Référence |
+|---|---|---|---|
+| id | uuid | Non | PK |
+| tenant_id | uuid | Non | tenant |
+| account_id | uuid | Non | loyalty_account |
+| source_key | text | Non | — |
+| quantity | bigint | Non | — |
+| status | text | Non | ACTIVE, RELEASED ou EXPIRED |
+| expires_at | timestamptz | Non | — |
+| created_at | timestamptz | Non | — |
+| updated_at | timestamptz | Non | — |
+| released_at | timestamptz | Oui | — |
+| expired_at | timestamptz | Oui | — |
+
+Unicité : tenant_id,id et tenant_id,account_id,source_key. Une hold protège exactement sur
+`[created_at,expires_at)` et seul un passage ACTIVE vers RELEASED ou EXPIRED est autorisé.
+
+### loyalty_hold_allocation
+
+| Champ | Type | Nullable | Référence |
+|---|---|---|---|
+| id | uuid | Non | PK |
+| tenant_id | uuid | Non | tenant |
+| account_id | uuid | Non | loyalty_account |
+| hold_id | uuid | Non | loyalty_hold |
+| point_lot_id | uuid | Non | point_lot |
+| quantity | bigint | Non | — |
+| created_at | timestamptz | Non | — |
+
+Unicité : tenant_id,hold_id,point_lot_id. Les allocations positives totalisent exactement la hold,
+restent historiques après sa fin et ne protègent le lot que tant que la hold est active et non échue.
 
 
 Source Confluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3277025

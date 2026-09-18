@@ -103,6 +103,15 @@ function mapAdjustmentError(error: unknown, currentRequestId: string): never {
     );
   }
   if (error instanceof LoyaltyLedgerError) {
+    if (error.code === 'LOYALTY_FIFO_ACTIVE_HOLD_CONFLICT') {
+      throw problem(
+        409,
+        'LOYALTY_FIFO_ACTIVE_HOLD_CONFLICT',
+        'Loyalty adjustment rejected',
+        'An active loyalty hold must be released or expire before this adjustment.',
+        currentRequestId,
+      );
+    }
     throw problem(
       409,
       'ADJUSTMENT_INVALID',

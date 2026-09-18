@@ -1,7 +1,10 @@
 import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
 import { parseWorkerEnvironment } from '@fideleo/config';
-import { PostgresOutboxDeliveryRepository } from '@fideleo/database';
+import {
+  PostgresLoyaltyExpirationProcessor,
+  PostgresOutboxDeliveryRepository,
+} from '@fideleo/database';
 import { Module } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { Queue } from 'bullmq';
@@ -13,6 +16,7 @@ import {
   bullMqConnectionFromUrl,
   type OutboxJobData,
 } from './outbox-dispatcher';
+import { LoyaltyExpirationPoller } from './expiration-poller';
 
 @Module({})
 class WorkerModule {}
@@ -35,6 +39,10 @@ async function bootstrap() {
       batchSize: environment.OUTBOX_BATCH_SIZE,
     },
   );
+  const expirationPoller = new LoyaltyExpirationPoller(
+    new PostgresLoyaltyExpirationProcessor(pool),
+    environment.EXPIRATION_BATCH_SIZE,
+  );
   let stopping = false;
   const stop = () => {
     stopping = true;
@@ -43,9 +51,14 @@ async function bootstrap() {
   process.once('SIGTERM', stop);
   try {
     while (!stopping) {
-      const result = await dispatcher.dispatchOnce();
-      if (result.claimed === 0) {
-        await new Promise((resolve) => setTimeout(resolve, environment.OUTBOX_POLL_MS));
+      const [dispatchResult, expirationResult] = await Promise.all([
+        dispatcher.dispatchOnce(),
+        expirationPoller.processOnce(),
+      ]);
+      if (dispatchResult.claimed === 0 && expirationResult.claimedAccounts === 0) {
+        await new Promise((resolve) =>
+          setTimeout(resolve, Math.min(environment.OUTBOX_POLL_MS, environment.EXPIRATION_POLL_MS)),
+        );
       }
     }
   } finally {

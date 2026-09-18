@@ -112,5 +112,29 @@ Le ledger reste l’unique vérité : un solde négatif n’est autorisé que po
 validé. `available=max(balance,0)` et `debt=max(-balance,0)` ne sont pas persistés comme seconde
 projection. Aucun lot, FIFO, allocation, hold ou expiration n’est ajouté par FID-32.
 
+## FID-33 — projections FIFO, holds et rapprochement
+
+La migration `0016_fid_33_fifo_expiration_reconciliation.sql` active sur les DRAFTs
+`program_version.expires_after_days` avec `NULL` ou un entier de 1 à 36500. Une version
+PUBLISHED/RETIRED reste immutable et les CREDITs historiques pré-FID-33 sont backfillés avec
+`expires_at=NULL`.
+
+`point_lot` contient `id`, `tenant_id`, `account_id`, `credit_entry_id`, `granted_quantity`,
+`expires_at`, `created_at`; `(tenant_id,credit_entry_id)` est unique. `ledger_allocation` contient
+`id`, `tenant_id`, `account_id`, `debit_entry_id`, `point_lot_id`, `quantity`, `created_at`; le couple
+tenant/debit/lot est unique. Les triggers différés imposent crédit/lot exact, débit ordinaire
+entièrement alloué et bornes par débit et lot. Les deux projections sont append-only.
+
+`loyalty_hold` porte l'identité durable `(tenant_id,account_id,source_key)`, la quantité, le statut
+`ACTIVE|RELEASED|EXPIRED`, les dates d'échéance et de transition. `loyalty_hold_allocation` répartit
+exactement la quantité sur des lots cohérents. Les allocations historiques subsistent après fin de
+hold mais seules les holds ACTIVE avec `now < expires_at` protègent des unités.
+
+Les quatre tables sont tenant-owned, sous RLS activée/forcée et policy Business excluant un contexte
+Customer. `fideleo_app` ne dispose que de SELECT et de fonctions étroites pour créer/libérer/lire une
+hold ; `fideleo_worker` n'a aucun accès table brut et exécute seulement le claim borné d'expiration.
+Le backfill et `fideleo_reconcile_loyalty_account` vérifient les bornes, réparent uniquement les
+projections manquantes déterministes et ne modifient aucune `ledger_entry`.
+
 
 Source Confluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3375137

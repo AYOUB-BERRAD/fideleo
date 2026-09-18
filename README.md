@@ -19,7 +19,10 @@ pnpm --filter @fideleo/api start
 Guide local complet : [docs/development.md](docs/development.md).
 Liveness : GET http://127.0.0.1:3001/v1/health/live. Readiness PostgreSQL + Redis : GET http://127.0.0.1:3001/v1/health/ready.
 Business : `pnpm --filter @fideleo/business dev`. Mobile : `pnpm --filter @fideleo/customer dev`.
-API/worker `dev` compile en watch ; démarrer le processus compilé séparément. Le worker actuel initialise puis ferme son contexte : il ne consomme aucun job tant que US-018 n’est pas implémenté.
+API/worker `dev` compile en watch ; démarrer le processus compilé séparément. Le worker distribue
+l'outbox FID-31 et son poller PostgreSQL-first traite les expirations FID-33. Les réglages sont
+`OUTBOX_*`, `EXPIRATION_POLL_MS` et `EXPIRATION_BATCH_SIZE`; SIGTERM arrête proprement la boucle et
+ferme PostgreSQL, Redis et le contexte Nest.
 Infra locale facultative : `docker compose -f infra/compose.yaml up -d`. Docker/PostgreSQL réel doivent être vérifiés dans l’environnement d’implémentation. Credentials uniquement de démonstration locale ; pas de secrets réels.
 
 ## Frontières

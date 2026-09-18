@@ -93,6 +93,30 @@ function mapLedgerError(error: unknown): never {
       'Loyalty account unit is incompatible with the program.',
     );
   }
+  if (code === 'P3303') {
+    throw new LoyaltyLedgerError(
+      'LOYALTY_INSUFFICIENT_AVAILABLE',
+      'Requested quantity exceeds available loyalty units.',
+    );
+  }
+  if (code === 'P3304') {
+    throw new LoyaltyLedgerError(
+      'LOYALTY_DEBT_OUTSTANDING',
+      'Loyalty debt must be cleared before spending.',
+    );
+  }
+  if (code === 'P3307') {
+    throw new LoyaltyLedgerError(
+      'LOYALTY_ENTRY_INVALID',
+      'Loyalty FIFO allocation is inconsistent.',
+    );
+  }
+  if (code === 'P3310') {
+    throw new LoyaltyLedgerError(
+      'LOYALTY_FIFO_ACTIVE_HOLD_CONFLICT',
+      'An active loyalty hold prevents this adjustment.',
+    );
+  }
   throw error;
 }
 

@@ -241,7 +241,7 @@ class PostgresProgramTransaction implements ProgramTransaction {
     const result = await this.client.query(
       `UPDATE program_version
        SET mode = $3, timezone = $4, effective_from = $5,
-           updated_at = $6
+           expires_after_days = $6, updated_at = $7
        WHERE tenant_id = $1 AND id = $2 AND status = 'DRAFT'`,
       [
         version.tenantId,
@@ -249,6 +249,7 @@ class PostgresProgramTransaction implements ProgramTransaction {
         version.mode,
         version.timezone,
         version.effectiveFrom,
+        version.expiresAfterDays,
         version.updatedAt,
       ],
     );

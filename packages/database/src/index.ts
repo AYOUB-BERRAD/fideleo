@@ -29,3 +29,4 @@ export {
 export * from './async-reliability';
 export * from './activities';
 export * from './loyalty-adjustments';
+export * from './loyalty-fifo';

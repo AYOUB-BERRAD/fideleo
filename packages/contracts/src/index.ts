@@ -415,6 +415,16 @@ export const earningRuleConfigSchema = z.discriminatedUnion('type', [
   fixedPointsRuleConfigSchema,
   fixedVisitRuleConfigSchema,
 ]);
+export const expirationPolicySchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('NEVER') }).strict(),
+  z
+    .object({
+      kind: z.literal('AFTER_DAYS'),
+      days: z.number().int().min(1).max(36_500),
+    })
+    .strict(),
+]);
+export type ExpirationPolicy = z.infer<typeof expirationPolicySchema>;
 
 export const createLoyaltyProgramRequestSchema = z
   .object({ name: z.string().trim().min(1).max(120) })
@@ -426,6 +436,7 @@ export const createProgramDraftRequestSchema = z
     mode: programModeSchema,
     timezone: timezoneSchema,
     effectiveFrom: z.string().datetime({ offset: true }),
+    expirationPolicy: expirationPolicySchema.optional(),
   })
   .strict();
 export type CreateProgramDraftRequest = z.infer<typeof createProgramDraftRequestSchema>;
@@ -491,6 +502,7 @@ export const programVersionResponseSchema = z
     timezone: timezoneSchema,
     effectiveFrom: z.string().datetime({ offset: true }),
     expiresAfterDays: z.null(),
+    expirationPolicy: expirationPolicySchema.optional(),
     createdAt: z.string().datetime({ offset: true }),
     updatedAt: z.string().datetime({ offset: true }),
     publishedAt: z.string().datetime({ offset: true }).nullable(),
@@ -652,11 +664,13 @@ export const apiErrorCodeValues = [
   'IDENTITY_PROVIDER_UNAVAILABLE',
   'IDEMPOTENCY_KEY_REUSED',
   'IDEMPOTENCY_NOT_REPLAYABLE',
+  'LOYALTY_FIFO_ACTIVE_HOLD_CONFLICT',
   'MEMBERSHIP_CLOSED',
   'MEMBERSHIP_INVALID',
   'MEMBERSHIP_JOIN_UNAVAILABLE',
   'MEMBERSHIP_NOT_FOUND',
   'PROGRAM_ALREADY_EXISTS',
+  'PROGRAM_EXPIRATION_POLICY_INVALID',
   'PROGRAM_DRAFT_INCOMPLETE',
   'PROGRAM_INVALID',
   'PROGRAM_NOT_FOUND',
@@ -714,11 +728,13 @@ export const apiErrorStatuses = {
   IDENTITY_PROVIDER_UNAVAILABLE: [503],
   IDEMPOTENCY_KEY_REUSED: [409],
   IDEMPOTENCY_NOT_REPLAYABLE: [409],
+  LOYALTY_FIFO_ACTIVE_HOLD_CONFLICT: [409],
   MEMBERSHIP_CLOSED: [409],
   MEMBERSHIP_INVALID: [422],
   MEMBERSHIP_JOIN_UNAVAILABLE: [409],
   MEMBERSHIP_NOT_FOUND: [404],
   PROGRAM_ALREADY_EXISTS: [409],
+  PROGRAM_EXPIRATION_POLICY_INVALID: [422],
   PROGRAM_DRAFT_INCOMPLETE: [422],
   PROGRAM_INVALID: [422],
   PROGRAM_NOT_FOUND: [404],
@@ -857,6 +873,19 @@ export const loyaltyAdjustedEventV1PayloadSchema = z
   })
   .strict();
 
+export const loyaltyExpiredEventV1PayloadSchema = z
+  .object({
+    lotId: z.string().uuid(),
+    accountId: z.string().uuid(),
+    ledgerEntryId: z.string().uuid(),
+    quantity: positiveDecimalIntegerSchema,
+    balance: decimalIntegerSchema,
+    available: nonNegativeDecimalIntegerSchema,
+    debt: nonNegativeDecimalIntegerSchema,
+    expiredAt: z.string().datetime({ offset: true }),
+  })
+  .strict();
+
 export const tenantCreatedEventV1Schema = domainEventMetadataSchema
   .extend({
     type: z.literal('tenant.created'),
@@ -917,6 +946,16 @@ export const loyaltyAdjustedEventV1Schema = domainEventMetadataSchema
   })
   .strict();
 
+export const loyaltyExpiredEventV1Schema = domainEventMetadataSchema
+  .extend({
+    type: z.literal('loyalty.expired'),
+    schemaVersion: z.literal(1),
+    tenantId: z.string().uuid(),
+    aggregateType: z.literal('point-lot'),
+    payload: loyaltyExpiredEventV1PayloadSchema,
+  })
+  .strict();
+
 export const domainEventRegistry = {
   'activity.accepted': {
     1: {
@@ -928,6 +967,12 @@ export const domainEventRegistry = {
     1: {
       eventSchema: loyaltyAdjustedEventV1Schema,
       payloadSchema: loyaltyAdjustedEventV1PayloadSchema,
+    },
+  },
+  'loyalty.expired': {
+    1: {
+      eventSchema: loyaltyExpiredEventV1Schema,
+      payloadSchema: loyaltyExpiredEventV1PayloadSchema,
     },
   },
   'consent.decision-recorded': {
@@ -956,6 +1001,7 @@ export const domainEventRegistry = {
 export const domainEventEnvelopeSchema = z.union([
   activityAcceptedEventV1Schema,
   loyaltyAdjustedEventV1Schema,
+  loyaltyExpiredEventV1Schema,
   consentDecisionRecordedEventV1Schema,
   membershipJoinedEventV1Schema,
   storeCreatedEventV1Schema,
@@ -976,6 +1022,8 @@ export type ActivityAcceptedEventV1Payload = z.infer<typeof activityAcceptedEven
 export type ActivityAcceptedEventV1 = z.infer<typeof activityAcceptedEventV1Schema>;
 export type LoyaltyAdjustedEventV1Payload = z.infer<typeof loyaltyAdjustedEventV1PayloadSchema>;
 export type LoyaltyAdjustedEventV1 = z.infer<typeof loyaltyAdjustedEventV1Schema>;
+export type LoyaltyExpiredEventV1Payload = z.infer<typeof loyaltyExpiredEventV1PayloadSchema>;
+export type LoyaltyExpiredEventV1 = z.infer<typeof loyaltyExpiredEventV1Schema>;
 export type DomainEvent = z.infer<typeof domainEventEnvelopeSchema>;
 export type DomainEventType = keyof typeof domainEventRegistry;
 

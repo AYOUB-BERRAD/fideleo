@@ -1354,11 +1354,12 @@
             }
           },
           "409": {
-            "description": "Source, idempotence ou borne cumulative incompatible",
+            "description": "Source, idempotence ou borne cumulative incompatible. Une hold active retourne explicitement LOYALTY_FIFO_ACTIVE_HOLD_CONFLICT.",
             "x-fideleo-error-codes": [
               "ADJUSTMENT_SOURCE_CONFLICT",
               "IDEMPOTENCY_KEY_REUSED",
               "IDEMPOTENCY_NOT_REPLAYABLE",
+              "LOYALTY_FIFO_ACTIVE_HOLD_CONFLICT",
               "RETURN_QUANTITY_EXCEEDS_SOURCE"
             ],
             "content": {
@@ -2139,7 +2140,8 @@
         "properties": {
           "mode": { "$ref": "#/components/schemas/ProgramMode" },
           "timezone": { "type": "string", "minLength": 1, "maxLength": 100 },
-          "effectiveFrom": { "type": "string", "format": "date-time" }
+          "effectiveFrom": { "type": "string", "format": "date-time" },
+          "expirationPolicy": { "$ref": "#/components/schemas/ExpirationPolicy" }
         },
         "additionalProperties": false
       },
@@ -2149,7 +2151,8 @@
         "properties": {
           "mode": { "$ref": "#/components/schemas/ProgramMode" },
           "timezone": { "type": "string", "minLength": 1, "maxLength": 100 },
-          "effectiveFrom": { "type": "string", "format": "date-time" }
+          "effectiveFrom": { "type": "string", "format": "date-time" },
+          "expirationPolicy": { "$ref": "#/components/schemas/ExpirationPolicy" }
         },
         "additionalProperties": false
       },
@@ -2164,6 +2167,26 @@
           }
         },
         "additionalProperties": false
+      },
+      "ExpirationPolicy": {
+        "description": "Politique figée sur la ProgramVersion. AFTER_DAYS est une durée UTC écoulée exacte depuis occurredAt.",
+        "oneOf": [
+          {
+            "type": "object",
+            "required": ["kind"],
+            "properties": { "kind": { "const": "NEVER" } },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": ["kind", "days"],
+            "properties": {
+              "kind": { "const": "AFTER_DAYS" },
+              "days": { "type": "integer", "minimum": 1, "maximum": 36500 }
+            },
+            "additionalProperties": false
+          }
+        ]
       },
       "ProgramVersion": {
         "type": "object",
@@ -2192,8 +2215,10 @@
           "effectiveFrom": { "type": "string", "format": "date-time" },
           "expiresAfterDays": {
             "type": "null",
-            "description": "Toujours null dans FID-28; ADR-006 reste proposé"
+            "deprecated": true,
+            "description": "Placeholder v1 conservé à null pour compatibilité; sera supprimé dans une future v2. Utiliser expirationPolicy."
           },
+          "expirationPolicy": { "$ref": "#/components/schemas/ExpirationPolicy" },
           "createdAt": { "type": "string", "format": "date-time" },
           "updatedAt": { "type": "string", "format": "date-time" },
           "publishedAt": { "type": ["string", "null"], "format": "date-time" },
@@ -2390,11 +2415,13 @@
           "IDENTITY_PROVIDER_UNAVAILABLE",
           "IDEMPOTENCY_KEY_REUSED",
           "IDEMPOTENCY_NOT_REPLAYABLE",
+          "LOYALTY_FIFO_ACTIVE_HOLD_CONFLICT",
           "MEMBERSHIP_CLOSED",
           "MEMBERSHIP_INVALID",
           "MEMBERSHIP_JOIN_UNAVAILABLE",
           "MEMBERSHIP_NOT_FOUND",
           "PROGRAM_ALREADY_EXISTS",
+          "PROGRAM_EXPIRATION_POLICY_INVALID",
           "PROGRAM_DRAFT_INCOMPLETE",
           "PROGRAM_INVALID",
           "PROGRAM_NOT_FOUND",
@@ -2448,11 +2475,13 @@
           "IDENTITY_PROVIDER_UNAVAILABLE": [503],
           "IDEMPOTENCY_KEY_REUSED": [409],
           "IDEMPOTENCY_NOT_REPLAYABLE": [409],
+          "LOYALTY_FIFO_ACTIVE_HOLD_CONFLICT": [409],
           "MEMBERSHIP_CLOSED": [409],
           "MEMBERSHIP_INVALID": [422],
           "MEMBERSHIP_JOIN_UNAVAILABLE": [409],
           "MEMBERSHIP_NOT_FOUND": [404],
           "PROGRAM_ALREADY_EXISTS": [409],
+          "PROGRAM_EXPIRATION_POLICY_INVALID": [422],
           "PROGRAM_DRAFT_INCOMPLETE": [422],
           "PROGRAM_INVALID": [422],
           "PROGRAM_NOT_FOUND": [404],

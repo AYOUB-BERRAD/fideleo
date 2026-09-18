@@ -664,11 +664,13 @@ export interface components {
       | 'IDENTITY_PROVIDER_UNAVAILABLE'
       | 'IDEMPOTENCY_KEY_REUSED'
       | 'IDEMPOTENCY_NOT_REPLAYABLE'
+      | 'LOYALTY_FIFO_ACTIVE_HOLD_CONFLICT'
       | 'MEMBERSHIP_CLOSED'
       | 'MEMBERSHIP_INVALID'
       | 'MEMBERSHIP_JOIN_UNAVAILABLE'
       | 'MEMBERSHIP_NOT_FOUND'
       | 'PROGRAM_ALREADY_EXISTS'
+      | 'PROGRAM_EXPIRATION_POLICY_INVALID'
       | 'PROGRAM_DRAFT_INCOMPLETE'
       | 'PROGRAM_INVALID'
       | 'PROGRAM_NOT_FOUND'
@@ -773,6 +775,7 @@ export interface components {
     CreateProgramDraftRequest: {
       /** Format: date-time */
       effectiveFrom: string;
+      expirationPolicy?: components['schemas']['ExpirationPolicy'];
       mode: components['schemas']['ProgramMode'];
       timezone: string;
     };
@@ -946,6 +949,17 @@ export interface components {
       /** @constant */
       trigger: 'QUALIFYING_ACTIVITY';
     };
+    /** @description Politique figée sur la ProgramVersion. AFTER_DAYS est une durée UTC écoulée exacte depuis occurredAt. */
+    ExpirationPolicy:
+      | {
+          /** @constant */
+          kind: 'NEVER';
+        }
+      | {
+          days: number;
+          /** @constant */
+          kind: 'AFTER_DAYS';
+        };
     FixedPointsRuleConfig: {
       /**
        * @description discriminator enum property added by openapi-typescript
@@ -1086,7 +1100,11 @@ export interface components {
       createdAt: string;
       /** Format: date-time */
       effectiveFrom: string;
-      /** @description Toujours null dans FID-28; ADR-006 reste proposé */
+      expirationPolicy?: components['schemas']['ExpirationPolicy'];
+      /**
+       * @deprecated
+       * @description Placeholder v1 conservé à null pour compatibilité; sera supprimé dans une future v2. Utiliser expirationPolicy.
+       */
       expiresAfterDays: null;
       /** Format: uuid */
       id: string;
@@ -1183,6 +1201,7 @@ export interface components {
     UpdateProgramDraftRequest: {
       /** Format: date-time */
       effectiveFrom?: string;
+      expirationPolicy?: components['schemas']['ExpirationPolicy'];
       mode?: components['schemas']['ProgramMode'];
       timezone?: string;
     };
@@ -1545,7 +1564,7 @@ export interface operations {
           'application/problem+json': components['schemas']['Problem'];
         };
       };
-      /** @description Source, idempotence ou borne cumulative incompatible */
+      /** @description Source, idempotence ou borne cumulative incompatible. Une hold active retourne explicitement LOYALTY_FIFO_ACTIVE_HOLD_CONFLICT. */
       409: {
         headers: {
           [name: string]: unknown;

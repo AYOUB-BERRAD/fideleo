@@ -71,6 +71,10 @@ function versionResponse(snapshot: ProgramVersionSnapshot): ProgramVersionRespon
     timezone: version.timezone,
     effectiveFrom: version.effectiveFrom.toISOString(),
     expiresAfterDays: null,
+    expirationPolicy:
+      version.expiresAfterDays === null
+        ? { kind: 'NEVER' }
+        : { kind: 'AFTER_DAYS', days: version.expiresAfterDays },
     createdAt: version.createdAt.toISOString(),
     updatedAt: version.updatedAt.toISOString(),
     publishedAt: version.publishedAt?.toISOString() ?? null,
@@ -145,6 +149,21 @@ function parsePublishedPrecondition(value: string | undefined, currentRequestId:
 function publishedEtag(snapshots: readonly ProgramVersionSnapshot[]): string {
   const current = snapshots.find(({ version }) => version.status === 'PUBLISHED');
   return `"published-${current?.version.version ?? 0}"`;
+}
+
+function draftValidationProblem(error: unknown, body: unknown, currentRequestId: string): never {
+  const hasExpirationPolicy =
+    typeof body === 'object' && body !== null && 'expirationPolicy' in body;
+  throw problem(
+    422,
+    hasExpirationPolicy ? 'PROGRAM_EXPIRATION_POLICY_INVALID' : 'VALIDATION_FAILED',
+    'Request validation failed',
+    hasExpirationPolicy
+      ? 'The expiration policy must be NEVER or AFTER_DAYS with 1 to 36500 days.'
+      : 'The DRAFT payload is invalid.',
+    currentRequestId,
+    asValidationErrors(error),
+  );
 }
 
 function mapProgramError(error: unknown, currentRequestId: string): never {
@@ -321,14 +340,7 @@ export class ProgramsController {
     try {
       payload = parseCreateProgramDraftRequest(body);
     } catch (error) {
-      throw problem(
-        422,
-        'VALIDATION_FAILED',
-        'Request validation failed',
-        'The DRAFT payload is invalid.',
-        currentRequestId,
-        asValidationErrors(error),
-      );
+      return draftValidationProblem(error, body, currentRequestId);
     }
     try {
       await this.authorize(identity, tenantId, true);
@@ -336,8 +348,11 @@ export class ProgramsController {
         await this.dependencies.createDraft.execute({
           tenantId,
           programId,
-          ...payload,
+          mode: payload.mode,
+          timezone: payload.timezone,
           effectiveFrom: new Date(payload.effectiveFrom),
+          expiresAfterDays:
+            payload.expirationPolicy?.kind === 'AFTER_DAYS' ? payload.expirationPolicy.days : null,
         }),
       );
     } catch (error) {
@@ -380,14 +395,7 @@ export class ProgramsController {
     try {
       payload = parseUpdateProgramDraftRequest(body);
     } catch (error) {
-      throw problem(
-        422,
-        'VALIDATION_FAILED',
-        'Request validation failed',
-        'The DRAFT payload is invalid.',
-        currentRequestId,
-        asValidationErrors(error),
-      );
+      return draftValidationProblem(error, body, currentRequestId);
     }
     try {
       await this.authorize(identity, tenantId, true);
@@ -398,6 +406,12 @@ export class ProgramsController {
           versionId,
           ...payload,
           effectiveFrom: payload.effectiveFrom ? new Date(payload.effectiveFrom) : undefined,
+          expiresAfterDays:
+            payload.expirationPolicy === undefined
+              ? undefined
+              : payload.expirationPolicy.kind === 'AFTER_DAYS'
+                ? payload.expirationPolicy.days
+                : null,
         }),
       );
     } catch (error) {

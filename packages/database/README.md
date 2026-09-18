@@ -203,3 +203,27 @@ seulement SELECT sur `activity_reversal` et EXECUTE sur la fonction étroite; RL
 et toute mutation/suppression/troncature brute est refusée. `balance` reste la vérité; `available`
 et `debt` sont dérivés sans table supplémentaire. FIFO, lots, allocations, holds et expiration
 restent FID-33.
+
+## FID-33 — FIFO, holds, expiration et reconstruction
+
+`0016_fid_33_fifo_expiration_reconciliation.sql` crée `point_lot`, `ledger_allocation`,
+`loyalty_hold` et `loyalty_hold_allocation`, toutes tenant-owned sous RLS activée/forcée. Les lots et
+allocations sont append-only ; les holds ne changent d'état que par les fonctions étroites. Le
+runtime ne peut effectuer aucun INSERT/UPDATE/DELETE/TRUNCATE brut sur ces tables.
+
+`fideleo_post_loyalty_entry` reste l'unique primitive de posting. Sous verrou compte, elle crée un
+lot par CREDIT, absorbe les reliquats de dette, solde les expirations exigibles avant un DEBIT et
+alloue FIFO selon `expires_at NULLS LAST, created_at, id`. Une hold utilise le même ordre compte →
+lots → holds/allocations. La date d'un CREDIT Activity est calculée depuis la ProgramVersion figée :
+`occurred_at + expires_after_days * interval '1 day'`.
+
+Le worker appelle uniquement `fideleo_process_loyalty_expirations(now,batch)`, fonction
+`SECURITY DEFINER` sans EXECUTE PUBLIC. Elle claim les comptes par `FOR UPDATE SKIP LOCKED` et écrit
+chaque tranche sous clé `expiration:<lotId>:<cursor>` avec ledger, allocation, idempotency record et
+outbox `loyalty.expired` atomiques. PostgreSQL décide de l'effet ; Redis ne sert qu'au transport
+at-least-once de l'outbox.
+
+Le backfill transactionnel crée les lots non expirants et rejoue les DEBITs FIFO sans modifier le
+ledger. La commande `pnpm --filter @fideleo/database loyalty:reconcile -- <tenantId> <accountId>`
+appelle la primitive ops-only de rapprochement ; elle est refusée à `fideleo_app` et
+`fideleo_worker`.

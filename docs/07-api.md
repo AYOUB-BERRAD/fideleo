@@ -87,6 +87,13 @@ valeur dans `If-Match`; une valeur obsolète retourne 412
 `PROGRAM_VERSION_PRECONDITION_FAILED` sans mutation. `updated_at` et le numéro du DRAFT ne servent
 jamais de précondition. Le preview n'a aucun effet métier et n'expose aucun endpoint Customer.
 
+FID-33 conserve dans chaque réponse v1 le placeholder requis `expiresAfterDays: null`, désormais
+déprécié et destiné à disparaître dans une future v2. Le champ optionnel additif `expirationPolicy`
+porte `{kind:"NEVER"}` ou `{kind:"AFTER_DAYS",days:1..36500}`. Create/PATCH d'un DRAFT acceptent ce
+champ et le mappent vers la valeur interne réelle ; PUBLISHED et RETIRED restent immutables. Une
+politique invalide retourne 422 `PROGRAM_EXPIRATION_POLICY_INVALID`. Aucun endpoint public de
+dépense, hold, expiration ou reconstruction n'est ajouté par FID-33.
+
 `POST /v1/business/activities` exige un bearer Staff, `X-Tenant-Id`, la permission
 `loyalty.earn`, un store ACTIVE dans le scope et `Idempotency-Key`. Le body est une union stricte :
 `STAFF` + `VISIT`, ou `POS` + `PURCHASE`. Cette dernière porte `observedMinor` sous forme de chaîne

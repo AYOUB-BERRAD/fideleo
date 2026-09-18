@@ -64,4 +64,19 @@ describe('OpenAPI error contract', () => {
       }
     }
   });
+
+  it('declares every adjustment conflict code on the machine-readable 409 response', async () => {
+    const document = await openApiDocument();
+    const path = object(object(document.paths)['/business/loyalty-adjustments']);
+    const responses = object(object(path.post).responses);
+    const conflict = resolveLocalRef(document, responses['409']);
+
+    expect(conflict['x-fideleo-error-codes']).toEqual([
+      'ADJUSTMENT_SOURCE_CONFLICT',
+      'IDEMPOTENCY_KEY_REUSED',
+      'IDEMPOTENCY_NOT_REPLAYABLE',
+      'LOYALTY_FIFO_ACTIVE_HOLD_CONFLICT',
+      'RETURN_QUANTITY_EXCEEDS_SOURCE',
+    ]);
+  });
 });

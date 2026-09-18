@@ -13,12 +13,30 @@ describe('loyalty ledger', () => {
   it('derives available and debt and refuses spending while indebted', () => {
     expect(deriveLoyaltyPosition(2n)).toEqual({ balance: 2n, available: 2n, debt: 0n });
     expect(deriveLoyaltyPosition(-5n)).toEqual({ balance: -5n, available: 0n, debt: 5n });
+    expect(deriveLoyaltyPosition(7n, 4n)).toEqual({
+      balance: 7n,
+      activeHolds: 4n,
+      available: 3n,
+      debt: 0n,
+    });
     expect(assertSpendable(2n, 2n)).toEqual({ balance: 2n, available: 2n, debt: 0n });
     expect(() => assertSpendable(-5n, 1n)).toThrowError(
       expect.objectContaining({ code: 'LOYALTY_DEBT_OUTSTANDING' }),
     );
     expect(() => assertSpendable(2n, 3n)).toThrowError(
       expect.objectContaining({ code: 'LOYALTY_INSUFFICIENT_AVAILABLE' }),
+    );
+    expect(assertSpendable(10n, 7n, 3n)).toEqual({
+      balance: 10n,
+      activeHolds: 7n,
+      available: 3n,
+      debt: 0n,
+    });
+    expect(() => assertSpendable(10n, 7n, 4n)).toThrowError(
+      expect.objectContaining({ code: 'LOYALTY_INSUFFICIENT_AVAILABLE' }),
+    );
+    expect(() => assertSpendable(-1n, 0n, 1n)).toThrowError(
+      expect.objectContaining({ code: 'LOYALTY_DEBT_OUTSTANDING' }),
     );
   });
 

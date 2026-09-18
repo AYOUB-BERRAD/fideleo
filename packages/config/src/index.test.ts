@@ -25,8 +25,9 @@ describe('parseWorkerEnvironment', () => {
         ...validEnvironment,
         DATABASE_WORKER_URL: 'postgresql://worker:secret@localhost:5432/fideleo',
         OUTBOX_BATCH_SIZE: '12',
-      }).OUTBOX_BATCH_SIZE,
-    ).toBe(12);
+        EXPIRATION_BATCH_SIZE: '7',
+      }),
+    ).toMatchObject({ OUTBOX_BATCH_SIZE: 12, EXPIRATION_BATCH_SIZE: 7 });
     expect(() =>
       parseWorkerEnvironment({
         ...validEnvironment,

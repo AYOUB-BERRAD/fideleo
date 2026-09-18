@@ -10,7 +10,7 @@ L’API et le worker sont deux processus du même produit et du même code de do
 | apps/business | Console commerçant responsive, scan caméra, administration | Structure préparée |
 | apps/customer | App iOS/Android Expo, QR, fidélités et récompenses | Structure préparée |
 | apps/api | Entrée HTTP NestJS/Fastify, auth, autorisations, validation, cas d’usage | Structure préparée |
-| apps/worker | Outbox, campagnes, scores, intégrations, projections | Structure préparée |
+| apps/worker | Outbox, campagnes, scores, intégrations, projections | Dispatcher FID-31 et expirations FID-33 actifs |
 | packages/domain | Invariants purs et événements par module | Contrats initiaux |
 | packages/application | Ports et cas d’usage partagés API/worker | À implémenter par lot |
 | packages/database | Schéma, migrations SQL, transactions et repositories | Modèle logique fourni |
@@ -37,6 +37,11 @@ produire un doublon mais pas perdre la vérité durable. Le rôle `fideleo_worke
 fonctions `SECURITY DEFINER` bornées ne retournent au claim que les identifiants opaques et la lease.
 Le job BullMQ contient seulement `eventId` et `consumerName`, puis le consumer relit et valide
 l'enveloppe FID-17 depuis PostgreSQL. Le receipt et le callback métier partagent la même transaction.
+
+FID-33 ajoute au même processus un poller d'expiration PostgreSQL-first. Il claim les comptes par
+batch avec `FOR UPDATE SKIP LOCKED`; la clé de tranche et la transaction ledger/allocation/outbox
+rendent un retry sans second débit. Redis n'est ni consulté pour décider qu'un lot expire, ni utilisé
+pour conserver une hold.
 
 ## Cohérence et disponibilité
 Lecture des points après une action sur le primaire PostgreSQL, cohérence forte. Segments, scores et agrégats : cohérence éventuelle avec watermark/as_of visible. Redis n’est jamais le seul stockage de réservations ou d’idempotence métier. Une perte Redis est reconstruisible depuis les tables durables et l’outbox.

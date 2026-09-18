@@ -10,3 +10,4 @@ export * from './programs';
 export * from './loyalty-ledger';
 export * from './activities';
 export * from './loyalty-adjustments';
+export * from './loyalty-fifo';
