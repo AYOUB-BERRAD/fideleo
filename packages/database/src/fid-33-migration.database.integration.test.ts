@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { copyFile, mkdtemp, readdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import type { RecordActivityCommand, RecordLoyaltyAdjustmentCommand } from '@fideleo/domain';
 import { createLedgerEntry } from '@fideleo/domain';
 import { Pool } from 'pg';
@@ -35,6 +36,28 @@ function inDatabase(connectionString: string, database: string): string {
   return url.toString();
 }
 
+async function databaseSessionPids(adminPool: Pool, database: string): Promise<number[]> {
+  const sessions = await adminPool.query<{ pid: number }>(
+    `SELECT pid FROM pg_stat_activity
+     WHERE datname = $1 AND pid <> pg_backend_pid()
+     ORDER BY pid`,
+    [database],
+  );
+  return sessions.rows.map(({ pid }) => pid);
+}
+
+async function waitForDatabaseSessionsToClose(
+  adminPool: Pool,
+  database: string,
+): Promise<number[]> {
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    const pids = await databaseSessionPids(adminPool, database);
+    if (pids.length === 0) return pids;
+    await delay(25);
+  }
+  return databaseSessionPids(adminPool, database);
+}
+
 describe('FID-33 migration backfill from FID-32 data', () => {
   const adminPool = new Pool({ connectionString: inDatabase(ownerUrl, 'fideleo') });
   let ownerPool: Pool;
@@ -62,14 +85,73 @@ describe('FID-33 migration backfill from FID-32 data', () => {
   }, 30_000);
 
   afterAll(async () => {
-    await Promise.all([ownerPool?.end(), runtimePool?.end(), workerPool?.end()]);
-    await adminPool.query(
-      `SELECT pg_terminate_backend(pid) FROM pg_stat_activity
-       WHERE datname = $1 AND pid <> pg_backend_pid()`,
-      [databaseName],
-    );
-    await adminPool.query(`DROP DATABASE IF EXISTS ${databaseName}`);
-    await adminPool.end();
+    const pools = [ownerPool, runtimePool, workerPool].filter(Boolean) as Pool[];
+    const teardownErrors: unknown[] = [];
+    let forcedTerminationStarted = false;
+    const recordUnexpectedPoolError = (error: Error & { code?: string }) => {
+      if (forcedTerminationStarted && error.code === '57P01') return;
+      if (!teardownErrors.includes(error)) teardownErrors.push(error);
+    };
+    for (const pool of pools) pool.on('error', recordUnexpectedPoolError);
+
+    const closedPools = await Promise.allSettled(pools.map((pool) => pool.end()));
+    for (const result of closedPools) {
+      if (result.status === 'rejected' && !teardownErrors.includes(result.reason)) {
+        teardownErrors.push(result.reason);
+      }
+    }
+
+    let remainingPids: number[] | undefined;
+    try {
+      remainingPids = await waitForDatabaseSessionsToClose(adminPool, databaseName);
+    } catch (error) {
+      teardownErrors.push(error);
+    }
+
+    if (remainingPids && remainingPids.length > 0) {
+      forcedTerminationStarted = true;
+      try {
+        await adminPool.query(
+          `SELECT pg_terminate_backend(pid) FROM pg_stat_activity
+           WHERE datname = $1 AND pid <> pg_backend_pid()`,
+          [databaseName],
+        );
+        remainingPids = await waitForDatabaseSessionsToClose(adminPool, databaseName);
+      } catch (error) {
+        teardownErrors.push(error);
+      }
+    }
+
+    if (remainingPids && remainingPids.length > 0) {
+      teardownErrors.push(
+        new Error(
+          `Database ${databaseName} still has active sessions after teardown: ${remainingPids.join(', ')}.`,
+        ),
+      );
+    }
+
+    try {
+      await adminPool.query(`DROP DATABASE IF EXISTS ${databaseName}`);
+      const databaseStillExists = await adminPool.query<{ exists: boolean }>(
+        'SELECT EXISTS (SELECT 1 FROM pg_database WHERE datname = $1) AS exists',
+        [databaseName],
+      );
+      if (databaseStillExists.rows[0]?.exists) {
+        teardownErrors.push(new Error(`Database ${databaseName} was not removed during teardown.`));
+      }
+    } catch (error) {
+      teardownErrors.push(error);
+    }
+
+    try {
+      await adminPool.end();
+    } catch (error) {
+      teardownErrors.push(error);
+    }
+
+    if (teardownErrors.length > 0) {
+      throw new AggregateError(teardownErrors, 'FID-33 migration test teardown failed.');
+    }
   });
 
   it('atomically backfills positive, zero and debt accounts, then is migration/rebuild idempotent', async () => {

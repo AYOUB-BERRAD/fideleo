@@ -516,8 +516,8 @@ Mentionner explicitement :
 
 - Node `24.19.0`, pnpm `10.34.5`, PostgreSQL `18`, Redis `7-alpine`.
 - `pnpm install --frozen-lockfile` : vert.
-- Dernière revue contrat démarrée depuis le HEAD imposé
-  `1c742c12648e64326413f1943f4e4a51a2422764`; base et merge-base inchangés à
+- Dernière revue teardown démarrée depuis le HEAD imposé
+  `362be4bb70fcd4fb9fa4c3b9a1a7f5d57e0ead87`; base et merge-base inchangés à
   `60a2d7bd5ffb4b0c3b0252bece00302ab9071455`.
 - Base PostgreSQL `18.6` vierge : migrations 0001→0016 appliquées ; second migrate
   `{"applied":[],"pending":[]}` ; status `{"applied":[],"pending":[]}`. Redis réel observé en
@@ -579,6 +579,12 @@ Mentionner explicitement :
   codes, dont `LOYALTY_FIFO_ACTIVE_HOLD_CONFLICT`. Le test de cohérence vérifie la liste exacte ; le
   checker de compatibilité n'accepte un code Problem additif que s'il est déclaré sur la réponse,
   enregistré globalement et autorisé pour le même statut HTTP.
+- Teardown du test de backfill : `ownerPool`, `runtimePool` et `workerPool` sont fermés et attendus
+  avant suppression ; le test attend jusqu'à 1 s la disparition des sessions PostgreSQL, ne force
+  leur terminaison qu'en fallback borné, et ne tolère `57P01` que pendant cette terminaison. Toute
+  autre erreur est agrégée et fait échouer le test ; l'absence finale de la base est vérifiée. Dix
+  processus Vitest indépendants ont chacun exécuté 1/1 test sans erreur non gérée ni `57P01`, avec
+  zéro base `fideleo_fid33_backfill_*` résiduelle après chaque passage.
 - `pnpm check` : 69 fichiers, 468 tests verts ; secret scan, frontières d'architecture, lint,
   typecheck, contrats et format inclus.
 - `pnpm build` : 12 tâches vertes.
