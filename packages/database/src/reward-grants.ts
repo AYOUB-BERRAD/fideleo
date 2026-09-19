@@ -232,7 +232,7 @@ export class PostgresRewardGrantGateway implements RewardGrantGateway {
           aggregateType: 'reward-grant',
           aggregateId: grant.id,
           aggregateVersion: '1',
-          occurredAt: grant.grantedAt.toISOString(),
+          occurredAt: grant.createdAt.toISOString(),
           recordedAt: grant.createdAt.toISOString(),
           correlationId: command.requestId,
           causationId: null,
