@@ -98,4 +98,21 @@ describe('OpenAPI error contract', () => {
     const conflict = resolveLocalRef(document, object(object(stockPath.put).responses)['409']);
     expect(conflict['x-fideleo-error-codes']).toContain('REWARD_STOCK_BELOW_RESERVED');
   });
+
+  it('documents the C10 historical grant projection and its machine-readable errors', async () => {
+    const document = await openApiDocument();
+    const path = object(object(document.paths)['/me/memberships/{membershipId}/reward-grants']);
+    const responses = object(object(path.get).responses);
+    const success = resolveLocalRef(
+      document,
+      object(object(object(responses['200']).content)['application/json']).schema,
+    );
+    expect(success).toMatchObject({ required: ['items', 'nextCursor'] });
+    expect(resolveLocalRef(document, responses['404'])['x-fideleo-error-codes']).toEqual([
+      'REWARD_GRANT_NOT_FOUND',
+    ]);
+    expect(resolveLocalRef(document, responses['422'])['x-fideleo-error-codes']).toContain(
+      'REWARD_GRANT_INVALID',
+    );
+  });
 });

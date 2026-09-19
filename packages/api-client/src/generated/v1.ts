@@ -593,6 +593,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/me/memberships/{membershipId}/reward-grants': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Liste pour C10 les droits à récompense de la Membership
+     * @description Lecture seule des grants réellement attribués, y compris leur version historique ciblée. La validité ne réserve ni unités ni stock.
+     */
+    get: operations['listMyMembershipRewardGrants'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/me/memberships/{membershipId}/rewards': {
     parameters: {
       query?: never;
@@ -847,6 +867,12 @@ export interface components {
       | 'REWARD_ARCHIVED'
       | 'REWARD_CONDITIONS_INVALID'
       | 'REWARD_COST_INVALID'
+      | 'REWARD_GRANT_INVALID'
+      | 'REWARD_GRANT_MEMBERSHIP_NOT_ELIGIBLE'
+      | 'REWARD_GRANT_NOT_FOUND'
+      | 'REWARD_GRANT_NOT_USABLE'
+      | 'REWARD_GRANT_SOURCE_CONFLICT'
+      | 'REWARD_GRANT_VERSION_NOT_AVAILABLE'
       | 'REWARD_INVALID'
       | 'REWARD_NOT_FOUND'
       | 'REWARD_PROGRAM_UNIT_MISMATCH'
@@ -1142,6 +1168,30 @@ export interface components {
       stores: components['schemas']['CustomerRewardStock'][];
       unit: components['schemas']['ProgramMode'];
       version: number;
+    };
+    CustomerRewardGrant: {
+      conditions: components['schemas']['RewardConditions'];
+      costUnits: string;
+      description: string;
+      /** Format: date-time */
+      expiresAt: string | null;
+      /** Format: date-time */
+      grantedAt: string;
+      /** Format: uuid */
+      grantId: string;
+      name: string;
+      /** Format: uuid */
+      rewardId: string;
+      rewardVersion: number;
+      /** Format: uuid */
+      rewardVersionId: string;
+      unit: components['schemas']['ProgramMode'];
+      /** @enum {string} */
+      validity: 'NOT_YET_VALID' | 'VALID' | 'EXPIRED';
+    };
+    CustomerRewardGrantList: {
+      items: components['schemas']['CustomerRewardGrant'][];
+      nextCursor: string | null;
     };
     CustomerRewardList: {
       items: components['schemas']['CustomerReward'][];
@@ -1647,6 +1697,24 @@ export interface components {
     };
     /** @description Historique protégé, récompense archivée, unité incompatible ou stock engagé */
     RewardConflictProblem: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/problem+json': components['schemas']['Problem'];
+      };
+    };
+    /** @description Membership absente ou hors de la propriété du Customer courant */
+    RewardGrantNotFoundProblem: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/problem+json': components['schemas']['Problem'];
+      };
+    };
+    /** @description Identifiant ou curseur de grants invalide */
+    RewardGrantValidationProblem: {
       headers: {
         [name: string]: unknown;
       };
@@ -3010,6 +3078,36 @@ export interface operations {
           'application/problem+json': components['schemas']['Problem'];
         };
       };
+      503: components['responses']['IdentityProviderProblem'];
+    };
+  };
+  listMyMembershipRewardGrants: {
+    parameters: {
+      query?: {
+        cursor?: components['parameters']['RewardCursor'];
+        limit?: components['parameters']['RewardLimit'];
+      };
+      header?: never;
+      path: {
+        membershipId: components['parameters']['MembershipId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Droits à récompense paginés du Customer */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CustomerRewardGrantList'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      404: components['responses']['RewardGrantNotFoundProblem'];
+      409: components['responses']['CustomerClosedProblem'];
+      422: components['responses']['RewardGrantValidationProblem'];
       503: components['responses']['IdentityProviderProblem'];
     };
   };

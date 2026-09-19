@@ -1676,6 +1676,35 @@
           "503": { "$ref": "#/components/responses/IdentityProviderProblem" }
         }
       }
+    },
+    "/me/memberships/{membershipId}/reward-grants": {
+      "get": {
+        "operationId": "listMyMembershipRewardGrants",
+        "summary": "Liste pour C10 les droits à récompense de la Membership",
+        "description": "Lecture seule des grants réellement attribués, y compris leur version historique ciblée. La validité ne réserve ni unités ni stock.",
+        "security": [{ "workOsBearer": [] }],
+        "x-fideleo-audience": "customer",
+        "parameters": [
+          { "$ref": "#/components/parameters/MembershipId" },
+          { "$ref": "#/components/parameters/RewardLimit" },
+          { "$ref": "#/components/parameters/RewardCursor" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Droits à récompense paginés du Customer",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CustomerRewardGrantList" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "404": { "$ref": "#/components/responses/RewardGrantNotFoundProblem" },
+          "409": { "$ref": "#/components/responses/CustomerClosedProblem" },
+          "422": { "$ref": "#/components/responses/RewardGrantValidationProblem" },
+          "503": { "$ref": "#/components/responses/IdentityProviderProblem" }
+        }
+      }
     }
   },
   "components": {
@@ -1847,6 +1876,20 @@
           "REWARD_STOCK_INVALID",
           "VALIDATION_FAILED"
         ],
+        "content": {
+          "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+        }
+      },
+      "RewardGrantNotFoundProblem": {
+        "description": "Membership absente ou hors de la propriété du Customer courant",
+        "x-fideleo-error-codes": ["REWARD_GRANT_NOT_FOUND"],
+        "content": {
+          "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+        }
+      },
+      "RewardGrantValidationProblem": {
+        "description": "Identifiant ou curseur de grants invalide",
+        "x-fideleo-error-codes": ["REWARD_GRANT_INVALID", "VALIDATION_FAILED"],
         "content": {
           "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
         }
@@ -3091,6 +3134,50 @@
         },
         "additionalProperties": false
       },
+      "CustomerRewardGrant": {
+        "type": "object",
+        "required": [
+          "grantId",
+          "rewardId",
+          "rewardVersionId",
+          "rewardVersion",
+          "name",
+          "description",
+          "unit",
+          "costUnits",
+          "conditions",
+          "grantedAt",
+          "expiresAt",
+          "validity"
+        ],
+        "properties": {
+          "grantId": { "type": "string", "format": "uuid" },
+          "rewardId": { "type": "string", "format": "uuid" },
+          "rewardVersionId": { "type": "string", "format": "uuid" },
+          "rewardVersion": { "type": "integer", "minimum": 1 },
+          "name": { "type": "string" },
+          "description": { "type": "string" },
+          "unit": { "$ref": "#/components/schemas/ProgramMode" },
+          "costUnits": { "type": "string", "pattern": "^(0|[1-9][0-9]*)$" },
+          "conditions": { "$ref": "#/components/schemas/RewardConditions" },
+          "grantedAt": { "type": "string", "format": "date-time" },
+          "expiresAt": { "type": ["string", "null"], "format": "date-time" },
+          "validity": { "type": "string", "enum": ["NOT_YET_VALID", "VALID", "EXPIRED"] }
+        },
+        "additionalProperties": false
+      },
+      "CustomerRewardGrantList": {
+        "type": "object",
+        "required": ["items", "nextCursor"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/CustomerRewardGrant" }
+          },
+          "nextCursor": { "type": ["string", "null"] }
+        },
+        "additionalProperties": false
+      },
       "ApiErrorCode": {
         "type": "string",
         "enum": [
@@ -3135,6 +3222,12 @@
           "REWARD_ARCHIVED",
           "REWARD_CONDITIONS_INVALID",
           "REWARD_COST_INVALID",
+          "REWARD_GRANT_INVALID",
+          "REWARD_GRANT_MEMBERSHIP_NOT_ELIGIBLE",
+          "REWARD_GRANT_NOT_FOUND",
+          "REWARD_GRANT_NOT_USABLE",
+          "REWARD_GRANT_SOURCE_CONFLICT",
+          "REWARD_GRANT_VERSION_NOT_AVAILABLE",
           "REWARD_INVALID",
           "REWARD_NOT_FOUND",
           "REWARD_PROGRAM_UNIT_MISMATCH",
@@ -3211,6 +3304,12 @@
           "REWARD_ARCHIVED": [409],
           "REWARD_CONDITIONS_INVALID": [422],
           "REWARD_COST_INVALID": [422],
+          "REWARD_GRANT_INVALID": [422],
+          "REWARD_GRANT_MEMBERSHIP_NOT_ELIGIBLE": [409],
+          "REWARD_GRANT_NOT_FOUND": [404],
+          "REWARD_GRANT_NOT_USABLE": [409],
+          "REWARD_GRANT_SOURCE_CONFLICT": [409],
+          "REWARD_GRANT_VERSION_NOT_AVAILABLE": [409],
           "REWARD_INVALID": [422],
           "REWARD_NOT_FOUND": [404],
           "REWARD_PROGRAM_UNIT_MISMATCH": [409],

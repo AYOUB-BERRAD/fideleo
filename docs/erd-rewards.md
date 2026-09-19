@@ -7,30 +7,41 @@ erDiagram
   reward {
     uuid id PK
     uuid tenant_id FK
+    uuid program_id FK
     text name
     text status
+    bigint revision
+    timestamptz created_at
+    timestamptz updated_at
+    timestamptz archived_at "nullable"
   }
   reward_version {
     uuid id PK
     uuid tenant_id FK
     uuid reward_id FK
     int version
+    text unit
     text description
     bigint cost_units
     text status
     jsonb conditions
+    bigint revision
     timestamptz valid_from
     timestamptz valid_to "nullable"
+    timestamptz created_at
+    timestamptz updated_at
+    timestamptz published_at "nullable"
+    timestamptz retired_at "nullable"
   }
   reward_store_stock {
     uuid id PK
     uuid tenant_id FK
-    uuid reward_version_id FK
+    uuid reward_id FK
     uuid store_id FK
-    int capacity "nullable"
-    int reserved
-    int fulfilled
-    bigint version
+    text mode
+    bigint remaining_quantity "nullable"
+    bigint reserved_quantity
+    bigint revision
   }
   reward_grant {
     uuid id PK
@@ -42,51 +53,22 @@ erDiagram
     timestamptz granted_at
     timestamptz expires_at "nullable"
     text status
-  }
-  redemption {
-    uuid id PK
-    uuid tenant_id FK
-    uuid membership_id FK
-    uuid account_id FK
-    uuid reward_version_id FK
-    uuid grant_id FK "nullable"
-    uuid stock_id FK
-    text status
-    bigint units
-    bytea token_hash
-    timestamptz expires_at
-    timestamptz fulfilled_at "nullable"
-    uuid fulfilled_by FK "nullable"
-    uuid debit_entry_id FK "nullable"
-  }
-  reservation_allocation {
-    uuid id PK
-    uuid tenant_id FK
-    uuid redemption_id FK
-    uuid point_lot_id FK
-    bigint quantity
+    timestamptz created_at
   }
   tenant ||--o{ reward : "tenant_id"
+  loyalty_program ||--o{ reward : "program_id"
   tenant ||--o{ reward_version : "tenant_id"
   reward ||--o{ reward_version : "reward_id"
   tenant ||--o{ reward_store_stock : "tenant_id"
-  reward_version ||--o{ reward_store_stock : "reward_version_id"
+  reward ||--o{ reward_store_stock : "reward_id"
   store ||--o{ reward_store_stock : "store_id"
   tenant ||--o{ reward_grant : "tenant_id"
   membership ||--o{ reward_grant : "membership_id"
   reward_version ||--o{ reward_grant : "reward_version_id"
-  tenant ||--o{ redemption : "tenant_id"
-  membership ||--o{ redemption : "membership_id"
-  loyalty_account ||--o{ redemption : "account_id"
-  reward_version ||--o{ redemption : "reward_version_id"
-  reward_grant |o--o{ redemption : "grant_id"
-  reward_store_stock ||--o{ redemption : "stock_id"
-  staff_membership |o--o{ redemption : "fulfilled_by"
-  ledger_entry |o--o{ redemption : "debit_entry_id"
-  tenant ||--o{ reservation_allocation : "tenant_id"
-  redemption ||--o{ reservation_allocation : "redemption_id"
-  point_lot ||--o{ reservation_allocation : "point_lot_id"
 ```
+
+Ce diagramme décrit les tables effectivement livrées jusqu'à FID-35. `redemption` et ses
+allocations restent des modèles FID-36/FID-37 non implémentés.
 
 ## Dictionnaire
 
@@ -96,8 +78,13 @@ erDiagram
 |---|---|---|---|
 | id | uuid | Non | PK |
 | tenant_id | uuid | Non | tenant |
+| program_id | uuid | Non | loyalty_program |
 | name | text | Non | — |
 | status | text | Non | — |
+| revision | bigint | Non | — |
+| created_at | timestamptz | Non | — |
+| updated_at | timestamptz | Non | — |
+| archived_at | timestamptz | Oui | — |
 
 Unicité : PK ; autres index dans migration détaillée. 
 
@@ -109,12 +96,18 @@ Unicité : PK ; autres index dans migration détaillée.
 | tenant_id | uuid | Non | tenant |
 | reward_id | uuid | Non | reward |
 | version | int | Non | — |
+| unit | text | Non | — |
 | description | text | Non | — |
 | cost_units | bigint | Non | — |
 | status | text | Non | — |
 | conditions | jsonb | Non | — |
+| revision | bigint | Non | — |
 | valid_from | timestamptz | Non | — |
 | valid_to | timestamptz | Oui | — |
+| created_at | timestamptz | Non | — |
+| updated_at | timestamptz | Non | — |
+| published_at | timestamptz | Oui | — |
+| retired_at | timestamptz | Oui | — |
 
 Unicité : tenant_id,reward_id,version. Conditions typées ; version publiée immuable ; coût >=0.
 
@@ -124,14 +117,15 @@ Unicité : tenant_id,reward_id,version. Conditions typées ; version publiée im
 |---|---|---|---|
 | id | uuid | Non | PK |
 | tenant_id | uuid | Non | tenant |
-| reward_version_id | uuid | Non | reward_version |
+| reward_id | uuid | Non | reward |
 | store_id | uuid | Non | store |
-| capacity | int | Oui | — |
-| reserved | int | Non | — |
-| fulfilled | int | Non | — |
-| version | bigint | Non | — |
+| mode | text | Non | — |
+| remaining_quantity | bigint | Oui | — |
+| reserved_quantity | bigint | Non | — |
+| revision | bigint | Non | — |
 
-Unicité : tenant_id,reward_version_id,store_id. capacity NULL = illimité ; reserved+fulfilled<=capacity sinon ; scope autorise magasin.
+Unicité : tenant_id,reward_id,store_id. `UNLIMITED` impose `remaining_quantity=NULL` ; `BOUNDED`
+impose `0<=reserved_quantity<=remaining_quantity`. Le stock physique est stable entre versions.
 
 ### reward_grant
 
@@ -146,41 +140,10 @@ Unicité : tenant_id,reward_version_id,store_id. capacity NULL = illimité ; res
 | granted_at | timestamptz | Non | — |
 | expires_at | timestamptz | Oui | — |
 | status | text | Non | — |
+| created_at | timestamptz | Non | — |
 
-Unicité : tenant_id,membership_id,source_type,source_ref. Droit individuel ; même challenge/tier ne réattribue pas en replay.
-
-### redemption
-
-| Champ | Type | Nullable | Référence |
-|---|---|---|---|
-| id | uuid | Non | PK |
-| tenant_id | uuid | Non | tenant |
-| membership_id | uuid | Non | membership |
-| account_id | uuid | Non | loyalty_account |
-| reward_version_id | uuid | Non | reward_version |
-| grant_id | uuid | Oui | reward_grant |
-| stock_id | uuid | Non | reward_store_stock |
-| status | text | Non | — |
-| units | bigint | Non | — |
-| token_hash | bytea | Non | — |
-| expires_at | timestamptz | Non | — |
-| fulfilled_at | timestamptz | Oui | — |
-| fulfilled_by | uuid | Oui | staff_membership |
-| debit_entry_id | uuid | Oui | ledger_entry |
-
-Unicité : token_hash. Index partiel empêche deux utilisations actives du même grant ; compte/grant du même membre.
-
-### reservation_allocation
-
-| Champ | Type | Nullable | Référence |
-|---|---|---|---|
-| id | uuid | Non | PK |
-| tenant_id | uuid | Non | tenant |
-| redemption_id | uuid | Non | redemption |
-| point_lot_id | uuid | Non | point_lot |
-| quantity | bigint | Non | — |
-
-Unicité : tenant_id,redemption_id,point_lot_id. Hold durable ; libération dérivée état redemption ; FIFO sous lock compte.
+Unicité : tenant_id,membership_id,source_type,source_ref. Le grant est immutable et fixé à une
+version. L'état V1 est `ACTIVE`; l'expiration est dérivée à la lecture sans worker.
 
 
 Source Confluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3342372

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Text, TextInput, View } from 'react-native';
 import {
   GeneratedCustomerApi,
+  type CustomerRewardGrantList,
   type CustomerRewardList,
   type CustomerSession,
   type MembershipList,
@@ -11,6 +12,7 @@ import {
 import { readCustomerAuthConfig, type CustomerAuthConfig } from './src/config';
 import { createCustomerRedirectUri, validateAuthorizationCallback } from './src/oauth';
 import { CustomerSessionManager } from './src/session-manager';
+import { mergeRewardGrantPage, rewardGrantValidityLabel } from './src/reward-grants-view';
 import {
   ExpoSecureCustomerAuthorizationStorage,
   ExpoSecureCustomerSessionStorage,
@@ -25,6 +27,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
   const [memberships, setMemberships] = useState<MembershipList['items']>([]);
   const [selectedMembership, setSelectedMembership] = useState('');
   const [catalogue, setCatalogue] = useState<CustomerRewardList | null>(null);
+  const [benefits, setBenefits] = useState<CustomerRewardGrantList | null>(null);
   const [catalogueLoading, setCatalogueLoading] = useState(false);
   const handledResult = useRef<AuthSession.AuthSessionResult | null>(null);
   const redirectUri = useMemo(() => createCustomerRedirectUri(AuthSession.makeRedirectUri), []);
@@ -150,6 +153,22 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
     }
   };
 
+  const loadBenefits = async (cursor?: string) => {
+    if (!selectedMembership) return;
+    setCatalogueLoading(true);
+    try {
+      const accessToken = await sessions.accessToken();
+      if (!accessToken) throw new Error('session unavailable');
+      const page = await api.rewardGrants(accessToken, selectedMembership, cursor);
+      setBenefits((current) => mergeRewardGrantPage(current, page, Boolean(cursor)));
+      setMessage(page.items.length === 0 && !cursor ? 'Aucun droit attribué.' : 'Droits à jour.');
+    } catch {
+      setMessage('Vos droits sont indisponibles ou l’accès est refusé. Réessayez.');
+    } finally {
+      setCatalogueLoading(false);
+    }
+  };
+
   return (
     <View style={{ flex: 1, justifyContent: 'center', gap: 12, padding: 24 }}>
       <Text accessibilityRole="header">Fideleo</Text>
@@ -168,15 +187,23 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
               onPress={() => {
                 setSelectedMembership(membership.membershipId);
                 setCatalogue(null);
+                setBenefits(null);
               }}
             />
           ))}
           {selectedMembership ? (
-            <Button
-              title={catalogueLoading ? 'Chargement…' : 'Afficher les récompenses'}
-              disabled={catalogueLoading}
-              onPress={() => void loadCatalogue()}
-            />
+            <>
+              <Button
+                title={catalogueLoading ? 'Chargement…' : 'Afficher les récompenses'}
+                disabled={catalogueLoading}
+                onPress={() => void loadCatalogue()}
+              />
+              <Button
+                title={catalogueLoading ? 'Chargement…' : 'Mes avantages'}
+                disabled={catalogueLoading}
+                onPress={() => void loadBenefits()}
+              />
+            </>
           ) : null}
           {catalogue?.items.map((reward) => (
             <View key={reward.rewardId} accessible accessibilityLabel={`Récompense ${reward.name}`}>
@@ -204,6 +231,34 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
               <Text>Aucune réservation disponible dans cette version.</Text>
             </View>
           ))}
+          {benefits?.items.map((benefit) => (
+            <View key={benefit.grantId} accessible accessibilityLabel={`Droit ${benefit.name}`}>
+              <Text accessibilityRole="header">{benefit.name}</Text>
+              <Text>{benefit.description}</Text>
+              <Text>
+                Version {benefit.rewardVersion} · {benefit.costUnits} {benefit.unit}
+              </Text>
+              <Text>
+                Conditions :{' '}
+                {benefit.conditions.kind === 'ALWAYS' ? 'toujours' : benefit.conditions.summary}
+              </Text>
+              <Text>Attribué le {new Date(benefit.grantedAt).toLocaleString()}</Text>
+              <Text>
+                {benefit.expiresAt
+                  ? `Échéance ${new Date(benefit.expiresAt).toLocaleString()}`
+                  : 'Sans échéance'}
+              </Text>
+              <Text>{rewardGrantValidityLabel(benefit.validity)}</Text>
+              <Text>La validité ne garantit ni le stock ni une future réservation.</Text>
+            </View>
+          ))}
+          {benefits?.nextCursor ? (
+            <Button
+              title={catalogueLoading ? 'Chargement…' : 'Afficher plus de droits'}
+              disabled={catalogueLoading}
+              onPress={() => void loadBenefits(benefits.nextCursor ?? undefined)}
+            />
+          ) : null}
           <Button title="Se déconnecter" onPress={() => void signOut()} />
         </>
       ) : (

@@ -64,3 +64,8 @@ FID-34 branche B10 sur les endpoints réels : liste, historique, création/édit
 magasin, avec erreurs explicites et conservation des saisies. C08 devient une lecture réelle par
 Membership avec chargement, vide, erreur/retry, coût, unité, conditions, disponibilité magasin et
 insuffisance d'unités. Aucun bouton ne prétend réserver : C09/FID-36 reste propriétaire de l'action.
+
+FID-35 branche C10 sur `GET /me/memberships/{membershipId}/reward-grants`. Pour le commerçant
+sélectionné, l'écran affiche le contenu historique, coût/unité, conditions, attribution, échéance et
+validité serveur, avec états chargement, vide, erreur/retry et page suivante. Il précise qu'un droit
+valide ne garantit ni le stock ni une réservation future et n'affiche aucun bouton de réservation.

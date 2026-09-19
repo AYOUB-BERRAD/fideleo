@@ -239,3 +239,15 @@ dans la transaction idempotente applicative. Les trois tables ont RLS activée e
 Une fixture simulant une réservation FID-36 modifie `reserved_quantity` uniquement avec le rôle
 owner de test. Aucun rôle runtime ni endpoint FID-34 ne peut modifier ce compteur ; la future
 primitive FID-36 devra l'écrire sous verrou et préserver `reserved_quantity <= remaining_quantity`.
+
+## FID-35 — grants de récompense
+
+`0018_fid_35_reward_grants.sql` ajoute `reward_grant`, immutable et unique par
+tenant/Membership/source. `fideleo_app` ne possède aucun accès table brut. L'adaptateur interne
+utilise l'idempotence FID-31 puis une clé advisory transactionnelle de source; la première livraison
+écrit grant, audit et `reward.granted` v1, et les livraisons suivantes relisent le résultat durable.
+
+La lecture Customer appelle une fonction étroite tenant-safe qui projette seulement les versions
+liées à ses grants, y compris RETIRED. `fideleo_assert_reward_grant_usable` fournit à FID-36 une
+garde temporelle et de scope sans réserver d'unités ou de stock. Aucun producteur automatique,
+consumer, redemption ou chemin de mutation du stock n'est ajouté.

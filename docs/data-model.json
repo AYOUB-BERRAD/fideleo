@@ -1328,10 +1328,16 @@
           "type": "text",
           "nullable": false,
           "ref": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "ref": null
         }
       ],
       "unique": "tenant_id,membership_id,source_type,source_ref",
-      "rules": "Droit individuel ; même challenge/tier ne réattribue pas en replay."
+      "rules": "Droit individuel immutable fixé à RewardVersion ; même source ne réattribue pas en replay ; expires_at NULL ou strictement postérieur à granted_at ; validité dérivée sur [granted_at,expires_at)."
     },
     {
       "group": "Rewards",
