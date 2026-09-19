@@ -111,6 +111,17 @@ describe('PostgreSQL returns, corrections and loyalty debt', () => {
     };
   }
 
+  async function accountBaseAt(accountId: string): Promise<Date> {
+    const result = await ownerPool.query<{ base_at: Date }>(
+      `SELECT greatest(clock_timestamp(), account.created_at, account.updated_at)
+         + interval '1 second' AS base_at
+       FROM loyalty_account account
+       WHERE account.id = $1`,
+      [accountId],
+    );
+    return result.rows[0]!.base_at;
+  }
+
   async function publishVersion(input: {
     tenantId: string;
     programId: string;
@@ -677,15 +688,17 @@ describe('PostgreSQL returns, corrections and loyalty debt', () => {
 
   it('rolls back an adjustment behind an active hold and succeeds unchanged after release', async () => {
     const source = earned.get('holdConflictRelease')!;
-    const holdAt = new Date('2026-09-18T10:00:00.000Z');
-    const returnAt = new Date('2026-09-18T11:00:00.000Z');
+    const holdAt = await accountBaseAt(source.accountId);
+    const releaseAt = new Date(holdAt.getTime() + 30 * 60_000);
+    const returnAt = new Date(holdAt.getTime() + 60 * 60_000);
+    const expiresAt = new Date(holdAt.getTime() + 24 * 60 * 60_000);
     const holdGateway = new PostgresLoyaltyHoldGateway(runtimePool, () => holdAt);
     const hold = await holdGateway.create({
       tenantId: tenantA,
       accountId: source.accountId,
       sourceKey: `${prefix}:adjustment-hold-release`,
       quantity: 4n,
-      expiresAt: new Date('2026-09-19T10:00:00.000Z'),
+      expiresAt,
     });
     const command = adjustmentCommand(source.activityId, {
       idempotencyKey: `${prefix}:active-hold-conflict`,
@@ -740,10 +753,7 @@ describe('PostgreSQL returns, corrections and loyalty debt', () => {
       new PostgresLoyaltyReconciler(ownerPool).reconcile(tenantA, source.accountId, returnAt),
     ).resolves.toMatchObject({ balance: 10n, available: 6n });
 
-    await new PostgresLoyaltyHoldGateway(
-      runtimePool,
-      () => new Date('2026-09-18T10:30:00.000Z'),
-    ).release(tenantA, hold.id);
+    await new PostgresLoyaltyHoldGateway(runtimePool, () => releaseAt).release(tenantA, hold.id);
     const retried = await deterministicAdjustments.record(command);
     expect(retried.result).toMatchObject({ balance: '0', available: '0', debt: '0' });
     const allocation = await ownerPool.query<{ allocated: string; remaining: string }>(
@@ -770,8 +780,8 @@ describe('PostgreSQL returns, corrections and loyalty debt', () => {
 
   it('allows the same adjustment after the protecting hold expires automatically', async () => {
     const source = earned.get('holdConflictExpiry')!;
-    const holdAt = new Date('2026-09-18T12:00:00.000Z');
-    const expiresAt = new Date('2026-09-18T13:00:00.000Z');
+    const holdAt = await accountBaseAt(source.accountId);
+    const expiresAt = new Date(holdAt.getTime() + 60 * 60_000);
     const hold = await new PostgresLoyaltyHoldGateway(runtimePool, () => holdAt).create({
       tenantId: tenantA,
       accountId: source.accountId,
@@ -805,7 +815,7 @@ describe('PostgreSQL returns, corrections and loyalty debt', () => {
 
   it('serializes concurrent hold creation against RETURN without phantom units', async () => {
     const source = earned.get('holdReturnRace')!;
-    const at = new Date('2026-09-18T14:00:00.000Z');
+    const at = await accountBaseAt(source.accountId);
     const holdGateway = new PostgresLoyaltyHoldGateway(concurrencyPool, () => at);
     const raceAdjustments = new PostgresLoyaltyAdjustmentCommandGateway(concurrencyPool, () => at);
     const [holdResult, returnResult] = await Promise.allSettled([
