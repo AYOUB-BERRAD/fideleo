@@ -221,6 +221,62 @@ BEGIN
 END;
 $$;
 
+-- FID-31/FID-32 restrict source replays to their known aggregate types. Extend the same narrow
+-- primitive for reward grants without weakening its event-backed proof.
+CREATE OR REPLACE FUNCTION fideleo_complete_idempotent_replay(
+  input_tenant_id uuid,
+  input_reservation_token uuid,
+  input_original_record_id uuid,
+  input_activity_id uuid,
+  input_completed_at timestamptz
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog
+AS $$
+DECLARE
+  current_record public.idempotency_record%ROWTYPE;
+  original_record public.idempotency_record%ROWTYPE;
+BEGIN
+  IF public.fideleo_current_customer_id() IS NOT NULL
+    OR input_tenant_id IS DISTINCT FROM public.fideleo_current_tenant_id()
+    OR input_activity_id IS NULL
+    OR input_completed_at IS NULL
+  THEN
+    RAISE EXCEPTION 'Idempotency replay scope is invalid.' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  SELECT * INTO current_record FROM public.idempotency_record
+  WHERE tenant_id = input_tenant_id AND reservation_token = input_reservation_token
+    AND status = 'PROCESSING' FOR UPDATE;
+  SELECT * INTO original_record FROM public.idempotency_record
+  WHERE tenant_id = input_tenant_id AND id = input_original_record_id
+    AND status = 'COMPLETED' FOR SHARE;
+  IF current_record.id IS NULL OR original_record.id IS NULL
+    OR current_record.command_name IS DISTINCT FROM original_record.command_name
+    OR original_record.result IS NULL
+    OR NOT EXISTS (
+      SELECT 1 FROM public.outbox_event
+      WHERE tenant_id = input_tenant_id AND idempotency_record_id = original_record.id
+        AND aggregate_id = input_activity_id
+        AND aggregate_version = 1
+        AND (
+          (aggregate_type = 'activity' AND event_type = 'activity.accepted')
+          OR (aggregate_type = 'activity-reversal' AND event_type = 'loyalty.adjusted')
+          OR (aggregate_type = 'reward-grant' AND event_type = 'reward.granted')
+        )
+    )
+  THEN
+    RAISE EXCEPTION 'Idempotency source replay is not available.' USING ERRCODE = 'P3102';
+  END IF;
+  UPDATE public.idempotency_record
+  SET status = 'COMPLETED', result = original_record.result,
+      updated_at = input_completed_at, completed_at = input_completed_at
+  WHERE id = current_record.id;
+  RETURN original_record.result;
+END;
+$$;
+
 CREATE FUNCTION fideleo_list_customer_reward_grants(
   input_membership_id uuid,
   input_limit integer,
@@ -251,10 +307,10 @@ SECURITY DEFINER
 STABLE
 SET search_path = pg_catalog
 AS $$
-DECLARE customer_id uuid; scoped_tenant_id uuid;
+DECLARE scoped_customer_id uuid; scoped_tenant_id uuid;
 BEGIN
-  customer_id := public.fideleo_current_customer_id();
-  IF customer_id IS NULL OR public.fideleo_current_tenant_id() IS NULL
+  scoped_customer_id := public.fideleo_current_customer_id();
+  IF scoped_customer_id IS NULL OR public.fideleo_current_tenant_id() IS NULL
     OR input_membership_id IS NULL OR input_now IS NULL
     OR input_limit NOT BETWEEN 1 AND 51
     OR ((input_cursor_granted_at IS NULL) <> (input_cursor_id IS NULL))
@@ -265,7 +321,7 @@ BEGIN
     FROM public.membership
    WHERE membership.id = input_membership_id
      AND membership.tenant_id = public.fideleo_current_tenant_id()
-     AND membership.customer_id = customer_id
+     AND membership.customer_id = scoped_customer_id
      AND membership.status = 'ACTIVE';
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Reward grant Membership was not found.' USING ERRCODE = 'P3505';
@@ -396,7 +452,9 @@ REVOKE ALL ON FUNCTION fideleo_insert_reward_grant(uuid,uuid,uuid,uuid,text,text
 REVOKE ALL ON FUNCTION fideleo_find_reward_grant_by_source(uuid,uuid,text,text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION fideleo_list_customer_reward_grants(uuid,integer,timestamptz,uuid,timestamptz) FROM PUBLIC;
 REVOKE ALL ON FUNCTION fideleo_assert_reward_grant_usable(uuid,uuid,uuid,timestamptz) FROM PUBLIC;
+REVOKE ALL ON FUNCTION fideleo_complete_idempotent_replay(uuid,uuid,uuid,uuid,timestamptz) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION fideleo_insert_reward_grant(uuid,uuid,uuid,uuid,text,text,timestamptz,timestamptz,text,uuid,timestamptz) TO fideleo_app;
 GRANT EXECUTE ON FUNCTION fideleo_find_reward_grant_by_source(uuid,uuid,text,text) TO fideleo_app;
 GRANT EXECUTE ON FUNCTION fideleo_list_customer_reward_grants(uuid,integer,timestamptz,uuid,timestamptz) TO fideleo_app;
 GRANT EXECUTE ON FUNCTION fideleo_assert_reward_grant_usable(uuid,uuid,uuid,timestamptz) TO fideleo_app;
+GRANT EXECUTE ON FUNCTION fideleo_complete_idempotent_replay(uuid,uuid,uuid,uuid,timestamptz) TO fideleo_app;
