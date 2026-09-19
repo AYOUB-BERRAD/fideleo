@@ -71,8 +71,9 @@ leurs conditions, les états stock et l'insuffisance d'unités sans action de r�
   démarré puis arrêté proprement par SIGTERM.
 - Base PostgreSQL 18 neuve : migrations 0001→0017 appliquées; second passage et status
   `{"applied":[],"pending":[]}`. Aucune migration n'est modifiée ou ajoutée par ces correctifs.
-- PR #22 : validation CI du SHA de revue antérieur verte; nouveau run à observer après push. PR
-  laissée ouverte et non mergée.
+- PR #22 : runs CI `35460773671` et `35460800403`, tentative 1, réussis sur le SHA correctif
+  `295cafc959c29aceccdd8a55ce6f2d6ecd67e4c5`; quality gate, migrations, `pnpm check`, parcours
+  Chromium, build, probes API et worker tous verts. PR laissée ouverte et non mergée.
 
 ## Risques et reprise
 
