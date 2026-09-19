@@ -3,6 +3,8 @@ node_modules/
 dist/
 .turbo/
 .expo/
+**/playwright/.cache/
+test-results/
 .env
 .env.*
 !.env.example

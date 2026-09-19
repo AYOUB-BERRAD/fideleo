@@ -6,6 +6,8 @@ import {
 
 export type CustomerAuthentication = components['schemas']['CustomerAuthentication'];
 export type CustomerSession = components['schemas']['CustomerSession'];
+export type MembershipList = components['schemas']['MembershipList'];
+export type CustomerRewardList = components['schemas']['CustomerRewardList'];
 
 export interface CustomerApi {
   exchange(
@@ -62,5 +64,20 @@ export class GeneratedCustomerApi implements CustomerApi {
   async recover(request: components['schemas']['CustomerRecoveryRequest']): Promise<void> {
     const { data, error } = await this.client.POST('/auth/customer/recovery', { body: request });
     successful(data, error, 'Customer recovery request');
+  }
+
+  async memberships(accessToken: string): Promise<MembershipList> {
+    const { data, error } = await this.client.GET('/me/memberships', {
+      headers: { authorization: `Bearer ${accessToken}` },
+    });
+    return successful(data, error, 'Customer memberships');
+  }
+
+  async rewards(accessToken: string, membershipId: string): Promise<CustomerRewardList> {
+    const { data, error } = await this.client.GET('/me/memberships/{membershipId}/rewards', {
+      params: { path: { membershipId } },
+      headers: { authorization: `Bearer ${accessToken}` },
+    });
+    return successful(data, error, 'Customer reward catalogue');
   }
 }

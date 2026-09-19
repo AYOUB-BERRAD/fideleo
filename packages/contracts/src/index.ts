@@ -7,6 +7,10 @@ const postgresPositiveBigintSchema = positiveDecimalIntegerSchema.refine(
   (value) => BigInt(value) <= 9_223_372_036_854_775_807n,
   'Value exceeds PostgreSQL bigint.',
 );
+const postgresNonNegativeBigintSchema = nonNegativeDecimalIntegerSchema.refine(
+  (value) => BigInt(value) <= 9_223_372_036_854_775_807n,
+  'Value exceeds PostgreSQL bigint.',
+);
 const iso4217Currencies = new Set(Intl.supportedValuesOf('currency'));
 export const iso4217CurrencySchema = z
   .string()
@@ -536,6 +540,185 @@ export const programPreviewResponseSchema = z
   .strict();
 export type ProgramPreviewResponse = z.infer<typeof programPreviewResponseSchema>;
 
+export const rewardConditionsSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('ALWAYS') }).strict(),
+  z.object({ kind: z.literal('TERMS'), summary: z.string().trim().min(1).max(500) }).strict(),
+]);
+export const rewardStockModeSchema = z.enum(['BOUNDED', 'UNLIMITED']);
+export const rewardVersionStatusSchema = z.enum(['DRAFT', 'PUBLISHED', 'RETIRED']);
+
+const rewardVersionFieldsSchema = z
+  .object({
+    unit: programModeSchema,
+    description: z.string().trim().min(1).max(1_000),
+    costUnits: postgresNonNegativeBigintSchema,
+    conditions: rewardConditionsSchema,
+  })
+  .strict();
+
+export const createRewardRequestSchema = rewardVersionFieldsSchema
+  .extend({
+    programId: z.string().uuid(),
+    name: z.string().trim().min(1).max(120),
+  })
+  .strict();
+export type CreateRewardRequest = z.infer<typeof createRewardRequestSchema>;
+
+export const createRewardVersionRequestSchema = rewardVersionFieldsSchema;
+export type CreateRewardVersionRequest = z.infer<typeof createRewardVersionRequestSchema>;
+
+export const updateRewardVersionRequestSchema = rewardVersionFieldsSchema
+  .omit({ unit: true })
+  .partial()
+  .refine(
+    (value) => Object.keys(value).length > 0,
+    'At least one reward version field is required.',
+  );
+export type UpdateRewardVersionRequest = z.infer<typeof updateRewardVersionRequestSchema>;
+
+export const updateRewardStockRequestSchema = z.discriminatedUnion('mode', [
+  z
+    .object({
+      mode: z.literal('BOUNDED'),
+      remainingQuantity: postgresNonNegativeBigintSchema,
+      reason: z.string().trim().min(1).max(500).nullable().optional(),
+    })
+    .strict(),
+  z
+    .object({
+      mode: z.literal('UNLIMITED'),
+      reason: z.string().trim().min(1).max(500).nullable().optional(),
+    })
+    .strict(),
+]);
+export type UpdateRewardStockRequest = z.infer<typeof updateRewardStockRequestSchema>;
+
+export const rewardListQuerySchema = z
+  .object({
+    limit: z.coerce.number().int().min(1).max(50).default(25),
+    cursor: z.string().min(1).max(500).optional(),
+  })
+  .strict();
+export type RewardListQuery = z.infer<typeof rewardListQuerySchema>;
+
+export const rewardVersionResponseSchema = z
+  .object({
+    id: z.string().uuid(),
+    version: z.number().int().positive(),
+    unit: programModeSchema,
+    status: rewardVersionStatusSchema,
+    description: z.string(),
+    costUnits: postgresNonNegativeBigintSchema,
+    conditions: rewardConditionsSchema,
+    revision: positiveDecimalIntegerSchema,
+    validFrom: z.string().datetime({ offset: true }),
+    validTo: z.string().datetime({ offset: true }).nullable(),
+    createdAt: z.string().datetime({ offset: true }),
+    updatedAt: z.string().datetime({ offset: true }),
+    publishedAt: z.string().datetime({ offset: true }).nullable(),
+    retiredAt: z.string().datetime({ offset: true }).nullable(),
+  })
+  .strict();
+export type RewardVersionResponse = z.infer<typeof rewardVersionResponseSchema>;
+
+export const rewardStockResponseSchema = z
+  .object({
+    id: z.string().uuid(),
+    storeId: z.string().uuid(),
+    mode: rewardStockModeSchema,
+    remainingQuantity: postgresNonNegativeBigintSchema.nullable(),
+    reservedQuantity: postgresNonNegativeBigintSchema,
+    availableQuantity: postgresNonNegativeBigintSchema.nullable(),
+    revision: positiveDecimalIntegerSchema,
+    createdAt: z.string().datetime({ offset: true }),
+    updatedAt: z.string().datetime({ offset: true }),
+  })
+  .strict();
+export type RewardStockResponse = z.infer<typeof rewardStockResponseSchema>;
+
+export const businessRewardResponseSchema = z
+  .object({
+    id: z.string().uuid(),
+    programId: z.string().uuid(),
+    name: z.string(),
+    status: z.enum(['ACTIVE', 'ARCHIVED']),
+    revision: positiveDecimalIntegerSchema,
+    createdAt: z.string().datetime({ offset: true }),
+    updatedAt: z.string().datetime({ offset: true }),
+    archivedAt: z.string().datetime({ offset: true }).nullable(),
+    versions: z.array(rewardVersionResponseSchema),
+    stocks: z.array(rewardStockResponseSchema),
+  })
+  .strict();
+export type BusinessRewardResponse = z.infer<typeof businessRewardResponseSchema>;
+
+export const businessRewardListResponseSchema = z
+  .object({ items: z.array(businessRewardResponseSchema), nextCursor: z.string().nullable() })
+  .strict();
+export type BusinessRewardListResponse = z.infer<typeof businessRewardListResponseSchema>;
+
+export const businessRewardOptionsResponseSchema = z
+  .object({
+    programs: z.array(
+      z.object({ id: z.string().uuid(), name: z.string(), unit: programModeSchema }).strict(),
+    ),
+    stores: z.array(z.object({ id: z.string().uuid(), name: z.string() }).strict()),
+  })
+  .strict();
+export type BusinessRewardOptionsResponse = z.infer<typeof businessRewardOptionsResponseSchema>;
+
+export const customerRewardStockResponseSchema = z
+  .object({
+    storeId: z.string().uuid(),
+    storeName: z.string(),
+    mode: rewardStockModeSchema,
+    remainingQuantity: postgresNonNegativeBigintSchema.nullable(),
+    reservedQuantity: postgresNonNegativeBigintSchema,
+    availableQuantity: postgresNonNegativeBigintSchema.nullable(),
+    exhausted: z.boolean(),
+  })
+  .strict();
+
+export const customerRewardResponseSchema = z
+  .object({
+    rewardId: z.string().uuid(),
+    rewardVersionId: z.string().uuid(),
+    name: z.string(),
+    description: z.string(),
+    version: z.number().int().positive(),
+    unit: programModeSchema,
+    costUnits: postgresNonNegativeBigintSchema,
+    conditions: rewardConditionsSchema,
+    insufficientUnits: z.boolean(),
+    stores: z.array(customerRewardStockResponseSchema),
+  })
+  .strict();
+
+export const customerRewardListResponseSchema = z
+  .object({ items: z.array(customerRewardResponseSchema), nextCursor: z.string().nullable() })
+  .strict();
+export type CustomerRewardListResponse = z.infer<typeof customerRewardListResponseSchema>;
+
+export function parseCreateRewardRequest(value: unknown): CreateRewardRequest {
+  return createRewardRequestSchema.parse(value);
+}
+
+export function parseCreateRewardVersionRequest(value: unknown): CreateRewardVersionRequest {
+  return createRewardVersionRequestSchema.parse(value);
+}
+
+export function parseUpdateRewardVersionRequest(value: unknown): UpdateRewardVersionRequest {
+  return updateRewardVersionRequestSchema.parse(value);
+}
+
+export function parseUpdateRewardStockRequest(value: unknown): UpdateRewardStockRequest {
+  return updateRewardStockRequestSchema.parse(value);
+}
+
+export function parseRewardListQuery(value: unknown): RewardListQuery {
+  return rewardListQuerySchema.parse(value);
+}
+
 const activitySourceRefSchema = z
   .string()
   .min(1)
@@ -684,6 +867,22 @@ export const apiErrorCodeValues = [
   'QR_SCOPE_INVALID',
   'QR_STATE_INVALID',
   'QR_TOKEN_INVALID',
+  'REWARD_ARCHIVED',
+  'REWARD_CONDITIONS_INVALID',
+  'REWARD_COST_INVALID',
+  'REWARD_INVALID',
+  'REWARD_NOT_FOUND',
+  'REWARD_PROGRAM_UNIT_MISMATCH',
+  'REWARD_STOCK_BELOW_RESERVED',
+  'REWARD_STOCK_INVALID',
+  'REWARD_STOCK_NOT_FOUND',
+  'REWARD_STOCK_VERSION_CONFLICT',
+  'REWARD_STOCK_VERSION_REQUIRED',
+  'REWARD_VERSION_NOT_DRAFT',
+  'REWARD_VERSION_NOT_FOUND',
+  'REWARD_VERSION_PRECONDITION_FAILED',
+  'REWARD_VERSION_PROTECTED',
+  'REWARD_VERSION_REQUIRED',
   'RETURN_QUANTITY_EXCEEDS_SOURCE',
   'SESSION_INVALID',
   'SESSION_REVOKED',
@@ -748,6 +947,22 @@ export const apiErrorStatuses = {
   QR_SCOPE_INVALID: [403],
   QR_STATE_INVALID: [409],
   QR_TOKEN_INVALID: [409],
+  REWARD_ARCHIVED: [409],
+  REWARD_CONDITIONS_INVALID: [422],
+  REWARD_COST_INVALID: [422],
+  REWARD_INVALID: [422],
+  REWARD_NOT_FOUND: [404],
+  REWARD_PROGRAM_UNIT_MISMATCH: [409],
+  REWARD_STOCK_BELOW_RESERVED: [409],
+  REWARD_STOCK_INVALID: [422],
+  REWARD_STOCK_NOT_FOUND: [404],
+  REWARD_STOCK_VERSION_CONFLICT: [412],
+  REWARD_STOCK_VERSION_REQUIRED: [428],
+  REWARD_VERSION_NOT_DRAFT: [409],
+  REWARD_VERSION_NOT_FOUND: [404],
+  REWARD_VERSION_PRECONDITION_FAILED: [412],
+  REWARD_VERSION_PROTECTED: [409],
+  REWARD_VERSION_REQUIRED: [428],
   RETURN_QUANTITY_EXCEEDS_SOURCE: [409],
   SESSION_INVALID: [401],
   SESSION_REVOKED: [401],
@@ -886,6 +1101,27 @@ export const loyaltyExpiredEventV1PayloadSchema = z
   })
   .strict();
 
+export const rewardChangedEventV1PayloadSchema = z
+  .object({
+    action: z.enum(['CREATED', 'DRAFT_CREATED', 'DRAFT_UPDATED', 'PUBLISHED', 'ARCHIVED']),
+    rewardId: z.string().uuid(),
+    rewardVersionId: z.string().uuid().nullable(),
+    rewardVersion: z.number().int().positive().nullable(),
+  })
+  .strict();
+
+export const rewardStockUpdatedEventV1PayloadSchema = z
+  .object({
+    rewardId: z.string().uuid(),
+    stockId: z.string().uuid(),
+    storeId: z.string().uuid(),
+    mode: rewardStockModeSchema,
+    remainingQuantity: postgresNonNegativeBigintSchema.nullable(),
+    reservedQuantity: postgresNonNegativeBigintSchema,
+    availableQuantity: postgresNonNegativeBigintSchema.nullable(),
+  })
+  .strict();
+
 export const tenantCreatedEventV1Schema = domainEventMetadataSchema
   .extend({
     type: z.literal('tenant.created'),
@@ -956,6 +1192,26 @@ export const loyaltyExpiredEventV1Schema = domainEventMetadataSchema
   })
   .strict();
 
+export const rewardChangedEventV1Schema = domainEventMetadataSchema
+  .extend({
+    type: z.literal('reward.changed'),
+    schemaVersion: z.literal(1),
+    tenantId: z.string().uuid(),
+    aggregateType: z.literal('reward'),
+    payload: rewardChangedEventV1PayloadSchema,
+  })
+  .strict();
+
+export const rewardStockUpdatedEventV1Schema = domainEventMetadataSchema
+  .extend({
+    type: z.literal('reward.stock-updated'),
+    schemaVersion: z.literal(1),
+    tenantId: z.string().uuid(),
+    aggregateType: z.literal('reward-stock'),
+    payload: rewardStockUpdatedEventV1PayloadSchema,
+  })
+  .strict();
+
 export const domainEventRegistry = {
   'activity.accepted': {
     1: {
@@ -973,6 +1229,18 @@ export const domainEventRegistry = {
     1: {
       eventSchema: loyaltyExpiredEventV1Schema,
       payloadSchema: loyaltyExpiredEventV1PayloadSchema,
+    },
+  },
+  'reward.changed': {
+    1: {
+      eventSchema: rewardChangedEventV1Schema,
+      payloadSchema: rewardChangedEventV1PayloadSchema,
+    },
+  },
+  'reward.stock-updated': {
+    1: {
+      eventSchema: rewardStockUpdatedEventV1Schema,
+      payloadSchema: rewardStockUpdatedEventV1PayloadSchema,
     },
   },
   'consent.decision-recorded': {
@@ -1002,6 +1270,8 @@ export const domainEventEnvelopeSchema = z.union([
   activityAcceptedEventV1Schema,
   loyaltyAdjustedEventV1Schema,
   loyaltyExpiredEventV1Schema,
+  rewardChangedEventV1Schema,
+  rewardStockUpdatedEventV1Schema,
   consentDecisionRecordedEventV1Schema,
   membershipJoinedEventV1Schema,
   storeCreatedEventV1Schema,
@@ -1024,6 +1294,12 @@ export type LoyaltyAdjustedEventV1Payload = z.infer<typeof loyaltyAdjustedEventV
 export type LoyaltyAdjustedEventV1 = z.infer<typeof loyaltyAdjustedEventV1Schema>;
 export type LoyaltyExpiredEventV1Payload = z.infer<typeof loyaltyExpiredEventV1PayloadSchema>;
 export type LoyaltyExpiredEventV1 = z.infer<typeof loyaltyExpiredEventV1Schema>;
+export type RewardChangedEventV1Payload = z.infer<typeof rewardChangedEventV1PayloadSchema>;
+export type RewardChangedEventV1 = z.infer<typeof rewardChangedEventV1Schema>;
+export type RewardStockUpdatedEventV1Payload = z.infer<
+  typeof rewardStockUpdatedEventV1PayloadSchema
+>;
+export type RewardStockUpdatedEventV1 = z.infer<typeof rewardStockUpdatedEventV1Schema>;
 export type DomainEvent = z.infer<typeof domainEventEnvelopeSchema>;
 export type DomainEventType = keyof typeof domainEventRegistry;
 

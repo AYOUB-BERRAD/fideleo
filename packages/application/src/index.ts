@@ -11,3 +11,4 @@ export * from './loyalty-ledger';
 export * from './activities';
 export * from './loyalty-adjustments';
 export * from './loyalty-fifo';
+export * from './rewards';

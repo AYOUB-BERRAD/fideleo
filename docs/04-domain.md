@@ -16,7 +16,8 @@
 | LedgerEntry | Mouvement comptable interne CREDIT ou DEBIT | Append-only ; quantité signée et `source_key` stable |
 | PointLot / LedgerAllocation | Projection FIFO d'un CREDIT et consommation par DEBIT | Un lot immutable par CREDIT ; allocations positives et bornées |
 | LoyaltyHold | Réservation interne temporaire d'unités | Protège `[created_at,expires_at)` sans remplacer le ledger |
-| Reward / RewardGrant | Définition d’un avantage / droit individuel | Conditions historiques préservées |
+| Reward / RewardVersion / RewardStoreStock | Identité d’un avantage, contenu versionné et stock physique par magasin | Historique protégé ; stock indépendant des versions |
+| RewardGrant | Droit individuel futur | Hors FID-34 ; conditions historiques à préserver |
 | Redemption | Réservation puis remise d’un avantage | Une seule confirmation réussie |
 | TierAssignment | Niveau d’un membre dans une période | Historique explicable et reconstituable |
 | ChallengeProgress | Progression vers un objectif daté | Une contribution par activité et objectif |
@@ -159,6 +160,25 @@ partie couverte par une hold est reportée, puis expirée après la fin de la ho
 DEBIT, allocation et `loyalty.expired` v1 atomiquement. L'ordre de verrouillage est compte → lots
 FIFO → holds/allocations ; un reversal conserve compte → Activity → lots. La reconstruction ops ne
 réécrit jamais le ledger et refuse les contradictions.
+
+## FID-34 — catalogue, versions et stocks
+
+`Reward` est l'identité stable d'un avantage dans le programme d'un tenant. `RewardVersion` suit
+`DRAFT → PUBLISHED → RETIRED`; seul le DRAFT est éditable. Une publication retire atomiquement la
+version précédente et ne recrée ni ne déplace le stock physique. Le coût est un entier `bigint`
+non négatif dans l'unité du programme (`POINTS` ou `VISITS`). Un coût nul est valide : il prépare
+une récompense sans débit futur, sans construire la redemption dans FID-34. Les conditions V1 sont
+fermées et déclaratives : `ALWAYS` ou `TERMS { summary }`.
+
+`RewardStoreStock` est unique par `(tenant,reward,store)`. `BOUNDED` porte un stock physique restant
+et une quantité réservée, avec `0 <= reserved <= remaining`; le disponible vaut
+`remaining-reserved`. `UNLIMITED` porte explicitement `remaining=NULL`. L'absence de ligne signifie
+« magasin non configuré », distinct de zéro et d'illimité. La quantité réservée prépare FID-36 mais
+FID-34 n'expose aucun chemin public permettant de la modifier.
+
+Les mutations sont idempotentes, auditées et accompagnées atomiquement de `reward.changed` v1 ou
+`reward.stock-updated` v1. Elles verrouillent la récompense puis le stock ciblé; le futur parcours
+ADR-007 conservera l'ordre global compte → lots → stock → redemption.
 
 
 Source Confluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407899

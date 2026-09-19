@@ -1,4 +1,5 @@
 import { signOut, withAuth } from '@workos-inc/authkit-nextjs';
+import Link from 'next/link';
 
 export default async function Page() {
   const { user } = await withAuth({ ensureSignedIn: true });
@@ -11,6 +12,9 @@ export default async function Page() {
     <main>
       <h1>Fideleo Business</h1>
       <p>Session Staff AuthKit active pour {user.firstName ?? user.email}.</p>
+      <p>
+        <Link href="/rewards">Administrer le catalogue de récompenses</Link>
+      </p>
       <form action={logout}>
         <button type="submit">Se déconnecter</button>
       </form>

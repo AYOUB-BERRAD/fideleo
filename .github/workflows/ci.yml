@@ -62,6 +62,8 @@ jobs:
           OPENAPI_BASELINE_REF: ${{ github.event.pull_request.base.sha }}
         run: node scripts/check-openapi.mjs --baseline "$OPENAPI_BASELINE_REF"
       - run: pnpm install --frozen-lockfile
+      - name: Install B10 browser
+        run: pnpm --filter @fideleo/business exec playwright install --with-deps chromium
       - name: Create runtime database role
         run: psql "$DATABASE_MIGRATION_URL" -v ON_ERROR_STOP=1 -f infra/init/001-roles.sql
       - run: pnpm --filter @fideleo/database migrate
@@ -70,6 +72,8 @@ jobs:
           pnpm --filter @fideleo/database migrate
           pnpm --filter @fideleo/database migrate:status
       - run: pnpm check
+      - name: Test B10 browser journey
+        run: pnpm --filter @fideleo/business test:browser
       - run: pnpm build
       - name: Probe compiled API
         run: |

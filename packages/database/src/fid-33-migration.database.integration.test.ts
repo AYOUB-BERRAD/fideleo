@@ -302,7 +302,10 @@ describe('FID-33 migration backfill from FID-32 data', () => {
     );
     const migrated = await runMigrations(ownerPool, migrationsDirectory);
     expect(migrated).toEqual({
-      applied: ['0016_fid_33_fifo_expiration_reconciliation.sql'],
+      applied: [
+        '0016_fid_33_fifo_expiration_reconciliation.sql',
+        '0017_fid_34_reward_catalog_stock.sql',
+      ],
       pending: [],
     });
     expect(await runMigrations(ownerPool, migrationsDirectory)).toEqual({

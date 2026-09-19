@@ -79,4 +79,23 @@ describe('OpenAPI error contract', () => {
       'RETURN_QUANTITY_EXCEEDS_SOURCE',
     ]);
   });
+
+  it('declares the complete additive reward surface and stable stock conflict codes', async () => {
+    const document = await openApiDocument();
+    const paths = object(document.paths);
+    expect(Object.keys(paths).filter((path) => path.includes('/rewards'))).toEqual([
+      '/business/rewards',
+      '/business/rewards/options',
+      '/business/rewards/{rewardId}',
+      '/business/rewards/{rewardId}/versions',
+      '/business/rewards/{rewardId}/versions/{versionId}',
+      '/business/rewards/{rewardId}/versions/{versionId}/publication',
+      '/business/rewards/{rewardId}/stores/{storeId}/stock',
+      '/business/rewards/{rewardId}/archive',
+      '/me/memberships/{membershipId}/rewards',
+    ]);
+    const stockPath = object(paths['/business/rewards/{rewardId}/stores/{storeId}/stock']);
+    const conflict = resolveLocalRef(document, object(object(stockPath.put).responses)['409']);
+    expect(conflict['x-fideleo-error-codes']).toContain('REWARD_STOCK_BELOW_RESERVED');
+  });
 });

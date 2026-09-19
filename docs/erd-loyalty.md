@@ -29,6 +29,35 @@ erDiagram
     text trigger
     jsonb config
   }
+  reward {
+    uuid id PK
+    uuid tenant_id FK
+    uuid program_id FK
+    text name
+    text status
+    bigint revision
+  }
+  reward_version {
+    uuid id PK
+    uuid tenant_id FK
+    uuid reward_id FK
+    int version
+    text unit
+    text status
+    bigint cost_units
+    jsonb conditions
+    bigint revision
+  }
+  reward_store_stock {
+    uuid id PK
+    uuid tenant_id FK
+    uuid reward_id FK
+    uuid store_id FK
+    text mode
+    bigint remaining_quantity "nullable"
+    bigint reserved_quantity
+    bigint revision
+  }
   loyalty_account {
     uuid id PK
     uuid tenant_id FK
@@ -124,6 +153,13 @@ erDiagram
   loyalty_program ||--o{ program_version : "program_id"
   tenant ||--o{ earning_rule : "tenant_id"
   program_version ||--o{ earning_rule : "program_version_id"
+  tenant ||--o{ reward : "tenant_id"
+  loyalty_program ||--o{ reward : "program_id"
+  tenant ||--o{ reward_version : "tenant_id"
+  reward ||--o{ reward_version : "reward_id"
+  tenant ||--o{ reward_store_stock : "tenant_id"
+  reward ||--o{ reward_store_stock : "reward_id"
+  store ||--o{ reward_store_stock : "store_id"
   tenant ||--o{ loyalty_account : "tenant_id"
   membership ||--o{ loyalty_account : "membership_id"
   loyalty_program ||--o{ loyalty_account : "program_id"
@@ -337,6 +373,20 @@ Unicité : tenant_id,id et tenant_id,account_id,source_key. Une hold protège ex
 
 Unicité : tenant_id,hold_id,point_lot_id. Les allocations positives totalisent exactement la hold,
 restent historiques après sa fin et ne protègent le lot que tant que la hold est active et non échue.
+
+### reward / reward_version
+
+`reward` est unique par `(tenant_id,id)` et référence `loyalty_program` par FK composite.
+`reward_version` est unique par `(tenant_id,reward_id,version)`; au plus une version est DRAFT et
+une PUBLISHED. `cost_units` est un bigint non négatif et `unit` vaut POINTS ou VISITS. Une version
+PUBLISHED/RETIRED est historiquement immutable.
+
+### reward_store_stock
+
+Unicité : `(tenant_id,reward_id,store_id)`. Le stock physique est rattaché à l'identité stable de
+la récompense. En mode BOUNDED, `0 <= reserved_quantity <= remaining_quantity` et le disponible est
+leur différence. En mode UNLIMITED, `remaining_quantity` vaut NULL. L'absence de ligne reste
+distincte des deux modes.
 
 
 Source Confluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3277025

@@ -59,3 +59,8 @@ Tous les écrans de données ont chargement, vide, erreur, permissions et repris
 
 
 Source Confluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407909
+
+FID-34 branche B10 sur les endpoints réels : liste, historique, création/édition DRAFT et stock par
+magasin, avec erreurs explicites et conservation des saisies. C08 devient une lecture réelle par
+Membership avec chargement, vide, erreur/retry, coût, unité, conditions, disponibilité magasin et
+insuffisance d'unités. Aucun bouton ne prétend réserver : C09/FID-36 reste propriétaire de l'action.

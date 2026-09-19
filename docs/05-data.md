@@ -138,3 +138,19 @@ projections manquantes déterministes et ne modifient aucune `ledger_entry`.
 
 
 Source Confluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3375137
+
+## FID-34 — persistance catalogue et stock
+
+La migration `0017_fid_34_reward_catalog_stock.sql` matérialise `reward`, `reward_version` et
+`reward_store_stock`. `reward` référence le programme stable. `reward_version` porte l'unité, le
+coût `bigint`, les conditions JSON validées et le cycle DRAFT/PUBLISHED/RETIRED; des index partiels
+garantissent au plus un DRAFT et un PUBLISHED. Les triggers protègent l'historique publié. Le stock
+référence la récompense stable et le magasin, jamais une version : une publication ne duplique donc
+aucun stock physique.
+
+Pour `BOUNDED`, `remaining_quantity` est le stock restant, `reserved_quantity` la part engagée et
+`available=remaining-reserved`; PostgreSQL impose `0<=reserved<=remaining`. Pour `UNLIMITED`,
+`remaining_quantity` est `NULL`. Aucune ligne signifie « magasin non configuré ». Le runtime ne
+peut modifier les tables directement : les fonctions étroites verrouillent et auditent. Les FK
+sont composites avec `tenant_id`; RLS est activée/forcée. Le Customer ne voit que les versions
+PUBLISHED de récompenses ACTIVE.

@@ -6,7 +6,8 @@
     "dev": "next dev --hostname 127.0.0.1",
     "build": "next build",
     "start": "next start --hostname 127.0.0.1",
-    "typecheck": "next typegen && tsc --noEmit"
+    "typecheck": "next typegen && tsc --noEmit",
+    "test:browser": "playwright test -c playwright-ct.config.ts"
   },
   "dependencies": {
     "@workos-inc/authkit-nextjs": "4.3.1",
@@ -16,6 +17,7 @@
     "react-dom": "19.2.3"
   },
   "devDependencies": {
+    "@playwright/experimental-ct-react": "1.62.1",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0"
   }

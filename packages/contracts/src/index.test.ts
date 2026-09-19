@@ -23,6 +23,9 @@ import {
   createProgramDraftRequestSchema,
   programVersionResponseSchema,
   updateProgramDraftRequestSchema,
+  parseCreateRewardRequest,
+  parseUpdateRewardStockRequest,
+  parseUpdateRewardVersionRequest,
 } from './index';
 
 const envelope = {
@@ -42,6 +45,24 @@ const envelope = {
 } as const;
 
 describe('parseDomainEvent', () => {
+  it('registers reward events without conditions or audit text', () => {
+    const event = {
+      ...envelope,
+      type: 'reward.stock-updated',
+      aggregateType: 'reward-stock',
+      payload: {
+        rewardId: envelope.aggregateId,
+        stockId: '82e35f7f-4ae7-4687-a22a-837221acac18',
+        storeId: 'c3a140f2-7c30-4121-a5a5-6ec8582f96c1',
+        mode: 'BOUNDED',
+        remainingQuantity: '9007199254740993',
+        reservedQuantity: '3',
+        availableQuantity: '9007199254740990',
+      },
+    } as const;
+    expect(parseDomainEvent(event)).toEqual(event);
+    expect(JSON.stringify(event.payload)).not.toMatch(/reason|email|conditions/iu);
+  });
   it('registers loyalty.expired v1 with decimal strings and no PII', () => {
     const event = {
       ...envelope,
@@ -181,6 +202,59 @@ describe('parseDomainEvent', () => {
   it('rejects an unsafe numeric representation for a potentially large integer', () => {
     expect(() =>
       parseDomainEvent({ ...envelope, aggregateVersion: Number(envelope.aggregateVersion) }),
+    ).toThrow();
+  });
+});
+
+describe('reward contracts', () => {
+  const programId = '7755b135-2f6a-448d-a1d9-dff079678913';
+  const base = {
+    programId,
+    name: 'Café offert',
+    unit: 'POINTS',
+    description: 'Un café de la carte.',
+    costUnits: '0',
+    conditions: { kind: 'ALWAYS' },
+  } as const;
+
+  it('keeps all quantities as decimal strings and accepts zero plus bigint maximum', () => {
+    expect(parseCreateRewardRequest(base).costUnits).toBe('0');
+    expect(parseCreateRewardRequest({ ...base, costUnits: '9223372036854775807' }).costUnits).toBe(
+      '9223372036854775807',
+    );
+  });
+
+  it.each(['-1', '1.5', 4, '9223372036854775808', 'not-a-number'])(
+    'rejects malformed or out-of-range cost %s',
+    (costUnits) => expect(() => parseCreateRewardRequest({ ...base, costUnits })).toThrow(),
+  );
+
+  it('accepts a closed display-only condition union and partial DRAFT edits', () => {
+    expect(
+      parseUpdateRewardVersionRequest({
+        conditions: { kind: 'TERMS', summary: 'Dans les magasins participants.' },
+      }),
+    ).toEqual({ conditions: { kind: 'TERMS', summary: 'Dans les magasins participants.' } });
+    expect(() => parseUpdateRewardVersionRequest({})).toThrow();
+    expect(() =>
+      parseCreateRewardRequest({
+        ...base,
+        conditions: { kind: 'SCRIPT', source: 'return true' },
+      }),
+    ).toThrow();
+  });
+
+  it('distinguishes bounded zero and unlimited stock without a negative sentinel', () => {
+    expect(parseUpdateRewardStockRequest({ mode: 'BOUNDED', remainingQuantity: '0' })).toEqual({
+      mode: 'BOUNDED',
+      remainingQuantity: '0',
+    });
+    expect(parseUpdateRewardStockRequest({ mode: 'UNLIMITED' })).toEqual({ mode: 'UNLIMITED' });
+    expect(() =>
+      parseUpdateRewardStockRequest({ mode: 'UNLIMITED', remainingQuantity: '0' }),
+    ).toThrow();
+    expect(() =>
+      parseUpdateRewardStockRequest({ mode: 'BOUNDED', remainingQuantity: '-1' }),
     ).toThrow();
   });
 });
