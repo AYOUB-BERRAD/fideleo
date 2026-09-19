@@ -128,3 +128,16 @@ Les événements sortants ont une clé stable, schéma versionné et retries bor
 
 
 Source Confluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3244051
+
+## FID-34 — catalogue rewards
+
+Business B10 utilise `GET/POST /v1/business/rewards`, `GET /v1/business/rewards/{rewardId}` et les
+sous-ressources `/versions`, `/publication`, `/stores/{storeId}/stock` et `/archive`. Les mutations
+exigent `Idempotency-Key`; édition, publication, stock et archivage utilisent un `If-Match` typé.
+L'autorisation `rewards.manage`, dont le scope magasin pour le stock, précède tout replay. Les grands
+entiers restent des chaînes décimales JSON.
+
+Customer C08 utilise `GET /v1/me/memberships/{membershipId}/rewards`. Il retourne seulement les
+versions publiées autorisées, coût/unité/conditions et magasins configurés. `insufficientUnits`
+utilise la position fidélité canonique réglée à la lecture. Aucun endpoint de grant, réservation ou
+remise n'est ajouté.

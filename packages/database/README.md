@@ -227,3 +227,15 @@ Le backfill transactionnel crée les lots non expirants et rejoue les DEBITs FIF
 ledger. La commande `pnpm --filter @fideleo/database loyalty:reconcile -- <tenantId> <accountId>`
 appelle la primitive ops-only de rapprochement ; elle est refusée à `fideleo_app` et
 `fideleo_worker`.
+
+## FID-34 — catalogue versionné et stock magasin
+
+`0017_fid_34_reward_catalog_stock.sql` crée `reward`, `reward_version` et
+`reward_store_stock`. Le stock est stable par récompense/magasin, donc indépendant d'une
+publication de version. `fideleo_app` ne possède que `SELECT`; les mutations passent par les
+fonctions `fideleo_*reward*` à contexte tenant vérifié, `search_path=pg_catalog`, audit et outbox
+dans la transaction idempotente applicative. Les trois tables ont RLS activée et forcée.
+
+Une fixture simulant une réservation FID-36 modifie `reserved_quantity` uniquement avec le rôle
+owner de test. Aucun rôle runtime ni endpoint FID-34 ne peut modifier ce compteur ; la future
+primitive FID-36 devra l'écrire sous verrou et préserver `reserved_quantity <= remaining_quantity`.

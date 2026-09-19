@@ -41,4 +41,18 @@ export class CustomerSessionManager {
       await this.storage.clear();
     }
   }
+
+  async accessToken(): Promise<string | null> {
+    const stored = await this.storage.load();
+    if (!stored) return null;
+    if (this.accessIsValid(stored)) return stored.accessToken;
+    try {
+      const authentication = await this.api.refresh({ refreshToken: stored.refreshToken });
+      await this.storage.save(authentication.session);
+      return authentication.session.accessToken;
+    } catch {
+      await this.storage.clear();
+      return null;
+    }
+  }
 }

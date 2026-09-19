@@ -1108,6 +1108,12 @@
           "ref": "tenant"
         },
         {
+          "name": "program_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "loyalty_program"
+        },
+        {
           "name": "name",
           "type": "text",
           "nullable": false,
@@ -1118,10 +1124,16 @@
           "type": "text",
           "nullable": false,
           "ref": null
+        },
+        {
+          "name": "revision",
+          "type": "bigint",
+          "nullable": false,
+          "ref": null
         }
       ],
-      "unique": "",
-      "rules": ""
+      "unique": "tenant_id,id",
+      "rules": "Identité stable par programme ; ACTIVE ou ARCHIVED ; suppression runtime interdite."
     },
     {
       "group": "Rewards",
@@ -1148,6 +1160,12 @@
         {
           "name": "version",
           "type": "int",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "unit",
+          "type": "text",
           "nullable": false,
           "ref": null
         },
@@ -1186,10 +1204,16 @@
           "type": "timestamptz",
           "nullable": true,
           "ref": null
+        },
+        {
+          "name": "revision",
+          "type": "bigint",
+          "nullable": false,
+          "ref": null
         }
       ],
       "unique": "tenant_id,reward_id,version",
-      "rules": "Conditions typées ; version publiée immuable ; coût >=0."
+      "rules": "DRAFT→PUBLISHED→RETIRED ; conditions typées ; version publiée/retirée immuable ; coût bigint >=0 ; unit identique au programme."
     },
     {
       "group": "Rewards",
@@ -1208,10 +1232,10 @@
           "ref": "tenant"
         },
         {
-          "name": "reward_version_id",
+          "name": "reward_id",
           "type": "uuid",
           "nullable": false,
-          "ref": "reward_version"
+          "ref": "reward"
         },
         {
           "name": "store_id",
@@ -1220,32 +1244,32 @@
           "ref": "store"
         },
         {
-          "name": "capacity",
-          "type": "int",
+          "name": "mode",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "remaining_quantity",
+          "type": "bigint",
           "nullable": true,
           "ref": null
         },
         {
-          "name": "reserved",
-          "type": "int",
+          "name": "reserved_quantity",
+          "type": "bigint",
           "nullable": false,
           "ref": null
         },
         {
-          "name": "fulfilled",
-          "type": "int",
-          "nullable": false,
-          "ref": null
-        },
-        {
-          "name": "version",
+          "name": "revision",
           "type": "bigint",
           "nullable": false,
           "ref": null
         }
       ],
-      "unique": "tenant_id,reward_version_id,store_id",
-      "rules": "capacity NULL = illimité ; reserved+fulfilled<=capacity sinon ; scope autorise magasin."
+      "unique": "tenant_id,reward_id,store_id",
+      "rules": "Stock physique stable entre versions. UNLIMITED => remaining_quantity NULL ; BOUNDED => 0<=reserved_quantity<=remaining_quantity ; disponible=remaining-reserved."
     },
     {
       "group": "Rewards",

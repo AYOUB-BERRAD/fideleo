@@ -142,3 +142,27 @@ Les appels WorkOS réels ne sont pas lancés sans secrets sandbox. Les tests inj
 session contrôlé et testent l'adaptateur WorkOS isolément ; le build vérifie l'intégration officielle
 AuthKit côté web. Le MFA et les durées de session restent des politiques à activer dans le dashboard
 WorkOS. Le contexte tenant transactionnel et la RLS restent réservés à FID-22 / ADR-005.
+
+## Vérifications FID-34 — catalogue, versions et stocks par magasin
+
+| Commande exécutée | Résultat observé |
+|---|---|
+| `node --version` puis `pnpm --version` | Exit 0 ; `v24.19.0` et `10.34.5` |
+| `pnpm install --frozen-lockfile` | Exit 0 ; lockfile à jour, workspace déjà à jour |
+| Migration d'une base PostgreSQL 18 vierge | Exit 0 ; 0001→0017 appliquées, `pending=[]` |
+| Seconde migration puis `migrate:status` | Exit 0 ; deux résultats `{"applied":[],"pending":[]}` |
+| Upgrade d'une base 0001→0016 préchargée | Exit 0 ; 0017 seule appliquée, données tenant/store/program conservées |
+| Test de migration FID-33 avec données Activity/RETURN | Exit 0 ; 0016 puis 0017 appliquées, second passage sans effet |
+| `pnpm check` sur une base dédiée fraîche | Exit 0 ; 73 fichiers / 496 tests, secret scan, architecture, contrats, lint, typecheck et format verts |
+| Tests FID-34 PostgreSQL et API ciblés | Exit 0 ; 8 tests PostgreSQL et 3 tests API/e2e |
+| `pnpm build` | Exit 0 ; 12/12 tâches, API, worker, Customer et route Business `/rewards` compilés |
+| `node scripts/check-openapi.mjs --baseline origin/main` | Exit 0 ; contrat v1 compatible |
+| Deux `pnpm generate:api-client` successifs | Empreinte identique `169576900da2a2f5ea4c3a59958364c0bb2e17b03ebe7ecdb477cea767ed7e73` |
+| Probes de l'API compilée | live `200`, ready `200`, création Reward sans authentification `401` |
+| Probe du worker compilé | Processus démarré puis arrêté proprement par SIGTERM |
+
+Les tests d'intégration démontrent les trois critères US-021 : les coûts négatifs, fractionnaires,
+malformés ou hors bigint sont refusés; une version publiée ne peut être modifiée ni supprimée sous
+le rôle runtime; et un stock borné ne peut pas descendre sous sa quantité réservée tandis que la
+borne exacte est acceptée. La quantité réservée est injectée seulement par une fixture owner :
+FID-34 ne crée aucun endpoint de réservation et ne revendique pas le parcours concurrent FID-36.

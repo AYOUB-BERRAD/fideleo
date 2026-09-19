@@ -116,7 +116,7 @@ export interface paths {
     parameters: {
       query?: never;
       header: {
-        /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et programs.publish sont relus côté serveur. */
+        /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et la permission requise par l'opération sont relus côté serveur. */
         'X-Tenant-Id': components['parameters']['BusinessTenantId'];
       };
       path?: never;
@@ -137,7 +137,7 @@ export interface paths {
     parameters: {
       query?: never;
       header: {
-        /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et programs.publish sont relus côté serveur. */
+        /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et la permission requise par l'opération sont relus côté serveur. */
         'X-Tenant-Id': components['parameters']['BusinessTenantId'];
       };
       path: {
@@ -160,7 +160,7 @@ export interface paths {
     parameters: {
       query?: never;
       header: {
-        /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et programs.publish sont relus côté serveur. */
+        /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et la permission requise par l'opération sont relus côté serveur. */
         'X-Tenant-Id': components['parameters']['BusinessTenantId'];
       };
       path: {
@@ -248,6 +248,129 @@ export interface paths {
      * @description Audience Staff uniquement. Requiert qr.resolve, un staff actif et un store ACTIVE dans son scope. Les tokens inconnus, expirés, révoqués ou consommés partagent la même erreur. La réponse n'expose jamais le Customer global, de PII ni les Memberships d'autres tenants. Le scan ne crée aucune Membership et ne crédite aucune unité.
      */
     post: operations['resolveCustomerQrToken'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/business/rewards': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Liste le catalogue et son historique pour B10 */
+    get: operations['listBusinessRewards'];
+    put?: never;
+    /** Crée une récompense et sa première version DRAFT */
+    post: operations['createBusinessReward'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/business/rewards/{rewardId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Lit une récompense, ses versions et stocks */
+    get: operations['getBusinessReward'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/business/rewards/{rewardId}/archive': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Archive une récompense sans effacer son historique */
+    post: operations['archiveBusinessReward'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/business/rewards/{rewardId}/stores/{storeId}/stock': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Configure le stock physique stable d'une récompense dans un magasin
+     * @description remainingQuantity est le stock physique restant; reservedQuantity est un engagement futur FID-36; availableQuantity = remainingQuantity - reservedQuantity. UNLIMITED utilise null, jamais une sentinelle négative.
+     */
+    put: operations['updateBusinessRewardStock'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/business/rewards/{rewardId}/versions': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Crée une nouvelle version DRAFT sans dupliquer le stock physique */
+    post: operations['createBusinessRewardVersion'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/business/rewards/{rewardId}/versions/{versionId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** Modifie une version DRAFT sous précondition optimiste */
+    patch: operations['updateBusinessRewardVersion'];
+    trace?: never;
+  };
+  '/business/rewards/{rewardId}/versions/{versionId}/publication': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Publie atomiquement un DRAFT et retire la version précédente */
+    post: operations['publishBusinessRewardVersion'];
     delete?: never;
     options?: never;
     head?: never;
@@ -446,6 +569,26 @@ export interface paths {
     get?: never;
     /** Ajoute une décision marketing versionnée sans modifier l'historique */
     put: operations['recordMyConsentDecision'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/me/memberships/{membershipId}/rewards': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Liste pour C08 les récompenses publiées du tenant de la Membership
+     * @description Lecture seule; aucune réservation ou remise n'est exposée par FID-34.
+     */
+    get: operations['listMyMembershipRewards'];
+    put?: never;
     post?: never;
     delete?: never;
     options?: never;
@@ -684,6 +827,22 @@ export interface components {
       | 'QR_SCOPE_INVALID'
       | 'QR_STATE_INVALID'
       | 'QR_TOKEN_INVALID'
+      | 'REWARD_ARCHIVED'
+      | 'REWARD_CONDITIONS_INVALID'
+      | 'REWARD_COST_INVALID'
+      | 'REWARD_INVALID'
+      | 'REWARD_NOT_FOUND'
+      | 'REWARD_PROGRAM_UNIT_MISMATCH'
+      | 'REWARD_STOCK_BELOW_RESERVED'
+      | 'REWARD_STOCK_INVALID'
+      | 'REWARD_STOCK_NOT_FOUND'
+      | 'REWARD_STOCK_VERSION_CONFLICT'
+      | 'REWARD_STOCK_VERSION_REQUIRED'
+      | 'REWARD_VERSION_NOT_DRAFT'
+      | 'REWARD_VERSION_NOT_FOUND'
+      | 'REWARD_VERSION_PRECONDITION_FAILED'
+      | 'REWARD_VERSION_PROTECTED'
+      | 'REWARD_VERSION_REQUIRED'
       | 'RETURN_QUANTITY_EXCEEDS_SOURCE'
       | 'SESSION_INVALID'
       | 'SESSION_REVOKED'
@@ -765,6 +924,28 @@ export interface components {
       /** @description Token opaque scanné; jamais un JSON ni un identifiant métier encodé */
       token: string;
     };
+    BusinessReward: {
+      /** Format: date-time */
+      archivedAt: string | null;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: uuid */
+      id: string;
+      name: string;
+      /** Format: uuid */
+      programId: string;
+      revision: string;
+      /** @enum {unknown} */
+      status: 'ACTIVE' | 'ARCHIVED';
+      stocks: components['schemas']['RewardStock'][];
+      /** Format: date-time */
+      updatedAt: string;
+      versions: components['schemas']['RewardVersion'][];
+    };
+    BusinessRewardList: {
+      items: components['schemas']['BusinessReward'][];
+      nextCursor: string | null;
+    };
     /** @enum {string} */
     ConsentChannel: 'EMAIL';
     /** @enum {string} */
@@ -779,6 +960,12 @@ export interface components {
       mode: components['schemas']['ProgramMode'];
       timezone: string;
     };
+    CreateRewardRequest: components['schemas']['RewardVersionInput'] & {
+      name: string;
+      /** Format: uuid */
+      programId: string;
+    };
+    CreateRewardVersionRequest: components['schemas']['RewardVersionInput'];
     CreateStoreRequest: {
       /**
        * @description null ou absence: hérite de la marque tenant; objet: remplacement complet
@@ -910,6 +1097,35 @@ export interface components {
     };
     CustomerRefreshRequest: {
       refreshToken: string;
+    };
+    CustomerReward: {
+      conditions: components['schemas']['RewardConditions'];
+      costUnits: string;
+      description: string;
+      insufficientUnits: boolean;
+      name: string;
+      /** Format: uuid */
+      rewardId: string;
+      /** Format: uuid */
+      rewardVersionId: string;
+      stores: components['schemas']['CustomerRewardStock'][];
+      unit: components['schemas']['ProgramMode'];
+      version: number;
+    };
+    CustomerRewardList: {
+      items: components['schemas']['CustomerReward'][];
+      nextCursor: string | null;
+    };
+    CustomerRewardStock: {
+      availableQuantity: string | null;
+      exhausted: boolean;
+      /** @enum {unknown} */
+      mode: 'BOUNDED' | 'UNLIMITED';
+      remainingQuantity: string | null;
+      reservedQuantity: string;
+      /** Format: uuid */
+      storeId: string;
+      storeName: string;
     };
     CustomerSession: {
       /** Format: date-time */
@@ -1147,6 +1363,63 @@ export interface components {
     ReplaceProgramRulesRequest: {
       rules: components['schemas']['EarningRuleInput'][];
     };
+    RewardConditions:
+      | {
+          /** @constant */
+          kind: 'ALWAYS';
+        }
+      | {
+          /** @constant */
+          kind: 'TERMS';
+          summary: string;
+        };
+    RewardStock: {
+      availableQuantity: string | null;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: uuid */
+      id: string;
+      /** @enum {unknown} */
+      mode: 'BOUNDED' | 'UNLIMITED';
+      remainingQuantity: string | null;
+      reservedQuantity: string;
+      revision: string;
+      /** Format: uuid */
+      storeId: string;
+      /** Format: date-time */
+      updatedAt: string;
+    };
+    RewardVersion: {
+      conditions: components['schemas']['RewardConditions'];
+      costUnits: string;
+      /** Format: date-time */
+      createdAt: string;
+      description: string;
+      /** Format: uuid */
+      id: string;
+      /** Format: date-time */
+      publishedAt: string | null;
+      /** Format: date-time */
+      retiredAt: string | null;
+      revision: string;
+      /** @enum {unknown} */
+      status: 'DRAFT' | 'PUBLISHED' | 'RETIRED';
+      unit: components['schemas']['ProgramMode'];
+      /** Format: date-time */
+      updatedAt: string;
+      /** Format: date-time */
+      validFrom: string;
+      /** Format: date-time */
+      validTo: string | null;
+      version: number;
+    };
+    RewardVersionInput: {
+      conditions: components['schemas']['RewardConditions'];
+      /** @description Entier non négatif borné au bigint PostgreSQL; zéro signifie une récompense sans débit d'unités futur */
+      costUnits: string;
+      description: string;
+      unit: components['schemas']['ProgramMode'];
+    };
     StaffVisitActivityRequest: components['schemas']['ActivityCommon'] & {
       /** @constant */
       kind: 'VISIT';
@@ -1204,6 +1477,23 @@ export interface components {
       expirationPolicy?: components['schemas']['ExpirationPolicy'];
       mode?: components['schemas']['ProgramMode'];
       timezone?: string;
+    };
+    UpdateRewardStockRequest:
+      | {
+          /** @constant */
+          mode: 'BOUNDED';
+          reason?: string | null;
+          remainingQuantity: string;
+        }
+      | {
+          /** @constant */
+          mode: 'UNLIMITED';
+          reason?: string | null;
+        };
+    UpdateRewardVersionRequest: {
+      conditions?: components['schemas']['RewardConditions'];
+      costUnits?: string;
+      description?: string;
     };
     UpdateStoreRequest: {
       /** @description null réactive l'héritage tenant; objet remplace entièrement la marque */
@@ -1324,9 +1614,63 @@ export interface components {
         'application/problem+json': components['schemas']['Problem'];
       };
     };
+    /** @description Historique protégé, récompense archivée, unité incompatible ou stock engagé */
+    RewardConflictProblem: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/problem+json': components['schemas']['Problem'];
+      };
+    };
+    /** @description Récompense, version, stock, programme ou magasin absent de la portée autorisée */
+    RewardNotFoundProblem: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/problem+json': components['schemas']['Problem'];
+      };
+    };
+    /** @description La révision observée est obsolète; aucune mutation */
+    RewardPreconditionProblem: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/problem+json': components['schemas']['Problem'];
+      };
+    };
+    /** @description If-Match du stock est obligatoire; stock absent = stock-0 */
+    RewardStockVersionRequiredProblem: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/problem+json': components['schemas']['Problem'];
+      };
+    };
+    /** @description Portée, coût, conditions, stock ou curseur invalide */
+    RewardValidationProblem: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/problem+json': components['schemas']['Problem'];
+      };
+    };
+    /** @description If-Match de version est obligatoire */
+    RewardVersionRequiredProblem: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/problem+json': components['schemas']['Problem'];
+      };
+    };
   };
   parameters: {
-    /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et programs.publish sont relus côté serveur. */
+    /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et la permission requise par l'opération sont relus côté serveur. */
     BusinessTenantId: string;
     /** @description Clé opaque de retry HTTP; distincte de l'identité durable source/sourceRef */
     IdempotencyKey: string;
@@ -1335,6 +1679,15 @@ export interface components {
     ProgramVersionId: string;
     /** @description Précondition optimiste: "published-N", N étant program_version.version actuellement publié; utiliser "published-0" avant la première publication */
     PublishedProgramIfMatch: string;
+    PublishedRewardIfMatch: string;
+    RewardCursor: string;
+    RewardId: string;
+    RewardIfMatch: string;
+    RewardLimit: number;
+    RewardStockIfMatch: string;
+    RewardVersionId: string;
+    RewardVersionIfMatch: string;
+    StoreId: string;
     TenantId: string;
   };
   requestBodies: never;
@@ -1482,7 +1835,7 @@ export interface operations {
       header: {
         /** @description Clé opaque de retry HTTP; distincte de l'identité durable source/sourceRef */
         'Idempotency-Key': components['parameters']['IdempotencyKey'];
-        /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et programs.publish sont relus côté serveur. */
+        /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et la permission requise par l'opération sont relus côté serveur. */
         'X-Tenant-Id': components['parameters']['BusinessTenantId'];
       };
       path?: never;
@@ -1532,7 +1885,7 @@ export interface operations {
       header: {
         /** @description Clé opaque de retry HTTP; distincte de l'identité durable source/sourceRef */
         'Idempotency-Key': components['parameters']['IdempotencyKey'];
-        /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et programs.publish sont relus côté serveur. */
+        /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et la permission requise par l'opération sont relus côté serveur. */
         'X-Tenant-Id': components['parameters']['BusinessTenantId'];
       };
       path?: never;
@@ -1589,7 +1942,7 @@ export interface operations {
     parameters: {
       query?: never;
       header: {
-        /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et programs.publish sont relus côté serveur. */
+        /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et la permission requise par l'opération sont relus côté serveur. */
         'X-Tenant-Id': components['parameters']['BusinessTenantId'];
       };
       path?: never;
@@ -1617,7 +1970,7 @@ export interface operations {
     parameters: {
       query?: never;
       header: {
-        /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et programs.publish sont relus côté serveur. */
+        /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et la permission requise par l'opération sont relus côté serveur. */
         'X-Tenant-Id': components['parameters']['BusinessTenantId'];
       };
       path?: never;
@@ -1650,7 +2003,7 @@ export interface operations {
     parameters: {
       query?: never;
       header: {
-        /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et programs.publish sont relus côté serveur. */
+        /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et la permission requise par l'opération sont relus côté serveur. */
         'X-Tenant-Id': components['parameters']['BusinessTenantId'];
       };
       path: {
@@ -1680,7 +2033,7 @@ export interface operations {
     parameters: {
       query?: never;
       header: {
-        /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et programs.publish sont relus côté serveur. */
+        /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et la permission requise par l'opération sont relus côté serveur. */
         'X-Tenant-Id': components['parameters']['BusinessTenantId'];
       };
       path: {
@@ -1714,7 +2067,7 @@ export interface operations {
     parameters: {
       query?: never;
       header: {
-        /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et programs.publish sont relus côté serveur. */
+        /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et la permission requise par l'opération sont relus côté serveur. */
         'X-Tenant-Id': components['parameters']['BusinessTenantId'];
       };
       path: {
@@ -1744,7 +2097,7 @@ export interface operations {
     parameters: {
       query?: never;
       header: {
-        /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et programs.publish sont relus côté serveur. */
+        /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et la permission requise par l'opération sont relus côté serveur. */
         'X-Tenant-Id': components['parameters']['BusinessTenantId'];
       };
       path: {
@@ -1780,7 +2133,7 @@ export interface operations {
     parameters: {
       query?: never;
       header: {
-        /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et programs.publish sont relus côté serveur. */
+        /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et la permission requise par l'opération sont relus côté serveur. */
         'X-Tenant-Id': components['parameters']['BusinessTenantId'];
       };
       path: {
@@ -1813,7 +2166,7 @@ export interface operations {
       header: {
         /** @description Précondition optimiste: "published-N", N étant program_version.version actuellement publié; utiliser "published-0" avant la première publication */
         'If-Match': components['parameters']['PublishedProgramIfMatch'];
-        /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et programs.publish sont relus côté serveur. */
+        /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et la permission requise par l'opération sont relus côté serveur. */
         'X-Tenant-Id': components['parameters']['BusinessTenantId'];
       };
       path: {
@@ -1848,7 +2201,7 @@ export interface operations {
     parameters: {
       query?: never;
       header: {
-        /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et programs.publish sont relus côté serveur. */
+        /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et la permission requise par l'opération sont relus côté serveur. */
         'X-Tenant-Id': components['parameters']['BusinessTenantId'];
       };
       path: {
@@ -1930,6 +2283,293 @@ export interface operations {
           'application/problem+json': components['schemas']['Problem'];
         };
       };
+      503: components['responses']['IdentityProviderProblem'];
+    };
+  };
+  listBusinessRewards: {
+    parameters: {
+      query?: {
+        cursor?: components['parameters']['RewardCursor'];
+        limit?: components['parameters']['RewardLimit'];
+      };
+      header: {
+        /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et la permission requise par l'opération sont relus côté serveur. */
+        'X-Tenant-Id': components['parameters']['BusinessTenantId'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Catalogue Business */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['BusinessRewardList'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['AuthorizationProblem'];
+      422: components['responses']['RewardValidationProblem'];
+      503: components['responses']['IdentityProviderProblem'];
+    };
+  };
+  createBusinessReward: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Clé opaque de retry HTTP; distincte de l'identité durable source/sourceRef */
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+        /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et la permission requise par l'opération sont relus côté serveur. */
+        'X-Tenant-Id': components['parameters']['BusinessTenantId'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CreateRewardRequest'];
+      };
+    };
+    responses: {
+      /** @description Récompense créée, auditée et publiée dans l'outbox */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['BusinessReward'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['AuthorizationProblem'];
+      404: components['responses']['RewardNotFoundProblem'];
+      409: components['responses']['RewardConflictProblem'];
+      422: components['responses']['RewardValidationProblem'];
+      503: components['responses']['IdentityProviderProblem'];
+    };
+  };
+  getBusinessReward: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et la permission requise par l'opération sont relus côté serveur. */
+        'X-Tenant-Id': components['parameters']['BusinessTenantId'];
+      };
+      path: {
+        rewardId: components['parameters']['RewardId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Détail Business */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['BusinessReward'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['AuthorizationProblem'];
+      404: components['responses']['RewardNotFoundProblem'];
+      422: components['responses']['RewardValidationProblem'];
+      503: components['responses']['IdentityProviderProblem'];
+    };
+  };
+  archiveBusinessReward: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Clé opaque de retry HTTP; distincte de l'identité durable source/sourceRef */
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+        'If-Match': components['parameters']['RewardIfMatch'];
+        /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et la permission requise par l'opération sont relus côté serveur. */
+        'X-Tenant-Id': components['parameters']['BusinessTenantId'];
+      };
+      path: {
+        rewardId: components['parameters']['RewardId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Récompense archivée */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['BusinessReward'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['AuthorizationProblem'];
+      404: components['responses']['RewardNotFoundProblem'];
+      409: components['responses']['RewardConflictProblem'];
+      412: components['responses']['RewardPreconditionProblem'];
+      422: components['responses']['RewardValidationProblem'];
+      428: components['responses']['RewardVersionRequiredProblem'];
+      503: components['responses']['IdentityProviderProblem'];
+    };
+  };
+  updateBusinessRewardStock: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Clé opaque de retry HTTP; distincte de l'identité durable source/sourceRef */
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+        'If-Match': components['parameters']['RewardStockIfMatch'];
+        /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et la permission requise par l'opération sont relus côté serveur. */
+        'X-Tenant-Id': components['parameters']['BusinessTenantId'];
+      };
+      path: {
+        rewardId: components['parameters']['RewardId'];
+        storeId: components['parameters']['StoreId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UpdateRewardStockRequest'];
+      };
+    };
+    responses: {
+      /** @description Stock créé ou modifié sans perte de mise à jour */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['BusinessReward'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['AuthorizationProblem'];
+      404: components['responses']['RewardNotFoundProblem'];
+      409: components['responses']['RewardConflictProblem'];
+      412: components['responses']['RewardPreconditionProblem'];
+      422: components['responses']['RewardValidationProblem'];
+      428: components['responses']['RewardStockVersionRequiredProblem'];
+      503: components['responses']['IdentityProviderProblem'];
+    };
+  };
+  createBusinessRewardVersion: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Clé opaque de retry HTTP; distincte de l'identité durable source/sourceRef */
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+        /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et la permission requise par l'opération sont relus côté serveur. */
+        'X-Tenant-Id': components['parameters']['BusinessTenantId'];
+      };
+      path: {
+        rewardId: components['parameters']['RewardId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CreateRewardVersionRequest'];
+      };
+    };
+    responses: {
+      /** @description DRAFT créée */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['BusinessReward'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['AuthorizationProblem'];
+      404: components['responses']['RewardNotFoundProblem'];
+      409: components['responses']['RewardConflictProblem'];
+      422: components['responses']['RewardValidationProblem'];
+      503: components['responses']['IdentityProviderProblem'];
+    };
+  };
+  updateBusinessRewardVersion: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Clé opaque de retry HTTP; distincte de l'identité durable source/sourceRef */
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+        'If-Match': components['parameters']['RewardVersionIfMatch'];
+        /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et la permission requise par l'opération sont relus côté serveur. */
+        'X-Tenant-Id': components['parameters']['BusinessTenantId'];
+      };
+      path: {
+        rewardId: components['parameters']['RewardId'];
+        versionId: components['parameters']['RewardVersionId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UpdateRewardVersionRequest'];
+      };
+    };
+    responses: {
+      /** @description DRAFT modifiée */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['BusinessReward'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['AuthorizationProblem'];
+      404: components['responses']['RewardNotFoundProblem'];
+      409: components['responses']['RewardConflictProblem'];
+      412: components['responses']['RewardPreconditionProblem'];
+      422: components['responses']['RewardValidationProblem'];
+      428: components['responses']['RewardVersionRequiredProblem'];
+      503: components['responses']['IdentityProviderProblem'];
+    };
+  };
+  publishBusinessRewardVersion: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Clé opaque de retry HTTP; distincte de l'identité durable source/sourceRef */
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+        'If-Match': components['parameters']['PublishedRewardIfMatch'];
+        /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et la permission requise par l'opération sont relus côté serveur. */
+        'X-Tenant-Id': components['parameters']['BusinessTenantId'];
+      };
+      path: {
+        rewardId: components['parameters']['RewardId'];
+        versionId: components['parameters']['RewardVersionId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Version publiée */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['BusinessReward'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['AuthorizationProblem'];
+      404: components['responses']['RewardNotFoundProblem'];
+      409: components['responses']['RewardConflictProblem'];
+      412: components['responses']['RewardPreconditionProblem'];
+      422: components['responses']['RewardValidationProblem'];
+      428: components['responses']['RewardVersionRequiredProblem'];
       503: components['responses']['IdentityProviderProblem'];
     };
   };
@@ -2312,6 +2952,36 @@ export interface operations {
           'application/problem+json': components['schemas']['Problem'];
         };
       };
+      503: components['responses']['IdentityProviderProblem'];
+    };
+  };
+  listMyMembershipRewards: {
+    parameters: {
+      query?: {
+        cursor?: components['parameters']['RewardCursor'];
+        limit?: components['parameters']['RewardLimit'];
+      };
+      header?: never;
+      path: {
+        membershipId: components['parameters']['MembershipId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Catalogue Customer publié */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CustomerRewardList'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      404: components['responses']['RewardNotFoundProblem'];
+      409: components['responses']['CustomerClosedProblem'];
+      422: components['responses']['RewardValidationProblem'];
       503: components['responses']['IdentityProviderProblem'];
     };
   };

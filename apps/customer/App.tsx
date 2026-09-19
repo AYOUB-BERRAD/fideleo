@@ -2,7 +2,12 @@ import * as AuthSession from 'expo-auth-session';
 import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Text, TextInput, View } from 'react-native';
-import { GeneratedCustomerApi, type CustomerSession } from './src/api';
+import {
+  GeneratedCustomerApi,
+  type CustomerRewardList,
+  type CustomerSession,
+  type MembershipList,
+} from './src/api';
 import { readCustomerAuthConfig, type CustomerAuthConfig } from './src/config';
 import { createCustomerRedirectUri, validateAuthorizationCallback } from './src/oauth';
 import { CustomerSessionManager } from './src/session-manager';
@@ -17,6 +22,10 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
   const [session, setSession] = useState<CustomerSession | null>(null);
   const [email, setEmail] = useState('');
   const [message, setMessage] = useState('Chargement de la session…');
+  const [memberships, setMemberships] = useState<MembershipList['items']>([]);
+  const [selectedMembership, setSelectedMembership] = useState('');
+  const [catalogue, setCatalogue] = useState<CustomerRewardList | null>(null);
+  const [catalogueLoading, setCatalogueLoading] = useState(false);
   const handledResult = useRef<AuthSession.AuthSessionResult | null>(null);
   const redirectUri = useMemo(() => createCustomerRedirectUri(AuthSession.makeRedirectUri), []);
   const api = useMemo(() => new GeneratedCustomerApi(config.apiBaseUrl), [config.apiBaseUrl]);
@@ -110,12 +119,91 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
     }
   };
 
+  const loadMemberships = async () => {
+    setCatalogueLoading(true);
+    try {
+      const accessToken = await sessions.accessToken();
+      if (!accessToken) throw new Error('session unavailable');
+      const page = await api.memberships(accessToken);
+      setMemberships(page.items);
+      setMessage(page.items.length === 0 ? 'Aucune adhésion active.' : 'Choisissez une adhésion.');
+    } catch {
+      setMessage('Impossible de charger vos adhésions. Réessayez.');
+    } finally {
+      setCatalogueLoading(false);
+    }
+  };
+
+  const loadCatalogue = async () => {
+    if (!selectedMembership) return;
+    setCatalogueLoading(true);
+    try {
+      const accessToken = await sessions.accessToken();
+      if (!accessToken) throw new Error('session unavailable');
+      const page = await api.rewards(accessToken, selectedMembership);
+      setCatalogue(page);
+      setMessage(page.items.length === 0 ? 'Aucune récompense publiée.' : 'Catalogue à jour.');
+    } catch {
+      setMessage('Catalogue indisponible ou accès refusé. Réessayez.');
+    } finally {
+      setCatalogueLoading(false);
+    }
+  };
+
   return (
     <View style={{ flex: 1, justifyContent: 'center', gap: 12, padding: 24 }}>
       <Text accessibilityRole="header">Fideleo</Text>
       {session ? (
         <>
           <Text>{session.customer.verifiedEmail}</Text>
+          <Button
+            title={catalogueLoading ? 'Chargement…' : 'Charger mes adhésions'}
+            disabled={catalogueLoading}
+            onPress={() => void loadMemberships()}
+          />
+          {memberships.map((membership) => (
+            <Button
+              key={membership.membershipId}
+              title={`Catalogue ${membership.tenantId}`}
+              onPress={() => {
+                setSelectedMembership(membership.membershipId);
+                setCatalogue(null);
+              }}
+            />
+          ))}
+          {selectedMembership ? (
+            <Button
+              title={catalogueLoading ? 'Chargement…' : 'Afficher les récompenses'}
+              disabled={catalogueLoading}
+              onPress={() => void loadCatalogue()}
+            />
+          ) : null}
+          {catalogue?.items.map((reward) => (
+            <View key={reward.rewardId} accessible accessibilityLabel={`Récompense ${reward.name}`}>
+              <Text accessibilityRole="header">{reward.name}</Text>
+              <Text>{reward.description}</Text>
+              <Text>
+                {reward.costUnits} {reward.unit}
+              </Text>
+              <Text>
+                Conditions :{' '}
+                {reward.conditions.kind === 'ALWAYS' ? 'toujours' : reward.conditions.summary}
+              </Text>
+              {reward.insufficientUnits ? <Text>Unités insuffisantes</Text> : null}
+              {reward.stores.length === 0 ? <Text>Aucun magasin configuré</Text> : null}
+              {reward.stores.map((stock) => (
+                <Text key={stock.storeId}>
+                  {stock.storeName} :{' '}
+                  {stock.exhausted
+                    ? 'épuisé'
+                    : stock.mode === 'UNLIMITED'
+                      ? 'illimité'
+                      : `${stock.availableQuantity} disponible(s)`}
+                </Text>
+              ))}
+              <Text>Aucune réservation disponible dans cette version.</Text>
+            </View>
+          ))}
           <Button title="Se déconnecter" onPress={() => void signOut()} />
         </>
       ) : (
