@@ -46,10 +46,20 @@ producteurs internes autorisés peuvent appeler le service d'attribution.
 
 ## Validation
 
-- Tests unitaires ciblés domaine/application/contrats/C10 : 5 fichiers, 71 tests, verts.
-- `pnpm lint` et `pnpm typecheck` : verts.
-- Validation PostgreSQL 18, API réelle, migrations, `pnpm check`, build, génération client et CI :
-  à exécuter avant livraison; aucun résultat non observé n'est revendiqué.
+- `pnpm install --frozen-lockfile` : vert avec Node 24.19.0 et pnpm 10.34.5.
+- PostgreSQL 18 / Redis 7 locaux dédiés : migrations vierges 0001→0018 vertes; second `migrate`
+  et `migrate:status` retournent chacun `applied=[]`, `pending=[]`.
+- `pnpm check` : vert, 80 fichiers et 521 tests; secret scan, frontières d'architecture,
+  OpenAPI, client généré, lint, typecheck et format inclus. Les tests FID-35 comprennent 7 tests
+  PostgreSQL, 2 API/e2e, 1 migration, 3 domaine, 2 application et 4 C10.
+- `pnpm --filter @fideleo/business test:browser` : 1 parcours B10 passé; C10 est couvert par ses
+  tests de projection/états React Native, sans prétendre à un parcours mobile E2E non disponible.
+- `pnpm build` : vert, 12/12 tâches. Deux générations successives du client conservent l'empreinte
+  `329cfba63e337db3ebe6eba7546b026d4175e2ab579a60bfa5b5fbdea85f3565`, sans diff Git.
+- OpenAPI v1 compatible avec la base FID-34 `5e50cd3adc200f30d10fa26bcd023f671be64e88`.
+- GitHub Actions PR #23, run `35471676907`, tentative 1 : quality gate complet vert en 3 min 30 s;
+  API compilée `live=200`, `ready=200`, mutation anonyme `401`, worker arrêté proprement par
+  SIGTERM.
 
 ## Risques et prochaine reprise
 

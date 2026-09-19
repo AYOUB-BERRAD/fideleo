@@ -167,3 +167,34 @@ malformés ou hors bigint sont refusés; une version publiée ne peut être modi
 le rôle runtime; et un stock borné ne peut pas descendre sous sa quantité réservée tandis que la
 borne exacte est acceptée. La quantité réservée est injectée seulement par une fixture owner :
 FID-34 ne crée aucun endpoint de réservation et ne revendique pas le parcours concurrent FID-36.
+
+## Vérifications FID-35 — grants de fidélité
+
+| Commande exécutée | Résultat observé |
+|---|---|
+| `node --version` puis `pnpm --version` | Exit 0 ; `v24.19.0` et `10.34.5` |
+| `pnpm install --frozen-lockfile` | Exit 0 ; lockfile à jour, workspace déjà à jour |
+| Migration d'une base PostgreSQL 18 vierge | Exit 0 ; 0001→0018 appliquées, `pending=[]` |
+| Seconde migration puis `migrate:status` | Exit 0 ; deux résultats `{"applied":[],"pending":[]}` |
+| Test d'upgrade FID-35 depuis 0017 préchargée | Exit 0 ; 0018 appliquée, données Reward/Membership conservées et second passage sans effet |
+| `pnpm check` sur PostgreSQL 18 et Redis 7 dédiés | Exit 0 ; 80 fichiers / 521 tests, secret scan, architecture, contrats, lint, typecheck et format verts |
+| Tests FID-35 PostgreSQL et API ciblés | Exit 0 ; 7 tests PostgreSQL et 2 tests API/e2e |
+| Tests FID-35 domaine, application, migration et C10 | Exit 0 ; respectivement 3, 2, 1 et 4 tests |
+| `pnpm --filter @fideleo/business test:browser` | Exit 0 ; 1 parcours B10 de non-régression réussi |
+| `pnpm build` | Exit 0 ; 12/12 tâches, API, worker, Customer C10 et Business compilés |
+| Compatibilité OpenAPI contre `5e50cd3adc200f30d10fa26bcd023f671be64e88` | Exit 0 ; contrat v1 compatible |
+| Deux `pnpm generate:api-client` successifs | Empreinte identique `329cfba63e337db3ebe6eba7546b026d4175e2ab579a60bfa5b5fbdea85f3565`, aucun diff Git |
+| Probes de l'API compilée | live `200`, ready `200`, création tenant sans authentification `401` |
+| Probe du worker compilé | Processus démarré puis arrêté proprement par SIGTERM |
+| GitHub Actions PR #23, run `35471676907` | Tentative 1 réussie en 3 min 30 s ; quality gate complet vert, 80 fichiers / 521 tests |
+
+Les tests PostgreSQL démontrent l'unicité durable par source même avec une nouvelle clé technique,
+la convergence des attributions concurrentes vers un grant et un événement, l'immutabilité du
+grant, le rollback atomique et l'absence de mutation du ledger, des `loyalty_hold` et du stock. Les
+tests de validité couvrent avant le début, juste avant l'échéance, à l'échéance exacte, après
+l'échéance et l'absence d'échéance. Les tests API vérifient la propriété Customer et tenant de la
+Membership, la pagination et la projection historique étroite d'une version devenue RETIRED.
+
+Aucun producteur automatique n'est raccordé : FID-35 livre le cas d'usage interne sans simuler
+tiers, challenge ou campagne. C10 n'offre aucune réservation. La transaction unités/stock et le TTL
+de 10 minutes restent à FID-36; nonce, consommation et remise restent à FID-37.
