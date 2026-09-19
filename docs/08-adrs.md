@@ -10,7 +10,7 @@ Chaque ADR a un statut explicite. Les ADR acceptés reflètent la demande utilis
 | ADR-004 | Ledger immuable et événements durables | Accepté pour append-only et event-ready ; outbox proposée |
 | ADR-005 | Isolation multi-tenant PostgreSQL | Accepté — RLS forcée et contexte tenant transactionnel, décision Mahir du 14 septembre 2026 |
 | ADR-006 | Unités, retours et expiration | Proposé — validation Mahir |
-| ADR-007 | Réservation et remise des rewards | Proposé — validation Mahir |
+| ADR-007 | Réservation et remise des rewards | Accepté — décision Mahir du 19 septembre 2026 |
 | ADR-008 | Tiers, challenges et streaks | Proposé — validation Mahir |
 | ADR-009 | Campagnes, consentements et avis | Proposé — validation Mahir |
 | ADR-010 | Churn et Copilot assistif | Proposé — validation Mahir |
