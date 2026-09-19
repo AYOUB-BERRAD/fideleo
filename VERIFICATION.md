@@ -160,6 +160,7 @@ WorkOS. Le contexte tenant transactionnel et la RLS restent réservés à FID-22
 | Deux `pnpm generate:api-client` successifs | Empreinte identique `169576900da2a2f5ea4c3a59958364c0bb2e17b03ebe7ecdb477cea767ed7e73` |
 | Probes de l'API compilée | live `200`, ready `200`, création Reward sans authentification `401` |
 | Probe du worker compilé | Processus démarré puis arrêté proprement par SIGTERM |
+| GitHub Actions PR #22, run `35456636209` | Tentative 1 réussie en 3 min 23 s ; quality gate complet vert |
 
 Les tests d'intégration démontrent les trois critères US-021 : les coûts négatifs, fractionnaires,
 malformés ou hors bigint sont refusés; une version publiée ne peut être modifiée ni supprimée sous

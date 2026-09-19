@@ -56,7 +56,8 @@ action de réservation.
   empreinte SHA-256 `169576900da2a2f5ea4c3a59958364c0bb2e17b03ebe7ecdb477cea767ed7e73`.
 - Probes compilées : API live `200`, ready `200`, création Reward non authentifiée `401`; worker
   démarré puis arrêté proprement par SIGTERM.
-- CI de la PR : à consigner après ouverture et observation du run GitHub.
+- PR #22 : run CI `35456636209`, tentative 1, réussi en 3 min 23 s; quality gate, migrations,
+  `pnpm check`, build, probes API et worker tous verts. PR laissée ouverte et non mergée.
 
 ## Risques et reprise
 
