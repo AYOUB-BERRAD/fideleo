@@ -526,9 +526,14 @@ describe('PostgreSQL reward grants', () => {
       audits: string;
     }>(countSql, [tenantA]);
     for (const failurePoint of ['after-grant', 'after-outbox'] as const) {
-      const failing = new PostgresRewardGrantGateway(runtimePool, now, randomUUID, async (point) => {
-        if (point === failurePoint) throw new Error(`deliberate ${failurePoint} rollback`);
-      });
+      const failing = new PostgresRewardGrantGateway(
+        runtimePool,
+        now,
+        randomUUID,
+        async (point) => {
+          if (point === failurePoint) throw new Error(`deliberate ${failurePoint} rollback`);
+        },
+      );
       await expect(
         failing.grant(
           command({
