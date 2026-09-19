@@ -377,6 +377,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/business/rewards/options': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Liste les programmes publiés et magasins autorisés pour B10 */
+    get: operations['listBusinessRewardOptions'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/customer/session': {
     parameters: {
       query?: never;
@@ -945,6 +962,20 @@ export interface components {
     BusinessRewardList: {
       items: components['schemas']['BusinessReward'][];
       nextCursor: string | null;
+    };
+    BusinessRewardOptions: {
+      programs: {
+        /** Format: uuid */
+        id: string;
+        name: string;
+        /** @enum {unknown} */
+        unit: 'POINTS' | 'VISITS';
+      }[];
+      stores: {
+        /** Format: uuid */
+        id: string;
+        name: string;
+      }[];
     };
     /** @enum {string} */
     ConsentChannel: 'EMAIL';
@@ -2570,6 +2601,33 @@ export interface operations {
       412: components['responses']['RewardPreconditionProblem'];
       422: components['responses']['RewardValidationProblem'];
       428: components['responses']['RewardVersionRequiredProblem'];
+      503: components['responses']['IdentityProviderProblem'];
+    };
+  };
+  listBusinessRewardOptions: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et la permission requise par l'opération sont relus côté serveur. */
+        'X-Tenant-Id': components['parameters']['BusinessTenantId'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Options autorisées du catalogue Business */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['BusinessRewardOptions'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['AuthorizationProblem'];
+      422: components['responses']['RewardValidationProblem'];
       503: components['responses']['IdentityProviderProblem'];
     };
   };

@@ -6,6 +6,7 @@ import {
   GetBusinessReward,
   ListBusinessRewards,
   ListCustomerRewards,
+  ListRewardCatalogOptions,
   PublishRewardVersionDraft,
   UpdateRewardStoreStock,
   UpdateRewardVersionDraft,
@@ -18,6 +19,7 @@ import {
   parseUpdateRewardStockRequest,
   parseUpdateRewardVersionRequest,
   type BusinessRewardListResponse,
+  type BusinessRewardOptionsResponse,
   type BusinessRewardResponse,
   type CustomerRewardListResponse,
 } from '@fideleo/contracts';
@@ -29,6 +31,7 @@ import {
   rewardStockAvailable,
   type CustomerRewardCatalogItem,
   type RewardSnapshot,
+  type StaffAccess,
 } from '@fideleo/domain';
 import {
   Body,
@@ -65,6 +68,7 @@ export interface RewardOperations {
   getBusiness: GetBusinessReward['execute'];
   listBusiness: ListBusinessRewards['execute'];
   listCustomer: ListCustomerRewards['execute'];
+  listOptions: ListRewardCatalogOptions['execute'];
 }
 
 @Injectable()
@@ -81,6 +85,7 @@ export class RewardDependencies implements RewardOperations, OnModuleDestroy {
     getBusiness: GetBusinessReward;
     listBusiness: ListBusinessRewards;
     listCustomer: ListCustomerRewards;
+    listOptions: ListRewardCatalogOptions;
   };
 
   constructor() {
@@ -96,6 +101,7 @@ export class RewardDependencies implements RewardOperations, OnModuleDestroy {
       getBusiness: new GetBusinessReward(this.gateway),
       listBusiness: new ListBusinessRewards(this.gateway),
       listCustomer: new ListCustomerRewards(this.gateway, () => new Date()),
+      listOptions: new ListRewardCatalogOptions(this.gateway),
     };
   }
 
@@ -114,13 +120,18 @@ export class RewardDependencies implements RewardOperations, OnModuleDestroy {
     this.operations.listBusiness.execute(tenantId, page);
   listCustomer: RewardOperations['listCustomer'] = (customerId, membershipId, page) =>
     this.operations.listCustomer.execute(customerId, membershipId, page);
+  listOptions: RewardOperations['listOptions'] = (tenantId) =>
+    this.operations.listOptions.execute(tenantId);
 
   async onModuleDestroy(): Promise<void> {
     await this.pool.end();
   }
 }
 
-function businessResponse(snapshot: RewardSnapshot): BusinessRewardResponse {
+function businessResponse(snapshot: RewardSnapshot, access: StaffAccess): BusinessRewardResponse {
+  const visibleStocks = access.membership.allStores
+    ? snapshot.stocks
+    : snapshot.stocks.filter((stock) => access.storeIds.includes(stock.storeId));
   return {
     id: snapshot.reward.id,
     programId: snapshot.reward.programId,
@@ -146,7 +157,7 @@ function businessResponse(snapshot: RewardSnapshot): BusinessRewardResponse {
       publishedAt: version.publishedAt?.toISOString() ?? null,
       retiredAt: version.retiredAt?.toISOString() ?? null,
     })),
-    stocks: snapshot.stocks.map((stock) => ({
+    stocks: visibleStocks.map((stock) => ({
       id: stock.id,
       storeId: stock.storeId,
       mode: stock.mode,
@@ -307,12 +318,37 @@ export class BusinessRewardsController {
     const tenantId = validateUuid(tenantHeader, 'X-Tenant-Id', currentRequestId);
     try {
       const page = rewardPage(query, currentRequestId);
-      await this.authorize(identity, tenantId);
+      const staff = await this.authorize(identity, tenantId);
       const result = await this.rewards.listBusiness(tenantId, {
         limit: page.limit,
         cursor: decodeRewardCursor(page.cursor),
       });
-      return { items: result.items.map(businessResponse), nextCursor: result.nextCursor };
+      return {
+        items: result.items.map((item) => businessResponse(item, staff.access)),
+        nextCursor: result.nextCursor,
+      };
+    } catch (error) {
+      return this.map(error, currentRequestId);
+    }
+  }
+
+  @Get('options')
+  async options(
+    @Headers('x-tenant-id') tenantHeader: string | undefined,
+    @CurrentIdentity() identity: AuthenticatedIdentity,
+    @Headers('x-request-id') requestIdHeader?: string,
+  ): Promise<BusinessRewardOptionsResponse> {
+    const currentRequestId = requestId(requestIdHeader);
+    const tenantId = validateUuid(tenantHeader, 'X-Tenant-Id', currentRequestId);
+    try {
+      const staff = await this.authorize(identity, tenantId);
+      const options = await this.rewards.listOptions(tenantId);
+      return {
+        programs: options.programs,
+        stores: staff.access.membership.allStores
+          ? options.stores
+          : options.stores.filter((store) => staff.access.storeIds.includes(store.id)),
+      };
     } catch (error) {
       return this.map(error, currentRequestId);
     }
@@ -329,8 +365,8 @@ export class BusinessRewardsController {
     const tenantId = validateUuid(tenantHeader, 'X-Tenant-Id', currentRequestId);
     const rewardId = validateUuid(rewardIdValue, 'rewardId', currentRequestId);
     try {
-      await this.authorize(identity, tenantId);
-      return businessResponse(await this.rewards.getBusiness(tenantId, rewardId));
+      const staff = await this.authorize(identity, tenantId);
+      return businessResponse(await this.rewards.getBusiness(tenantId, rewardId), staff.access);
     } catch (error) {
       return this.map(error, currentRequestId);
     }
@@ -373,6 +409,7 @@ export class BusinessRewardsController {
             costUnits: BigInt(payload.costUnits),
           })
         ).result,
+        staff.access,
       );
     } catch (error) {
       return this.map(error, currentRequestId);
@@ -419,6 +456,7 @@ export class BusinessRewardsController {
             costUnits: BigInt(payload.costUnits),
           })
         ).result,
+        staff.access,
       );
     } catch (error) {
       return this.map(error, currentRequestId);
@@ -471,6 +509,7 @@ export class BusinessRewardsController {
             costUnits: payload.costUnits === undefined ? undefined : BigInt(payload.costUnits),
           })
         ).result,
+        staff.access,
       );
     } catch (error) {
       return this.map(error, currentRequestId);
@@ -515,6 +554,7 @@ export class BusinessRewardsController {
             requestId: currentRequestId,
           })
         ).result,
+        staff.access,
       );
     } catch (error) {
       return this.map(error, currentRequestId);
@@ -569,6 +609,7 @@ export class BusinessRewardsController {
             reason: payload.reason ?? null,
           })
         ).result,
+        staff.access,
       );
     } catch (error) {
       return this.map(error, currentRequestId);
@@ -602,6 +643,7 @@ export class BusinessRewardsController {
             requestId: currentRequestId,
           })
         ).result,
+        staff.access,
       );
     } catch (error) {
       return this.map(error, currentRequestId);

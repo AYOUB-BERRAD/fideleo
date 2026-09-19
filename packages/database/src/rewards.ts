@@ -6,6 +6,7 @@ import type {
   CustomerRewardCatalogItem,
   PublishRewardDraftCommand,
   RewardCatalogGateway,
+  RewardCatalogOptions,
   RewardConditions,
   RewardCursor,
   RewardErrorCode,
@@ -594,6 +595,27 @@ export class PostgresRewardCatalogGateway implements RewardCatalogGateway {
               ).toString('base64url')
             : null,
       };
+    });
+  }
+
+  listOptions(tenantId: string): Promise<RewardCatalogOptions> {
+    return withTenantTransaction(this.pool, tenantId, async (client) => {
+      const [programs, stores] = await Promise.all([
+        client.query<{ id: string; name: string; unit: 'POINTS' | 'VISITS' }>(
+          `SELECT program.id, program.name, version.mode AS unit
+             FROM loyalty_program program
+             JOIN program_version version
+               ON version.tenant_id = program.tenant_id
+              AND version.program_id = program.id
+              AND version.status = 'PUBLISHED'
+            WHERE program.status = 'ACTIVE'
+            ORDER BY program.name, program.id`,
+        ),
+        client.query<{ id: string; name: string }>(
+          `SELECT id, name FROM store WHERE status = 'ACTIVE' ORDER BY name, id`,
+        ),
+      ]);
+      return { programs: programs.rows, stores: stores.rows };
     });
   }
 

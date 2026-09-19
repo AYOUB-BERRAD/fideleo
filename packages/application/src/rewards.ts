@@ -6,6 +6,7 @@ import {
   type CustomerRewardCatalogItem,
   type PublishRewardDraftCommand,
   type RewardCatalogGateway,
+  type RewardCatalogOptions,
   type RewardCursor,
   type RewardPage,
   type RewardSnapshot,
@@ -79,6 +80,14 @@ export class ListBusinessRewards {
     page: { limit: number; cursor: RewardCursor | null },
   ): Promise<RewardPage<RewardSnapshot>> {
     return this.gateway.listBusiness(tenantId, page);
+  }
+}
+
+export class ListRewardCatalogOptions {
+  constructor(private readonly gateway: RewardCatalogGateway) {}
+
+  execute(tenantId: string): Promise<RewardCatalogOptions> {
+    return this.gateway.listOptions(tenantId);
   }
 }
 

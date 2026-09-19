@@ -1388,7 +1388,14 @@
           { "$ref": "#/components/parameters/RewardCursor" }
         ],
         "responses": {
-          "200": { "description": "Catalogue Business", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/BusinessRewardList" } } } },
+          "200": {
+            "description": "Catalogue Business",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/BusinessRewardList" }
+              }
+            }
+          },
           "401": { "$ref": "#/components/responses/AuthenticationProblem" },
           "403": { "$ref": "#/components/responses/AuthorizationProblem" },
           "422": { "$ref": "#/components/responses/RewardValidationProblem" },
@@ -1399,14 +1406,49 @@
         "operationId": "createBusinessReward",
         "summary": "Crée une récompense et sa première version DRAFT",
         "security": [{ "workOsBearer": [] }],
-        "parameters": [{ "$ref": "#/components/parameters/BusinessTenantId" }, { "$ref": "#/components/parameters/IdempotencyKey" }],
-        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateRewardRequest" } } } },
+        "parameters": [
+          { "$ref": "#/components/parameters/BusinessTenantId" },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/CreateRewardRequest" } }
+          }
+        },
         "responses": {
-          "201": { "description": "Récompense créée, auditée et publiée dans l'outbox", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/BusinessReward" } } } },
+          "201": {
+            "description": "Récompense créée, auditée et publiée dans l'outbox",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/BusinessReward" } }
+            }
+          },
           "401": { "$ref": "#/components/responses/AuthenticationProblem" },
           "403": { "$ref": "#/components/responses/AuthorizationProblem" },
           "404": { "$ref": "#/components/responses/RewardNotFoundProblem" },
           "409": { "$ref": "#/components/responses/RewardConflictProblem" },
+          "422": { "$ref": "#/components/responses/RewardValidationProblem" },
+          "503": { "$ref": "#/components/responses/IdentityProviderProblem" }
+        }
+      }
+    },
+    "/business/rewards/options": {
+      "get": {
+        "operationId": "listBusinessRewardOptions",
+        "summary": "Liste les programmes publiés et magasins autorisés pour B10",
+        "security": [{ "workOsBearer": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/BusinessTenantId" }],
+        "responses": {
+          "200": {
+            "description": "Options autorisées du catalogue Business",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/BusinessRewardOptions" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "403": { "$ref": "#/components/responses/AuthorizationProblem" },
           "422": { "$ref": "#/components/responses/RewardValidationProblem" },
           "503": { "$ref": "#/components/responses/IdentityProviderProblem" }
         }
@@ -1417,11 +1459,21 @@
         "operationId": "getBusinessReward",
         "summary": "Lit une récompense, ses versions et stocks",
         "security": [{ "workOsBearer": [] }],
-        "parameters": [{ "$ref": "#/components/parameters/BusinessTenantId" }, { "$ref": "#/components/parameters/RewardId" }],
+        "parameters": [
+          { "$ref": "#/components/parameters/BusinessTenantId" },
+          { "$ref": "#/components/parameters/RewardId" }
+        ],
         "responses": {
-          "200": { "description": "Détail Business", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/BusinessReward" } } } },
-          "401": { "$ref": "#/components/responses/AuthenticationProblem" }, "403": { "$ref": "#/components/responses/AuthorizationProblem" },
-          "404": { "$ref": "#/components/responses/RewardNotFoundProblem" }, "422": { "$ref": "#/components/responses/RewardValidationProblem" },
+          "200": {
+            "description": "Détail Business",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/BusinessReward" } }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "403": { "$ref": "#/components/responses/AuthorizationProblem" },
+          "404": { "$ref": "#/components/responses/RewardNotFoundProblem" },
+          "422": { "$ref": "#/components/responses/RewardValidationProblem" },
           "503": { "$ref": "#/components/responses/IdentityProviderProblem" }
         }
       }
@@ -1431,13 +1483,32 @@
         "operationId": "createBusinessRewardVersion",
         "summary": "Crée une nouvelle version DRAFT sans dupliquer le stock physique",
         "security": [{ "workOsBearer": [] }],
-        "parameters": [{ "$ref": "#/components/parameters/BusinessTenantId" }, { "$ref": "#/components/parameters/IdempotencyKey" }, { "$ref": "#/components/parameters/RewardId" }],
-        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateRewardVersionRequest" } } } },
+        "parameters": [
+          { "$ref": "#/components/parameters/BusinessTenantId" },
+          { "$ref": "#/components/parameters/IdempotencyKey" },
+          { "$ref": "#/components/parameters/RewardId" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CreateRewardVersionRequest" }
+            }
+          }
+        },
         "responses": {
-          "201": { "description": "DRAFT créée", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/BusinessReward" } } } },
-          "401": { "$ref": "#/components/responses/AuthenticationProblem" }, "403": { "$ref": "#/components/responses/AuthorizationProblem" },
-          "404": { "$ref": "#/components/responses/RewardNotFoundProblem" }, "409": { "$ref": "#/components/responses/RewardConflictProblem" },
-          "422": { "$ref": "#/components/responses/RewardValidationProblem" }, "503": { "$ref": "#/components/responses/IdentityProviderProblem" }
+          "201": {
+            "description": "DRAFT créée",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/BusinessReward" } }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "403": { "$ref": "#/components/responses/AuthorizationProblem" },
+          "404": { "$ref": "#/components/responses/RewardNotFoundProblem" },
+          "409": { "$ref": "#/components/responses/RewardConflictProblem" },
+          "422": { "$ref": "#/components/responses/RewardValidationProblem" },
+          "503": { "$ref": "#/components/responses/IdentityProviderProblem" }
         }
       }
     },
@@ -1446,14 +1517,36 @@
         "operationId": "updateBusinessRewardVersion",
         "summary": "Modifie une version DRAFT sous précondition optimiste",
         "security": [{ "workOsBearer": [] }],
-        "parameters": [{ "$ref": "#/components/parameters/BusinessTenantId" }, { "$ref": "#/components/parameters/IdempotencyKey" }, { "$ref": "#/components/parameters/RewardId" }, { "$ref": "#/components/parameters/RewardVersionId" }, { "$ref": "#/components/parameters/RewardVersionIfMatch" }],
-        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UpdateRewardVersionRequest" } } } },
+        "parameters": [
+          { "$ref": "#/components/parameters/BusinessTenantId" },
+          { "$ref": "#/components/parameters/IdempotencyKey" },
+          { "$ref": "#/components/parameters/RewardId" },
+          { "$ref": "#/components/parameters/RewardVersionId" },
+          { "$ref": "#/components/parameters/RewardVersionIfMatch" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/UpdateRewardVersionRequest" }
+            }
+          }
+        },
         "responses": {
-          "200": { "description": "DRAFT modifiée", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/BusinessReward" } } } },
-          "401": { "$ref": "#/components/responses/AuthenticationProblem" }, "403": { "$ref": "#/components/responses/AuthorizationProblem" },
-          "404": { "$ref": "#/components/responses/RewardNotFoundProblem" }, "409": { "$ref": "#/components/responses/RewardConflictProblem" },
-          "412": { "$ref": "#/components/responses/RewardPreconditionProblem" }, "422": { "$ref": "#/components/responses/RewardValidationProblem" },
-          "428": { "$ref": "#/components/responses/RewardVersionRequiredProblem" }, "503": { "$ref": "#/components/responses/IdentityProviderProblem" }
+          "200": {
+            "description": "DRAFT modifiée",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/BusinessReward" } }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "403": { "$ref": "#/components/responses/AuthorizationProblem" },
+          "404": { "$ref": "#/components/responses/RewardNotFoundProblem" },
+          "409": { "$ref": "#/components/responses/RewardConflictProblem" },
+          "412": { "$ref": "#/components/responses/RewardPreconditionProblem" },
+          "422": { "$ref": "#/components/responses/RewardValidationProblem" },
+          "428": { "$ref": "#/components/responses/RewardVersionRequiredProblem" },
+          "503": { "$ref": "#/components/responses/IdentityProviderProblem" }
         }
       }
     },
@@ -1462,13 +1555,28 @@
         "operationId": "publishBusinessRewardVersion",
         "summary": "Publie atomiquement un DRAFT et retire la version précédente",
         "security": [{ "workOsBearer": [] }],
-        "parameters": [{ "$ref": "#/components/parameters/BusinessTenantId" }, { "$ref": "#/components/parameters/IdempotencyKey" }, { "$ref": "#/components/parameters/RewardId" }, { "$ref": "#/components/parameters/RewardVersionId" }, { "$ref": "#/components/parameters/PublishedRewardIfMatch" }],
+        "parameters": [
+          { "$ref": "#/components/parameters/BusinessTenantId" },
+          { "$ref": "#/components/parameters/IdempotencyKey" },
+          { "$ref": "#/components/parameters/RewardId" },
+          { "$ref": "#/components/parameters/RewardVersionId" },
+          { "$ref": "#/components/parameters/PublishedRewardIfMatch" }
+        ],
         "responses": {
-          "201": { "description": "Version publiée", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/BusinessReward" } } } },
-          "401": { "$ref": "#/components/responses/AuthenticationProblem" }, "403": { "$ref": "#/components/responses/AuthorizationProblem" },
-          "404": { "$ref": "#/components/responses/RewardNotFoundProblem" }, "409": { "$ref": "#/components/responses/RewardConflictProblem" },
-          "412": { "$ref": "#/components/responses/RewardPreconditionProblem" }, "422": { "$ref": "#/components/responses/RewardValidationProblem" },
-          "428": { "$ref": "#/components/responses/RewardVersionRequiredProblem" }, "503": { "$ref": "#/components/responses/IdentityProviderProblem" }
+          "201": {
+            "description": "Version publiée",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/BusinessReward" } }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "403": { "$ref": "#/components/responses/AuthorizationProblem" },
+          "404": { "$ref": "#/components/responses/RewardNotFoundProblem" },
+          "409": { "$ref": "#/components/responses/RewardConflictProblem" },
+          "412": { "$ref": "#/components/responses/RewardPreconditionProblem" },
+          "422": { "$ref": "#/components/responses/RewardValidationProblem" },
+          "428": { "$ref": "#/components/responses/RewardVersionRequiredProblem" },
+          "503": { "$ref": "#/components/responses/IdentityProviderProblem" }
         }
       }
     },
@@ -1478,14 +1586,36 @@
         "summary": "Configure le stock physique stable d'une récompense dans un magasin",
         "description": "remainingQuantity est le stock physique restant; reservedQuantity est un engagement futur FID-36; availableQuantity = remainingQuantity - reservedQuantity. UNLIMITED utilise null, jamais une sentinelle négative.",
         "security": [{ "workOsBearer": [] }],
-        "parameters": [{ "$ref": "#/components/parameters/BusinessTenantId" }, { "$ref": "#/components/parameters/IdempotencyKey" }, { "$ref": "#/components/parameters/RewardId" }, { "$ref": "#/components/parameters/StoreId" }, { "$ref": "#/components/parameters/RewardStockIfMatch" }],
-        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UpdateRewardStockRequest" } } } },
+        "parameters": [
+          { "$ref": "#/components/parameters/BusinessTenantId" },
+          { "$ref": "#/components/parameters/IdempotencyKey" },
+          { "$ref": "#/components/parameters/RewardId" },
+          { "$ref": "#/components/parameters/StoreId" },
+          { "$ref": "#/components/parameters/RewardStockIfMatch" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/UpdateRewardStockRequest" }
+            }
+          }
+        },
         "responses": {
-          "200": { "description": "Stock créé ou modifié sans perte de mise à jour", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/BusinessReward" } } } },
-          "401": { "$ref": "#/components/responses/AuthenticationProblem" }, "403": { "$ref": "#/components/responses/AuthorizationProblem" },
-          "404": { "$ref": "#/components/responses/RewardNotFoundProblem" }, "409": { "$ref": "#/components/responses/RewardConflictProblem" },
-          "412": { "$ref": "#/components/responses/RewardPreconditionProblem" }, "422": { "$ref": "#/components/responses/RewardValidationProblem" },
-          "428": { "$ref": "#/components/responses/RewardStockVersionRequiredProblem" }, "503": { "$ref": "#/components/responses/IdentityProviderProblem" }
+          "200": {
+            "description": "Stock créé ou modifié sans perte de mise à jour",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/BusinessReward" } }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "403": { "$ref": "#/components/responses/AuthorizationProblem" },
+          "404": { "$ref": "#/components/responses/RewardNotFoundProblem" },
+          "409": { "$ref": "#/components/responses/RewardConflictProblem" },
+          "412": { "$ref": "#/components/responses/RewardPreconditionProblem" },
+          "422": { "$ref": "#/components/responses/RewardValidationProblem" },
+          "428": { "$ref": "#/components/responses/RewardStockVersionRequiredProblem" },
+          "503": { "$ref": "#/components/responses/IdentityProviderProblem" }
         }
       }
     },
@@ -1494,13 +1624,27 @@
         "operationId": "archiveBusinessReward",
         "summary": "Archive une récompense sans effacer son historique",
         "security": [{ "workOsBearer": [] }],
-        "parameters": [{ "$ref": "#/components/parameters/BusinessTenantId" }, { "$ref": "#/components/parameters/IdempotencyKey" }, { "$ref": "#/components/parameters/RewardId" }, { "$ref": "#/components/parameters/RewardIfMatch" }],
+        "parameters": [
+          { "$ref": "#/components/parameters/BusinessTenantId" },
+          { "$ref": "#/components/parameters/IdempotencyKey" },
+          { "$ref": "#/components/parameters/RewardId" },
+          { "$ref": "#/components/parameters/RewardIfMatch" }
+        ],
         "responses": {
-          "201": { "description": "Récompense archivée", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/BusinessReward" } } } },
-          "401": { "$ref": "#/components/responses/AuthenticationProblem" }, "403": { "$ref": "#/components/responses/AuthorizationProblem" },
-          "404": { "$ref": "#/components/responses/RewardNotFoundProblem" }, "409": { "$ref": "#/components/responses/RewardConflictProblem" },
-          "412": { "$ref": "#/components/responses/RewardPreconditionProblem" }, "422": { "$ref": "#/components/responses/RewardValidationProblem" },
-          "428": { "$ref": "#/components/responses/RewardVersionRequiredProblem" }, "503": { "$ref": "#/components/responses/IdentityProviderProblem" }
+          "201": {
+            "description": "Récompense archivée",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/BusinessReward" } }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "403": { "$ref": "#/components/responses/AuthorizationProblem" },
+          "404": { "$ref": "#/components/responses/RewardNotFoundProblem" },
+          "409": { "$ref": "#/components/responses/RewardConflictProblem" },
+          "412": { "$ref": "#/components/responses/RewardPreconditionProblem" },
+          "422": { "$ref": "#/components/responses/RewardValidationProblem" },
+          "428": { "$ref": "#/components/responses/RewardVersionRequiredProblem" },
+          "503": { "$ref": "#/components/responses/IdentityProviderProblem" }
         }
       }
     },
@@ -1511,9 +1655,20 @@
         "description": "Lecture seule; aucune réservation ou remise n'est exposée par FID-34.",
         "security": [{ "workOsBearer": [] }],
         "x-fideleo-audience": "customer",
-        "parameters": [{ "$ref": "#/components/parameters/MembershipId" }, { "$ref": "#/components/parameters/RewardLimit" }, { "$ref": "#/components/parameters/RewardCursor" }],
+        "parameters": [
+          { "$ref": "#/components/parameters/MembershipId" },
+          { "$ref": "#/components/parameters/RewardLimit" },
+          { "$ref": "#/components/parameters/RewardCursor" }
+        ],
         "responses": {
-          "200": { "description": "Catalogue Customer publié", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CustomerRewardList" } } } },
+          "200": {
+            "description": "Catalogue Customer publié",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CustomerRewardList" }
+              }
+            }
+          },
           "401": { "$ref": "#/components/responses/AuthenticationProblem" },
           "404": { "$ref": "#/components/responses/RewardNotFoundProblem" },
           "409": { "$ref": "#/components/responses/CustomerClosedProblem" },
@@ -1635,33 +1790,66 @@
       },
       "RewardNotFoundProblem": {
         "description": "Récompense, version, stock, programme ou magasin absent de la portée autorisée",
-        "x-fideleo-error-codes": ["REWARD_NOT_FOUND", "REWARD_VERSION_NOT_FOUND", "REWARD_STOCK_NOT_FOUND"],
-        "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+        "x-fideleo-error-codes": [
+          "REWARD_NOT_FOUND",
+          "REWARD_VERSION_NOT_FOUND",
+          "REWARD_STOCK_NOT_FOUND"
+        ],
+        "content": {
+          "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+        }
       },
       "RewardConflictProblem": {
         "description": "Historique protégé, récompense archivée, unité incompatible ou stock engagé",
-        "x-fideleo-error-codes": ["REWARD_ARCHIVED", "REWARD_PROGRAM_UNIT_MISMATCH", "REWARD_STOCK_BELOW_RESERVED", "REWARD_VERSION_NOT_DRAFT", "REWARD_VERSION_PROTECTED", "IDEMPOTENCY_KEY_REUSED", "IDEMPOTENCY_NOT_REPLAYABLE"],
-        "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+        "x-fideleo-error-codes": [
+          "REWARD_ARCHIVED",
+          "REWARD_PROGRAM_UNIT_MISMATCH",
+          "REWARD_STOCK_BELOW_RESERVED",
+          "REWARD_VERSION_NOT_DRAFT",
+          "REWARD_VERSION_PROTECTED",
+          "IDEMPOTENCY_KEY_REUSED",
+          "IDEMPOTENCY_NOT_REPLAYABLE"
+        ],
+        "content": {
+          "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+        }
       },
       "RewardPreconditionProblem": {
         "description": "La révision observée est obsolète; aucune mutation",
-        "x-fideleo-error-codes": ["REWARD_VERSION_PRECONDITION_FAILED", "REWARD_STOCK_VERSION_CONFLICT"],
-        "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+        "x-fideleo-error-codes": [
+          "REWARD_VERSION_PRECONDITION_FAILED",
+          "REWARD_STOCK_VERSION_CONFLICT"
+        ],
+        "content": {
+          "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+        }
       },
       "RewardVersionRequiredProblem": {
         "description": "If-Match de version est obligatoire",
         "x-fideleo-error-codes": ["REWARD_VERSION_REQUIRED"],
-        "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+        "content": {
+          "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+        }
       },
       "RewardStockVersionRequiredProblem": {
         "description": "If-Match du stock est obligatoire; stock absent = stock-0",
         "x-fideleo-error-codes": ["REWARD_STOCK_VERSION_REQUIRED"],
-        "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+        "content": {
+          "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+        }
       },
       "RewardValidationProblem": {
         "description": "Portée, coût, conditions, stock ou curseur invalide",
-        "x-fideleo-error-codes": ["REWARD_CONDITIONS_INVALID", "REWARD_COST_INVALID", "REWARD_INVALID", "REWARD_STOCK_INVALID", "VALIDATION_FAILED"],
-        "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+        "x-fideleo-error-codes": [
+          "REWARD_CONDITIONS_INVALID",
+          "REWARD_COST_INVALID",
+          "REWARD_INVALID",
+          "REWARD_STOCK_INVALID",
+          "VALIDATION_FAILED"
+        ],
+        "content": {
+          "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+        }
       }
     },
     "parameters": {
@@ -1711,39 +1899,57 @@
         "schema": { "type": "string", "pattern": "^\"published-(0|[1-9][0-9]*)\"$" }
       },
       "RewardId": {
-        "name": "rewardId", "in": "path", "required": true,
+        "name": "rewardId",
+        "in": "path",
+        "required": true,
         "schema": { "type": "string", "format": "uuid" }
       },
       "RewardVersionId": {
-        "name": "versionId", "in": "path", "required": true,
+        "name": "versionId",
+        "in": "path",
+        "required": true,
         "schema": { "type": "string", "format": "uuid" }
       },
       "StoreId": {
-        "name": "storeId", "in": "path", "required": true,
+        "name": "storeId",
+        "in": "path",
+        "required": true,
         "schema": { "type": "string", "format": "uuid" }
       },
       "RewardLimit": {
-        "name": "limit", "in": "query", "required": false,
+        "name": "limit",
+        "in": "query",
+        "required": false,
         "schema": { "type": "integer", "minimum": 1, "maximum": 50, "default": 25 }
       },
       "RewardCursor": {
-        "name": "cursor", "in": "query", "required": false,
+        "name": "cursor",
+        "in": "query",
+        "required": false,
         "schema": { "type": "string", "minLength": 1, "maxLength": 500 }
       },
       "RewardVersionIfMatch": {
-        "name": "If-Match", "in": "header", "required": true,
+        "name": "If-Match",
+        "in": "header",
+        "required": true,
         "schema": { "type": "string", "pattern": "^\"version-[1-9][0-9]*\"$" }
       },
       "PublishedRewardIfMatch": {
-        "name": "If-Match", "in": "header", "required": true,
+        "name": "If-Match",
+        "in": "header",
+        "required": true,
         "schema": { "type": "string", "pattern": "^\"published-(0|[1-9][0-9]*)\"$" }
       },
       "RewardStockIfMatch": {
-        "name": "If-Match", "in": "header", "required": true,
+        "name": "If-Match",
+        "in": "header",
+        "required": true,
         "schema": { "type": "string", "pattern": "^\"stock-(0|[1-9][0-9]*)\"$" }
       },
       "RewardIfMatch": {
-        "name": "If-Match", "in": "header", "required": true,
+        "name": "If-Match",
+        "in": "header",
+        "required": true,
         "schema": { "type": "string", "pattern": "^\"reward-[1-9][0-9]*\"$" }
       }
     },
@@ -2608,12 +2814,14 @@
       "RewardConditions": {
         "oneOf": [
           {
-            "type": "object", "required": ["kind"],
+            "type": "object",
+            "required": ["kind"],
             "properties": { "kind": { "const": "ALWAYS" } },
             "additionalProperties": false
           },
           {
-            "type": "object", "required": ["kind", "summary"],
+            "type": "object",
+            "required": ["kind", "summary"],
             "properties": {
               "kind": { "const": "TERMS" },
               "summary": { "type": "string", "minLength": 1, "maxLength": 500 }
@@ -2629,7 +2837,11 @@
         "properties": {
           "unit": { "$ref": "#/components/schemas/ProgramMode" },
           "description": { "type": "string", "minLength": 1, "maxLength": 1000 },
-          "costUnits": { "type": "string", "pattern": "^(0|[1-9][0-9]{0,18})$", "description": "Entier non négatif borné au bigint PostgreSQL; zéro signifie une récompense sans débit d'unités futur" },
+          "costUnits": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,18})$",
+            "description": "Entier non négatif borné au bigint PostgreSQL; zéro signifie une récompense sans débit d'unités futur"
+          },
           "conditions": { "$ref": "#/components/schemas/RewardConditions" }
         },
         "additionalProperties": false
@@ -2638,7 +2850,8 @@
         "allOf": [
           { "$ref": "#/components/schemas/RewardVersionInput" },
           {
-            "type": "object", "required": ["programId", "name"],
+            "type": "object",
+            "required": ["programId", "name"],
             "properties": {
               "programId": { "type": "string", "format": "uuid" },
               "name": { "type": "string", "minLength": 1, "maxLength": 120 }
@@ -2649,7 +2862,8 @@
       },
       "CreateRewardVersionRequest": { "$ref": "#/components/schemas/RewardVersionInput" },
       "UpdateRewardVersionRequest": {
-        "type": "object", "minProperties": 1,
+        "type": "object",
+        "minProperties": 1,
         "properties": {
           "description": { "type": "string", "minLength": 1, "maxLength": 1000 },
           "costUnits": { "type": "string", "pattern": "^(0|[1-9][0-9]{0,18})$" },
@@ -2660,7 +2874,8 @@
       "UpdateRewardStockRequest": {
         "oneOf": [
           {
-            "type": "object", "required": ["mode", "remainingQuantity"],
+            "type": "object",
+            "required": ["mode", "remainingQuantity"],
             "properties": {
               "mode": { "const": "BOUNDED" },
               "remainingQuantity": { "type": "string", "pattern": "^(0|[1-9][0-9]{0,18})$" },
@@ -2669,7 +2884,8 @@
             "additionalProperties": false
           },
           {
-            "type": "object", "required": ["mode"],
+            "type": "object",
+            "required": ["mode"],
             "properties": {
               "mode": { "const": "UNLIMITED" },
               "reason": { "type": ["string", "null"], "minLength": 1, "maxLength": 500 }
@@ -2681,7 +2897,22 @@
       },
       "RewardVersion": {
         "type": "object",
-        "required": ["id", "version", "unit", "status", "description", "costUnits", "conditions", "revision", "validFrom", "validTo", "createdAt", "updatedAt", "publishedAt", "retiredAt"],
+        "required": [
+          "id",
+          "version",
+          "unit",
+          "status",
+          "description",
+          "costUnits",
+          "conditions",
+          "revision",
+          "validFrom",
+          "validTo",
+          "createdAt",
+          "updatedAt",
+          "publishedAt",
+          "retiredAt"
+        ],
         "properties": {
           "id": { "type": "string", "format": "uuid" },
           "version": { "type": "integer", "minimum": 1 },
@@ -2702,7 +2933,17 @@
       },
       "RewardStock": {
         "type": "object",
-        "required": ["id", "storeId", "mode", "remainingQuantity", "reservedQuantity", "availableQuantity", "revision", "createdAt", "updatedAt"],
+        "required": [
+          "id",
+          "storeId",
+          "mode",
+          "remainingQuantity",
+          "reservedQuantity",
+          "availableQuantity",
+          "revision",
+          "createdAt",
+          "updatedAt"
+        ],
         "properties": {
           "id": { "type": "string", "format": "uuid" },
           "storeId": { "type": "string", "format": "uuid" },
@@ -2718,7 +2959,18 @@
       },
       "BusinessReward": {
         "type": "object",
-        "required": ["id", "programId", "name", "status", "revision", "createdAt", "updatedAt", "archivedAt", "versions", "stocks"],
+        "required": [
+          "id",
+          "programId",
+          "name",
+          "status",
+          "revision",
+          "createdAt",
+          "updatedAt",
+          "archivedAt",
+          "versions",
+          "stocks"
+        ],
         "properties": {
           "id": { "type": "string", "format": "uuid" },
           "programId": { "type": "string", "format": "uuid" },
@@ -2728,22 +2980,66 @@
           "createdAt": { "type": "string", "format": "date-time" },
           "updatedAt": { "type": "string", "format": "date-time" },
           "archivedAt": { "type": ["string", "null"], "format": "date-time" },
-          "versions": { "type": "array", "items": { "$ref": "#/components/schemas/RewardVersion" } },
+          "versions": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/RewardVersion" }
+          },
           "stocks": { "type": "array", "items": { "$ref": "#/components/schemas/RewardStock" } }
         },
         "additionalProperties": false
       },
       "BusinessRewardList": {
-        "type": "object", "required": ["items", "nextCursor"],
+        "type": "object",
+        "required": ["items", "nextCursor"],
         "properties": {
           "items": { "type": "array", "items": { "$ref": "#/components/schemas/BusinessReward" } },
           "nextCursor": { "type": ["string", "null"] }
         },
         "additionalProperties": false
       },
+      "BusinessRewardOptions": {
+        "type": "object",
+        "required": ["programs", "stores"],
+        "properties": {
+          "programs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["id", "name", "unit"],
+              "properties": {
+                "id": { "type": "string", "format": "uuid" },
+                "name": { "type": "string" },
+                "unit": { "enum": ["POINTS", "VISITS"] }
+              },
+              "additionalProperties": false
+            }
+          },
+          "stores": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["id", "name"],
+              "properties": {
+                "id": { "type": "string", "format": "uuid" },
+                "name": { "type": "string" }
+              },
+              "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": false
+      },
       "CustomerRewardStock": {
         "type": "object",
-        "required": ["storeId", "storeName", "mode", "remainingQuantity", "reservedQuantity", "availableQuantity", "exhausted"],
+        "required": [
+          "storeId",
+          "storeName",
+          "mode",
+          "remainingQuantity",
+          "reservedQuantity",
+          "availableQuantity",
+          "exhausted"
+        ],
         "properties": {
           "storeId": { "type": "string", "format": "uuid" },
           "storeName": { "type": "string" },
@@ -2757,7 +3053,18 @@
       },
       "CustomerReward": {
         "type": "object",
-        "required": ["rewardId", "rewardVersionId", "name", "description", "version", "unit", "costUnits", "conditions", "insufficientUnits", "stores"],
+        "required": [
+          "rewardId",
+          "rewardVersionId",
+          "name",
+          "description",
+          "version",
+          "unit",
+          "costUnits",
+          "conditions",
+          "insufficientUnits",
+          "stores"
+        ],
         "properties": {
           "rewardId": { "type": "string", "format": "uuid" },
           "rewardVersionId": { "type": "string", "format": "uuid" },
@@ -2768,12 +3075,16 @@
           "costUnits": { "type": "string", "pattern": "^(0|[1-9][0-9]*)$" },
           "conditions": { "$ref": "#/components/schemas/RewardConditions" },
           "insufficientUnits": { "type": "boolean" },
-          "stores": { "type": "array", "items": { "$ref": "#/components/schemas/CustomerRewardStock" } }
+          "stores": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/CustomerRewardStock" }
+          }
         },
         "additionalProperties": false
       },
       "CustomerRewardList": {
-        "type": "object", "required": ["items", "nextCursor"],
+        "type": "object",
+        "required": ["items", "nextCursor"],
         "properties": {
           "items": { "type": "array", "items": { "$ref": "#/components/schemas/CustomerReward" } },
           "nextCursor": { "type": ["string", "null"] }

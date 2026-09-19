@@ -58,6 +58,7 @@ describe('reward catalogue API', () => {
   };
   let server: FastifyInstance;
   let closeApplication: () => Promise<void>;
+  let managerMembershipId: string;
 
   function staffHeaders(token: string, key = randomUUID()) {
     return {
@@ -151,10 +152,11 @@ describe('reward catalogue API', () => {
        ON staff.id=membership.staff_user_id WHERE staff.subject=$1`,
       [`${prefix}-manager`],
     );
+    managerMembershipId = manager.rows[0]!.id;
     await ownerPool.query(
       `INSERT INTO staff_store_scope(id,tenant_id,staff_membership_id,store_id,created_at)
        VALUES($1,$2,$3,$4,$5)`,
-      [randomUUID(), tenantId, manager.rows[0]!.id, storeInScope, at],
+      [randomUUID(), tenantId, managerMembershipId, storeInScope, at],
     );
     await ownerPool.query(
       `INSERT INTO customer(id,provider,subject,verified_email,email_verified_at,status,created_at,updated_at,closed_at)
@@ -207,6 +209,16 @@ describe('reward catalogue API', () => {
       name: payload.name,
       versions: [{ costUnits: '10', status: 'DRAFT' }],
     });
+    const createdId = first.json<{ id: string }>().id;
+    const effects = await ownerPool.query<{ rewards: string; events: string }>(
+      `SELECT
+         (SELECT count(*)::text FROM reward WHERE tenant_id=$1 AND id=$2) AS rewards,
+         (SELECT count(*)::text FROM outbox_event
+           WHERE tenant_id=$1 AND aggregate_type='reward' AND aggregate_id=$2
+             AND event_type='reward.changed') AS events`,
+      [tenantId, createdId],
+    );
+    expect(effects.rows[0]).toEqual({ rewards: '1', events: '1' });
     const invalid = await server.inject({
       method: 'POST',
       url: '/v1/business/rewards',
@@ -217,7 +229,7 @@ describe('reward catalogue API', () => {
     expect(invalid.json()).toMatchObject({ code: 'VALIDATION_FAILED' });
   });
 
-  it('enforces rewards.manage and the Manager store scope before stock replay', async () => {
+  it('filters stock responses to the current Manager scope, including idempotent replays', async () => {
     const customerDenied = await server.inject({
       method: 'POST',
       url: '/v1/business/rewards',
@@ -240,6 +252,15 @@ describe('reward catalogue API', () => {
     });
     const rewardId = created.json<{ id: string }>().id;
     const stockPayload = { mode: 'BOUNDED', remainingQuantity: '5' };
+
+    const outsideAsOwner = await server.inject({
+      method: 'PUT',
+      url: `/v1/business/rewards/${rewardId}/stores/${storeOutsideScope}/stock`,
+      headers: { ...staffHeaders('owner-token'), 'if-match': '"stock-0"' },
+      payload: { mode: 'BOUNDED', remainingQuantity: '7' },
+    });
+    expect(outsideAsOwner.statusCode).toBe(200);
+
     const outside = await server.inject({
       method: 'PUT',
       url: `/v1/business/rewards/${rewardId}/stores/${storeOutsideScope}/stock`,
@@ -247,13 +268,97 @@ describe('reward catalogue API', () => {
       payload: stockPayload,
     });
     expect(outside.statusCode).toBe(403);
+
+    const managerOptions = await server.inject({
+      method: 'GET',
+      url: '/v1/business/rewards/options',
+      headers: staffHeaders('manager-token'),
+    });
+    expect(managerOptions.statusCode).toBe(200);
+    expect(managerOptions.json<{ stores: Array<{ id: string }> }>().stores).toEqual([
+      expect.objectContaining({ id: storeInScope }),
+    ]);
+
+    const ownerOptions = await server.inject({
+      method: 'GET',
+      url: '/v1/business/rewards/options',
+      headers: staffHeaders('owner-token'),
+    });
+    expect(
+      ownerOptions
+        .json<{ stores: Array<{ id: string }> }>()
+        .stores.map(({ id }) => id)
+        .sort(),
+    ).toEqual([storeInScope, storeOutsideScope].sort());
+
+    const insideKey = randomUUID();
     const inside = await server.inject({
       method: 'PUT',
       url: `/v1/business/rewards/${rewardId}/stores/${storeInScope}/stock`,
-      headers: { ...staffHeaders('manager-token'), 'if-match': '"stock-0"' },
+      headers: { ...staffHeaders('manager-token', insideKey), 'if-match': '"stock-0"' },
       payload: stockPayload,
     });
     expect(inside.statusCode).toBe(200);
+    expect(inside.json<{ stocks: Array<{ storeId: string }> }>().stocks).toEqual([
+      expect.objectContaining({ storeId: storeInScope }),
+    ]);
+
+    const replay = await server.inject({
+      method: 'PUT',
+      url: `/v1/business/rewards/${rewardId}/stores/${storeInScope}/stock`,
+      headers: { ...staffHeaders('manager-token', insideKey), 'if-match': '"stock-0"' },
+      payload: stockPayload,
+    });
+    expect(replay.statusCode).toBe(200);
+    expect(replay.json<{ stocks: Array<{ storeId: string }> }>().stocks).toEqual([
+      expect.objectContaining({ storeId: storeInScope }),
+    ]);
+
+    const ownerRead = await server.inject({
+      method: 'GET',
+      url: `/v1/business/rewards/${rewardId}`,
+      headers: staffHeaders('owner-token'),
+    });
+    expect(ownerRead.statusCode).toBe(200);
+    expect(
+      ownerRead
+        .json<{ stocks: Array<{ storeId: string }> }>()
+        .stocks.map(({ storeId }) => storeId)
+        .sort(),
+    ).toEqual([storeInScope, storeOutsideScope].sort());
+
+    const scopeId = randomUUID();
+    await ownerPool.query(
+      `INSERT INTO staff_store_scope(id,tenant_id,staff_membership_id,store_id,created_at)
+       VALUES($1,$2,$3,$4,$5)`,
+      [scopeId, tenantId, managerMembershipId, storeOutsideScope, at],
+    );
+    const beforeReductionKey = randomUUID();
+    const beforeReduction = await server.inject({
+      method: 'PUT',
+      url: `/v1/business/rewards/${rewardId}/stores/${storeInScope}/stock`,
+      headers: { ...staffHeaders('manager-token', beforeReductionKey), 'if-match': '"stock-1"' },
+      payload: { mode: 'BOUNDED', remainingQuantity: '6' },
+    });
+    expect(beforeReduction.statusCode).toBe(200);
+    expect(
+      beforeReduction
+        .json<{ stocks: Array<{ storeId: string }> }>()
+        .stocks.map(({ storeId }) => storeId)
+        .sort(),
+    ).toEqual([storeInScope, storeOutsideScope].sort());
+
+    await ownerPool.query('DELETE FROM staff_store_scope WHERE id=$1', [scopeId]);
+    const replayAfterReduction = await server.inject({
+      method: 'PUT',
+      url: `/v1/business/rewards/${rewardId}/stores/${storeInScope}/stock`,
+      headers: { ...staffHeaders('manager-token', beforeReductionKey), 'if-match': '"stock-1"' },
+      payload: { mode: 'BOUNDED', remainingQuantity: '6' },
+    });
+    expect(replayAfterReduction.statusCode).toBe(200);
+    expect(replayAfterReduction.json<{ stocks: Array<{ storeId: string }> }>().stocks).toEqual([
+      expect.objectContaining({ storeId: storeInScope }),
+    ]);
   });
 
   it('hides DRAFTs from Customer then exposes the published read-only C08 projection', async () => {

@@ -85,6 +85,7 @@ describe('OpenAPI error contract', () => {
     const paths = object(document.paths);
     expect(Object.keys(paths).filter((path) => path.includes('/rewards'))).toEqual([
       '/business/rewards',
+      '/business/rewards/options',
       '/business/rewards/{rewardId}',
       '/business/rewards/{rewardId}/versions',
       '/business/rewards/{rewardId}/versions/{versionId}',

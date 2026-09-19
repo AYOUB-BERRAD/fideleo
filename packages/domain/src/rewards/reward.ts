@@ -312,6 +312,11 @@ export interface RewardCursor {
   id: string;
 }
 
+export interface RewardCatalogOptions {
+  programs: Array<{ id: string; name: string; unit: LoyaltyUnit }>;
+  stores: Array<{ id: string; name: string }>;
+}
+
 export interface CreateRewardCommand {
   tenantId: string;
   idempotencyKey: string;
@@ -402,6 +407,7 @@ export interface RewardCatalogGateway {
     tenantId: string,
     page: { limit: number; cursor: RewardCursor | null },
   ): Promise<RewardPage<RewardSnapshot>>;
+  listOptions(tenantId: string): Promise<RewardCatalogOptions>;
   listCustomer(
     customerId: string,
     membershipId: string,

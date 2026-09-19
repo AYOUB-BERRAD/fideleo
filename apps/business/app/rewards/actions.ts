@@ -10,6 +10,10 @@ export interface RewardFormState {
   values: Record<string, string>;
 }
 
+function newRewardOperationKey(): string {
+  return randomUUID();
+}
+
 const apiBase = process.env.FIDELEO_API_URL ?? 'http://127.0.0.1:3001/v1';
 
 function values(form: FormData): Record<string, string> {
@@ -24,6 +28,12 @@ async function command(
   ifMatch?: string,
 ): Promise<RewardFormState> {
   const current = values(form);
+  const operationKey =
+    current.operationIntent === 'NEW' || !current.idempotencyKey
+      ? newRewardOperationKey()
+      : current.idempotencyKey;
+  const preserved: Record<string, string> = { ...current, idempotencyKey: operationKey };
+  delete preserved.operationIntent;
   try {
     const { accessToken } = await withAuth({ ensureSignedIn: true });
     const response = await fetch(`${apiBase}${path}`, {
@@ -32,7 +42,7 @@ async function command(
         authorization: `Bearer ${accessToken}`,
         'content-type': 'application/json',
         'x-tenant-id': current.tenantId ?? '',
-        'idempotency-key': randomUUID(),
+        'idempotency-key': operationKey,
         ...(ifMatch ? { 'if-match': ifMatch } : {}),
       },
       body: JSON.stringify(body),
@@ -46,16 +56,20 @@ async function command(
       return {
         error: detail?.detail ?? detail?.code ?? `Erreur HTTP ${response.status}.`,
         success: null,
-        values: current,
+        values: preserved,
       };
     }
     revalidatePath('/rewards');
-    return { error: null, success: 'Modification enregistrée.', values: {} };
+    return {
+      error: null,
+      success: 'Modification enregistrée.',
+      values: { idempotencyKey: newRewardOperationKey() },
+    };
   } catch {
     return {
       error: 'Le service catalogue est indisponible. Les saisies sont conservées.',
       success: null,
-      values: current,
+      values: preserved,
     };
   }
 }

@@ -28,18 +28,23 @@ ce statut documentaire et ne réaccepte aucun ADR.
   contexte, verrouillent, auditent et sont appelées dans la transaction FID-31 idempotence/outbox.
 - RLS est activée/forcée et toutes les FK métier sont composites tenant-safe. C08 ne voit que les
   Reward ACTIVE et RewardVersion PUBLISHED de sa Membership.
+- Toute projection Business filtre les stocks selon le scope magasin courant du Staff, y compris un
+  résultat idempotent rejoué après réduction de scope. L'Owner `allStores` conserve la vue complète.
+- B10 persiste une clé d'idempotence dans chaque formulaire pour toute la durée d'une intention. Un
+  changement de contenu avec la même clé expose le conflit; seule l'action explicite « nouvelle
+  opération » renouvelle la clé.
 - `reward.changed` v1 et `reward.stock-updated` v1 sont non-PII. Aucun consumer fictif n'est créé.
 - Ordre local FID-34 : Reward → Store → RewardStoreStock. FID-36 devra définir l'ordre global de son
   parcours atomique unités/stock et conserver une réservation durable de dix minutes.
 
 ## Surface livrée
 
-Business : liste/détail, création, nouveau DRAFT, édition DRAFT, publication, stock magasin et
-archivage sous `/v1/business/rewards`. Customer : lecture seule
+Business : liste/détail, options autorisées, création, nouveau DRAFT, édition DRAFT, publication,
+stock magasin et archivage sous `/v1/business/rewards`. Customer : lecture seule
 `GET /v1/me/memberships/{membershipId}/rewards`. B10 affiche catalogue/historique et propose des
-formulaires réels de création, nouvelle version, édition, publication, stock et archivage; C08
-affiche les versions publiées, leurs conditions, les états stock et l'insuffisance d'unités sans
-action de réservation.
+formulaires réels liés aux Reward, RewardVersion et RewardStoreStock, préremplis sans UUID/révision
+manuels; les curseurs rendent les pages suivantes accessibles. C08 affiche les versions publiées,
+leurs conditions, les états stock et l'insuffisance d'unités sans action de réservation.
 
 ## Validation
 
@@ -49,15 +54,25 @@ action de réservation.
 - Upgrade avec données antérieures : 0001→0016, données tenant/store/program présentes, puis 0017
   seule appliquée sans perte. Le test de migration FID-33 rejoue aussi 0016 puis 0017 sur ses données
   Activity/RETURN historiques et reste idempotent.
-- `pnpm check` réussi : 73 fichiers et 496 tests, dont 8 PostgreSQL FID-34 et 3 API/e2e FID-34;
-  secret scan, frontières, OpenAPI, lint, typecheck et format verts.
+- Reproductions avant correction : le test API observait les stocks A+B dans la réponse d'un
+  Manager limité à A; le test d'action observait deux UUID d'idempotence distincts après perte de
+  réponse.
+- `pnpm check` réussi : 74 fichiers et 499 tests; secret scan, frontières, OpenAPI, lint, typecheck
+  et format verts. Les tests API couvrent le filtrage A/B initial, replay, réduction de scope,
+  refus sur B et lecture Owner; les tests d'action couvrent perte de réponse, effet unique, conflit
+  de contenu et nouvelle intention explicite.
+- Test navigateur Chromium Playwright réussi : 1 parcours B10 création → modification DRAFT →
+  publication → stock → nouvelle version → archivage, sans saisie d'UUID/révision, avec 11
+  entrées et lien de page suivante.
 - `pnpm build` réussi : 12 tâches, avec la route Business `/rewards`, l'API et le worker compilés.
 - OpenAPI compatible avec `origin/main`; deux générations successives du client ont produit la même
-  empreinte SHA-256 `169576900da2a2f5ea4c3a59958364c0bb2e17b03ebe7ecdb477cea767ed7e73`.
+  empreinte SHA-256 `3939cd737c3f7b3d658039b441c9aeffee402d2000aacbb24859c212970e3b69`.
 - Probes compilées : API live `200`, ready `200`, création Reward non authentifiée `401`; worker
   démarré puis arrêté proprement par SIGTERM.
-- PR #22 : run CI `35456636209`, tentative 1, réussi en 3 min 23 s; quality gate, migrations,
-  `pnpm check`, build, probes API et worker tous verts. PR laissée ouverte et non mergée.
+- Base PostgreSQL 18 neuve : migrations 0001→0017 appliquées; second passage et status
+  `{"applied":[],"pending":[]}`. Aucune migration n'est modifiée ou ajoutée par ces correctifs.
+- PR #22 : validation CI du SHA de revue antérieur verte; nouveau run à observer après push. PR
+  laissée ouverte et non mergée.
 
 ## Risques et reprise
 

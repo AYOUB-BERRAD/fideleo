@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { withAuth } from '@workos-inc/authkit-nextjs';
 import Link from 'next/link';
 import {
@@ -5,58 +6,94 @@ import {
   CreateRewardForm,
   CreateRewardVersionForm,
   PublishRewardVersionForm,
+  RewardPagination,
   UpdateStockForm,
   UpdateVersionForm,
+  type RewardProgramOption,
+  type RewardStoreOption,
 } from './reward-forms';
 
 interface RewardList {
   items: Array<{
     id: string;
     name: string;
-    status: string;
+    status: 'ACTIVE' | 'ARCHIVED';
+    revision: string;
     versions: Array<{
       id: string;
       version: number;
-      status: string;
+      status: 'DRAFT' | 'PUBLISHED' | 'RETIRED';
       costUnits: string;
-      unit: string;
+      unit: 'POINTS' | 'VISITS';
       description: string;
       conditions: { kind: 'ALWAYS' } | { kind: 'TERMS'; summary: string };
+      revision: string;
     }>;
     stocks: Array<{
       storeId: string;
-      mode: string;
+      mode: 'BOUNDED' | 'UNLIMITED';
       remainingQuantity: string | null;
       reservedQuantity: string;
       availableQuantity: string | null;
       revision: string;
     }>;
   }>;
+  nextCursor: string | null;
+}
+
+interface RewardOptions {
+  programs: RewardProgramOption[];
+  stores: RewardStoreOption[];
 }
 
 const apiBase = process.env.FIDELEO_API_URL ?? 'http://127.0.0.1:3001/v1';
+const pageSize = 10;
+
+function catalogueUrl(cursor?: string): string {
+  const query = new URLSearchParams({ limit: String(pageSize) });
+  if (cursor) query.set('cursor', cursor);
+  return `${apiBase}/business/rewards?${query}`;
+}
+
+function pageHref(tenantId: string, cursor?: string, trail: string[] = []): string {
+  const query = new URLSearchParams({ tenantId });
+  if (cursor) query.set('cursor', cursor);
+  if (trail.length > 0) query.set('cursorTrail', trail.join(','));
+  return `/rewards?${query}`;
+}
 
 export default async function RewardsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tenantId?: string }>;
+  searchParams: Promise<{ tenantId?: string; cursor?: string; cursorTrail?: string }>;
 }) {
   const { accessToken } = await withAuth({ ensureSignedIn: true });
-  const { tenantId = '' } = await searchParams;
+  const { tenantId = '', cursor, cursorTrail = '' } = await searchParams;
+  const trail = cursorTrail ? cursorTrail.split(',') : [];
   let catalogue: RewardList | null = null;
+  let options: RewardOptions | null = null;
   let error: string | null = null;
   if (tenantId) {
     try {
-      const response = await fetch(`${apiBase}/business/rewards`, {
-        headers: { authorization: `Bearer ${accessToken}`, 'x-tenant-id': tenantId },
-        cache: 'no-store',
-      });
-      if (!response.ok)
+      const headers = { authorization: `Bearer ${accessToken}`, 'x-tenant-id': tenantId };
+      const [catalogueResponse, optionsResponse] = await Promise.all([
+        fetch(catalogueUrl(cursor), { headers, cache: 'no-store' }),
+        fetch(`${apiBase}/business/rewards/options`, { headers, cache: 'no-store' }),
+      ]);
+      const failed = !catalogueResponse.ok
+        ? catalogueResponse
+        : !optionsResponse.ok
+          ? optionsResponse
+          : null;
+      if (failed) {
         error =
-          response.status === 403
+          failed.status === 403
             ? 'Accès refusé à ce tenant.'
-            : `Catalogue indisponible (${response.status}).`;
-      else catalogue = (await response.json()) as RewardList;
+            : `Catalogue indisponible (${failed.status}).`;
+      } else {
+        catalogue = (await catalogueResponse.json()) as RewardList;
+        options = (await optionsResponse.json()) as RewardOptions;
+      }
     } catch {
       error = 'Réseau indisponible.';
     }
@@ -72,50 +109,121 @@ export default async function RewardsPage({
       </form>
       {error ? (
         <p role="alert">
-          {error} <Link href={`/rewards?tenantId=${encodeURIComponent(tenantId)}`}>Réessayer</Link>
+          {error} <Link href={pageHref(tenantId, cursor, trail)}>Réessayer</Link>
         </p>
       ) : null}
       {catalogue?.items.length === 0 ? <p>Aucune récompense.</p> : null}
-      {catalogue?.items.map((reward) => (
-        <article key={reward.id} tabIndex={0}>
-          <h2>{reward.name}</h2>
-          <p>{reward.status}</p>
-          <h3>Versions</h3>
-          <ul>
-            {reward.versions.map((version) => (
-              <li key={version.id}>
-                v{version.version} — {version.status} — {version.costUnits} {version.unit} —{' '}
-                {version.description} — conditions :{' '}
-                {version.conditions.kind === 'ALWAYS' ? 'toujours' : version.conditions.summary}
-              </li>
-            ))}
-          </ul>
-          <h3>Stocks</h3>
-          {reward.stocks.length === 0 ? (
-            <p>Aucun stock configuré.</p>
-          ) : (
+      {options ? (
+        <CreateRewardForm
+          tenantId={tenantId}
+          programs={options.programs}
+          operationKey={randomUUID()}
+        />
+      ) : null}
+      {catalogue?.items.map((reward) => {
+        const draft = reward.versions.find((version) => version.status === 'DRAFT');
+        const template =
+          draft ??
+          reward.versions.find((version) => version.status === 'PUBLISHED') ??
+          reward.versions[0];
+        const publishedVersion = Math.max(
+          0,
+          ...reward.versions
+            .filter((version) => version.status === 'PUBLISHED')
+            .map((version) => version.version),
+        );
+        return (
+          <article key={reward.id} tabIndex={0}>
+            <h2>{reward.name}</h2>
+            <p>{reward.status}</p>
+            <h3>Versions</h3>
             <ul>
-              {reward.stocks.map((stock) => (
-                <li key={stock.storeId}>
-                  {stock.storeId}:{' '}
-                  {stock.mode === 'UNLIMITED'
-                    ? 'illimité'
-                    : `${stock.availableQuantity} disponible(s), ${stock.reservedQuantity} réservé(s)`}
+              {reward.versions.map((version) => (
+                <li key={version.id}>
+                  v{version.version} — {version.status} — {version.costUnits} {version.unit} —{' '}
+                  {version.description} — conditions :{' '}
+                  {version.conditions.kind === 'ALWAYS' ? 'toujours' : version.conditions.summary}
                 </li>
               ))}
             </ul>
-          )}
-        </article>
-      ))}
-      {tenantId ? (
-        <>
-          <CreateRewardForm tenantId={tenantId} />
-          <CreateRewardVersionForm tenantId={tenantId} />
-          <UpdateVersionForm tenantId={tenantId} />
-          <PublishRewardVersionForm tenantId={tenantId} />
-          <UpdateStockForm tenantId={tenantId} />
-          <ArchiveRewardForm tenantId={tenantId} />
-        </>
+            <h3>Stocks</h3>
+            {reward.stocks.length === 0 ? (
+              <p>Aucun stock configuré.</p>
+            ) : (
+              <ul>
+                {reward.stocks.map((stock) => {
+                  const store = options?.stores.find((candidate) => candidate.id === stock.storeId);
+                  return (
+                    <li key={stock.storeId}>
+                      {store?.name ?? 'Magasin autorisé'} :{' '}
+                      {stock.mode === 'UNLIMITED'
+                        ? 'illimité'
+                        : `${stock.availableQuantity} disponible(s), ${stock.reservedQuantity} réservé(s)`}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            {reward.status === 'ACTIVE' && draft ? (
+              <>
+                <UpdateVersionForm
+                  tenantId={tenantId}
+                  rewardId={reward.id}
+                  rewardName={reward.name}
+                  version={draft}
+                  operationKey={randomUUID()}
+                />
+                <PublishRewardVersionForm
+                  tenantId={tenantId}
+                  rewardId={reward.id}
+                  rewardName={reward.name}
+                  versionId={draft.id}
+                  publishedVersion={publishedVersion}
+                  operationKey={randomUUID()}
+                />
+              </>
+            ) : null}
+            {reward.status === 'ACTIVE' && !draft && template ? (
+              <CreateRewardVersionForm
+                tenantId={tenantId}
+                rewardId={reward.id}
+                rewardName={reward.name}
+                template={template}
+                operationKey={randomUUID()}
+              />
+            ) : null}
+            {reward.status === 'ACTIVE'
+              ? options?.stores.map((store) => (
+                  <UpdateStockForm
+                    key={store.id}
+                    tenantId={tenantId}
+                    rewardId={reward.id}
+                    rewardName={reward.name}
+                    store={store}
+                    stock={reward.stocks.find((stock) => stock.storeId === store.id)}
+                    operationKey={randomUUID()}
+                  />
+                ))
+              : null}
+            {reward.status === 'ACTIVE' ? (
+              <ArchiveRewardForm
+                tenantId={tenantId}
+                rewardId={reward.id}
+                rewardName={reward.name}
+                revision={reward.revision}
+                operationKey={randomUUID()}
+              />
+            ) : null}
+          </article>
+        );
+      })}
+      {catalogue ? (
+        <RewardPagination
+          tenantId={tenantId}
+          cursor={cursor}
+          trail={trail}
+          nextCursor={catalogue.nextCursor}
+        />
       ) : null}
       <Link href="/">Retour</Link>
     </main>

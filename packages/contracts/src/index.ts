@@ -657,6 +657,16 @@ export const businessRewardListResponseSchema = z
   .strict();
 export type BusinessRewardListResponse = z.infer<typeof businessRewardListResponseSchema>;
 
+export const businessRewardOptionsResponseSchema = z
+  .object({
+    programs: z.array(
+      z.object({ id: z.string().uuid(), name: z.string(), unit: programModeSchema }).strict(),
+    ),
+    stores: z.array(z.object({ id: z.string().uuid(), name: z.string() }).strict()),
+  })
+  .strict();
+export type BusinessRewardOptionsResponse = z.infer<typeof businessRewardOptionsResponseSchema>;
+
 export const customerRewardStockResponseSchema = z
   .object({
     storeId: z.string().uuid(),
