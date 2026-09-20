@@ -3,7 +3,9 @@ import { createLedgerEntry } from '@fideleo/domain';
 import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PostgresLoyaltyLedgerRepository } from './loyalty-ledger';
+import { PostgresLoyaltyHoldGateway } from './loyalty-fifo';
 import { PostgresRedemptionExpirationProcessor, PostgresRedemptionGateway } from './redemptions';
+import { PostgresRewardGrantGateway } from './reward-grants';
 import { PostgresRewardCatalogGateway } from './rewards';
 import { withTenantTransaction } from './tenant-context';
 
@@ -24,12 +26,15 @@ describe('PostgreSQL atomic Redemptions', () => {
   const worker = new Pool({ connectionString: workerUrl, max: 4 });
   const rewards = new PostgresRewardCatalogGateway(runtime);
   const redemptions = new PostgresRedemptionGateway(runtime);
+  const holds = new PostgresLoyaltyHoldGateway(runtime);
+  const grants = new PostgresRewardGrantGateway(runtime);
   const ledger = new PostgresLoyaltyLedgerRepository(runtime);
   const expiration = new PostgresRedemptionExpirationProcessor(worker);
   const tenantId = randomUUID();
   const programId = randomUUID();
   const programVersionId = randomUUID();
   const storeId = randomUUID();
+  const secondStoreId = randomUUID();
   const customers: string[] = [randomUUID(), randomUUID()];
   const memberships: string[] = [randomUUID(), randomUUID()];
   const accounts: string[] = [randomUUID(), randomUUID()];
@@ -41,6 +46,25 @@ describe('PostgreSQL atomic Redemptions', () => {
       `INSERT INTO tenant(id,name,slug,status,locale,brand_config,created_at,updated_at,suspended_at)
       VALUES($1,'FID-36',$2,'ACTIVE','fr-FR',$3,$4,$4,NULL)`,
       [tenantId, prefix, { primaryColor: '#123ABC' }, base],
+    );
+    await owner.query(
+      `INSERT INTO store(id,tenant_id,name,code,timezone,status,google_review_url,hours,brand_config,version,created_at,updated_at,suspended_at)
+      VALUES($1,$2,'Annexe',$3,'UTC','ACTIVE',NULL,$4,NULL,1,$5,$5,NULL)`,
+      [
+        secondStoreId,
+        tenantId,
+        `${prefix}-annexe`,
+        {
+          monday: [],
+          tuesday: [],
+          wednesday: [],
+          thursday: [],
+          friday: [],
+          saturday: [],
+          sunday: [],
+        },
+        base,
+      ],
     );
     await owner.query(
       `INSERT INTO store(id,tenant_id,name,code,timezone,status,google_review_url,hours,brand_config,version,created_at,updated_at,suspended_at)
@@ -150,6 +174,18 @@ describe('PostgreSQL atomic Redemptions', () => {
       remainingQuantity: 1n,
       reason: 'concurrency proof',
     });
+    await rewards.updateStock({
+      tenantId,
+      rewardId,
+      storeId: secondStoreId,
+      expectedRevision: 0n,
+      idempotencyKey: randomUUID(),
+      actorRef: 'staff:test',
+      requestId: randomUUID(),
+      mode: 'BOUNDED',
+      remainingQuantity: 1n,
+      reason: 'unit contention proof',
+    });
   });
 
   afterAll(async () => {
@@ -191,12 +227,16 @@ describe('PostgreSQL atomic Redemptions', () => {
 
   it('replays one intent and releases its units and stock once on cancellation', async () => {
     const winner = (
-      await owner.query<{ id: string; membership_id: string }>(
-        'SELECT id,membership_id FROM redemption WHERE tenant_id=$1 AND reward_id=$2',
+      await owner.query<{ id: string; membership_id: string; hold_id: string }>(
+        'SELECT id,membership_id,hold_id FROM redemption WHERE tenant_id=$1 AND reward_id=$2',
         [tenantId, rewardId],
       )
     ).rows[0]!;
     const index = memberships.indexOf(winner.membership_id);
+    await expect(holds.release(tenantId, winner.hold_id)).rejects.toMatchObject({ code: 'P3611' });
+    await expect(
+      redemptions.getCustomer(customers[index === 0 ? 1 : 0]!, winner.membership_id, winner.id),
+    ).rejects.toMatchObject({ code: 'REDEMPTION_NOT_FOUND' });
     const key = randomUUID();
     const command = {
       customerId: customers[index]!,
@@ -220,7 +260,222 @@ describe('PostgreSQL atomic Redemptions', () => {
     expect(proof.rows[0]).toEqual({ reserved: '0', releases: '1', events: '1' });
   });
 
-  it('keeps expiration durable and replay-safe when no rows are due', async () => {
-    await expect(expiration.processDue(25)).resolves.toEqual({ claimed: 0, expired: 0 });
+  it('lets only one store engage units when one account can fund one reservation', async () => {
+    const commands = [storeId, secondStoreId].map((candidateStoreId) => ({
+      customerId: customers[0]!,
+      membershipId: memberships[0]!,
+      rewardVersionId: versionId,
+      storeId: candidateStoreId,
+      grantId: null,
+      intentKey: randomUUID(),
+      idempotencyKey: randomUUID(),
+      actorRef: `customer:${customers[0]}`,
+      requestId: randomUUID(),
+    }));
+    const attempts = await Promise.allSettled(
+      commands.map((command) => redemptions.reserve(command)),
+    );
+    expect(attempts.filter((attempt) => attempt.status === 'fulfilled')).toHaveLength(1);
+    const active = await owner.query<{ id: string }>(
+      `SELECT id FROM redemption WHERE tenant_id=$1 AND membership_id=$2 AND status='RESERVED'`,
+      [tenantId, memberships[0]],
+    );
+    expect(active.rows).toHaveLength(1);
+    const stock = await owner.query<{ reserved: string }>(
+      `SELECT sum(reserved_quantity)::text reserved FROM reward_store_stock
+       WHERE tenant_id=$1 AND reward_id=$2`,
+      [tenantId, rewardId],
+    );
+    expect(stock.rows[0]!.reserved).toBe('1');
+    await redemptions.cancel({
+      customerId: customers[0]!,
+      membershipId: memberships[0]!,
+      redemptionId: active.rows[0]!.id,
+      idempotencyKey: randomUUID(),
+      actorRef: `customer:${customers[0]}`,
+      requestId: randomUUID(),
+    });
+  });
+
+  it('converges 12 technical commands onto one durable intention and rejects other content', async () => {
+    const intentKey = randomUUID();
+    const commands = Array.from({ length: 12 }, () => ({
+      customerId: customers[0]!,
+      membershipId: memberships[0]!,
+      rewardVersionId: versionId,
+      storeId,
+      grantId: null,
+      intentKey,
+      idempotencyKey: randomUUID(),
+      actorRef: `customer:${customers[0]}`,
+      requestId: randomUUID(),
+    }));
+    const attempts = await Promise.all(commands.map((command) => redemptions.reserve(command)));
+    expect(new Set(attempts.map((attempt) => attempt.result.id)).size).toBe(1);
+    const reserved = attempts[0]!.result;
+    await expect(
+      redemptions.reserve({
+        ...commands[0]!,
+        storeId: secondStoreId,
+        idempotencyKey: randomUUID(),
+      }),
+    ).rejects.toMatchObject({ code: 'REDEMPTION_INTENT_CONFLICT' });
+    const beforeBoundary = await holds.position(
+      tenantId,
+      accounts[0]!,
+      new Date(reserved.expiresAt.getTime() - 1),
+    );
+    expect(beforeBoundary).toMatchObject({ activeHolds: 5n, available: 0n });
+    await Promise.all(
+      Array.from({ length: 12 }, () => holds.position(tenantId, accounts[0]!, reserved.expiresAt)),
+    );
+    const proof = await owner.query<{
+      status: string;
+      stock: string;
+      holds: string;
+      reserved_events: string;
+      expired_events: string;
+    }>(
+      `SELECT
+        (SELECT status FROM redemption WHERE id=$1) status,
+        (SELECT reserved_quantity::text FROM reward_store_stock WHERE tenant_id=$2 AND reward_id=$3 AND store_id=$4) stock,
+        (SELECT count(*)::text FROM loyalty_hold h JOIN redemption r ON r.hold_id=h.id WHERE r.id=$1) holds,
+        (SELECT count(*)::text FROM outbox_event WHERE aggregate_id=$1 AND event_type='redemption.reserved') reserved_events,
+        (SELECT count(*)::text FROM outbox_event WHERE aggregate_id=$1 AND event_type='redemption.expired') expired_events`,
+      [reserved.id, tenantId, rewardId, storeId],
+    );
+    expect(proof.rows[0]).toEqual({
+      status: 'EXPIRED',
+      stock: '0',
+      holds: '1',
+      reserved_events: '1',
+      expired_events: '1',
+    });
+    const workerReplays = await Promise.all(
+      Array.from({ length: 12 }, () => expiration.processDue(25)),
+    );
+    expect(workerReplays.every((result) => result.expired === 0)).toBe(true);
+  });
+
+  it('rolls back hold, stock, Redemption, audit and outbox after an injected failure', async () => {
+    const before = await owner.query<{ redemptions: string; holds: string; events: string }>(
+      `SELECT
+        (SELECT count(*)::text FROM redemption WHERE tenant_id=$1) redemptions,
+        (SELECT count(*)::text FROM loyalty_hold WHERE tenant_id=$1) holds,
+        (SELECT count(*)::text FROM outbox_event WHERE tenant_id=$1 AND aggregate_type='redemption') events`,
+      [tenantId],
+    );
+    const failing = new PostgresRedemptionGateway(runtime, randomUUID, async (point) => {
+      if (point === 'after-hold-stock-redemption') throw new Error('injected rollback');
+    });
+    await expect(
+      failing.reserve({
+        customerId: customers[1]!,
+        membershipId: memberships[1]!,
+        rewardVersionId: versionId,
+        storeId,
+        grantId: null,
+        intentKey: randomUUID(),
+        idempotencyKey: randomUUID(),
+        actorRef: `customer:${customers[1]}`,
+        requestId: randomUUID(),
+      }),
+    ).rejects.toThrow('injected rollback');
+    const after = await owner.query<{ redemptions: string; holds: string; events: string }>(
+      `SELECT
+        (SELECT count(*)::text FROM redemption WHERE tenant_id=$1) redemptions,
+        (SELECT count(*)::text FROM loyalty_hold WHERE tenant_id=$1) holds,
+        (SELECT count(*)::text FROM outbox_event WHERE tenant_id=$1 AND aggregate_type='redemption') events`,
+      [tenantId],
+    );
+    expect(after.rows[0]).toEqual(before.rows[0]);
+    const stock = await owner.query<{ reserved: string }>(
+      `SELECT reserved_quantity::text reserved FROM reward_store_stock
+       WHERE tenant_id=$1 AND reward_id=$2 AND store_id=$3`,
+      [tenantId, rewardId, storeId],
+    );
+    expect(stock.rows[0]!.reserved).toBe('0');
+  });
+
+  it('supports cost zero without a synthetic hold and serializes one active use of a grant', async () => {
+    const created = await rewards.create({
+      tenantId,
+      idempotencyKey: randomUUID(),
+      actorRef: 'staff:test',
+      requestId: randomUUID(),
+      programId,
+      name: 'Accès gratuit',
+      unit: 'POINTS',
+      description: 'Coût nul sans hold',
+      costUnits: 0n,
+      conditions: { kind: 'ALWAYS' },
+    });
+    const zeroRewardId = created.result.reward.id;
+    const zeroVersionId = created.result.versions[0]!.id;
+    await rewards.publish({
+      tenantId,
+      rewardId: zeroRewardId,
+      versionId: zeroVersionId,
+      expectedPublishedVersion: 0,
+      idempotencyKey: randomUUID(),
+      actorRef: 'staff:test',
+      requestId: randomUUID(),
+    });
+    for (const candidateStoreId of [storeId, secondStoreId]) {
+      await rewards.updateStock({
+        tenantId,
+        rewardId: zeroRewardId,
+        storeId: candidateStoreId,
+        expectedRevision: 0n,
+        idempotencyKey: randomUUID(),
+        actorRef: 'staff:test',
+        requestId: randomUUID(),
+        mode: 'UNLIMITED',
+        remainingQuantity: null,
+        reason: 'zero-cost and grant proof',
+      });
+    }
+    const grantedAt = new Date();
+    const grant = await grants.grant({
+      tenantId,
+      membershipId: memberships[0]!,
+      rewardVersionId: zeroVersionId,
+      sourceType: 'FID36_TEST',
+      sourceRef: randomUUID(),
+      grantedAt,
+      expiresAt: new Date(grantedAt.getTime() + 60 * 60 * 1000),
+      idempotencyKey: randomUUID(),
+      actorRef: 'internal:test',
+      requestId: randomUUID(),
+    });
+    const attempts = await Promise.allSettled(
+      Array.from({ length: 12 }, (_, index) =>
+        redemptions.reserve({
+          customerId: customers[0]!,
+          membershipId: memberships[0]!,
+          rewardVersionId: zeroVersionId,
+          storeId: index % 2 === 0 ? storeId : secondStoreId,
+          grantId: grant.result.id,
+          intentKey: randomUUID(),
+          idempotencyKey: randomUUID(),
+          actorRef: `customer:${customers[0]}`,
+          requestId: randomUUID(),
+        }),
+      ),
+    );
+    const successes = attempts.filter(
+      (
+        attempt,
+      ): attempt is PromiseFulfilledResult<Awaited<ReturnType<typeof redemptions.reserve>>> =>
+        attempt.status === 'fulfilled',
+    );
+    expect(successes).toHaveLength(1);
+    expect(successes[0]!.value.result).toMatchObject({ costUnits: 0n, holdId: null });
+    const activeGrantUses = await owner.query<{ count: string }>(
+      `SELECT count(*)::text count FROM redemption
+       WHERE tenant_id=$1 AND grant_id=$2 AND status='RESERVED'`,
+      [tenantId, grant.result.id],
+    );
+    expect(activeGrantUses.rows[0]!.count).toBe('1');
   });
 });

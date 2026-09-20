@@ -440,7 +440,12 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
                     </Text>
                     <Button
                       title={`Réserver chez ${stock.storeName}`}
-                      disabled={stock.exhausted || loading !== null || entry.item.insufficientUnits}
+                      disabled={
+                        stock.exhausted ||
+                        loading !== null ||
+                        (selectedGrant?.rewardId !== entry.item.rewardId &&
+                          entry.item.insufficientUnits)
+                      }
                       onPress={() =>
                         void reserve(
                           selectedGrant?.rewardId === entry.item.rewardId
