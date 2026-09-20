@@ -738,6 +738,7 @@ export const redemptionStatusSchema = z.enum(['RESERVED', 'CANCELLED', 'EXPIRED'
 export const customerRedemptionResponseSchema = z
   .object({
     redemptionId: z.string().uuid(),
+    intentKey: z.string().uuid(),
     rewardId: z.string().uuid(),
     rewardVersionId: z.string().uuid(),
     rewardVersion: z.number().int().positive(),

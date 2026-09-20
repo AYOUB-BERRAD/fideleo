@@ -122,7 +122,11 @@ describe('FID-35 migration upgrade from FID-34', () => {
 
     const first = await runMigrations(ownerPool, migrationsDirectory);
     expect(first).toEqual({
-      applied: ['0018_fid_35_reward_grants.sql', '0019_fid_36_atomic_redemptions.sql'],
+      applied: [
+        '0018_fid_35_reward_grants.sql',
+        '0019_fid_36_atomic_redemptions.sql',
+        '0020_fid_36_review_fixes.sql',
+      ],
       pending: [],
     });
     const second = await runMigrations(ownerPool, migrationsDirectory);

@@ -190,3 +190,9 @@ l'expiration mettent à jour la hold, `reserved_quantity`, la redemption, l'audi
 une transaction. `remaining_quantity` ne change pas. Le worker claim des comptes avec
 `FOR UPDATE SKIP LOCKED`; les chemins FID-33 qui expirent une hold liée déclenchent la même
 transition coordonnée. RLS est activée et forcée; les rôles runtime n'ont aucun CRUD brut.
+
+Le correctif `0020_fid_36_review_fixes.sql` évalue l'admissibilité après acquisition des verrous
+susceptibles d'attendre. Il ajoute un règlement borné, reprenable et inter-comptes des engagements
+échus pour le stock ciblé; l'API Customer ne reçoit aucun droit de lecture sur ces autres comptes.
+Une annulation qui dépasse l'échéance sous verrou produit la transition `EXPIRED`, jamais une
+libération `CANCELLED` tardive.

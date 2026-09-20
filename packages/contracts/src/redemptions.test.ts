@@ -19,6 +19,7 @@ describe('redemption contracts', () => {
   it('keeps bigint quantities as decimal strings', () => {
     const parsed = customerRedemptionResponseSchema.parse({
       redemptionId: '10000000-0000-4000-8000-000000000001',
+      intentKey: '10000000-0000-4000-8000-000000000009',
       rewardId: '10000000-0000-4000-8000-000000000002',
       rewardVersionId: '10000000-0000-4000-8000-000000000003',
       rewardVersion: 1,

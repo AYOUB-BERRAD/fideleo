@@ -69,6 +69,7 @@ export class RedemptionDependencies implements RedemptionOperations, OnModuleDes
 function response(item: CustomerRedemption): CustomerRedemptionResponse {
   return {
     redemptionId: item.id,
+    intentKey: item.intentKey,
     rewardId: item.rewardId,
     rewardVersionId: item.rewardVersionId,
     rewardVersion: item.rewardVersion,

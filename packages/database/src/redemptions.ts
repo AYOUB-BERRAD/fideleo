@@ -13,7 +13,11 @@ import {
 } from '@fideleo/domain';
 import type { Pool, PoolClient } from 'pg';
 import { PostgresAsyncCommandExecutor } from './async-reliability';
-import { withCustomerTenantTransaction, withCustomerTransaction } from './tenant-context';
+import {
+  withCustomerTenantTransaction,
+  withCustomerTransaction,
+  withTenantTransaction,
+} from './tenant-context';
 
 interface RedemptionRow {
   redemption_id: string;
@@ -54,6 +58,17 @@ interface RedemptionJson {
   redemptionId: string;
 }
 
+interface SettlementRow {
+  settled: number;
+  remaining: boolean;
+}
+
+interface CancellationRow {
+  redemption_id: string;
+  redemption_status: 'CANCELLED' | 'EXPIRED';
+  expiration_command_id: string | null;
+}
+
 function postgresCode(error: unknown): string | undefined {
   return typeof error === 'object' && error !== null && 'code' in error
     ? String(error.code)
@@ -73,6 +88,10 @@ function mapError(error: unknown): never {
     P3609: ['REDEMPTION_GRANT_CONFLICT', 'Reward grant already has an active reservation.'],
     P3610: ['REDEMPTION_INVALID', 'Redemption projections are inconsistent.'],
     P3611: ['REDEMPTION_INVALID', 'A Redemption hold cannot be released independently.'],
+    P3612: [
+      'REDEMPTION_INSUFFICIENT_STOCK',
+      'Expired stock commitments are still being settled. Retry the same intent.',
+    ],
     P3507: ['REDEMPTION_GRANT_INVALID', 'Reward grant is not usable.'],
     P3303: ['REDEMPTION_INSUFFICIENT_UNITS', 'Loyalty units are insufficient.'],
     P3304: ['REDEMPTION_DEBT_OUTSTANDING', 'Loyalty debt is outstanding.'],
@@ -158,107 +177,142 @@ export class PostgresRedemptionGateway implements RedemptionGateway {
     return toRedemption(result.rows[0]);
   }
 
+  private async settleDueStock(
+    tenantId: string,
+    command: Pick<
+      ReserveRewardCommand,
+      'customerId' | 'membershipId' | 'rewardVersionId' | 'storeId'
+    >,
+  ): Promise<void> {
+    for (let batch = 0; batch < 4; batch += 1) {
+      const result = await withTenantTransaction(this.pool, tenantId, (client) =>
+        client.query<SettlementRow>(
+          'SELECT * FROM fideleo_settle_reward_stock_expirations($1,$2,$3,$4,$5,$6)',
+          [
+            tenantId,
+            command.customerId,
+            command.membershipId,
+            command.rewardVersionId,
+            command.storeId,
+            25,
+          ],
+        ),
+      );
+      if (!result.rows[0]?.remaining) return;
+    }
+    throw new RedemptionError(
+      'REDEMPTION_INSUFFICIENT_STOCK',
+      'Expired stock commitments are still being settled. Retry the same intent.',
+    );
+  }
+
   async reserve(command: ReserveRewardCommand) {
     const tenantId = await this.tenant(command.customerId, command.membershipId);
     const id = this.uuid();
     const holdId = this.uuid();
     let execution;
-    try {
-      execution = await this.executor.execute<RedemptionJson>({
-        tenantId,
-        commandName: 'redemption.reserve.v1',
-        idempotencyKey: `${command.customerId}:${command.membershipId}:${command.idempotencyKey}`,
-        validatedRequest: {
-          membershipId: command.membershipId,
-          rewardVersionId: command.rewardVersionId,
-          storeId: command.storeId,
-          grantId: command.grantId,
-          intentKey: command.intentKey,
-        },
-        execute: async (context) => {
-          await context.client.query(
-            `SELECT pg_advisory_xact_lock(hashtextextended(
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      try {
+        await this.settleDueStock(tenantId, command);
+        execution = await this.executor.execute<RedemptionJson>({
+          tenantId,
+          commandName: 'redemption.reserve.v1',
+          idempotencyKey: `${command.customerId}:${command.membershipId}:${command.idempotencyKey}`,
+          validatedRequest: {
+            membershipId: command.membershipId,
+            rewardVersionId: command.rewardVersionId,
+            storeId: command.storeId,
+            grantId: command.grantId,
+            intentKey: command.intentKey,
+          },
+          execute: async (context) => {
+            await context.client.query(
+              `SELECT pg_advisory_xact_lock(hashtextextended(
               jsonb_build_array($1::text,$2::text,$3::text)::text,0))`,
-            [tenantId, command.membershipId, command.intentKey],
-          );
-          const found = await context.client.query<IntentRow>(
-            'SELECT * FROM fideleo_find_redemption_by_intent($1,$2,$3)',
-            [tenantId, command.membershipId, command.intentKey],
-          );
-          const existing = found.rows[0];
-          if (existing) {
-            if (
-              existing.reward_version_id !== command.rewardVersionId ||
-              existing.store_id !== command.storeId ||
-              existing.grant_id !== command.grantId
-            ) {
-              throw new RedemptionError(
-                'REDEMPTION_INTENT_CONFLICT',
-                'The durable Redemption intent already has different content.',
-              );
+              [tenantId, command.membershipId, command.intentKey],
+            );
+            const found = await context.client.query<IntentRow>(
+              'SELECT * FROM fideleo_find_redemption_by_intent($1,$2,$3)',
+              [tenantId, command.membershipId, command.intentKey],
+            );
+            const existing = found.rows[0];
+            if (existing) {
+              if (
+                existing.reward_version_id !== command.rewardVersionId ||
+                existing.store_id !== command.storeId ||
+                existing.grant_id !== command.grantId
+              ) {
+                throw new RedemptionError(
+                  'REDEMPTION_INTENT_CONFLICT',
+                  'The durable Redemption intent already has different content.',
+                );
+              }
+              return (await context.replayFrom(
+                existing.idempotency_record_id,
+                existing.redemption_id,
+              )) as unknown as RedemptionJson;
             }
-            return (await context.replayFrom(
-              existing.idempotency_record_id,
-              existing.redemption_id,
-            )) as unknown as RedemptionJson;
-          }
-          const inserted = await context.client.query<{
-            id: string;
-            reserved_at: Date;
-            expires_at: Date;
-          }>(
-            'SELECT id,reserved_at,expires_at FROM fideleo_insert_redemption($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)',
-            [
-              id,
+            const inserted = await context.client.query<{
+              id: string;
+              reserved_at: Date;
+              expires_at: Date;
+            }>(
+              'SELECT id,reserved_at,expires_at FROM fideleo_insert_redemption($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)',
+              [
+                id,
+                tenantId,
+                command.customerId,
+                command.membershipId,
+                command.rewardVersionId,
+                command.storeId,
+                command.grantId,
+                holdId,
+                command.intentKey,
+                command.actorRef,
+                command.requestId,
+              ],
+            );
+            const created = inserted.rows[0]!;
+            await this.failureHook?.('after-hold-stock-redemption', context.client);
+            const snapshot = await this.snapshot(context.client, tenantId, id);
+            const event: RedemptionReservedEventV1 = {
+              eventId: this.uuid(),
+              type: 'redemption.reserved',
+              schemaVersion: 1,
               tenantId,
-              command.customerId,
-              command.membershipId,
-              command.rewardVersionId,
-              command.storeId,
-              command.grantId,
-              holdId,
-              command.intentKey,
-              command.actorRef,
-              command.requestId,
-            ],
-          );
-          const created = inserted.rows[0]!;
-          await this.failureHook?.('after-hold-stock-redemption', context.client);
-          const snapshot = await this.snapshot(context.client, tenantId, id);
-          const event: RedemptionReservedEventV1 = {
-            eventId: this.uuid(),
-            type: 'redemption.reserved',
-            schemaVersion: 1,
-            tenantId,
-            aggregateType: 'redemption',
-            aggregateId: id,
-            aggregateVersion: '1',
-            occurredAt: created.reserved_at.toISOString(),
-            recordedAt: created.reserved_at.toISOString(),
-            correlationId: command.requestId,
-            causationId: null,
-            actorRef: command.actorRef,
-            payload: {
-              redemptionId: id,
-              membershipId: command.membershipId,
-              rewardVersionId: command.rewardVersionId,
-              storeId: command.storeId,
-              grantId: command.grantId,
-              unit: snapshot.unit,
-              costUnits: snapshot.costUnits.toString(),
-              reservedAt: created.reserved_at.toISOString(),
-              expiresAt: created.expires_at.toISOString(),
-              status: 'RESERVED',
-            },
-          };
-          await context.publish(event, []);
-          await this.failureHook?.('after-outbox', context.client);
-          return { redemptionId: id };
-        },
-      });
-    } catch (error) {
-      return mapError(error);
+              aggregateType: 'redemption',
+              aggregateId: id,
+              aggregateVersion: '1',
+              occurredAt: created.reserved_at.toISOString(),
+              recordedAt: created.reserved_at.toISOString(),
+              correlationId: command.requestId,
+              causationId: null,
+              actorRef: command.actorRef,
+              payload: {
+                redemptionId: id,
+                membershipId: command.membershipId,
+                rewardVersionId: command.rewardVersionId,
+                storeId: command.storeId,
+                grantId: command.grantId,
+                unit: snapshot.unit,
+                costUnits: snapshot.costUnits.toString(),
+                reservedAt: created.reserved_at.toISOString(),
+                expiresAt: created.expires_at.toISOString(),
+                status: 'RESERVED',
+              },
+            };
+            await context.publish(event, []);
+            await this.failureHook?.('after-outbox', context.client);
+            return { redemptionId: id };
+          },
+        });
+        break;
+      } catch (error) {
+        if (postgresCode(error) === 'P3612' && attempt < 2) continue;
+        return mapError(error);
+      }
     }
+    if (!execution) throw new Error('Redemption reservation did not execute.');
     return {
       replayed: execution.replayed,
       result: await this.getCustomer(
@@ -282,8 +336,8 @@ export class PostgresRedemptionGateway implements RedemptionGateway {
           redemptionId: command.redemptionId,
         },
         execute: async (context) => {
-          const changed = await context.client.query<{ reserved_at: Date; expires_at: Date }>(
-            'SELECT reserved_at,expires_at FROM fideleo_cancel_redemption($1,$2,$3,$4,$5,$6)',
+          const changed = await context.client.query<CancellationRow>(
+            'SELECT * FROM fideleo_cancel_redemption_v2($1,$2,$3,$4,$5,$6)',
             [
               tenantId,
               command.customerId,
@@ -293,6 +347,16 @@ export class PostgresRedemptionGateway implements RedemptionGateway {
               command.requestId,
             ],
           );
+          const transition = changed.rows[0]!;
+          if (transition.redemption_status === 'EXPIRED') {
+            if (!transition.expiration_command_id) {
+              throw new RedemptionError('REDEMPTION_INVALID', 'The expiration command is missing.');
+            }
+            return (await context.replayFrom(
+              transition.expiration_command_id,
+              transition.redemption_id,
+            )) as unknown as RedemptionJson;
+          }
           const snapshot = await this.snapshot(context.client, tenantId, command.redemptionId);
           const event: RedemptionCancelledEventV1 = {
             eventId: this.uuid(),
@@ -315,8 +379,8 @@ export class PostgresRedemptionGateway implements RedemptionGateway {
               grantId: snapshot.grantId,
               unit: snapshot.unit,
               costUnits: snapshot.costUnits.toString(),
-              reservedAt: changed.rows[0]!.reserved_at.toISOString(),
-              expiresAt: changed.rows[0]!.expires_at.toISOString(),
+              reservedAt: snapshot.reservedAt.toISOString(),
+              expiresAt: snapshot.expiresAt.toISOString(),
               status: 'CANCELLED',
             },
           };

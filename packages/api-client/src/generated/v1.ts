@@ -1237,6 +1237,8 @@ export interface components {
       /** Format: uuid */
       grantId: string | null;
       /** Format: uuid */
+      intentKey: string;
+      /** Format: uuid */
       redemptionId: string;
       /** Format: date-time */
       reservedAt: string;

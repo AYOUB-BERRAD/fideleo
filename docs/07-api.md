@@ -162,6 +162,7 @@ ou de remise dans FID-35.
 Le serveur dérive compte, coût, unité, tenant, `reservedAt` et `expiresAt`.
 
 Les GET collection/détail relisent l'état autoritatif et la cancellation POST terminalise une
-réservation encore active. Les réponses exposent la version/conditions historiques, le magasin,
-le coût en chaîne décimale, l'état et l'échéance. Aucun endpoint public de hold, de compteur réservé
-ou de fulfillment n'est ajouté.
+réservation encore active. Les réponses exposent `intentKey`, la version/conditions historiques,
+le magasin, le coût en chaîne décimale, l'état et l'échéance. C09 utilise `intentKey` pour retrouver
+une intention incertaine après reconnexion sans prolonger son TTL. Aucun endpoint public de hold,
+de compteur réservé ou de fulfillment n'est ajouté.

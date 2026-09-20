@@ -16,7 +16,7 @@ function inDatabase(connectionString: string, database: string): string {
   return url.toString();
 }
 
-describe('FID-36 migration upgrade from FID-35', () => {
+describe('FID-36 review-fix migration upgrade from 0019', () => {
   const adminPool = new Pool({ connectionString: inDatabase(ownerUrl, 'fideleo') });
   let ownerPool: Pool;
   let previousDirectory: string;
@@ -27,7 +27,7 @@ describe('FID-36 migration upgrade from FID-35', () => {
     ownerPool = new Pool({ connectionString: inDatabase(ownerUrl, databaseName) });
     previousDirectory = await mkdtemp(path.join(tmpdir(), 'fideleo-fid36-pre-'));
     const filenames = (await readdir(migrationsDirectory)).filter(
-      (filename) => filename.endsWith('.sql') && filename < '0019_',
+      (filename) => filename.endsWith('.sql') && filename < '0020_',
     );
     await Promise.all(
       filenames.map((filename) =>
@@ -35,7 +35,7 @@ describe('FID-36 migration upgrade from FID-35', () => {
       ),
     );
     const migrated = await runMigrations(ownerPool, previousDirectory);
-    expect(migrated.applied.at(-1)).toBe('0018_fid_35_reward_grants.sql');
+    expect(migrated.applied.at(-1)).toBe('0019_fid_36_atomic_redemptions.sql');
   }, 30_000);
 
   afterAll(async () => {
@@ -63,7 +63,7 @@ describe('FID-36 migration upgrade from FID-35', () => {
     if (errors.length) throw new AggregateError(errors, 'FID-36 migration teardown failed.');
   });
 
-  it('preserves FID-35 data and applies 0019 exactly once', async () => {
+  it('preserves FID-36 data and applies 0020 exactly once', async () => {
     const tenantId = randomUUID();
     await ownerPool.query(
       `INSERT INTO tenant(id,name,slug,status,locale,brand_config,created_at,updated_at,suspended_at)
@@ -71,7 +71,7 @@ describe('FID-36 migration upgrade from FID-35', () => {
       [tenantId, `fid36-upgrade-${tenantId.slice(0, 8)}`, { primaryColor: '#123ABC' }],
     );
     const first = await runMigrations(ownerPool, migrationsDirectory);
-    expect(first).toEqual({ applied: ['0019_fid_36_atomic_redemptions.sql'], pending: [] });
+    expect(first).toEqual({ applied: ['0020_fid_36_review_fixes.sql'], pending: [] });
     expect(await runMigrations(ownerPool, migrationsDirectory)).toEqual({
       applied: [],
       pending: [],

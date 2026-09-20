@@ -13,9 +13,13 @@ consommation. Une référence FID-36 n'est pas un code de remise. FID-36 ne cré
 
 ## Décisions et invariants
 
-- Migration : `0019_fid_36_atomic_redemptions.sql`; 0001 à 0018 restent immuables.
+- Migrations : `0019_fid_36_atomic_redemptions.sql` puis correctif de revue
+  `0020_fid_36_review_fixes.sql`; 0001 à 0019 restent immuables.
 - TTL : `expires_at = reserved_at + 10 minutes`, instants serveur normalisés à la milliseconde
-  exposée par JSON; invalide dès `now >= expires_at`.
+  exposée par JSON; invalide dès `now >= expires_at`. Le point d'admissibilité d'une nouvelle
+  réservation est pris après les verrous compte, lots FIFO, catalogue/grant, magasin et stock. Le
+  grant, les lots, le stock et le TTL sont évalués à cet instant commun; un replay conserve
+  toujours le TTL initial.
 - Ordre : compte, Reward/RewardVersion et grant éventuel, lots/hold FIFO, magasin, stock,
   redemption. Le poller réclame d'abord le compte et ne verrouille jamais un stock avant un compte;
   le coeur reste donc compte -> lots/holds -> stock -> redemption.
@@ -26,8 +30,11 @@ consommation. Une référence FID-36 n'est pas un code de remise. FID-36 ne cré
 - Stock BOUNDED : réservation refusée lorsque `reserved_quantity >= remaining_quantity`.
   UNLIMITED conserve `remaining_quantity=NULL` mais suit aussi `reserved_quantity`.
 - Une intention durable est unique par tenant/Membership; son contenu ne peut changer. Le replay
-  relit l'état actuel sans prolonger le TTL. Un index partiel empêche deux réservations actives du
-  même grant.
+  relit l'état actuel sans prolonger le TTL. C09 persiste avant envoi l'intention incertaine dans
+  le stockage sécurisé, sous une clé Customer/Membership, puis la réconcilie avec `intentKey`
+  renvoyé par le serveur après reconnexion ou remontage. Une nouvelle opération volontaire efface
+  explicitement cette intention et obtient de nouveaux UUID. Un index partiel empêche deux
+  réservations actives du même grant.
 - La libération terminale change la redemption, la hold éventuelle et le stock une seule fois. Un
   trigger étroit coordonne aussi les expirations provenant des chemins FID-33; la libération
   générique d'une hold liée à une redemption active est refusée.
@@ -40,26 +47,33 @@ consommation. Une référence FID-36 n'est pas un code de remise. FID-36 ne cré
 - Modèle/domain/application/database `Redemption`, gateway idempotente et fonctions SQL étroites.
 - API Customer POST/list/detail/cancellation sous `/v1/me/memberships/{membershipId}/redemptions`.
 - Poller worker PostgreSQL-first, batch borné et claim de comptes `SKIP LOCKED`.
+- Avant une décision de stock, une primitive interne règle par lots bornés les engagements échus
+  du Reward/Store, y compris ceux d'autres comptes et ceux de coût zéro. Elle verrouille chaque
+  compte puis ses lots avant que les triggers atteignent le stock; aucun accès inter-Customer
+  n'est exposé par l'API.
 - C09 intégré dans la FlatList Customer, entrées depuis C08 et depuis un grant C10, intention stable
-  après réponse perdue, lecture serveur, pagination et annulation.
+  après réponse perdue et remontage, lecture serveur, pagination et annulation. Le mode grant
+  affiche et envoie la même RewardVersion historique (coût, unité, description et conditions) et
+  possède une sortie explicite vers le catalogue courant.
 - Contrats Zod, OpenAPI canonique et client généré.
 
 ## Validation
 
-- Tests ciblés contrats/worker/API/C09 : 4 fichiers et 14 tests réussis le 20 septembre 2026.
-- Intégration PostgreSQL FID-36 : 6 tests réussis, dont stock 1/deux Customers, même compte/deux
-  magasins, douze replays d'intention, concurrence sur un grant, frontière exacte d'expiration,
-  annulation/libération unique et rollback injecté après les écritures métier.
-- `pnpm check` CI : 87 fichiers et 555 tests réussis. Secrets, frontières d'architecture,
-  contrats, compatibilité OpenAPI contre `origin/main`, lint, typecheck et format sont verts.
-- Migration PostgreSQL 18 vierge 0001 -> 0019 : réussie. Deuxième migration et statut :
-  `applied=[]`, `pending=[]`. L'upgrade et les migrations historiques FID-33/FID-35 sont couverts
-  par leurs tests d'intégration mis à jour.
-- `pnpm install --frozen-lockfile` et `pnpm build` : réussis; build monorepo 12/12. Deux générations
-  successives du client sont identiques. La grammaire PostgreSQL de 0019 est analysée.
-- Parcours navigateur B10 : 1 test Playwright réussi. Probes API compilée : live 200, ready 200,
-  accès non authentifié 401. Worker compilé démarré puis arrêté proprement par SIGTERM.
-- CI de la PR : gate complet réussi dès la tentative 1 sur le code fonctionnel final.
+- Correctifs de revue : 19 tests ciblés UI/stockage/contrats réussis localement. Ils couvrent le
+  remontage après réponse perdue, la persistance Customer/Membership, la RewardVersion historique
+  d'un grant et la sortie explicite du mode grant.
+- Secrets, frontières d'architecture, contrats et génération reproductible du client, lint,
+  typecheck et format sont verts localement. `pnpm install --frozen-lockfile` et `pnpm build`
+  réussissent; build monorepo 12/12.
+- Les nouvelles suites PostgreSQL couvrent l'attente de verrou avec grant expirant, l'annulation
+  franchissant l'échéance, le règlement inter-comptes avec coûts positif et nul, deux demandes
+  concurrentes, deux workers sur des lignes encore `RESERVED`, la course annulation/expiration et
+  les rollbacks injectés après métier puis après outbox. Une suite API utilise le vrai gateway et
+  PostgreSQL pour création, replay, liste, détail et annulation.
+- L'environnement local de reprise n'expose ni PostgreSQL/Redis ni l'accès Docker; le `pnpm check`
+  local atteint donc les tests puis échoue uniquement sur les connexions d'infrastructure
+  (`ECONNREFUSED`). Les résultats PostgreSQL 18, Redis 7, migrations 0001 -> 0020, réexécution,
+  `pending=[]`, probes et total complet restent à relever sur la CI du prochain SHA.
 - Limite : aucun parcours C09 sur appareil/simulateur réel n'a été exécuté; les tests C09 montent
   la logique réellement utilisée avec transport contrôlé, tandis que la preuve API -> PostgreSQL
   est portée séparément par les tests d'intégration réels.

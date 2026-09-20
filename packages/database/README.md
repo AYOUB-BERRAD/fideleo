@@ -263,3 +263,9 @@ le décrément de stock; `fideleo_release_loyalty_hold` refuse une libération i
 Le rôle worker n'obtient que `fideleo_process_redemption_expirations(integer)`. Le claim est borné,
 verrouille les comptes avec `FOR UPDATE SKIP LOCKED` et reste rejouable. Les tables ne sont jamais
 mutables directement par `fideleo_app` ou `fideleo_worker`.
+
+`0020_fid_36_review_fixes.sql` place l'instant d'admissibilité après le dernier verrou de stock et
+réévalue alors grant, lots, stock et échéance commune hold/redemption. Avant une nouvelle décision,
+une primitive interne règle par batch les engagements échus du Reward/Store, tous comptes confondus,
+en conservant l'ordre compte → lots FIFO → hold/stock. L'annulation qui franchit l'échéance pendant
+une attente adopte l'expiration durable existante sans publier un événement d'annulation fictif.
