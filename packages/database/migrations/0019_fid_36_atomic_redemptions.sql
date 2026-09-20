@@ -245,7 +245,9 @@ BEGIN
   IF NOT FOUND OR reward_row.status <> 'ACTIVE'
     OR account_row.unit IS DISTINCT FROM version_row.unit
   THEN RAISE EXCEPTION 'Reward version is unavailable.' USING ERRCODE='P3603'; END IF;
-  decision_at := clock_timestamp();
+  -- API timestamps are represented with millisecond precision. Persist the authoritative start
+  -- at the same precision so `now = expires_at` has exactly the boundary returned to clients.
+  decision_at := date_trunc('milliseconds', clock_timestamp());
   PERFORM public.fideleo_expire_account_lots_internal(input_tenant_id, account_row.id, decision_at);
   PERFORM public.fideleo_expire_zero_cost_redemptions_internal(
     input_tenant_id, account_row.id, decision_at
