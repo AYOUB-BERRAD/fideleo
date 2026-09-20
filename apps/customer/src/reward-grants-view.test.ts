@@ -33,6 +33,15 @@ describe('C10 reward grant view model', () => {
     });
   });
 
+  it('does not duplicate a grant repeated across two pages', () => {
+    const current = { items: [item], nextCursor: 'page-2' };
+    const repeated = { items: [item], nextCursor: null };
+    expect(mergeRewardGrantPage(current, repeated, true)).toEqual({
+      items: [item],
+      nextCursor: null,
+    });
+  });
+
   it.each([
     ['VALID', 'Droit valide'],
     ['EXPIRED', 'Droit expiré'],

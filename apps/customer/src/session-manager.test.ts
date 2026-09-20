@@ -75,6 +75,23 @@ describe('Customer mobile session', () => {
     expect(storage.value).toBeNull();
   });
 
+  it('clears local material before a slow remote revocation finishes', async () => {
+    const { api, manager, session, storage } = fixture();
+    storage.value = session;
+    let finishRevocation!: () => void;
+    vi.mocked(api.revoke).mockReturnValue(
+      new Promise<void>((resolve) => {
+        finishRevocation = resolve;
+      }),
+    );
+
+    const logout = manager.logout();
+    await vi.waitFor(() => expect(api.revoke).toHaveBeenCalled());
+    expect(storage.value).toBeNull();
+    finishRevocation();
+    await logout;
+  });
+
   it('clears unusable material when refresh is rejected', async () => {
     const { api, manager, session, storage } = fixture('2026-09-14T11:59:59.000Z');
     storage.value = session;

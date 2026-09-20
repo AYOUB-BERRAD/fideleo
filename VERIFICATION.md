@@ -177,9 +177,12 @@ FID-34 ne crée aucun endpoint de réservation et ne revendique pas le parcours 
 | Migration d'une base PostgreSQL 18 vierge | Exit 0 ; 0001→0018 appliquées, `pending=[]` |
 | Seconde migration puis `migrate:status` | Exit 0 ; deux résultats `{"applied":[],"pending":[]}` |
 | Test d'upgrade FID-35 depuis 0017 préchargée | Exit 0 ; 0018 appliquée, données Reward/Membership conservées et second passage sans effet |
-| `pnpm check` sur PostgreSQL 18 et Redis 7 dédiés | Exit 0 ; 80 fichiers / 521 tests, secret scan, architecture, contrats, lint, typecheck et format verts |
+| `pnpm check` sur PostgreSQL 18 et Redis 7 dédiés | Exit 0 ; 81 fichiers / 530 tests, secret scan, architecture, contrats, lint, typecheck et format verts |
 | Tests FID-35 PostgreSQL et API ciblés | Exit 0 ; 7 tests PostgreSQL et 2 tests API/e2e |
-| Tests FID-35 domaine, application, migration et C10 | Exit 0 ; respectivement 3, 2, 1 et 4 tests |
+| Tests FID-35 domaine, application et migration | Exit 0 ; respectivement 3, 2 et 1 tests |
+| Tests C10 de présentation | Exit 0 ; 5 tests de fonctions, dont fusion/déduplication des pages et libellés de validité |
+| Tests C10 du composant monté | Exit 0 ; 7 tests avec promesses différées couvrant session, Customer, Membership, réponses obsolètes, pagination et `FlatList` longue |
+| Tests du gestionnaire de session Customer | Exit 0 ; 5 tests, dont effacement local avant une révocation réseau lente |
 | `pnpm --filter @fideleo/business test:browser` | Exit 0 ; 1 parcours B10 de non-régression réussi |
 | `pnpm build` | Exit 0 ; 12/12 tâches, API, worker, Customer C10 et Business compilés |
 | Compatibilité OpenAPI contre `5e50cd3adc200f30d10fa26bcd023f671be64e88` | Exit 0 ; contrat v1 compatible |

@@ -1,7 +1,7 @@
 import * as AuthSession from 'expo-auth-session';
 import * as WebBrowser from 'expo-web-browser';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Button, Text, TextInput, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Button, FlatList, Text, TextInput, View } from 'react-native';
 import {
   GeneratedCustomerApi,
   type CustomerRewardGrantList,
@@ -12,6 +12,11 @@ import {
 import { readCustomerAuthConfig, type CustomerAuthConfig } from './src/config';
 import { createCustomerRedirectUri, validateAuthorizationCallback } from './src/oauth';
 import { CustomerSessionManager } from './src/session-manager';
+import {
+  CustomerRequestContext,
+  type CustomerRequestKind,
+  type CustomerRequestToken,
+} from './src/customer-request-context';
 import { mergeRewardGrantPage, rewardGrantValidityLabel } from './src/reward-grants-view';
 import {
   ExpoSecureCustomerAuthorizationStorage,
@@ -19,6 +24,10 @@ import {
 } from './src/session-storage';
 
 WebBrowser.maybeCompleteAuthSession();
+
+type CustomerContent =
+  | { kind: 'reward'; item: CustomerRewardList['items'][number] }
+  | { kind: 'benefit'; item: CustomerRewardGrantList['items'][number] };
 
 function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
   const [session, setSession] = useState<CustomerSession | null>(null);
@@ -28,8 +37,11 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
   const [selectedMembership, setSelectedMembership] = useState('');
   const [catalogue, setCatalogue] = useState<CustomerRewardList | null>(null);
   const [benefits, setBenefits] = useState<CustomerRewardGrantList | null>(null);
-  const [catalogueLoading, setCatalogueLoading] = useState(false);
+  const [contentMode, setContentMode] = useState<'catalogue' | 'benefits' | null>(null);
+  const [loading, setLoading] = useState<CustomerRequestKind | null>(null);
   const handledResult = useRef<AuthSession.AuthSessionResult | null>(null);
+  const identityRequest = useRef(0);
+  const customerContext = useRef(new CustomerRequestContext());
   const redirectUri = useMemo(() => createCustomerRedirectUri(AuthSession.makeRedirectUri), []);
   const api = useMemo(() => new GeneratedCustomerApi(config.apiBaseUrl), [config.apiBaseUrl]);
   const sessions = useMemo(
@@ -49,21 +61,48 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
     { authorizationEndpoint: `${config.issuer}/user_management/authorize` },
   );
 
+  const resetBusinessState = useCallback(() => {
+    setMemberships([]);
+    setSelectedMembership('');
+    setCatalogue(null);
+    setBenefits(null);
+    setContentMode(null);
+    setLoading(null);
+  }, []);
+
+  const replaceSession = useCallback(
+    (nextSession: CustomerSession | null, nextMessage: string) => {
+      identityRequest.current += 1;
+      customerContext.current.changeCustomer(nextSession?.customer.id ?? null);
+      resetBusinessState();
+      setSession(nextSession);
+      setMessage(nextMessage);
+    },
+    [resetBusinessState],
+  );
+
   useEffect(() => {
+    const requestId = identityRequest.current + 1;
+    identityRequest.current = requestId;
     void sessions.restore().then((restored) => {
-      setSession(restored);
-      setMessage(restored ? 'Session active.' : 'Connectez-vous avec AuthKit.');
+      if (identityRequest.current !== requestId) return;
+      replaceSession(restored, restored ? 'Session active.' : 'Connectez-vous avec AuthKit.');
     });
-  }, [sessions]);
+    return () => {
+      if (identityRequest.current === requestId) identityRequest.current += 1;
+    };
+  }, [replaceSession, sessions]);
 
   useEffect(() => {
     if (!result || handledResult.current === result) return;
     handledResult.current = result;
+    const requestId = identityRequest.current + 1;
+    identityRequest.current = requestId;
     void (async () => {
       try {
         if (result.type === 'cancel' || result.type === 'dismiss') {
           await authorizations.clear();
-          setMessage('Connexion annulée.');
+          if (identityRequest.current === requestId) setMessage('Connexion annulée.');
           return;
         }
         const pending = await authorizations.load();
@@ -74,15 +113,15 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
           callback.code,
           callback.codeVerifier,
         );
-        setSession(authenticated);
-        setMessage('Session active.');
+        if (identityRequest.current !== requestId) return;
+        replaceSession(authenticated, 'Session active.');
       } catch {
         await authorizations.clear().catch(() => undefined);
-        setSession(null);
-        setMessage('Connexion refusée. Recommencez depuis AuthKit.');
+        if (identityRequest.current !== requestId) return;
+        replaceSession(null, 'Connexion refusée. Recommencez depuis AuthKit.');
       }
     })();
-  }, [authorizations, result, sessions]);
+  }, [authorizations, replaceSession, result, sessions]);
 
   const signIn = async () => {
     if (!request?.codeVerifier || !request.state) {
@@ -103,14 +142,14 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
   };
 
   const signOut = async () => {
+    replaceSession(null, 'Session fermée sur cet appareil.');
+    const authorizationCleanup = authorizations.clear().catch(() => undefined);
     try {
       await sessions.logout();
     } catch {
       // Local credentials are cleared by the session manager even if the network is unavailable.
     }
-    await authorizations.clear().catch(() => undefined);
-    setSession(null);
-    setMessage('Session fermée sur cet appareil.');
+    await authorizationCleanup;
   };
 
   const recover = async () => {
@@ -122,147 +161,216 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
     }
   };
 
+  const startRequest = (kind: CustomerRequestKind): CustomerRequestToken => {
+    const context = customerContext.current.start(kind);
+    setLoading(kind);
+    return context;
+  };
+
   const loadMemberships = async () => {
-    setCatalogueLoading(true);
+    const requestToken = startRequest('memberships');
     try {
       const accessToken = await sessions.accessToken();
       if (!accessToken) throw new Error('session unavailable');
+      if (!customerContext.current.isCurrent(requestToken)) return;
       const page = await api.memberships(accessToken);
+      if (!customerContext.current.isCurrent(requestToken)) return;
       setMemberships(page.items);
       setMessage(page.items.length === 0 ? 'Aucune adhésion active.' : 'Choisissez une adhésion.');
     } catch {
+      if (!customerContext.current.isCurrent(requestToken)) return;
       setMessage('Impossible de charger vos adhésions. Réessayez.');
     } finally {
-      setCatalogueLoading(false);
+      if (customerContext.current.isCurrent(requestToken)) setLoading(null);
     }
   };
 
   const loadCatalogue = async () => {
     if (!selectedMembership) return;
-    setCatalogueLoading(true);
+    const membershipId = selectedMembership;
+    const requestToken = startRequest('catalogue');
+    setContentMode('catalogue');
     try {
       const accessToken = await sessions.accessToken();
       if (!accessToken) throw new Error('session unavailable');
-      const page = await api.rewards(accessToken, selectedMembership);
+      if (!customerContext.current.isCurrent(requestToken)) return;
+      const page = await api.rewards(accessToken, membershipId);
+      if (!customerContext.current.isCurrent(requestToken)) return;
       setCatalogue(page);
       setMessage(page.items.length === 0 ? 'Aucune récompense publiée.' : 'Catalogue à jour.');
     } catch {
+      if (!customerContext.current.isCurrent(requestToken)) return;
       setMessage('Catalogue indisponible ou accès refusé. Réessayez.');
     } finally {
-      setCatalogueLoading(false);
+      if (customerContext.current.isCurrent(requestToken)) setLoading(null);
     }
   };
 
   const loadBenefits = async (cursor?: string) => {
     if (!selectedMembership) return;
-    setCatalogueLoading(true);
+    const membershipId = selectedMembership;
+    const requestToken = startRequest('benefits');
+    setContentMode('benefits');
     try {
       const accessToken = await sessions.accessToken();
       if (!accessToken) throw new Error('session unavailable');
-      const page = await api.rewardGrants(accessToken, selectedMembership, cursor);
+      if (!customerContext.current.isCurrent(requestToken)) return;
+      const page = await api.rewardGrants(accessToken, membershipId, cursor);
+      if (!customerContext.current.isCurrent(requestToken)) return;
       setBenefits((current) => mergeRewardGrantPage(current, page, Boolean(cursor)));
       setMessage(page.items.length === 0 && !cursor ? 'Aucun droit attribué.' : 'Droits à jour.');
     } catch {
+      if (!customerContext.current.isCurrent(requestToken)) return;
       setMessage('Vos droits sont indisponibles ou l’accès est refusé. Réessayez.');
     } finally {
-      setCatalogueLoading(false);
+      if (customerContext.current.isCurrent(requestToken)) setLoading(null);
     }
   };
 
+  const selectMembership = (membershipId: string) => {
+    customerContext.current.selectMembership(membershipId);
+    setSelectedMembership(membershipId);
+    setCatalogue(null);
+    setBenefits(null);
+    setContentMode(null);
+    setLoading(null);
+    setMessage('Adhésion sélectionnée.');
+  };
+
+  const content = useMemo<CustomerContent[]>(() => {
+    if (contentMode === 'catalogue') {
+      return (catalogue?.items ?? []).map((item) => ({ kind: 'reward' as const, item }));
+    }
+    if (contentMode === 'benefits') {
+      return (benefits?.items ?? []).map((item) => ({ kind: 'benefit' as const, item }));
+    }
+    return [];
+  }, [benefits, catalogue, contentMode]);
+
   return (
-    <View style={{ flex: 1, justifyContent: 'center', gap: 12, padding: 24 }}>
-      <Text accessibilityRole="header">Fideleo</Text>
+    <View style={{ flex: 1 }}>
       {session ? (
-        <>
-          <Text>{session.customer.verifiedEmail}</Text>
-          <Button
-            title={catalogueLoading ? 'Chargement…' : 'Charger mes adhésions'}
-            disabled={catalogueLoading}
-            onPress={() => void loadMemberships()}
-          />
-          {memberships.map((membership) => (
-            <Button
-              key={membership.membershipId}
-              title={`Catalogue ${membership.tenantId}`}
-              onPress={() => {
-                setSelectedMembership(membership.membershipId);
-                setCatalogue(null);
-                setBenefits(null);
-              }}
-            />
-          ))}
-          {selectedMembership ? (
-            <>
+        <FlatList<CustomerContent>
+          testID="customer-content-list"
+          accessibilityLabel="Catalogue et droits du Customer"
+          style={{ flex: 1 }}
+          contentContainerStyle={{ gap: 12, padding: 24 }}
+          data={content}
+          initialNumToRender={6}
+          keyExtractor={(entry) =>
+            entry.kind === 'reward'
+              ? `reward:${entry.item.rewardId}`
+              : `benefit:${entry.item.grantId}`
+          }
+          ListHeaderComponent={
+            <View style={{ gap: 12 }}>
+              <Text accessibilityRole="header">Fideleo</Text>
+              <Text>{session.customer.verifiedEmail}</Text>
               <Button
-                title={catalogueLoading ? 'Chargement…' : 'Afficher les récompenses'}
-                disabled={catalogueLoading}
-                onPress={() => void loadCatalogue()}
+                title={loading === 'memberships' ? 'Chargement…' : 'Charger mes adhésions'}
+                disabled={loading !== null}
+                onPress={() => void loadMemberships()}
               />
-              <Button
-                title={catalogueLoading ? 'Chargement…' : 'Mes avantages'}
-                disabled={catalogueLoading}
-                onPress={() => void loadBenefits()}
-              />
-            </>
-          ) : null}
-          {catalogue?.items.map((reward) => (
-            <View key={reward.rewardId} accessible accessibilityLabel={`Récompense ${reward.name}`}>
-              <Text accessibilityRole="header">{reward.name}</Text>
-              <Text>{reward.description}</Text>
-              <Text>
-                {reward.costUnits} {reward.unit}
-              </Text>
-              <Text>
-                Conditions :{' '}
-                {reward.conditions.kind === 'ALWAYS' ? 'toujours' : reward.conditions.summary}
-              </Text>
-              {reward.insufficientUnits ? <Text>Unités insuffisantes</Text> : null}
-              {reward.stores.length === 0 ? <Text>Aucun magasin configuré</Text> : null}
-              {reward.stores.map((stock) => (
-                <Text key={stock.storeId}>
-                  {stock.storeName} :{' '}
-                  {stock.exhausted
-                    ? 'épuisé'
-                    : stock.mode === 'UNLIMITED'
-                      ? 'illimité'
-                      : `${stock.availableQuantity} disponible(s)`}
-                </Text>
+              {memberships.map((membership) => (
+                <Button
+                  key={membership.membershipId}
+                  title={`Catalogue ${membership.tenantId}`}
+                  onPress={() => selectMembership(membership.membershipId)}
+                />
               ))}
-              <Text>Aucune réservation disponible dans cette version.</Text>
+              {selectedMembership ? (
+                <>
+                  <Button
+                    title={loading === 'catalogue' ? 'Chargement…' : 'Afficher les récompenses'}
+                    disabled={loading !== null}
+                    onPress={() => void loadCatalogue()}
+                  />
+                  <Button
+                    title={loading === 'benefits' ? 'Chargement…' : 'Mes avantages'}
+                    disabled={loading !== null}
+                    onPress={() => void loadBenefits()}
+                  />
+                </>
+              ) : null}
             </View>
-          ))}
-          {benefits?.items.map((benefit) => (
-            <View key={benefit.grantId} accessible accessibilityLabel={`Droit ${benefit.name}`}>
-              <Text accessibilityRole="header">{benefit.name}</Text>
-              <Text>{benefit.description}</Text>
+          }
+          ListEmptyComponent={
+            contentMode && loading === null ? (
               <Text>
-                Version {benefit.rewardVersion} · {benefit.costUnits} {benefit.unit}
+                {contentMode === 'benefits' ? 'Aucun droit à afficher.' : 'Catalogue vide.'}
               </Text>
-              <Text>
-                Conditions :{' '}
-                {benefit.conditions.kind === 'ALWAYS' ? 'toujours' : benefit.conditions.summary}
-              </Text>
-              <Text>Attribué le {new Date(benefit.grantedAt).toLocaleString()}</Text>
-              <Text>
-                {benefit.expiresAt
-                  ? `Échéance ${new Date(benefit.expiresAt).toLocaleString()}`
-                  : 'Sans échéance'}
-              </Text>
-              <Text>{rewardGrantValidityLabel(benefit.validity)}</Text>
-              <Text>La validité ne garantit ni le stock ni une future réservation.</Text>
+            ) : null
+          }
+          renderItem={({ item: entry }) =>
+            entry.kind === 'reward' ? (
+              <View accessible accessibilityLabel={`Récompense ${entry.item.name}`}>
+                <Text accessibilityRole="header">{entry.item.name}</Text>
+                <Text>{entry.item.description}</Text>
+                <Text>
+                  {entry.item.costUnits} {entry.item.unit}
+                </Text>
+                <Text>
+                  Conditions :{' '}
+                  {entry.item.conditions.kind === 'ALWAYS'
+                    ? 'toujours'
+                    : entry.item.conditions.summary}
+                </Text>
+                {entry.item.insufficientUnits ? <Text>Unités insuffisantes</Text> : null}
+                {entry.item.stores.length === 0 ? <Text>Aucun magasin configuré</Text> : null}
+                {entry.item.stores.map((stock) => (
+                  <Text key={stock.storeId}>
+                    {stock.storeName} :{' '}
+                    {stock.exhausted
+                      ? 'épuisé'
+                      : stock.mode === 'UNLIMITED'
+                        ? 'illimité'
+                        : `${stock.availableQuantity} disponible(s)`}
+                  </Text>
+                ))}
+                <Text>Aucune réservation disponible dans cette version.</Text>
+              </View>
+            ) : (
+              <View accessible accessibilityLabel={`Droit ${entry.item.name}`}>
+                <Text accessibilityRole="header">{entry.item.name}</Text>
+                <Text>{entry.item.description}</Text>
+                <Text>
+                  Version {entry.item.rewardVersion} · {entry.item.costUnits} {entry.item.unit}
+                </Text>
+                <Text>
+                  Conditions :{' '}
+                  {entry.item.conditions.kind === 'ALWAYS'
+                    ? 'toujours'
+                    : entry.item.conditions.summary}
+                </Text>
+                <Text>Attribué le {new Date(entry.item.grantedAt).toLocaleString()}</Text>
+                <Text>
+                  {entry.item.expiresAt
+                    ? `Échéance ${new Date(entry.item.expiresAt).toLocaleString()}`
+                    : 'Sans échéance'}
+                </Text>
+                <Text>{rewardGrantValidityLabel(entry.item.validity)}</Text>
+                <Text>La validité ne garantit ni le stock ni une future réservation.</Text>
+              </View>
+            )
+          }
+          ListFooterComponent={
+            <View style={{ gap: 12 }}>
+              {benefits?.nextCursor ? (
+                <Button
+                  title={loading === 'benefits' ? 'Chargement…' : 'Afficher plus de droits'}
+                  disabled={loading !== null}
+                  onPress={() => void loadBenefits(benefits.nextCursor ?? undefined)}
+                />
+              ) : null}
+              <Button title="Se déconnecter" onPress={() => void signOut()} />
+              <Text>{message}</Text>
+              <Text>Retour d’authentification : {redirectUri}</Text>
             </View>
-          ))}
-          {benefits?.nextCursor ? (
-            <Button
-              title={catalogueLoading ? 'Chargement…' : 'Afficher plus de droits'}
-              disabled={catalogueLoading}
-              onPress={() => void loadBenefits(benefits.nextCursor ?? undefined)}
-            />
-          ) : null}
-          <Button title="Se déconnecter" onPress={() => void signOut()} />
-        </>
+          }
+        />
       ) : (
-        <>
+        <View style={{ flex: 1, justifyContent: 'center', gap: 12, padding: 24 }}>
+          <Text accessibilityRole="header">Fideleo</Text>
           <Button
             title="Se connecter avec AuthKit"
             disabled={!request}
@@ -277,10 +385,10 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
             value={email}
           />
           <Button title="Récupérer mon compte" disabled={!email} onPress={() => void recover()} />
-        </>
+          <Text>{message}</Text>
+          <Text>Retour d’authentification : {redirectUri}</Text>
+        </View>
       )}
-      <Text>{message}</Text>
-      <Text>Retour d’authentification : {redirectUri}</Text>
     </View>
   );
 }

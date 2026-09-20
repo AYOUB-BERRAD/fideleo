@@ -35,11 +35,8 @@ export class CustomerSessionManager {
 
   async logout(): Promise<void> {
     const stored = await this.storage.load();
-    try {
-      if (stored && this.accessIsValid(stored)) await this.api.revoke(stored.accessToken);
-    } finally {
-      await this.storage.clear();
-    }
+    await this.storage.clear();
+    if (stored && this.accessIsValid(stored)) await this.api.revoke(stored.accessToken);
   }
 
   async accessToken(): Promise<string | null> {

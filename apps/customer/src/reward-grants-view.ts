@@ -8,8 +8,9 @@ export function mergeRewardGrantPage(
   page: CustomerRewardGrantList,
   append: boolean,
 ): CustomerRewardGrantList {
+  const items = append && current ? [...current.items, ...page.items] : page.items;
   return {
-    items: append && current ? [...current.items, ...page.items] : page.items,
+    items: [...new Map(items.map((item) => [item.grantId, item])).values()],
     nextCursor: page.nextCursor,
   };
 }

@@ -35,7 +35,13 @@ d'ADR.
   Membership ACTIVE. La projection étroite restitue uniquement la version du grant, même RETIRED,
   sans élargir le catalogue Customer aux autres versions historiques ou DRAFTs.
 - C10 affiche contenu historique, coût bigint sous forme de chaîne, unité, conditions, dates,
-  validité et pagination. Aucun bouton de réservation ou état FID-36/FID-37 n'est simulé.
+  validité et pagination. Une identité de contexte persistée en mémoire — génération de session,
+  génération de Membership et identifiant de requête — interdit à toute réponse obsolète de
+  modifier données, curseur, message ou loading. Aucun bouton de réservation ou état FID-36/FID-37
+  n'est simulé.
+- C08 et C10 partagent une seule `FlatList` selon le mode demandé. Les cartes, l'état vide, la
+  pagination et la déconnexion appartiennent au même contenu défilant; les pages de grants sont
+  dédupliquées par `grantId`.
 
 ## État réel
 
@@ -49,11 +55,19 @@ producteurs internes autorisés peuvent appeler le service d'attribution.
 - `pnpm install --frozen-lockfile` : vert avec Node 24.19.0 et pnpm 10.34.5.
 - PostgreSQL 18 / Redis 7 locaux dédiés : migrations vierges 0001→0018 vertes; second `migrate`
   et `migrate:status` retournent chacun `applied=[]`, `pending=[]`.
-- `pnpm check` : vert, 80 fichiers et 521 tests; secret scan, frontières d'architecture,
-  OpenAPI, client généré, lint, typecheck et format inclus. Les tests FID-35 comprennent 7 tests
-  PostgreSQL, 2 API/e2e, 1 migration, 3 domaine, 2 application et 4 C10.
+- `pnpm check` : vert, 81 fichiers et 530 tests; secret scan, frontières d'architecture,
+  OpenAPI, client généré, lint, typecheck et format inclus. Les quatre tests C10 livrés initialement
+  étaient des tests de fonctions de présentation; cette suite en compte désormais 5 avec la
+  déduplication de pagination. Elle est complétée par 7 tests du composant réellement monté et
+  5 tests du gestionnaire de session.
+- Les 7 tests montés pilotent des promesses différées et couvrent logout lent/échoué, Customer
+  A→B, réponse après logout, Membership A→B→A, réponses Membership/C08 obsolètes, pagination d'une
+  ancienne Membership, erreur/finally obsolètes et liste longue. La vérification mobile rend 14
+  droits avec `initialNumToRender=6`, atteint première/dernière carte, pagination et déconnexion,
+  ajoute la page suivante sans doublon.
 - `pnpm --filter @fideleo/business test:browser` : 1 parcours B10 passé; C10 est couvert par ses
-  tests de projection/états React Native, sans prétendre à un parcours mobile E2E non disponible.
+  tests de composant React Native monté avec adaptateurs réseau différés. Il ne s'agit pas d'un
+  parcours sur appareil/simulateur relié à l'API et PostgreSQL.
 - `pnpm build` : vert, 12/12 tâches. Deux générations successives du client conservent l'empreinte
   `329cfba63e337db3ebe6eba7546b026d4175e2ab579a60bfa5b5fbdea85f3565`, sans diff Git.
 - OpenAPI v1 compatible avec la base FID-34 `5e50cd3adc200f30d10fa26bcd023f671be64e88`.
