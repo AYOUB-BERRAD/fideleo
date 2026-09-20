@@ -11,8 +11,9 @@ export default defineConfig({
   },
   test: {
     exclude: ['**/node_modules/**', '**/dist/**', '**/.next/**', '**/browser-tests/**'],
-    // PostgreSQL integration suites deliberately open 12-client concurrency pools.
-    // Bound file-level parallelism so the local/CI PostgreSQL 18 role slots remain available.
-    maxWorkers: 4,
+    // PostgreSQL worker primitives claim globally and several integration suites deliberately
+    // inject future clocks. Keep files isolated from each other; concurrency proofs still use
+    // independent clients and pools inside each suite.
+    maxWorkers: 1,
   },
 });
