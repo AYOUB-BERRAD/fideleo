@@ -10,6 +10,9 @@ const harness = vi.hoisted(() => ({
     recover: vi.fn(),
     rewardGrants: vi.fn(),
     rewards: vi.fn(),
+    redemptions: vi.fn(),
+    reserve: vi.fn(),
+    cancelRedemption: vi.fn(),
   },
   authResult: null as Record<string, unknown> | null,
   authorizations: {
@@ -202,6 +205,9 @@ describe('C10 mounted customer lifecycle', () => {
       nextCursor: null,
     });
     harness.api.rewards.mockResolvedValue({ items: [], nextCursor: null });
+    harness.api.redemptions.mockResolvedValue({ items: [], nextCursor: null });
+    harness.api.reserve.mockResolvedValue({});
+    harness.api.cancelRedemption.mockResolvedValue({});
   });
 
   it('purges Customer A immediately during a slow failed logout and starts Customer B empty', async () => {
@@ -230,6 +236,37 @@ describe('C10 mounted customer lifecycle', () => {
     expect(contains(renderer, 'b@example.com')).toBe(true);
     expect(contains(renderer, 'Droit Customer A')).toBe(false);
     expect(contains(renderer, membershipA.tenantId)).toBe(false);
+  });
+
+  it('reuses one durable reservation intention after a lost response', async () => {
+    const item = {
+      ...reward('Café réservable', '30000000-0000-4000-8000-000000000001'),
+      stores: [
+        {
+          storeId: '40000000-0000-4000-8000-000000000001',
+          storeName: 'Centre',
+          mode: 'BOUNDED' as const,
+          remainingQuantity: '1',
+          reservedQuantity: '0',
+          availableQuantity: '1',
+          exhausted: false,
+        },
+      ],
+    };
+    harness.api.rewards.mockResolvedValue({ items: [item], nextCursor: null });
+    harness.api.reserve.mockRejectedValueOnce(new Error('response lost')).mockResolvedValueOnce({});
+    const renderer = await mount();
+    await loadMemberships(renderer);
+    await select(renderer, membershipA);
+    await press(renderer.root, 'Afficher les récompenses');
+    await press(renderer.root, 'Réserver chez Centre');
+    await press(renderer.root, 'Réserver chez Centre');
+    expect(harness.api.reserve).toHaveBeenCalledTimes(2);
+    const first = harness.api.reserve.mock.calls[0]!;
+    const second = harness.api.reserve.mock.calls[1]!;
+    expect(second[2].intentKey).toBe(first[2].intentKey);
+    expect(second[3]).toBe(first[3]);
+    expect(harness.api.redemptions).toHaveBeenCalledTimes(1);
   });
 
   it('ignores a C10 response that arrives after logout and Customer B login', async () => {

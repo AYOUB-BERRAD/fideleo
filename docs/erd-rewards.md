@@ -55,6 +55,27 @@ erDiagram
     text status
     timestamptz created_at
   }
+  redemption {
+    uuid id PK
+    uuid tenant_id FK
+    uuid membership_id FK
+    uuid account_id FK
+    uuid reward_id FK
+    uuid reward_version_id FK
+    uuid stock_id FK
+    uuid store_id FK
+    uuid grant_id FK "nullable"
+    uuid hold_id FK "nullable when cost is zero"
+    uuid intent_key
+    text unit
+    bigint cost_units
+    text status
+    timestamptz reserved_at
+    timestamptz expires_at
+    timestamptz cancelled_at "nullable"
+    timestamptz expired_at "nullable"
+    bigint revision
+  }
   tenant ||--o{ reward : "tenant_id"
   loyalty_program ||--o{ reward : "program_id"
   tenant ||--o{ reward_version : "tenant_id"
@@ -65,10 +86,20 @@ erDiagram
   tenant ||--o{ reward_grant : "tenant_id"
   membership ||--o{ reward_grant : "membership_id"
   reward_version ||--o{ reward_grant : "reward_version_id"
+  tenant ||--o{ redemption : "tenant_id"
+  membership ||--o{ redemption : "membership_id"
+  loyalty_account ||--o{ redemption : "account_id"
+  reward ||--o{ redemption : "reward_id"
+  reward_version ||--o{ redemption : "reward_version_id"
+  reward_store_stock ||--o{ redemption : "stock_id"
+  store ||--o{ redemption : "store_id"
+  reward_grant o|--o{ redemption : "grant_id"
+  loyalty_hold o|--o| redemption : "hold_id"
 ```
 
-Ce diagramme décrit les tables effectivement livrées jusqu'à FID-35. `redemption` et ses
-allocations restent des modèles FID-36/FID-37 non implémentés.
+Ce diagramme décrit les tables effectivement livrées jusqu'à FID-36. Les allocations d'unités
+restent celles de `loyalty_hold`; FID-36 ne crée aucune seconde projection FIFO. Le fulfillment et
+son nonce restent à FID-37.
 
 ## Dictionnaire
 
@@ -144,6 +175,36 @@ impose `0<=reserved_quantity<=remaining_quantity`. Le stock physique est stable 
 
 Unicité : tenant_id,membership_id,source_type,source_ref. Le grant est immutable et fixé à une
 version. L'état V1 est `ACTIVE`; l'expiration est dérivée à la lecture sans worker.
+
+### redemption
+
+| Champ | Type | Nullable | Référence |
+|---|---|---|---|
+| id | uuid | Non | PK |
+| tenant_id | uuid | Non | tenant |
+| membership_id | uuid | Non | membership |
+| account_id | uuid | Non | loyalty_account |
+| reward_id | uuid | Non | reward |
+| reward_version_id | uuid | Non | reward_version |
+| stock_id | uuid | Non | reward_store_stock |
+| store_id | uuid | Non | store |
+| grant_id | uuid | Oui | reward_grant |
+| hold_id | uuid | Oui | loyalty_hold |
+| intent_key | uuid | Non | — |
+| unit | text | Non | — |
+| cost_units | bigint | Non | — |
+| status | text | Non | — |
+| reserved_at | timestamptz | Non | — |
+| expires_at | timestamptz | Non | — |
+| cancelled_at | timestamptz | Oui | — |
+| expired_at | timestamptz | Oui | — |
+| revision | bigint | Non | — |
+
+Unicité : `(tenant_id,membership_id,intent_key)`, `(tenant_id,hold_id)` et index partiel unique sur
+`(tenant_id,grant_id)` lorsque l'état est `RESERVED`. Le coût zéro impose `hold_id IS NULL`; sinon la
+hold appartient au même compte, porte exactement le coût et partage l'échéance. Le TTL SQL est
+exactement dix minutes. Les rattachements sont immuables et les seules transitions FID-36 sont
+`RESERVED -> CANCELLED|EXPIRED`.
 
 
 Source Confluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3342372

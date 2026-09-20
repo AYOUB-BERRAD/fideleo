@@ -1,0 +1,91 @@
+import { randomUUID } from 'node:crypto';
+import { copyFile, mkdtemp, readdir, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { Pool } from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { runMigrations } from './migrations';
+
+const ownerUrl =
+  process.env.DATABASE_MIGRATION_URL ??
+  'postgresql://fideleo_owner:local_owner_only@localhost:5432/fideleo';
+const databaseName = `fideleo_fid36_upgrade_${randomUUID().replaceAll('-', '')}`;
+function inDatabase(connectionString: string, database: string): string {
+  const url = new URL(connectionString);
+  url.pathname = `/${database}`;
+  return url.toString();
+}
+
+describe('FID-36 migration upgrade from FID-35', () => {
+  const adminPool = new Pool({ connectionString: inDatabase(ownerUrl, 'fideleo') });
+  let ownerPool: Pool;
+  let previousDirectory: string;
+  const migrationsDirectory = path.resolve('packages/database/migrations');
+
+  beforeAll(async () => {
+    await adminPool.query(`CREATE DATABASE ${databaseName}`);
+    ownerPool = new Pool({ connectionString: inDatabase(ownerUrl, databaseName) });
+    previousDirectory = await mkdtemp(path.join(tmpdir(), 'fideleo-fid36-pre-'));
+    const filenames = (await readdir(migrationsDirectory)).filter(
+      (filename) => filename.endsWith('.sql') && filename < '0019_',
+    );
+    await Promise.all(
+      filenames.map((filename) =>
+        copyFile(path.join(migrationsDirectory, filename), path.join(previousDirectory, filename)),
+      ),
+    );
+    const migrated = await runMigrations(ownerPool, previousDirectory);
+    expect(migrated.applied.at(-1)).toBe('0018_fid_35_reward_grants.sql');
+  }, 30_000);
+
+  afterAll(async () => {
+    const errors: unknown[] = [];
+    try {
+      await ownerPool?.end();
+    } catch (error) {
+      errors.push(error);
+    }
+    try {
+      await adminPool.query(`DROP DATABASE IF EXISTS ${databaseName} WITH (FORCE)`);
+    } catch (error) {
+      errors.push(error);
+    }
+    try {
+      await adminPool.end();
+    } catch (error) {
+      errors.push(error);
+    }
+    try {
+      if (previousDirectory) await rm(previousDirectory, { recursive: true, force: true });
+    } catch (error) {
+      errors.push(error);
+    }
+    if (errors.length) throw new AggregateError(errors, 'FID-36 migration teardown failed.');
+  });
+
+  it('preserves FID-35 data and applies 0019 exactly once', async () => {
+    const tenantId = randomUUID();
+    await ownerPool.query(
+      `INSERT INTO tenant(id,name,slug,status,locale,brand_config,created_at,updated_at,suspended_at)
+      VALUES($1,'FID-36 upgrade',$2,'ACTIVE','fr-FR',$3,clock_timestamp(),clock_timestamp(),NULL)`,
+      [tenantId, `fid36-upgrade-${tenantId.slice(0, 8)}`, { primaryColor: '#123ABC' }],
+    );
+    const first = await runMigrations(ownerPool, migrationsDirectory);
+    expect(first).toEqual({ applied: ['0019_fid_36_atomic_redemptions.sql'], pending: [] });
+    expect(await runMigrations(ownerPool, migrationsDirectory)).toEqual({
+      applied: [],
+      pending: [],
+    });
+    expect(await runMigrations(ownerPool, migrationsDirectory, false)).toEqual({
+      applied: [],
+      pending: [],
+    });
+    const proof = await ownerPool.query<{ tenants: string; redemptions: string }>(
+      `SELECT
+      (SELECT count(*) FROM tenant WHERE id=$1)::text tenants,
+      (SELECT count(*) FROM redemption)::text redemptions`,
+      [tenantId],
+    );
+    expect(proof.rows[0]).toEqual({ tenants: '1', redemptions: '0' });
+  }, 30_000);
+});

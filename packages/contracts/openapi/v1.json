@@ -1705,6 +1705,70 @@
           "503": { "$ref": "#/components/responses/IdentityProviderProblem" }
         }
       }
+    },
+    "/me/memberships/{membershipId}/redemptions": {
+      "post": {
+        "operationId": "reserveMyMembershipReward",
+        "summary": "Réserve atomiquement les unités et un stock magasin pendant dix minutes",
+        "security": [{ "workOsBearer": [] }],
+        "x-fideleo-audience": "customer",
+        "parameters": [
+          { "$ref": "#/components/parameters/MembershipId" },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateRedemptionRequest" } } }
+        },
+        "responses": {
+          "201": { "description": "Réservation durable", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CustomerRedemption" } } } },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "404": { "description": "Ressource hors scope", "x-fideleo-error-codes": ["REDEMPTION_NOT_FOUND"], "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } } },
+          "409": { "description": "Réservation refusée", "x-fideleo-error-codes": ["IDEMPOTENCY_KEY_REUSED", "IDEMPOTENCY_NOT_REPLAYABLE", "REDEMPTION_DEBT_OUTSTANDING", "REDEMPTION_GRANT_CONFLICT", "REDEMPTION_GRANT_INVALID", "REDEMPTION_INSUFFICIENT_STOCK", "REDEMPTION_INSUFFICIENT_UNITS", "REDEMPTION_INTENT_CONFLICT", "REDEMPTION_VERSION_UNAVAILABLE"], "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } } },
+          "422": { "description": "Entrée invalide", "x-fideleo-error-codes": ["REDEMPTION_INVALID", "VALIDATION_FAILED"], "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } } }
+        }
+      },
+      "get": {
+        "operationId": "listMyMembershipRedemptions",
+        "summary": "Liste les réservations de la Membership",
+        "security": [{ "workOsBearer": [] }],
+        "x-fideleo-audience": "customer",
+        "parameters": [{ "$ref": "#/components/parameters/MembershipId" }, { "$ref": "#/components/parameters/RewardLimit" }, { "$ref": "#/components/parameters/RewardCursor" }],
+        "responses": {
+          "200": { "description": "Réservations paginées", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CustomerRedemptionList" } } } },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "404": { "description": "Membership hors scope", "x-fideleo-error-codes": ["REDEMPTION_NOT_FOUND"], "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } } }
+        }
+      }
+    },
+    "/me/memberships/{membershipId}/redemptions/{redemptionId}": {
+      "get": {
+        "operationId": "getMyMembershipRedemption",
+        "summary": "Relit l'état serveur d'une réservation",
+        "security": [{ "workOsBearer": [] }],
+        "x-fideleo-audience": "customer",
+        "parameters": [{ "$ref": "#/components/parameters/MembershipId" }, { "$ref": "#/components/parameters/RedemptionId" }],
+        "responses": {
+          "200": { "description": "Réservation", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CustomerRedemption" } } } },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "404": { "description": "Réservation hors scope", "x-fideleo-error-codes": ["REDEMPTION_NOT_FOUND"], "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } } }
+        }
+      }
+    },
+    "/me/memberships/{membershipId}/redemptions/{redemptionId}/cancellation": {
+      "post": {
+        "operationId": "cancelMyMembershipRedemption",
+        "summary": "Annule une réservation encore active et libère ses engagements une fois",
+        "security": [{ "workOsBearer": [] }],
+        "x-fideleo-audience": "customer",
+        "parameters": [{ "$ref": "#/components/parameters/MembershipId" }, { "$ref": "#/components/parameters/RedemptionId" }, { "$ref": "#/components/parameters/IdempotencyKey" }],
+        "responses": {
+          "200": { "description": "Réservation annulée", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CustomerRedemption" } } } },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "404": { "description": "Réservation hors scope", "x-fideleo-error-codes": ["REDEMPTION_NOT_FOUND"], "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } } },
+          "409": { "description": "Réservation déjà terminale", "x-fideleo-error-codes": ["IDEMPOTENCY_KEY_REUSED", "IDEMPOTENCY_NOT_REPLAYABLE", "REDEMPTION_NOT_RESERVED"], "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } } }
+        }
+      }
     }
   },
   "components": {
@@ -1994,6 +2058,12 @@
         "in": "header",
         "required": true,
         "schema": { "type": "string", "pattern": "^\"reward-[1-9][0-9]*\"$" }
+      },
+      "RedemptionId": {
+        "name": "redemptionId",
+        "in": "path",
+        "required": true,
+        "schema": { "type": "string", "format": "uuid" }
       }
     },
     "schemas": {
@@ -3178,6 +3248,51 @@
         },
         "additionalProperties": false
       },
+      "CreateRedemptionRequest": {
+        "type": "object",
+        "required": ["rewardVersionId", "storeId", "intentKey"],
+        "properties": {
+          "rewardVersionId": { "type": "string", "format": "uuid" },
+          "storeId": { "type": "string", "format": "uuid" },
+          "grantId": { "type": ["string", "null"], "format": "uuid" },
+          "intentKey": { "type": "string", "format": "uuid" }
+        },
+        "additionalProperties": false
+      },
+      "CustomerRedemption": {
+        "type": "object",
+        "required": ["redemptionId", "rewardId", "rewardVersionId", "rewardVersion", "rewardName", "description", "conditions", "storeId", "storeName", "grantId", "unit", "costUnits", "status", "reservedAt", "expiresAt", "cancelledAt", "expiredAt", "revision"],
+        "properties": {
+          "redemptionId": { "type": "string", "format": "uuid" },
+          "rewardId": { "type": "string", "format": "uuid" },
+          "rewardVersionId": { "type": "string", "format": "uuid" },
+          "rewardVersion": { "type": "integer", "minimum": 1 },
+          "rewardName": { "type": "string" },
+          "description": { "type": "string" },
+          "conditions": { "$ref": "#/components/schemas/RewardConditions" },
+          "storeId": { "type": "string", "format": "uuid" },
+          "storeName": { "type": "string" },
+          "grantId": { "type": ["string", "null"], "format": "uuid" },
+          "unit": { "$ref": "#/components/schemas/ProgramMode" },
+          "costUnits": { "type": "string", "pattern": "^(0|[1-9][0-9]*)$" },
+          "status": { "enum": ["RESERVED", "CANCELLED", "EXPIRED"] },
+          "reservedAt": { "type": "string", "format": "date-time" },
+          "expiresAt": { "type": "string", "format": "date-time" },
+          "cancelledAt": { "type": ["string", "null"], "format": "date-time" },
+          "expiredAt": { "type": ["string", "null"], "format": "date-time" },
+          "revision": { "type": "string", "pattern": "^[1-9][0-9]*$" }
+        },
+        "additionalProperties": false
+      },
+      "CustomerRedemptionList": {
+        "type": "object",
+        "required": ["items", "nextCursor"],
+        "properties": {
+          "items": { "type": "array", "items": { "$ref": "#/components/schemas/CustomerRedemption" } },
+          "nextCursor": { "type": ["string", "null"] }
+        },
+        "additionalProperties": false
+      },
       "ApiErrorCode": {
         "type": "string",
         "enum": [
@@ -3241,6 +3356,16 @@
           "REWARD_VERSION_PRECONDITION_FAILED",
           "REWARD_VERSION_PROTECTED",
           "REWARD_VERSION_REQUIRED",
+          "REDEMPTION_DEBT_OUTSTANDING",
+          "REDEMPTION_GRANT_CONFLICT",
+          "REDEMPTION_GRANT_INVALID",
+          "REDEMPTION_INSUFFICIENT_STOCK",
+          "REDEMPTION_INSUFFICIENT_UNITS",
+          "REDEMPTION_INTENT_CONFLICT",
+          "REDEMPTION_INVALID",
+          "REDEMPTION_NOT_FOUND",
+          "REDEMPTION_NOT_RESERVED",
+          "REDEMPTION_VERSION_UNAVAILABLE",
           "RETURN_QUANTITY_EXCEEDS_SOURCE",
           "SESSION_INVALID",
           "SESSION_REVOKED",
@@ -3323,6 +3448,16 @@
           "REWARD_VERSION_PRECONDITION_FAILED": [412],
           "REWARD_VERSION_PROTECTED": [409],
           "REWARD_VERSION_REQUIRED": [428],
+          "REDEMPTION_DEBT_OUTSTANDING": [409],
+          "REDEMPTION_GRANT_CONFLICT": [409],
+          "REDEMPTION_GRANT_INVALID": [409],
+          "REDEMPTION_INSUFFICIENT_STOCK": [409],
+          "REDEMPTION_INSUFFICIENT_UNITS": [409],
+          "REDEMPTION_INTENT_CONFLICT": [409],
+          "REDEMPTION_INVALID": [422],
+          "REDEMPTION_NOT_FOUND": [404],
+          "REDEMPTION_NOT_RESERVED": [409],
+          "REDEMPTION_VERSION_UNAVAILABLE": [409],
           "RETURN_QUANTITY_EXCEEDS_SOURCE": [409],
           "SESSION_INVALID": [401],
           "SESSION_REVOKED": [401],

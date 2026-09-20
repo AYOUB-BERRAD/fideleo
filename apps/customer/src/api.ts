@@ -9,6 +9,8 @@ export type CustomerSession = components['schemas']['CustomerSession'];
 export type MembershipList = components['schemas']['MembershipList'];
 export type CustomerRewardList = components['schemas']['CustomerRewardList'];
 export type CustomerRewardGrantList = components['schemas']['CustomerRewardGrantList'];
+export type CustomerRedemption = components['schemas']['CustomerRedemption'];
+export type CustomerRedemptionList = components['schemas']['CustomerRedemptionList'];
 
 export interface CustomerApi {
   exchange(
@@ -92,5 +94,50 @@ export class GeneratedCustomerApi implements CustomerApi {
       headers: { authorization: `Bearer ${accessToken}` },
     });
     return successful(data, error, 'Customer reward grants');
+  }
+
+  async reserve(
+    accessToken: string,
+    membershipId: string,
+    request: components['schemas']['CreateRedemptionRequest'],
+    idempotencyKey: string,
+  ): Promise<CustomerRedemption> {
+    const { data, error } = await this.client.POST('/me/memberships/{membershipId}/redemptions', {
+      params: { path: { membershipId }, header: { 'Idempotency-Key': idempotencyKey } },
+      body: request,
+      headers: { authorization: `Bearer ${accessToken}` },
+    });
+    return successful(data, error, 'Reward reservation');
+  }
+
+  async redemptions(
+    accessToken: string,
+    membershipId: string,
+    cursor?: string,
+  ): Promise<CustomerRedemptionList> {
+    const { data, error } = await this.client.GET('/me/memberships/{membershipId}/redemptions', {
+      params: { path: { membershipId }, query: cursor ? { cursor } : {} },
+      headers: { authorization: `Bearer ${accessToken}` },
+    });
+    return successful(data, error, 'Customer redemptions');
+  }
+
+  async cancelRedemption(
+    accessToken: string,
+    membershipId: string,
+    redemptionId: string,
+    idempotencyKey: string,
+  ): Promise<CustomerRedemption> {
+    const { data, error } = await this.client.POST(
+      '/me/memberships/{membershipId}/redemptions/{redemptionId}/cancellation',
+      {
+        params: {
+          path: { membershipId, redemptionId },
+          header: { 'Idempotency-Key': idempotencyKey },
+        },
+        headers: { authorization: `Bearer ${accessToken}` },
+      },
+    );
+    return successful(data, error, 'Redemption cancellation');
   }
 }

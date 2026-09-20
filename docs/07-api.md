@@ -140,7 +140,7 @@ entiers restent des chaînes décimales JSON.
 Customer C08 utilise `GET /v1/me/memberships/{membershipId}/rewards`. Il retourne seulement les
 versions publiées autorisées, coût/unité/conditions et magasins configurés. `insufficientUnits`
 utilise la position fidélité canonique réglée à la lecture. Aucun endpoint de grant, réservation ou
-remise n'est ajouté.
+remise n'est ajouté par FID-34; FID-36 raccorde désormais les magasins disponibles au parcours C09.
 
 ## FID-35 — droits Customer
 
@@ -154,3 +154,14 @@ Cette projection peut restituer uniquement la RewardVersion historique référen
 Customer, même si elle est RETIRED. Elle n'élargit pas le catalogue Customer et ne retourne pas la
 provenance interne. Il n'existe aucun endpoint public d'attribution, de réservation, de consommation
 ou de remise dans FID-35.
+
+## FID-36 — réservations Customer
+
+`POST /v1/me/memberships/{membershipId}/redemptions` reçoit uniquement `rewardVersionId`,
+`storeId`, `grantId` optionnel et une `intentKey` durable. `Idempotency-Key` protège le transport.
+Le serveur dérive compte, coût, unité, tenant, `reservedAt` et `expiresAt`.
+
+Les GET collection/détail relisent l'état autoritatif et la cancellation POST terminalise une
+réservation encore active. Les réponses exposent la version/conditions historiques, le magasin,
+le coût en chaîne décimale, l'état et l'échéance. Aucun endpoint public de hold, de compteur réservé
+ou de fulfillment n'est ajouté.

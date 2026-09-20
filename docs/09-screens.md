@@ -16,7 +16,7 @@ Ce catalogue définit les écrans et leurs comportements ; il ne prétend pas li
 | C06 | Client | Ma fidélité enseigne | Points/visites, progression, tier et actions reward | Dette expliquée ; programme retiré ; solde actualisé | Loyalty |
 | C07 | Client | Historique | Crédits, consommations, compensations, expiration ; détail provenance | Liste vide ; pagination ; événement corrigé relié à source | Loyalty |
 | C08 | Client | Catalogue rewards | Avantages, coût/conditions, magasins éligibles ; filtrer | Stock épuisé ; points insuffisants ; règle historique | Rewards |
-| C09 | Client | Reward et réservation | Conditions, délai, confirmer ; afficher code de remise | Conflit stock ; expiration ; annulation ; déjà honorée | Rewards |
+| C09 | Client | Reward et réservation | Conditions, délai serveur, confirmer, relire et annuler | Conflit stock/unités ; expiration ; annulation | Rewards |
 | C10 | Client | Mes avantages | Droits disponibles, réservés, honorés et expirés | Pas de droit ; statut serveur plus récent | Rewards |
 | C11 | Client | Niveaux | Tier courant, avantages et prochain seuil ; période de calcul | Déclassement expliqué ; données insuffisantes | Engagement |
 | C12 | Client | Challenges | Objectifs fidélité datés et progression, conditions | Pas de challenge ; terminé ; annulé par retour expliqué | Engagement |
@@ -63,7 +63,8 @@ Source Confluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/340790
 FID-34 branche B10 sur les endpoints réels : liste, historique, création/édition DRAFT et stock par
 magasin, avec erreurs explicites et conservation des saisies. C08 devient une lecture réelle par
 Membership avec chargement, vide, erreur/retry, coût, unité, conditions, disponibilité magasin et
-insuffisance d'unités. Aucun bouton ne prétend réserver : C09/FID-36 reste propriétaire de l'action.
+insuffisance d'unités. FID-36 raccorde les cartes au choix magasin puis à C09; la référence affichée
+n'est pas un code de remise et la confirmation Staff reste à FID-37.
 
 FID-35 branche C10 sur `GET /me/memberships/{membershipId}/reward-grants`. Pour le commerçant
 sélectionné, l'écran affiche le contenu historique, coût/unité, conditions, attribution, échéance et

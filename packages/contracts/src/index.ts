@@ -724,6 +724,54 @@ export const customerRewardGrantListResponseSchema = z
   .strict();
 export type CustomerRewardGrantListResponse = z.infer<typeof customerRewardGrantListResponseSchema>;
 
+export const createRedemptionRequestSchema = z
+  .object({
+    rewardVersionId: z.string().uuid(),
+    storeId: z.string().uuid(),
+    grantId: z.string().uuid().nullable().optional(),
+    intentKey: z.string().uuid(),
+  })
+  .strict();
+export type CreateRedemptionRequest = z.infer<typeof createRedemptionRequestSchema>;
+
+export const redemptionStatusSchema = z.enum(['RESERVED', 'CANCELLED', 'EXPIRED']);
+export const customerRedemptionResponseSchema = z
+  .object({
+    redemptionId: z.string().uuid(),
+    rewardId: z.string().uuid(),
+    rewardVersionId: z.string().uuid(),
+    rewardVersion: z.number().int().positive(),
+    rewardName: z.string(),
+    description: z.string(),
+    conditions: rewardConditionsSchema,
+    storeId: z.string().uuid(),
+    storeName: z.string(),
+    grantId: z.string().uuid().nullable(),
+    unit: programModeSchema,
+    costUnits: postgresNonNegativeBigintSchema,
+    status: redemptionStatusSchema,
+    reservedAt: z.string().datetime({ offset: true }),
+    expiresAt: z.string().datetime({ offset: true }),
+    cancelledAt: z.string().datetime({ offset: true }).nullable(),
+    expiredAt: z.string().datetime({ offset: true }).nullable(),
+    revision: positiveDecimalIntegerSchema,
+  })
+  .strict();
+export type CustomerRedemptionResponse = z.infer<typeof customerRedemptionResponseSchema>;
+
+export const customerRedemptionListResponseSchema = z
+  .object({ items: z.array(customerRedemptionResponseSchema), nextCursor: z.string().nullable() })
+  .strict();
+export type CustomerRedemptionListResponse = z.infer<typeof customerRedemptionListResponseSchema>;
+
+export const redemptionListQuerySchema = rewardListQuerySchema;
+export function parseCreateRedemptionRequest(value: unknown): CreateRedemptionRequest {
+  return createRedemptionRequestSchema.parse(value);
+}
+export function parseRedemptionListQuery(value: unknown): RewardListQuery {
+  return redemptionListQuerySchema.parse(value);
+}
+
 export function parseCreateRewardRequest(value: unknown): CreateRewardRequest {
   return createRewardRequestSchema.parse(value);
 }
@@ -916,6 +964,16 @@ export const apiErrorCodeValues = [
   'REWARD_VERSION_PRECONDITION_FAILED',
   'REWARD_VERSION_PROTECTED',
   'REWARD_VERSION_REQUIRED',
+  'REDEMPTION_DEBT_OUTSTANDING',
+  'REDEMPTION_GRANT_CONFLICT',
+  'REDEMPTION_GRANT_INVALID',
+  'REDEMPTION_INSUFFICIENT_STOCK',
+  'REDEMPTION_INSUFFICIENT_UNITS',
+  'REDEMPTION_INTENT_CONFLICT',
+  'REDEMPTION_INVALID',
+  'REDEMPTION_NOT_FOUND',
+  'REDEMPTION_NOT_RESERVED',
+  'REDEMPTION_VERSION_UNAVAILABLE',
   'RETURN_QUANTITY_EXCEEDS_SOURCE',
   'SESSION_INVALID',
   'SESSION_REVOKED',
@@ -1002,6 +1060,16 @@ export const apiErrorStatuses = {
   REWARD_VERSION_PRECONDITION_FAILED: [412],
   REWARD_VERSION_PROTECTED: [409],
   REWARD_VERSION_REQUIRED: [428],
+  REDEMPTION_DEBT_OUTSTANDING: [409],
+  REDEMPTION_GRANT_CONFLICT: [409],
+  REDEMPTION_GRANT_INVALID: [409],
+  REDEMPTION_INSUFFICIENT_STOCK: [409],
+  REDEMPTION_INSUFFICIENT_UNITS: [409],
+  REDEMPTION_INTENT_CONFLICT: [409],
+  REDEMPTION_INVALID: [422],
+  REDEMPTION_NOT_FOUND: [404],
+  REDEMPTION_NOT_RESERVED: [409],
+  REDEMPTION_VERSION_UNAVAILABLE: [409],
   RETURN_QUANTITY_EXCEEDS_SOURCE: [409],
   SESSION_INVALID: [401],
   SESSION_REVOKED: [401],
@@ -1171,6 +1239,21 @@ export const rewardGrantedEventV1PayloadSchema = z
   })
   .strict();
 
+export const redemptionEventV1PayloadSchema = z
+  .object({
+    redemptionId: z.string().uuid(),
+    membershipId: z.string().uuid(),
+    rewardVersionId: z.string().uuid(),
+    storeId: z.string().uuid(),
+    grantId: z.string().uuid().nullable(),
+    unit: programModeSchema,
+    costUnits: postgresNonNegativeBigintSchema,
+    reservedAt: z.string().datetime({ offset: true }),
+    expiresAt: z.string().datetime({ offset: true }),
+    status: redemptionStatusSchema,
+  })
+  .strict();
+
 export const tenantCreatedEventV1Schema = domainEventMetadataSchema
   .extend({
     type: z.literal('tenant.created'),
@@ -1271,6 +1354,22 @@ export const rewardGrantedEventV1Schema = domainEventMetadataSchema
   })
   .strict();
 
+const redemptionEventBaseSchema = domainEventMetadataSchema.extend({
+  schemaVersion: z.literal(1),
+  tenantId: z.string().uuid(),
+  aggregateType: z.literal('redemption'),
+  payload: redemptionEventV1PayloadSchema,
+});
+export const redemptionReservedEventV1Schema = redemptionEventBaseSchema
+  .extend({ type: z.literal('redemption.reserved') })
+  .strict();
+export const redemptionCancelledEventV1Schema = redemptionEventBaseSchema
+  .extend({ type: z.literal('redemption.cancelled') })
+  .strict();
+export const redemptionExpiredEventV1Schema = redemptionEventBaseSchema
+  .extend({ type: z.literal('redemption.expired') })
+  .strict();
+
 export const domainEventRegistry = {
   'activity.accepted': {
     1: {
@@ -1308,6 +1407,24 @@ export const domainEventRegistry = {
       payloadSchema: rewardGrantedEventV1PayloadSchema,
     },
   },
+  'redemption.reserved': {
+    1: {
+      eventSchema: redemptionReservedEventV1Schema,
+      payloadSchema: redemptionEventV1PayloadSchema,
+    },
+  },
+  'redemption.cancelled': {
+    1: {
+      eventSchema: redemptionCancelledEventV1Schema,
+      payloadSchema: redemptionEventV1PayloadSchema,
+    },
+  },
+  'redemption.expired': {
+    1: {
+      eventSchema: redemptionExpiredEventV1Schema,
+      payloadSchema: redemptionEventV1PayloadSchema,
+    },
+  },
   'consent.decision-recorded': {
     1: {
       eventSchema: consentDecisionRecordedEventV1Schema,
@@ -1338,6 +1455,9 @@ export const domainEventEnvelopeSchema = z.union([
   rewardChangedEventV1Schema,
   rewardStockUpdatedEventV1Schema,
   rewardGrantedEventV1Schema,
+  redemptionReservedEventV1Schema,
+  redemptionCancelledEventV1Schema,
+  redemptionExpiredEventV1Schema,
   consentDecisionRecordedEventV1Schema,
   membershipJoinedEventV1Schema,
   storeCreatedEventV1Schema,
@@ -1368,6 +1488,9 @@ export type RewardStockUpdatedEventV1Payload = z.infer<
 export type RewardStockUpdatedEventV1 = z.infer<typeof rewardStockUpdatedEventV1Schema>;
 export type RewardGrantedEventV1Payload = z.infer<typeof rewardGrantedEventV1PayloadSchema>;
 export type RewardGrantedEventV1 = z.infer<typeof rewardGrantedEventV1Schema>;
+export type RedemptionReservedEventV1 = z.infer<typeof redemptionReservedEventV1Schema>;
+export type RedemptionCancelledEventV1 = z.infer<typeof redemptionCancelledEventV1Schema>;
+export type RedemptionExpiredEventV1 = z.infer<typeof redemptionExpiredEventV1Schema>;
 export type DomainEvent = z.infer<typeof domainEventEnvelopeSchema>;
 export type DomainEventType = keyof typeof domainEventRegistry;
 

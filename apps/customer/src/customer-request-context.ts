@@ -1,4 +1,9 @@
-export type CustomerRequestKind = 'memberships' | 'catalogue' | 'benefits';
+export type CustomerRequestKind =
+  | 'memberships'
+  | 'catalogue'
+  | 'benefits'
+  | 'redemptions'
+  | 'mutation';
 
 export interface CustomerRequestToken {
   customerId: string | null;

@@ -1300,6 +1300,12 @@
           "ref": "reward_version"
         },
         {
+          "name": "reward_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "reward"
+        },
+        {
           "name": "source_type",
           "type": "text",
           "nullable": false,
@@ -1386,20 +1392,32 @@
           "ref": "reward_store_stock"
         },
         {
+          "name": "store_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "store"
+        },
+        {
+          "name": "hold_id",
+          "type": "uuid",
+          "nullable": true,
+          "ref": "loyalty_hold"
+        },
+        {
           "name": "status",
           "type": "text",
           "nullable": false,
           "ref": null
         },
         {
-          "name": "units",
+          "name": "cost_units",
           "type": "bigint",
           "nullable": false,
           "ref": null
         },
         {
-          "name": "token_hash",
-          "type": "bytea",
+          "name": "intent_key",
+          "type": "uuid",
           "nullable": false,
           "ref": null
         },
@@ -1410,64 +1428,38 @@
           "ref": null
         },
         {
-          "name": "fulfilled_at",
+          "name": "reserved_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "cancelled_at",
           "type": "timestamptz",
           "nullable": true,
           "ref": null
         },
         {
-          "name": "fulfilled_by",
-          "type": "uuid",
+          "name": "expired_at",
+          "type": "timestamptz",
           "nullable": true,
-          "ref": "staff_membership"
+          "ref": null
         },
         {
-          "name": "debit_entry_id",
-          "type": "uuid",
-          "nullable": true,
-          "ref": "ledger_entry"
-        }
-      ],
-      "unique": "token_hash",
-      "rules": "Index partiel empêche deux utilisations actives du même grant ; compte/grant du même membre."
-    },
-    {
-      "group": "Rewards",
-      "name": "reservation_allocation",
-      "fields": [
-        {
-          "name": "id",
-          "type": "uuid",
+          "name": "unit",
+          "type": "text",
           "nullable": false,
           "ref": null
         },
         {
-          "name": "tenant_id",
-          "type": "uuid",
-          "nullable": false,
-          "ref": "tenant"
-        },
-        {
-          "name": "redemption_id",
-          "type": "uuid",
-          "nullable": false,
-          "ref": "redemption"
-        },
-        {
-          "name": "point_lot_id",
-          "type": "uuid",
-          "nullable": false,
-          "ref": "point_lot"
-        },
-        {
-          "name": "quantity",
+          "name": "revision",
           "type": "bigint",
           "nullable": false,
           "ref": null
         }
       ],
-      "unique": "tenant_id,redemption_id,point_lot_id",
-      "rules": "Hold durable ; libération dérivée état redemption ; FIFO sous lock compte."
+      "unique": "tenant_id,membership_id,intent_key; tenant_id,hold_id; active tenant_id,grant_id",
+      "rules": "FID-36: RESERVED vers CANCELLED ou EXPIRED; expires_at=reserved_at+10 minutes; coût positif porté par une loyalty_hold exacte, coût nul sans hold; stock Reward/Store engagé atomiquement. FID-37 ajoutera la remise et son nonce sans réinterpréter l'identifiant de réservation."
     },
     {
       "group": "Engagement",

@@ -251,3 +251,15 @@ La lecture Customer appelle une fonction étroite tenant-safe qui projette seule
 liées à ses grants, y compris RETIRED. `fideleo_assert_reward_grant_usable` fournit à FID-36 une
 garde temporelle et de scope sans réserver d'unités ou de stock. Aucun producteur automatique,
 consumer, redemption ou chemin de mutation du stock n'est ajouté.
+
+## FID-36 — réservations atomiques
+
+`0019_fid_36_atomic_redemptions.sql` ajoute `redemption` avec RLS forcée et mutations runtime
+uniquement via fonctions SECURITY DEFINER étroites. La réservation utilise la transaction courante :
+compte et lots/hold FIFO, stock magasin, redemption, audit et outbox. Le coût zéro omet la hold sans
+omettre le contrôle de dette. L'expiration d'une hold liée coordonne la transition de redemption et
+le décrément de stock; `fideleo_release_loyalty_hold` refuse une libération indépendante.
+
+Le rôle worker n'obtient que `fideleo_process_redemption_expirations(integer)`. Le claim est borné,
+verrouille les comptes avec `FOR UPDATE SKIP LOCKED` et reste rejouable. Les tables ne sont jamais
+mutables directement par `fideleo_app` ou `fideleo_worker`.
