@@ -14,6 +14,7 @@ vi.mock('expo-secure-store', () => ({
 
 import {
   ExpoSecureCustomerAuthorizationStorage,
+  ExpoSecureCustomerRedemptionIntentStorage,
   ExpoSecureCustomerSessionStorage,
 } from './session-storage';
 
@@ -81,5 +82,58 @@ describe('Expo pending authorization storage', () => {
       { keychainAccessible: 1 },
     );
     expect(secureStore.deleteItemAsync).toHaveBeenCalledWith('fideleo.customer.authorization.v1');
+  });
+});
+
+describe('Expo pending Redemption intention storage', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it('isolates a recoverable intention by Customer and Membership in device-only storage', async () => {
+    const intent = {
+      customerId: '10000000-0000-4000-8000-000000000001',
+      membershipId: '10000000-0000-4000-8000-000000000002',
+      rewardVersionId: '10000000-0000-4000-8000-000000000003',
+      storeId: '10000000-0000-4000-8000-000000000004',
+      grantId: null,
+      intentKey: '10000000-0000-4000-8000-000000000005',
+      idempotencyKey: '10000000-0000-4000-8000-000000000006',
+      createdAt: '2026-09-20T12:00:00.000Z',
+    };
+    const key = `fideleo.customer.redemption-intent.v1:${intent.customerId}:${intent.membershipId}`;
+    secureStore.setItemAsync.mockResolvedValue(undefined);
+    secureStore.getItemAsync.mockResolvedValue(JSON.stringify(intent));
+    secureStore.deleteItemAsync.mockResolvedValue(undefined);
+    const storage = new ExpoSecureCustomerRedemptionIntentStorage();
+
+    await storage.save(intent);
+    await expect(storage.load(intent.customerId, intent.membershipId)).resolves.toEqual(intent);
+    await storage.clear(intent.customerId, intent.membershipId);
+
+    expect(secureStore.setItemAsync).toHaveBeenCalledWith(key, JSON.stringify(intent), {
+      keychainAccessible: 1,
+    });
+    expect(secureStore.deleteItemAsync).toHaveBeenCalledWith(key);
+  });
+
+  it('rejects material stored under a different Customer or Membership scope', async () => {
+    const storage = new ExpoSecureCustomerRedemptionIntentStorage();
+    secureStore.getItemAsync.mockResolvedValue(
+      JSON.stringify({
+        customerId: '10000000-0000-4000-8000-000000000099',
+        membershipId: '10000000-0000-4000-8000-000000000098',
+        rewardVersionId: '10000000-0000-4000-8000-000000000003',
+        storeId: '10000000-0000-4000-8000-000000000004',
+        grantId: null,
+        intentKey: '10000000-0000-4000-8000-000000000005',
+        idempotencyKey: '10000000-0000-4000-8000-000000000006',
+        createdAt: '2026-09-20T12:00:00.000Z',
+      }),
+    );
+    secureStore.deleteItemAsync.mockResolvedValue(undefined);
+
+    await expect(
+      storage.load('10000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000002'),
+    ).resolves.toBeNull();
+    expect(secureStore.deleteItemAsync).toHaveBeenCalledTimes(1);
   });
 });

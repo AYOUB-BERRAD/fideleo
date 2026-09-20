@@ -171,4 +171,28 @@ Customer, tenant, Membership ACTIVE et ne retourne ni `source_type` ni `source_r
 L'attribution ajoute dans la même transaction l'audit `reward.granted` et l'outbox
 `reward.granted` v1; des triggers différés garantissent la correspondance grant/événement. Les
 index `(tenant,membership,granted_at DESC,id DESC)` fournissent une pagination stable. Aucune table
-FID-36/FID-37 n'est créée et aucun compteur de stock, ledger ou hold n'est modifié.
+FID-36/FID-37 n'est créée par cette migration et aucun compteur de stock, ledger ou hold n'est modifié.
+
+## FID-36 — réservation atomique
+
+La migration `0019_fid_36_atomic_redemptions.sql` ajoute `redemption`. Ses FK composites relient
+Membership, compte, Reward/RewardVersion, stock/store, grant optionnel et hold optionnelle dans un
+seul tenant. Les triggers différés contrôlent également compte/Membership/unité, version/coût,
+stock/Reward/store et hold/compte/quantité/échéance.
+
+Une intention est unique par `(tenant_id,membership_id,intent_key)`. Une réservation active par
+grant est garantie par index partiel. `expires_at = reserved_at + 10 minutes`; un coût positif impose
+une hold exacte, un coût nul interdit une hold. Les rattachements sont immuables et les seules
+transitions sont `RESERVED -> CANCELLED|EXPIRED`.
+
+L'ordre est compte → lots/holds FIFO → stock → redemption. La création, l'annulation et
+l'expiration mettent à jour la hold, `reserved_quantity`, la redemption, l'audit et l'outbox dans
+une transaction. `remaining_quantity` ne change pas. Le worker claim des comptes avec
+`FOR UPDATE SKIP LOCKED`; les chemins FID-33 qui expirent une hold liée déclenchent la même
+transition coordonnée. RLS est activée et forcée; les rôles runtime n'ont aucun CRUD brut.
+
+Le correctif `0020_fid_36_review_fixes.sql` évalue l'admissibilité après acquisition des verrous
+susceptibles d'attendre. Il ajoute un règlement borné, reprenable et inter-comptes des engagements
+échus pour le stock ciblé; l'API Customer ne reçoit aucun droit de lecture sur ces autres comptes.
+Une annulation qui dépasse l'échéance sous verrou produit la transition `EXPIRED`, jamais une
+libération `CANCELLED` tardive.

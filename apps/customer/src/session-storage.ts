@@ -11,6 +11,7 @@ export interface CustomerSessionStorage {
 
 const sessionKey = 'fideleo.customer.session.v1';
 const authorizationKey = 'fideleo.customer.authorization.v1';
+const redemptionIntentKeyPrefix = 'fideleo.customer.redemption-intent.v1';
 
 export interface PendingCustomerAuthorization {
   codeVerifier: string;
@@ -22,6 +23,23 @@ export interface CustomerAuthorizationStorage {
   load(): Promise<PendingCustomerAuthorization | null>;
   save(authorization: PendingCustomerAuthorization): Promise<void>;
   clear(): Promise<void>;
+}
+
+export interface PendingRedemptionIntent {
+  customerId: string;
+  membershipId: string;
+  rewardVersionId: string;
+  storeId: string;
+  grantId: string | null;
+  intentKey: string;
+  idempotencyKey: string;
+  createdAt: string;
+}
+
+export interface CustomerRedemptionIntentStorage {
+  load(customerId: string, membershipId: string): Promise<PendingRedemptionIntent | null>;
+  save(intent: PendingRedemptionIntent): Promise<void>;
+  clear(customerId: string, membershipId: string): Promise<void>;
 }
 
 function parsedSession(value: string): StoredCustomerSession | null {
@@ -97,5 +115,57 @@ export class ExpoSecureCustomerAuthorizationStorage implements CustomerAuthoriza
 
   clear(): Promise<void> {
     return SecureStore.deleteItemAsync(authorizationKey);
+  }
+}
+
+function redemptionIntentStorageKey(customerId: string, membershipId: string): string {
+  return `${redemptionIntentKeyPrefix}:${customerId}:${membershipId}`;
+}
+
+function parsedRedemptionIntent(value: string): PendingRedemptionIntent | null {
+  try {
+    const intent = JSON.parse(value) as Partial<PendingRedemptionIntent>;
+    if (
+      typeof intent.customerId !== 'string' ||
+      typeof intent.membershipId !== 'string' ||
+      typeof intent.rewardVersionId !== 'string' ||
+      typeof intent.storeId !== 'string' ||
+      (intent.grantId !== null && typeof intent.grantId !== 'string') ||
+      typeof intent.intentKey !== 'string' ||
+      typeof intent.idempotencyKey !== 'string' ||
+      typeof intent.createdAt !== 'string' ||
+      Number.isNaN(Date.parse(intent.createdAt))
+    ) {
+      return null;
+    }
+    return intent as PendingRedemptionIntent;
+  } catch {
+    return null;
+  }
+}
+
+export class ExpoSecureCustomerRedemptionIntentStorage implements CustomerRedemptionIntentStorage {
+  async load(customerId: string, membershipId: string): Promise<PendingRedemptionIntent | null> {
+    const key = redemptionIntentStorageKey(customerId, membershipId);
+    const value = await SecureStore.getItemAsync(key);
+    if (!value) return null;
+    const intent = parsedRedemptionIntent(value);
+    if (!intent || intent.customerId !== customerId || intent.membershipId !== membershipId) {
+      await SecureStore.deleteItemAsync(key);
+      return null;
+    }
+    return intent;
+  }
+
+  save(intent: PendingRedemptionIntent): Promise<void> {
+    return SecureStore.setItemAsync(
+      redemptionIntentStorageKey(intent.customerId, intent.membershipId),
+      JSON.stringify(intent),
+      { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY },
+    );
+  }
+
+  clear(customerId: string, membershipId: string): Promise<void> {
+    return SecureStore.deleteItemAsync(redemptionIntentStorageKey(customerId, membershipId));
   }
 }

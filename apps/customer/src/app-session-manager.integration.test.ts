@@ -80,6 +80,13 @@ vi.mock('./session-storage', () => ({
       return harness.storage;
     }
   },
+  ExpoSecureCustomerRedemptionIntentStorage: class {
+    async load() {
+      return null;
+    }
+    async save() {}
+    async clear() {}
+  },
 }));
 import App from '../App';
 

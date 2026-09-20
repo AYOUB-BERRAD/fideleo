@@ -6,6 +6,7 @@ import {
   GeneratedCustomerApi,
   type CustomerRewardGrantList,
   type CustomerRewardList,
+  type CustomerRedemptionList,
   type CustomerSession,
   type MembershipList,
 } from './src/api';
@@ -20,14 +21,21 @@ import {
 import { mergeRewardGrantPage, rewardGrantValidityLabel } from './src/reward-grants-view';
 import {
   ExpoSecureCustomerAuthorizationStorage,
+  ExpoSecureCustomerRedemptionIntentStorage,
   ExpoSecureCustomerSessionStorage,
+  type PendingRedemptionIntent,
 } from './src/session-storage';
 
 WebBrowser.maybeCompleteAuthSession();
 
 type CustomerContent =
   | { kind: 'reward'; item: CustomerRewardList['items'][number] }
-  | { kind: 'benefit'; item: CustomerRewardGrantList['items'][number] };
+  | { kind: 'benefit'; item: CustomerRewardGrantList['items'][number] }
+  | { kind: 'redemption'; item: CustomerRedemptionList['items'][number] };
+
+function conditionsLabel(conditions: CustomerRewardList['items'][number]['conditions']): string {
+  return conditions.kind === 'ALWAYS' ? 'toujours' : conditions.summary;
+}
 
 function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
   const [session, setSession] = useState<CustomerSession | null>(null);
@@ -37,7 +45,14 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
   const [selectedMembership, setSelectedMembership] = useState('');
   const [catalogue, setCatalogue] = useState<CustomerRewardList | null>(null);
   const [benefits, setBenefits] = useState<CustomerRewardGrantList | null>(null);
-  const [contentMode, setContentMode] = useState<'catalogue' | 'benefits' | null>(null);
+  const [redemptions, setRedemptions] = useState<CustomerRedemptionList | null>(null);
+  const [contentMode, setContentMode] = useState<'catalogue' | 'benefits' | 'redemptions' | null>(
+    null,
+  );
+  const [selectedGrant, setSelectedGrant] = useState<
+    CustomerRewardGrantList['items'][number] | null
+  >(null);
+  const [pendingIntent, setPendingIntent] = useState<PendingRedemptionIntent | null>(null);
   const [loading, setLoading] = useState<CustomerRequestKind | null>(null);
   const handledResult = useRef<AuthSession.AuthSessionResult | null>(null);
   const identityRequest = useRef(0);
@@ -49,6 +64,10 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
     [api],
   );
   const authorizations = useMemo(() => new ExpoSecureCustomerAuthorizationStorage(), []);
+  const redemptionIntentStorage = useMemo(
+    () => new ExpoSecureCustomerRedemptionIntentStorage(),
+    [],
+  );
   const [request, result, promptAsync] = AuthSession.useAuthRequest(
     {
       clientId: config.clientId,
@@ -66,7 +85,10 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
     setSelectedMembership('');
     setCatalogue(null);
     setBenefits(null);
+    setRedemptions(null);
+    setPendingIntent(null);
     setContentMode(null);
+    setSelectedGrant(null);
     setLoading(null);
   }, []);
 
@@ -185,10 +207,11 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
     }
   };
 
-  const loadCatalogue = async () => {
+  const loadCatalogue = async (preserveGrant = false) => {
     if (!selectedMembership) return;
     const membershipId = selectedMembership;
     const requestToken = startRequest('catalogue');
+    if (!preserveGrant) setSelectedGrant(null);
     setContentMode('catalogue');
     try {
       const accessToken = await sessions.accessToken();
@@ -227,14 +250,167 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
     }
   };
 
-  const selectMembership = (membershipId: string) => {
+  const loadRedemptions = async (cursor?: string) => {
+    if (!selectedMembership) return;
+    const membershipId = selectedMembership;
+    const requestToken = startRequest('redemptions');
+    setContentMode('redemptions');
+    try {
+      const accessToken = await sessions.accessToken();
+      if (!accessToken || !customerContext.current.isCurrent(requestToken)) return;
+      const page = await api.redemptions(accessToken, membershipId, cursor);
+      if (!customerContext.current.isCurrent(requestToken)) return;
+      const recovered = pendingIntent
+        ? page.items.find((item) => item.intentKey === pendingIntent.intentKey)
+        : undefined;
+      if (recovered && session) {
+        await redemptionIntentStorage.clear(session.customer.id, membershipId);
+        if (!customerContext.current.isCurrent(requestToken)) return;
+        setPendingIntent(null);
+      }
+      setRedemptions((current) =>
+        cursor && current
+          ? {
+              items: [
+                ...current.items,
+                ...page.items.filter(
+                  (item) =>
+                    !current.items.some((known) => known.redemptionId === item.redemptionId),
+                ),
+              ],
+              nextCursor: page.nextCursor,
+            }
+          : page,
+      );
+      setMessage(
+        recovered
+          ? `Intention retrouvée avec l’état serveur ${recovered.status}.`
+          : page.items.length === 0 && !cursor
+            ? 'Aucune réservation.'
+            : 'Réservations à jour.',
+      );
+    } catch {
+      if (customerContext.current.isCurrent(requestToken)) {
+        setMessage('Réservations indisponibles. Réessayez.');
+      }
+    } finally {
+      if (customerContext.current.isCurrent(requestToken)) setLoading(null);
+    }
+  };
+
+  const reserve = async (rewardVersionId: string, storeId: string, grantId: string | null) => {
+    if (!selectedMembership || !session) return;
+    const membershipId = selectedMembership;
+    const requestToken = startRequest('mutation');
+    try {
+      const sameContent =
+        pendingIntent?.customerId === session.customer.id &&
+        pendingIntent.membershipId === membershipId &&
+        pendingIntent.rewardVersionId === rewardVersionId &&
+        pendingIntent.storeId === storeId &&
+        pendingIntent.grantId === grantId;
+      if (pendingIntent && !sameContent) {
+        setMessage(
+          'Une autre réservation reste incertaine. Reprenez-la ou abandonnez-la explicitement.',
+        );
+        return;
+      }
+      const intention: PendingRedemptionIntent = pendingIntent ?? {
+        customerId: session.customer.id,
+        membershipId,
+        rewardVersionId,
+        storeId,
+        grantId,
+        intentKey: globalThis.crypto.randomUUID(),
+        idempotencyKey: globalThis.crypto.randomUUID(),
+        createdAt: new Date().toISOString(),
+      };
+      if (!pendingIntent) {
+        await redemptionIntentStorage.save(intention);
+        if (!customerContext.current.isCurrent(requestToken)) return;
+        setPendingIntent(intention);
+      }
+      const accessToken = await sessions.accessToken();
+      if (!accessToken || !customerContext.current.isCurrent(requestToken)) return;
+      const reserved = await api.reserve(
+        accessToken,
+        membershipId,
+        { rewardVersionId, storeId, grantId, intentKey: intention.intentKey },
+        intention.idempotencyKey,
+      );
+      await redemptionIntentStorage.clear(session.customer.id, membershipId);
+      if (!customerContext.current.isCurrent(requestToken)) return;
+      setPendingIntent(null);
+      setMessage(
+        reserved.status === 'RESERVED' && Date.parse(reserved.expiresAt) > Date.now()
+          ? `Réservation confirmée jusqu’au ${new Date(reserved.expiresAt).toLocaleString()}.`
+          : `Réservation retrouvée avec l’état serveur ${reserved.status}.`,
+      );
+      await loadRedemptions();
+    } catch {
+      if (customerContext.current.isCurrent(requestToken)) {
+        setMessage('Réservation incertaine ou refusée. La même intention sera rejouée.');
+      }
+    } finally {
+      if (customerContext.current.isCurrent(requestToken)) setLoading(null);
+    }
+  };
+
+  const abandonPendingIntent = async () => {
+    if (!session || !selectedMembership || !pendingIntent) return;
+    const requestToken = startRequest('mutation');
+    try {
+      await redemptionIntentStorage.clear(session.customer.id, selectedMembership);
+      if (!customerContext.current.isCurrent(requestToken)) return;
+      setPendingIntent(null);
+      setMessage('Intention incertaine abandonnée. Une nouvelle réservation peut être créée.');
+    } finally {
+      if (customerContext.current.isCurrent(requestToken)) setLoading(null);
+    }
+  };
+
+  const cancelRedemption = async (redemptionId: string) => {
+    if (!selectedMembership) return;
+    const membershipId = selectedMembership;
+    const requestToken = startRequest('mutation');
+    try {
+      const accessToken = await sessions.accessToken();
+      if (!accessToken || !customerContext.current.isCurrent(requestToken)) return;
+      await api.cancelRedemption(accessToken, membershipId, redemptionId, `cancel-${redemptionId}`);
+      if (!customerContext.current.isCurrent(requestToken)) return;
+      setMessage('Réservation annulée.');
+      await loadRedemptions();
+    } catch {
+      if (customerContext.current.isCurrent(requestToken)) {
+        setMessage('Annulation refusée ou réservation déjà terminée.');
+      }
+    } finally {
+      if (customerContext.current.isCurrent(requestToken)) setLoading(null);
+    }
+  };
+
+  const selectMembership = async (membershipId: string) => {
     customerContext.current.selectMembership(membershipId);
     setSelectedMembership(membershipId);
     setCatalogue(null);
     setBenefits(null);
+    setRedemptions(null);
     setContentMode(null);
+    setSelectedGrant(null);
     setLoading(null);
     setMessage('Adhésion sélectionnée.');
+    if (!session) return;
+    const requestToken = startRequest('mutation');
+    try {
+      const restored = await redemptionIntentStorage.load(session.customer.id, membershipId);
+      if (!customerContext.current.isCurrent(requestToken)) return;
+      setPendingIntent(restored);
+      if (restored) {
+        setMessage('Une réservation incertaine peut être reprise avec son intention d’origine.');
+      }
+    } finally {
+      if (customerContext.current.isCurrent(requestToken)) setLoading(null);
+    }
   };
 
   const content = useMemo<CustomerContent[]>(() => {
@@ -244,8 +420,11 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
     if (contentMode === 'benefits') {
       return (benefits?.items ?? []).map((item) => ({ kind: 'benefit' as const, item }));
     }
+    if (contentMode === 'redemptions') {
+      return (redemptions?.items ?? []).map((item) => ({ kind: 'redemption' as const, item }));
+    }
     return [];
-  }, [benefits, catalogue, contentMode]);
+  }, [benefits, catalogue, contentMode, redemptions]);
 
   return (
     <View style={{ flex: 1 }}>
@@ -260,7 +439,9 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
           keyExtractor={(entry) =>
             entry.kind === 'reward'
               ? `reward:${entry.item.rewardId}`
-              : `benefit:${entry.item.grantId}`
+              : entry.kind === 'benefit'
+                ? `benefit:${entry.item.grantId}`
+                : `redemption:${entry.item.redemptionId}`
           }
           ListHeaderComponent={
             <View style={{ gap: 12 }}>
@@ -283,13 +464,60 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
                   <Button
                     title={loading === 'catalogue' ? 'Chargement…' : 'Afficher les récompenses'}
                     disabled={loading !== null}
-                    onPress={() => void loadCatalogue()}
+                    onPress={() => void loadCatalogue(false)}
                   />
                   <Button
                     title={loading === 'benefits' ? 'Chargement…' : 'Mes avantages'}
                     disabled={loading !== null}
                     onPress={() => void loadBenefits()}
                   />
+                  <Button
+                    title={loading === 'redemptions' ? 'Chargement…' : 'Mes réservations'}
+                    disabled={loading !== null}
+                    onPress={() => void loadRedemptions()}
+                  />
+                  {pendingIntent ? (
+                    <>
+                      <Text>Une réservation incertaine est enregistrée sur cet appareil.</Text>
+                      <Button
+                        title="Reprendre la réservation incertaine"
+                        disabled={loading !== null}
+                        onPress={() =>
+                          void reserve(
+                            pendingIntent.rewardVersionId,
+                            pendingIntent.storeId,
+                            pendingIntent.grantId,
+                          )
+                        }
+                      />
+                      <Button
+                        title="Abandonner l’intention incertaine"
+                        disabled={loading !== null}
+                        onPress={() => void abandonPendingIntent()}
+                      />
+                    </>
+                  ) : null}
+                  {selectedGrant ? (
+                    <>
+                      <Text>Droit sélectionné : {selectedGrant.name}</Text>
+                      <Text>
+                        Version {selectedGrant.rewardVersion} · {selectedGrant.costUnits}{' '}
+                        {selectedGrant.unit}
+                      </Text>
+                      <Text>{selectedGrant.description}</Text>
+                      <Text>
+                        Conditions historiques :{' '}
+                        {selectedGrant.conditions.kind === 'ALWAYS'
+                          ? 'toujours'
+                          : selectedGrant.conditions.summary}
+                      </Text>
+                      <Button
+                        title="Revenir au catalogue sans droit"
+                        disabled={loading !== null}
+                        onPress={() => setSelectedGrant(null)}
+                      />
+                    </>
+                  ) : null}
                 </>
               ) : null}
             </View>
@@ -305,31 +533,72 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
             entry.kind === 'reward' ? (
               <View accessible accessibilityLabel={`Récompense ${entry.item.name}`}>
                 <Text accessibilityRole="header">{entry.item.name}</Text>
-                <Text>{entry.item.description}</Text>
                 <Text>
-                  {entry.item.costUnits} {entry.item.unit}
+                  {selectedGrant?.rewardId === entry.item.rewardId
+                    ? selectedGrant.description
+                    : entry.item.description}
+                </Text>
+                <Text>
+                  {selectedGrant?.rewardId === entry.item.rewardId
+                    ? selectedGrant.costUnits
+                    : entry.item.costUnits}{' '}
+                  {selectedGrant?.rewardId === entry.item.rewardId
+                    ? selectedGrant.unit
+                    : entry.item.unit}
+                </Text>
+                <Text>
+                  Version{' '}
+                  {selectedGrant?.rewardId === entry.item.rewardId
+                    ? selectedGrant.rewardVersion
+                    : entry.item.version}
                 </Text>
                 <Text>
                   Conditions :{' '}
-                  {entry.item.conditions.kind === 'ALWAYS'
-                    ? 'toujours'
-                    : entry.item.conditions.summary}
+                  {conditionsLabel(
+                    selectedGrant?.rewardId === entry.item.rewardId
+                      ? selectedGrant.conditions
+                      : entry.item.conditions,
+                  )}
                 </Text>
-                {entry.item.insufficientUnits ? <Text>Unités insuffisantes</Text> : null}
+                {entry.item.insufficientUnits && selectedGrant?.rewardId !== entry.item.rewardId ? (
+                  <Text>Unités insuffisantes</Text>
+                ) : null}
                 {entry.item.stores.length === 0 ? <Text>Aucun magasin configuré</Text> : null}
                 {entry.item.stores.map((stock) => (
-                  <Text key={stock.storeId}>
-                    {stock.storeName} :{' '}
-                    {stock.exhausted
-                      ? 'épuisé'
-                      : stock.mode === 'UNLIMITED'
-                        ? 'illimité'
-                        : `${stock.availableQuantity} disponible(s)`}
-                  </Text>
+                  <View key={stock.storeId}>
+                    <Text>
+                      {stock.storeName} :{' '}
+                      {stock.exhausted
+                        ? 'épuisé'
+                        : stock.mode === 'UNLIMITED'
+                          ? 'illimité'
+                          : `${stock.availableQuantity} disponible(s)`}
+                    </Text>
+                    <Text>Magasin choisi : {stock.storeName}</Text>
+                    <Button
+                      title={`Réserver chez ${stock.storeName}`}
+                      disabled={
+                        stock.exhausted ||
+                        loading !== null ||
+                        (selectedGrant?.rewardId !== entry.item.rewardId &&
+                          entry.item.insufficientUnits)
+                      }
+                      onPress={() =>
+                        void reserve(
+                          selectedGrant?.rewardId === entry.item.rewardId
+                            ? selectedGrant.rewardVersionId
+                            : entry.item.rewardVersionId,
+                          stock.storeId,
+                          selectedGrant?.rewardId === entry.item.rewardId
+                            ? selectedGrant.grantId
+                            : null,
+                        )
+                      }
+                    />
+                  </View>
                 ))}
-                <Text>Aucune réservation disponible dans cette version.</Text>
               </View>
-            ) : (
+            ) : entry.kind === 'benefit' ? (
               <View accessible accessibilityLabel={`Droit ${entry.item.name}`}>
                 <Text accessibilityRole="header">{entry.item.name}</Text>
                 <Text>{entry.item.description}</Text>
@@ -350,6 +619,35 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
                 </Text>
                 <Text>{rewardGrantValidityLabel(entry.item.validity)}</Text>
                 <Text>La validité ne garantit ni le stock ni une future réservation.</Text>
+                {entry.item.validity === 'VALID' ? (
+                  <Button
+                    title="Choisir un magasin pour ce droit"
+                    disabled={loading !== null}
+                    onPress={() => {
+                      setSelectedGrant({
+                        ...entry.item,
+                      });
+                      void loadCatalogue(true);
+                    }}
+                  />
+                ) : null}
+              </View>
+            ) : (
+              <View accessible accessibilityLabel={`Réservation ${entry.item.rewardName}`}>
+                <Text accessibilityRole="header">{entry.item.rewardName}</Text>
+                <Text>
+                  {entry.item.storeName} · {entry.item.costUnits} {entry.item.unit}
+                </Text>
+                <Text>État serveur : {entry.item.status}</Text>
+                <Text>Échéance : {new Date(entry.item.expiresAt).toLocaleString()}</Text>
+                {entry.item.status === 'RESERVED' ? (
+                  <Button
+                    title="Annuler la réservation"
+                    disabled={loading !== null}
+                    onPress={() => void cancelRedemption(entry.item.redemptionId)}
+                  />
+                ) : null}
+                <Text>Cette référence n'est pas encore un code de remise en magasin.</Text>
               </View>
             )
           }
@@ -360,6 +658,13 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
                   title={loading === 'benefits' ? 'Chargement…' : 'Afficher plus de droits'}
                   disabled={loading !== null}
                   onPress={() => void loadBenefits(benefits.nextCursor ?? undefined)}
+                />
+              ) : null}
+              {contentMode === 'redemptions' && redemptions?.nextCursor ? (
+                <Button
+                  title="Afficher plus de réservations"
+                  disabled={loading !== null}
+                  onPress={() => void loadRedemptions(redemptions.nextCursor ?? undefined)}
                 />
               ) : null}
               <Button title="Se déconnecter" onPress={() => void signOut()} />

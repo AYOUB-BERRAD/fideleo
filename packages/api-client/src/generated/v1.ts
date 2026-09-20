@@ -593,6 +593,58 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/me/memberships/{membershipId}/redemptions': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Liste les réservations de la Membership */
+    get: operations['listMyMembershipRedemptions'];
+    put?: never;
+    /** Réserve atomiquement les unités et un stock magasin pendant dix minutes */
+    post: operations['reserveMyMembershipReward'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/me/memberships/{membershipId}/redemptions/{redemptionId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Relit l'état serveur d'une réservation */
+    get: operations['getMyMembershipRedemption'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/me/memberships/{membershipId}/redemptions/{redemptionId}/cancellation': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Annule une réservation encore active et libère ses engagements une fois */
+    post: operations['cancelMyMembershipRedemption'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/me/memberships/{membershipId}/reward-grants': {
     parameters: {
       query?: never;
@@ -886,6 +938,16 @@ export interface components {
       | 'REWARD_VERSION_PRECONDITION_FAILED'
       | 'REWARD_VERSION_PROTECTED'
       | 'REWARD_VERSION_REQUIRED'
+      | 'REDEMPTION_DEBT_OUTSTANDING'
+      | 'REDEMPTION_GRANT_CONFLICT'
+      | 'REDEMPTION_GRANT_INVALID'
+      | 'REDEMPTION_INSUFFICIENT_STOCK'
+      | 'REDEMPTION_INSUFFICIENT_UNITS'
+      | 'REDEMPTION_INTENT_CONFLICT'
+      | 'REDEMPTION_INVALID'
+      | 'REDEMPTION_NOT_FOUND'
+      | 'REDEMPTION_NOT_RESERVED'
+      | 'REDEMPTION_VERSION_UNAVAILABLE'
       | 'RETURN_QUANTITY_EXCEEDS_SOURCE'
       | 'SESSION_INVALID'
       | 'SESSION_REVOKED'
@@ -1016,6 +1078,16 @@ export interface components {
       expirationPolicy?: components['schemas']['ExpirationPolicy'];
       mode: components['schemas']['ProgramMode'];
       timezone: string;
+    };
+    CreateRedemptionRequest: {
+      /** Format: uuid */
+      grantId?: string | null;
+      /** Format: uuid */
+      intentKey: string;
+      /** Format: uuid */
+      rewardVersionId: string;
+      /** Format: uuid */
+      storeId: string;
     };
     CreateRewardRequest: components['schemas']['RewardVersionInput'] & {
       name: string;
@@ -1151,6 +1223,42 @@ export interface components {
     CustomerRecoveryRequest: {
       /** Format: email */
       email: string;
+    };
+    CustomerRedemption: {
+      /** Format: date-time */
+      cancelledAt: string | null;
+      conditions: components['schemas']['RewardConditions'];
+      costUnits: string;
+      description: string;
+      /** Format: date-time */
+      expiredAt: string | null;
+      /** Format: date-time */
+      expiresAt: string;
+      /** Format: uuid */
+      grantId: string | null;
+      /** Format: uuid */
+      intentKey: string;
+      /** Format: uuid */
+      redemptionId: string;
+      /** Format: date-time */
+      reservedAt: string;
+      revision: string;
+      /** Format: uuid */
+      rewardId: string;
+      rewardName: string;
+      rewardVersion: number;
+      /** Format: uuid */
+      rewardVersionId: string;
+      /** @enum {unknown} */
+      status: 'RESERVED' | 'CANCELLED' | 'EXPIRED';
+      /** Format: uuid */
+      storeId: string;
+      storeName: string;
+      unit: components['schemas']['ProgramMode'];
+    };
+    CustomerRedemptionList: {
+      items: components['schemas']['CustomerRedemption'][];
+      nextCursor: string | null;
     };
     CustomerRefreshRequest: {
       refreshToken: string;
@@ -1779,6 +1887,7 @@ export interface components {
     /** @description Précondition optimiste: "published-N", N étant program_version.version actuellement publié; utiliser "published-0" avant la première publication */
     PublishedProgramIfMatch: string;
     PublishedRewardIfMatch: string;
+    RedemptionId: string;
     RewardCursor: string;
     RewardId: string;
     RewardIfMatch: string;
@@ -3079,6 +3188,176 @@ export interface operations {
         };
       };
       503: components['responses']['IdentityProviderProblem'];
+    };
+  };
+  listMyMembershipRedemptions: {
+    parameters: {
+      query?: {
+        cursor?: components['parameters']['RewardCursor'];
+        limit?: components['parameters']['RewardLimit'];
+      };
+      header?: never;
+      path: {
+        membershipId: components['parameters']['MembershipId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Réservations paginées */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CustomerRedemptionList'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      /** @description Membership hors scope */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  reserveMyMembershipReward: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Clé opaque de retry HTTP; distincte de l'identité durable source/sourceRef */
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+      };
+      path: {
+        membershipId: components['parameters']['MembershipId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CreateRedemptionRequest'];
+      };
+    };
+    responses: {
+      /** @description Réservation durable */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CustomerRedemption'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      /** @description Ressource hors scope */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Réservation refusée */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Entrée invalide */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  getMyMembershipRedemption: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        membershipId: components['parameters']['MembershipId'];
+        redemptionId: components['parameters']['RedemptionId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Réservation */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CustomerRedemption'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      /** @description Réservation hors scope */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  cancelMyMembershipRedemption: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Clé opaque de retry HTTP; distincte de l'identité durable source/sourceRef */
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+      };
+      path: {
+        membershipId: components['parameters']['MembershipId'];
+        redemptionId: components['parameters']['RedemptionId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Réservation annulée */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CustomerRedemption'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      /** @description Réservation hors scope */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Réservation déjà terminale */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
     };
   };
   listMyMembershipRewardGrants: {

@@ -10,9 +10,17 @@ const harness = vi.hoisted(() => ({
     recover: vi.fn(),
     rewardGrants: vi.fn(),
     rewards: vi.fn(),
+    redemptions: vi.fn(),
+    reserve: vi.fn(),
+    cancelRedemption: vi.fn(),
   },
   authResult: null as Record<string, unknown> | null,
   authorizations: {
+    clear: vi.fn(),
+    load: vi.fn(),
+    save: vi.fn(),
+  },
+  redemptionIntents: {
     clear: vi.fn(),
     load: vi.fn(),
     save: vi.fn(),
@@ -69,6 +77,11 @@ vi.mock('./session-storage', () => ({
     }
   },
   ExpoSecureCustomerSessionStorage: class {},
+  ExpoSecureCustomerRedemptionIntentStorage: class {
+    constructor() {
+      return harness.redemptionIntents;
+    }
+  },
 }));
 import App from '../App';
 
@@ -136,6 +149,30 @@ function reward(name: string, rewardId: string) {
   };
 }
 
+function reservedResponse(overrides: Record<string, unknown> = {}) {
+  return {
+    cancelledAt: null,
+    conditions: { kind: 'ALWAYS' as const },
+    costUnits: '42',
+    description: 'Réservation',
+    expiredAt: null,
+    expiresAt: '2099-09-20T10:10:00.000Z',
+    grantId: null,
+    redemptionId: '50000000-0000-4000-8000-000000000001',
+    reservedAt: '2099-09-20T10:00:00.000Z',
+    revision: '1',
+    rewardId: '30000000-0000-4000-8000-000000000001',
+    rewardName: 'Café',
+    rewardVersion: 1,
+    rewardVersionId: '30000000-0000-4000-8000-00000000000b',
+    status: 'RESERVED' as const,
+    storeId: '40000000-0000-4000-8000-000000000001',
+    storeName: 'Centre',
+    unit: 'POINTS' as const,
+    ...overrides,
+  };
+}
+
 function deferred<T>() {
   let resolve!: (value: T) => void;
   let reject!: (reason?: unknown) => void;
@@ -168,6 +205,17 @@ function contains(renderer: ReactTestRenderer, value: string) {
   return JSON.stringify(renderer.toJSON()).includes(value);
 }
 
+function containsText(root: ReactTestInstance, value: string) {
+  return root
+    .findAll((node) => String(node.type) === 'Text')
+    .some((node) =>
+      node.children
+        .filter((child) => typeof child === 'string')
+        .join('')
+        .includes(value),
+    );
+}
+
 async function mount() {
   let renderer!: ReactTestRenderer;
   await act(async () => {
@@ -197,11 +245,17 @@ describe('C10 mounted customer lifecycle', () => {
       createdAt: '2026-09-20T10:00:00.000Z',
       state: 'state',
     });
+    harness.redemptionIntents.load.mockResolvedValue(null);
+    harness.redemptionIntents.save.mockResolvedValue(undefined);
+    harness.redemptionIntents.clear.mockResolvedValue(undefined);
     harness.api.memberships.mockResolvedValue({
       items: [membershipA, membershipB],
       nextCursor: null,
     });
     harness.api.rewards.mockResolvedValue({ items: [], nextCursor: null });
+    harness.api.redemptions.mockResolvedValue({ items: [], nextCursor: null });
+    harness.api.reserve.mockResolvedValue(reservedResponse());
+    harness.api.cancelRedemption.mockResolvedValue({});
   });
 
   it('purges Customer A immediately during a slow failed logout and starts Customer B empty', async () => {
@@ -230,6 +284,168 @@ describe('C10 mounted customer lifecycle', () => {
     expect(contains(renderer, 'b@example.com')).toBe(true);
     expect(contains(renderer, 'Droit Customer A')).toBe(false);
     expect(contains(renderer, membershipA.tenantId)).toBe(false);
+  });
+
+  it('reuses one durable reservation intention after a lost response', async () => {
+    const item = {
+      ...reward('Café réservable', '30000000-0000-4000-8000-000000000001'),
+      stores: [
+        {
+          storeId: '40000000-0000-4000-8000-000000000001',
+          storeName: 'Centre',
+          mode: 'BOUNDED' as const,
+          remainingQuantity: '1',
+          reservedQuantity: '0',
+          availableQuantity: '1',
+          exhausted: false,
+        },
+      ],
+    };
+    harness.api.rewards.mockResolvedValue({ items: [item], nextCursor: null });
+    harness.api.reserve
+      .mockRejectedValueOnce(new Error('response lost'))
+      .mockResolvedValueOnce(reservedResponse());
+    const renderer = await mount();
+    await loadMemberships(renderer);
+    await select(renderer, membershipA);
+    await press(renderer.root, 'Afficher les récompenses');
+    await press(renderer.root, 'Réserver chez Centre');
+    await press(renderer.root, 'Réserver chez Centre');
+    expect(harness.api.reserve).toHaveBeenCalledTimes(2);
+    const first = harness.api.reserve.mock.calls[0]!;
+    const second = harness.api.reserve.mock.calls[1]!;
+    expect(second[2].intentKey).toBe(first[2].intentKey);
+    expect(second[3]).toBe(first[3]);
+    expect(harness.api.redemptions).toHaveBeenCalledTimes(1);
+  });
+
+  it('restores one uncertain intention after a full remount without creating a new identity', async () => {
+    const item = {
+      ...reward('Café persistant', '30000000-0000-4000-8000-000000000001'),
+      stores: [
+        {
+          storeId: '40000000-0000-4000-8000-000000000001',
+          storeName: 'Centre',
+          mode: 'BOUNDED' as const,
+          remainingQuantity: '1',
+          reservedQuantity: '0',
+          availableQuantity: '1',
+          exhausted: false,
+        },
+      ],
+    };
+    let persisted: Record<string, unknown> | null = null;
+    harness.redemptionIntents.save.mockImplementation(async (intent) => {
+      persisted = intent;
+    });
+    harness.redemptionIntents.load.mockImplementation(async () => persisted);
+    harness.redemptionIntents.clear.mockImplementation(async () => {
+      persisted = null;
+    });
+    harness.api.rewards.mockResolvedValue({ items: [item], nextCursor: null });
+    harness.api.reserve
+      .mockRejectedValueOnce(new Error('response lost after commit'))
+      .mockResolvedValueOnce(reservedResponse());
+
+    const first = await mount();
+    await loadMemberships(first);
+    await select(first, membershipA);
+    await press(first.root, 'Afficher les récompenses');
+    await press(first.root, 'Réserver chez Centre');
+    const firstRequest = harness.api.reserve.mock.calls[0]!;
+    expect(persisted).toMatchObject({
+      customerId: customerA.customer.id,
+      membershipId: membershipA.membershipId,
+      rewardVersionId: item.rewardVersionId,
+      storeId: item.stores[0]!.storeId,
+      grantId: null,
+    });
+    await act(async () => first.unmount());
+
+    const second = await mount();
+    await loadMemberships(second);
+    await select(second, membershipA);
+    expect(contains(second, 'Une réservation incertaine peut être reprise')).toBe(true);
+    await press(second.root, 'Reprendre la réservation incertaine');
+    const replay = harness.api.reserve.mock.calls[1]!;
+    expect(replay[2]).toEqual(firstRequest[2]);
+    expect(replay[3]).toBe(firstRequest[3]);
+    expect(persisted).toBeNull();
+  });
+
+  it('shows and submits the historical grant version, then exits explicitly to catalogue mode', async () => {
+    const rewardId = '30000000-0000-4000-8000-000000000001';
+    const historicalGrant = {
+      ...grant('Café historique', '20000000-0000-4000-8000-000000000001'),
+      rewardId,
+      rewardVersionId: '30000000-0000-4000-8000-00000000000a',
+      rewardVersion: 1,
+      costUnits: '100',
+      description: 'Description historique V1',
+      conditions: { kind: 'TERMS' as const, summary: 'Conditions historiques V1' },
+    };
+    const current = {
+      ...reward('Café courant', rewardId),
+      rewardVersionId: '30000000-0000-4000-8000-00000000000b',
+      version: 2,
+      costUnits: '20',
+      description: 'Description courante V2',
+      conditions: { kind: 'TERMS' as const, summary: 'Conditions courantes V2' },
+      stores: [
+        {
+          storeId: '40000000-0000-4000-8000-000000000001',
+          storeName: 'Centre',
+          mode: 'UNLIMITED' as const,
+          remainingQuantity: null,
+          reservedQuantity: '0',
+          availableQuantity: null,
+          exhausted: false,
+        },
+      ],
+    };
+    harness.api.rewardGrants.mockResolvedValue(page([historicalGrant]));
+    harness.api.rewards.mockResolvedValue({ items: [current], nextCursor: null });
+    harness.api.reserve.mockRejectedValueOnce(new Error('network lost')).mockResolvedValueOnce(
+      reservedResponse({
+        grantId: historicalGrant.grantId,
+        rewardVersion: 1,
+        rewardVersionId: historicalGrant.rewardVersionId,
+        costUnits: '100',
+        conditions: historicalGrant.conditions,
+      }),
+    );
+
+    const renderer = await mount();
+    await loadMemberships(renderer);
+    await select(renderer, membershipA);
+    await press(renderer.root, 'Mes avantages');
+    await press(renderer.root, 'Choisir un magasin pour ce droit');
+    await vi.waitFor(() =>
+      expect(containsText(renderer.root, 'Version 1 · 100 POINTS')).toBe(true),
+    );
+    expect(containsText(renderer.root, 'Description historique V1')).toBe(true);
+    expect(containsText(renderer.root, 'Conditions historiques V1')).toBe(true);
+    expect(containsText(renderer.root, 'Magasin choisi : Centre')).toBe(true);
+    expect(containsText(renderer.root, 'Description courante V2')).toBe(false);
+
+    await press(renderer.root, 'Réserver chez Centre');
+    expect(harness.api.reserve.mock.calls[0]![2]).toMatchObject({
+      rewardVersionId: historicalGrant.rewardVersionId,
+      storeId: current.stores[0]!.storeId,
+      grantId: historicalGrant.grantId,
+    });
+    expect(containsText(renderer.root, 'Conditions historiques V1')).toBe(true);
+    expect(contains(renderer, 'Réservation incertaine')).toBe(true);
+
+    await press(renderer.root, 'Abandonner l’intention incertaine');
+    await press(renderer.root, 'Revenir au catalogue sans droit');
+    expect(containsText(renderer.root, 'Version 2')).toBe(true);
+    expect(containsText(renderer.root, 'Description courante V2')).toBe(true);
+    await press(renderer.root, 'Réserver chez Centre');
+    expect(harness.api.reserve.mock.calls[1]![2]).toMatchObject({
+      rewardVersionId: current.rewardVersionId,
+      grantId: null,
+    });
   });
 
   it('ignores a C10 response that arrives after logout and Customer B login', async () => {

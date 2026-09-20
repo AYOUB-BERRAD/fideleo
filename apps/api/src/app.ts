@@ -9,6 +9,7 @@ import type { ConsentOperations } from './consents.controller';
 import type { CustomerQrOperations } from './customer-qr.controller';
 import type { CustomerDataRightsOperations } from './customer-data-rights.controller';
 import type { RewardGrantOperations } from './reward-grants.controller';
+import type { RedemptionOperations } from './redemptions.controller';
 import { ProblemExceptionFilter } from './problem';
 
 export async function createApiApplication(
@@ -20,6 +21,7 @@ export async function createApiApplication(
     customerQrOperations?: CustomerQrOperations;
     customerDataRightsOperations?: CustomerDataRightsOperations;
     rewardGrantOperations?: RewardGrantOperations;
+    redemptionOperations?: RedemptionOperations;
   } = {},
 ): Promise<NestFastifyApplication> {
   const app = await NestFactory.create<NestFastifyApplication>(
