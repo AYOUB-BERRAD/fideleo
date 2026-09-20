@@ -82,8 +82,9 @@ producteurs internes autorisés peuvent appeler le service d'attribution.
 - `pnpm build` : vert, 12/12 tâches. Deux générations successives du client conservent l'empreinte
   `329cfba63e337db3ebe6eba7546b026d4175e2ab579a60bfa5b5fbdea85f3565`, sans diff Git.
 - OpenAPI v1 compatible avec la base FID-34 `5e50cd3adc200f30d10fa26bcd023f671be64e88`.
-- GitHub Actions PR #23 : le dernier run antérieur à ce correctif, `35475379596` tentative 1, était
-  vert; le run du correctif de persistance est à relever sur le SHA poussé sans modifier les gates.
+- GitHub Actions PR #23, SHA `b050d5ef46271a274c6ed2ebd16cdf8d40738a80`, run `35490397792`
+  tentative 1 : quality gate complet vert en 4 min 03 s; migrations, 541 tests, B10, build, probes
+  API et arrêt SIGTERM du worker inclus.
 
 ## Risques et prochaine reprise
 
