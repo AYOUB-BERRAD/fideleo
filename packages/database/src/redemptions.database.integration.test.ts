@@ -515,14 +515,22 @@ describe('PostgreSQL atomic Redemptions', () => {
         idempotencyKey: randomUUID(),
       }),
     ).rejects.toMatchObject({ code: 'REDEMPTION_INTENT_CONFLICT' });
+    const boundary = await owner.query<{ before_expiry: Date; expires_at: Date }>(
+      `SELECT expires_at - interval '1 millisecond' before_expiry, expires_at
+       FROM redemption WHERE tenant_id=$1 AND id=$2`,
+      [tenantId, reserved.id],
+    );
+    const persistedBoundary = boundary.rows[0]!;
     const beforeBoundary = await holds.position(
       tenantId,
       accounts[0]!,
-      new Date(reserved.expiresAt.getTime() - 1),
+      persistedBoundary.before_expiry,
     );
     expect(beforeBoundary).toMatchObject({ activeHolds: 5n, available: 0n });
     await Promise.all(
-      Array.from({ length: 12 }, () => holds.position(tenantId, accounts[0]!, reserved.expiresAt)),
+      Array.from({ length: 12 }, () =>
+        holds.position(tenantId, accounts[0]!, persistedBoundary.expires_at),
+      ),
     );
     const proof = await owner.query<{
       status: string;
