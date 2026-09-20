@@ -20,7 +20,7 @@ SECURITY DEFINER
 SET search_path = pg_catalog
 AS $$
 DECLARE
-  stock_id uuid;
+  target_stock_id uuid;
   candidate record;
   settled_count integer := 0;
   due_before integer;
@@ -44,7 +44,7 @@ BEGIN
     RAISE EXCEPTION 'Redemption was not found.' USING ERRCODE = 'P3602';
   END IF;
 
-  SELECT stock.id INTO stock_id
+  SELECT stock.id INTO target_stock_id
   FROM public.reward_version version
   JOIN public.reward_store_stock stock
     ON stock.tenant_id = version.tenant_id
@@ -60,7 +60,7 @@ BEGIN
     SELECT due.account_id
     FROM public.redemption due
     WHERE due.tenant_id = input_tenant_id
-      AND due.stock_id = stock_id
+      AND due.stock_id = target_stock_id
       AND due.status = 'RESERVED'
       AND due.expires_at <= clock_timestamp()
     GROUP BY due.account_id
@@ -85,7 +85,7 @@ BEGIN
     SELECT count(*)::integer INTO due_before
     FROM public.redemption due
     WHERE due.tenant_id = input_tenant_id
-      AND due.stock_id = stock_id
+      AND due.stock_id = target_stock_id
       AND due.account_id = candidate.account_id
       AND due.status = 'RESERVED'
       AND due.expires_at <= decision_at;
@@ -100,7 +100,7 @@ BEGIN
     SELECT count(*)::integer INTO due_after
     FROM public.redemption due
     WHERE due.tenant_id = input_tenant_id
-      AND due.stock_id = stock_id
+      AND due.stock_id = target_stock_id
       AND due.account_id = candidate.account_id
       AND due.status = 'RESERVED'
       AND due.expires_at <= decision_at;
@@ -110,7 +110,7 @@ BEGIN
   RETURN QUERY SELECT settled_count, EXISTS (
     SELECT 1 FROM public.redemption due
     WHERE due.tenant_id = input_tenant_id
-      AND due.stock_id = stock_id
+      AND due.stock_id = target_stock_id
       AND due.status = 'RESERVED'
       AND due.expires_at <= clock_timestamp()
   );
