@@ -62,18 +62,25 @@ consommation. Une référence FID-36 n'est pas un code de remise. FID-36 ne cré
 - Correctifs de revue : 19 tests ciblés UI/stockage/contrats réussis localement. Ils couvrent le
   remontage après réponse perdue, la persistance Customer/Membership, la RewardVersion historique
   d'un grant et la sortie explicite du mode grant.
-- Secrets, frontières d'architecture, contrats et génération reproductible du client, lint,
-  typecheck et format sont verts localement. `pnpm install --frozen-lockfile` et `pnpm build`
-  réussissent; build monorepo 12/12.
-- Les nouvelles suites PostgreSQL couvrent l'attente de verrou avec grant expirant, l'annulation
-  franchissant l'échéance, le règlement inter-comptes avec coûts positif et nul, deux demandes
-  concurrentes, deux workers sur des lignes encore `RESERVED`, la course annulation/expiration et
-  les rollbacks injectés après métier puis après outbox. Une suite API utilise le vrai gateway et
-  PostgreSQL pour création, replay, liste, détail et annulation.
-- L'environnement local de reprise n'expose ni PostgreSQL/Redis ni l'accès Docker; le `pnpm check`
-  local atteint donc les tests puis échoue uniquement sur les connexions d'infrastructure
-  (`ECONNREFUSED`). Les résultats PostgreSQL 18, Redis 7, migrations 0001 -> 0020, réexécution,
-  `pending=[]`, probes et total complet restent à relever sur la CI du prochain SHA.
+- Quality gate GitHub `35519889549`, tentative 1 : 88 fichiers et 567 tests réussis sur PostgreSQL
+  18 et Redis 7 sur le SHA fonctionnel `1360cf0`. La suite Redemption PostgreSQL compte 13 tests;
+  le parcours contrôleur API → vrais cas d'usage → PostgreSQL ajoute 1 test de création, replay,
+  liste, détail et annulation.
+- Les preuves PostgreSQL couvrent l'attente de verrou avec grant expirant, l'annulation franchissant
+  l'échéance, le règlement inter-comptes avec coûts positif et nul, deux demandes concurrentes,
+  deux workers sur des lignes encore `RESERVED`, la course annulation/expiration et les rollbacks
+  injectés après métier puis après outbox.
+- Migration PostgreSQL 18 vierge 0001 → 0020 réussie. Deuxième migration et statut :
+  `applied=[]`, `pending=[]`. Les tests d'upgrade depuis 0019 et les tests historiques FID-33/FID-35
+  incluent 0020.
+- Secrets, frontières d'architecture, compatibilité OpenAPI, contrats, client reproductible, lint,
+  typecheck et format sont verts. `pnpm install --frozen-lockfile` réussit; `pnpm build` réussit en
+  12/12 tâches. Le parcours navigateur B10 réussit (1 test), les probes API retournent live=200,
+  ready=200 et non authentifié=401, puis le worker compilé s'arrête proprement sur SIGTERM.
+- L'environnement local de reprise n'expose ni PostgreSQL/Redis ni l'accès Docker : le `pnpm check`
+  local échoue sur les seules connexions d'infrastructure (`ECONNREFUSED`), alors que ses contrôles
+  statiques et ses tests sans infrastructure sont verts. La preuve complète est le quality gate
+  ci-dessus.
 - Limite : aucun parcours C09 sur appareil/simulateur réel n'a été exécuté; les tests C09 montent
   la logique réellement utilisée avec transport contrôlé, tandis que la preuve API -> PostgreSQL
   est portée séparément par les tests d'intégration réels.
