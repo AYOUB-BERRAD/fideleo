@@ -141,3 +141,16 @@ Customer C08 utilise `GET /v1/me/memberships/{membershipId}/rewards`. Il retourn
 versions publiées autorisées, coût/unité/conditions et magasins configurés. `insufficientUnits`
 utilise la position fidélité canonique réglée à la lecture. Aucun endpoint de grant, réservation ou
 remise n'est ajouté.
+
+## FID-35 — droits Customer
+
+`GET /v1/me/memberships/{membershipId}/reward-grants` est une lecture Customer paginée et bornée.
+La Membership est résolue depuis la session et PostgreSQL; aucun tenant fourni par le client ne
+décide de la propriété. L'ordre est `grantedAt DESC, grantId DESC`. La réponse sérialise le coût
+bigint en chaîne décimale et expose le nom, la description, la version, l'unité, les conditions, les
+dates et `NOT_YET_VALID|VALID|EXPIRED`.
+
+Cette projection peut restituer uniquement la RewardVersion historique référencée par un grant du
+Customer, même si elle est RETIRED. Elle n'élargit pas le catalogue Customer et ne retourne pas la
+provenance interne. Il n'existe aucun endpoint public d'attribution, de réservation, de consommation
+ou de remise dans FID-35.

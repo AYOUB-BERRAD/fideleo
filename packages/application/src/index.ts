@@ -12,3 +12,4 @@ export * from './activities';
 export * from './loyalty-adjustments';
 export * from './loyalty-fifo';
 export * from './rewards';
+export * from './reward-grants';

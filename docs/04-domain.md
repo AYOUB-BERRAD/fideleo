@@ -17,7 +17,7 @@
 | PointLot / LedgerAllocation | Projection FIFO d'un CREDIT et consommation par DEBIT | Un lot immutable par CREDIT ; allocations positives et bornées |
 | LoyaltyHold | Réservation interne temporaire d'unités | Protège `[created_at,expires_at)` sans remplacer le ledger |
 | Reward / RewardVersion / RewardStoreStock | Identité d’un avantage, contenu versionné et stock physique par magasin | Historique protégé ; stock indépendant des versions |
-| RewardGrant | Droit individuel futur | Hors FID-34 ; conditions historiques à préserver |
+| RewardGrant | Droit individuel à une RewardVersion figée | Une source métier durable n'attribue qu'un droit |
 | Redemption | Réservation puis remise d’un avantage | Une seule confirmation réussie |
 | TierAssignment | Niveau d’un membre dans une période | Historique explicable et reconstituable |
 | ChallengeProgress | Progression vers un objectif daté | Une contribution par activité et objectif |
@@ -42,7 +42,7 @@ AutomationVersion : draft → active → paused → retired. Chaque run fige la 
 
 ## Événements métier
 CustomerRegistered v1 ; MembershipJoined v1 ; ConsentDecisionRecorded v1 ; ActivityAccepted v1 ;
-`loyalty.adjusted` v1 ; `loyalty.expired` v1 ; LoyaltyEntryPosted v1 ; RewardGranted v1 ; RedemptionReserved v1 ;
+`loyalty.adjusted` v1 ; `loyalty.expired` v1 ; LoyaltyEntryPosted v1 ; `reward.granted` v1 ; RedemptionReserved v1 ;
 RedemptionFulfilled v1 ; TierChanged v1 ; ChallengeCompleted v1 ; StreakChanged v1 ; CampaignApproved
 v1 ; CommunicationRequested v1.
 Enveloppe : event_id UUID, type, schema_version, tenant_id (sauf identité), aggregate_type/id/version, occurred_at, recorded_at, correlation_id, causation_id, actor_ref, payload minimal. Aucune adresse email ou téléphone par défaut. Les payloads sont validés à l’entrée du consommateur.
@@ -179,6 +179,26 @@ FID-34 n'expose aucun chemin public permettant de la modifier.
 Les mutations sont idempotentes, auditées et accompagnées atomiquement de `reward.changed` v1 ou
 `reward.stock-updated` v1. Elles verrouillent la récompense puis le stock ciblé; le futur parcours
 ADR-007 conservera l'ordre global compte → lots → stock → redemption.
+
+## FID-35 — droits individuels à récompense
+
+`RewardGrant` rattache définitivement une Membership à une `RewardVersion` publiée précise. Son
+identité métier durable est `(tenant,membership,source_type,source_ref)` : un replay de même contenu
+retourne le même droit, tandis qu'une autre version ou d'autres dates produisent un conflit. Une
+nouvelle clé d'idempotence technique ne contourne pas cette unicité. La publication ultérieure
+d'une nouvelle version, le retrait de la version visée ou l'échéance du droit ne modifient jamais
+le grant historique.
+
+V1 ne persiste que l'état `ACTIVE`; la validité temporelle est dérivée à l'instant demandé :
+`NOT_YET_VALID` avant `granted_at`, `VALID` sur `[granted_at,expires_at)` et `EXPIRED` dès
+`now >= expires_at`. `expires_at=NULL` signifie sans échéance. Le garde réutilisable vérifie aussi
+le tenant et la Membership attendus, mais ne réserve ni unités ni stock.
+
+L'attribution interne écrit atomiquement le grant immutable, l'audit et `reward.granted` v1. Aucun
+producteur tiers/challenge automatique ni endpoint d'attribution Customer/Staff n'est livré. Elle
+ne crée aucun ledger, lot, `loyalty_hold` ou mouvement de stock et ne rend pas la Reward gratuite.
+La lecture C10 est une projection Customer étroite par propriété du grant : elle peut restituer sa
+version devenue RETIRED sans élargir la policy générale du catalogue aux historiques ou aux DRAFTs.
 
 
 Source Confluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407899

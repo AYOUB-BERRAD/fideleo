@@ -13,6 +13,22 @@ const customer: components['schemas']['Customer'] = {
   updatedAt: '2026-09-14T11:00:00.000Z',
 };
 
+const customerB: components['schemas']['Customer'] = {
+  ...customer,
+  id: '1d84350f-8923-43c7-a05a-fc74ef579aca',
+  verifiedEmail: 'customer-b@example.test',
+};
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<T>((resolvePromise, rejectPromise) => {
+    resolve = resolvePromise;
+    reject = rejectPromise;
+  });
+  return { promise, reject, resolve };
+}
+
 class MemoryStorage implements CustomerSessionStorage {
   value: StoredCustomerSession | null = null;
   async load() {
@@ -51,6 +67,25 @@ function fixture(expiresAt = '2026-09-14T13:00:00.000Z') {
   return { api, manager, session, storage };
 }
 
+const expiredSessionA: StoredCustomerSession = {
+  accessToken: 'access-a',
+  refreshToken: 'refresh-a',
+  expiresAt: '2026-09-14T11:59:59.000Z',
+};
+
+const sessionB: StoredCustomerSession = {
+  accessToken: 'access-b',
+  refreshToken: 'refresh-b',
+  expiresAt: '2026-09-14T14:00:00.000Z',
+};
+
+function authentication(
+  session: StoredCustomerSession,
+  authenticatedCustomer = customer,
+): components['schemas']['CustomerAuthentication'] {
+  return { customer: authenticatedCustomer, session };
+}
+
 describe('Customer mobile session', () => {
   it('persists exchanged material through the secure-storage abstraction', async () => {
     const { manager, session, storage } = fixture();
@@ -75,11 +110,200 @@ describe('Customer mobile session', () => {
     expect(storage.value).toBeNull();
   });
 
+  it('clears local material before a slow remote revocation finishes', async () => {
+    const { api, manager, session, storage } = fixture();
+    storage.value = session;
+    let finishRevocation!: () => void;
+    vi.mocked(api.revoke).mockReturnValue(
+      new Promise<void>((resolve) => {
+        finishRevocation = resolve;
+      }),
+    );
+
+    const logout = manager.logout();
+    await vi.waitFor(() => expect(api.revoke).toHaveBeenCalled());
+    expect(storage.value).toBeNull();
+    finishRevocation();
+    await logout;
+  });
+
   it('clears unusable material when refresh is rejected', async () => {
     const { api, manager, session, storage } = fixture('2026-09-14T11:59:59.000Z');
     storage.value = session;
     vi.mocked(api.refresh).mockRejectedValue(new Error('expired'));
     await expect(manager.restore()).resolves.toBeNull();
     expect(storage.value).toBeNull();
+  });
+
+  it('does not let a successful stale access-token refresh replace a newer login', async () => {
+    const { api, manager, storage } = fixture();
+    const refreshA = deferred<components['schemas']['CustomerAuthentication']>();
+    storage.value = expiredSessionA;
+    vi.mocked(api.refresh).mockReturnValueOnce(refreshA.promise);
+    vi.mocked(api.exchange).mockResolvedValueOnce(authentication(sessionB, customerB));
+
+    const oldAccessToken = manager.accessToken();
+    await vi.waitFor(() => expect(api.refresh).toHaveBeenCalled());
+    await manager.logout();
+    await manager.completeAuthorization('authorization-b', 'b'.repeat(64));
+    refreshA.resolve(authentication({ ...expiredSessionA, expiresAt: sessionB.expiresAt }));
+
+    await expect(oldAccessToken).resolves.toBeNull();
+    expect(storage.value).toEqual(sessionB);
+  });
+
+  it('does not let a failed stale access-token refresh clear a newer login', async () => {
+    const { api, manager, storage } = fixture();
+    const refreshA = deferred<components['schemas']['CustomerAuthentication']>();
+    storage.value = expiredSessionA;
+    vi.mocked(api.refresh).mockReturnValueOnce(refreshA.promise);
+    vi.mocked(api.exchange).mockResolvedValueOnce(authentication(sessionB, customerB));
+
+    const oldAccessToken = manager.accessToken();
+    await vi.waitFor(() => expect(api.refresh).toHaveBeenCalled());
+    await manager.completeAuthorization('authorization-b', 'b'.repeat(64));
+    refreshA.reject(new Error('late refresh failure'));
+
+    await expect(oldAccessToken).resolves.toBeNull();
+    expect(storage.value).toEqual(sessionB);
+  });
+
+  it.each([
+    ['success', true],
+    ['failure', false],
+  ] as const)('ignores a stale restore %s after a newer login', async (_label, succeeds) => {
+    const { api, manager, storage } = fixture();
+    const refreshA = deferred<components['schemas']['CustomerAuthentication']>();
+    storage.value = expiredSessionA;
+    vi.mocked(api.refresh).mockReturnValueOnce(refreshA.promise);
+    vi.mocked(api.exchange).mockResolvedValueOnce(authentication(sessionB, customerB));
+
+    const oldRestore = manager.restore();
+    await vi.waitFor(() => expect(api.refresh).toHaveBeenCalled());
+    if (succeeds) await manager.logout();
+    await manager.completeAuthorization('authorization-b', 'b'.repeat(64));
+    if (succeeds) {
+      refreshA.resolve(authentication({ ...expiredSessionA, expiresAt: sessionB.expiresAt }));
+    } else {
+      refreshA.reject(new Error('late restore failure'));
+    }
+
+    await expect(oldRestore).resolves.toBeNull();
+    expect(storage.value).toEqual(sessionB);
+  });
+
+  it('does not persist an authorization completed after a newer login', async () => {
+    const { api, manager, storage } = fixture();
+    const authorizationA = deferred<components['schemas']['CustomerAuthentication']>();
+    vi.mocked(api.exchange)
+      .mockReturnValueOnce(authorizationA.promise)
+      .mockResolvedValueOnce(authentication(sessionB, customerB));
+
+    const oldAuthorization = manager.completeAuthorization('authorization-a', 'a'.repeat(64));
+    await vi.waitFor(() => expect(api.exchange).toHaveBeenCalledTimes(1));
+    await manager.completeAuthorization('authorization-b', 'b'.repeat(64));
+    authorizationA.resolve(authentication(expiredSessionA));
+
+    await expect(oldAuthorization).resolves.toBeNull();
+    expect(storage.value).toEqual(sessionB);
+  });
+
+  it('keeps storage empty when a refresh finishes after logout', async () => {
+    const { api, manager, storage } = fixture();
+    const refreshA = deferred<components['schemas']['CustomerAuthentication']>();
+    storage.value = expiredSessionA;
+    vi.mocked(api.refresh).mockReturnValueOnce(refreshA.promise);
+
+    const oldAccessToken = manager.accessToken();
+    await vi.waitFor(() => expect(api.refresh).toHaveBeenCalled());
+    await manager.logout();
+    refreshA.resolve(authentication({ ...expiredSessionA, expiresAt: sessionB.expiresAt }));
+
+    await expect(oldAccessToken).resolves.toBeNull();
+    expect(storage.value).toBeNull();
+  });
+
+  it.each([
+    ['slow', false],
+    ['failed', true],
+  ] as const)('keeps a newer login during a %s obsolete revocation', async (_label, fails) => {
+    const { api, manager, session, storage } = fixture();
+    const revocationA = deferred<void>();
+    storage.value = session;
+    vi.mocked(api.revoke).mockReturnValueOnce(revocationA.promise);
+    vi.mocked(api.exchange).mockResolvedValueOnce(authentication(sessionB, customerB));
+
+    const logoutA = manager.logout();
+    await vi.waitFor(() => expect(api.revoke).toHaveBeenCalledWith(session.accessToken));
+    await manager.completeAuthorization('authorization-b', 'b'.repeat(64));
+    if (fails) revocationA.reject(new Error('late revocation failure'));
+    else revocationA.resolve();
+
+    if (fails) await expect(logoutA).rejects.toThrow('late revocation failure');
+    else await expect(logoutA).resolves.toBeUndefined();
+    expect(storage.value).toEqual(sessionB);
+  });
+
+  it('serializes delayed storage mutations so an in-flight stale save cannot win', async () => {
+    const oldSave = deferred<void>();
+    class DelayedStorage extends MemoryStorage {
+      saveCalls = 0;
+      override async save(session: StoredCustomerSession) {
+        this.saveCalls += 1;
+        if (this.saveCalls === 1) await oldSave.promise;
+        await super.save(session);
+      }
+    }
+    const storage = new DelayedStorage();
+    storage.value = expiredSessionA;
+    const { api } = fixture();
+    vi.mocked(api.refresh).mockResolvedValueOnce(
+      authentication({ ...expiredSessionA, expiresAt: sessionB.expiresAt }),
+    );
+    vi.mocked(api.exchange).mockResolvedValueOnce(authentication(sessionB, customerB));
+    const manager = new CustomerSessionManager(
+      api,
+      storage,
+      () => new Date('2026-09-14T12:00:00.000Z'),
+    );
+
+    const oldAccessToken = manager.accessToken();
+    await vi.waitFor(() => expect(storage.saveCalls).toBe(1));
+    const loginB = manager.completeAuthorization('authorization-b', 'b'.repeat(64));
+    oldSave.resolve();
+
+    await expect(oldAccessToken).resolves.toBeNull();
+    await expect(loginB).resolves.toMatchObject({ customer: customerB });
+    expect(storage.value).toEqual(sessionB);
+  });
+
+  it('serializes a delayed logout clear before persisting a newer login', async () => {
+    const oldClear = deferred<void>();
+    class DelayedStorage extends MemoryStorage {
+      clearCalls = 0;
+      override async clear() {
+        this.clearCalls += 1;
+        if (this.clearCalls === 1) await oldClear.promise;
+        await super.clear();
+      }
+    }
+    const storage = new DelayedStorage();
+    const { api, session } = fixture();
+    storage.value = session;
+    vi.mocked(api.exchange).mockResolvedValueOnce(authentication(sessionB, customerB));
+    const manager = new CustomerSessionManager(
+      api,
+      storage,
+      () => new Date('2026-09-14T12:00:00.000Z'),
+    );
+
+    const logoutA = manager.logout();
+    await vi.waitFor(() => expect(storage.clearCalls).toBe(1));
+    const loginB = manager.completeAuthorization('authorization-b', 'b'.repeat(64));
+    oldClear.resolve();
+
+    await expect(logoutA).resolves.toBeUndefined();
+    await expect(loginB).resolves.toMatchObject({ customer: customerB });
+    expect(storage.value).toEqual(sessionB);
   });
 });

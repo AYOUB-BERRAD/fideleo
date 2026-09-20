@@ -52,6 +52,13 @@ L'API d'écriture est Customer-only et fixe elle-même source, texte et horodata
 RLS ne remplace pas les contrôles rôle/magasin et identité ; les tables globales sont accessibles via ports dédiés. FK composites (tenant_id,id) empêchent les liens croisés ; erreurs d’unicité normalisées pour éviter l’énumération. PostgreSQL documente les exceptions propriétaires/superusers et les contrôles de FK : [Row Security Policies](https://www.postgresql.org/docs/current/ddl-rowsecurity.html).
 REVOKE UPDATE/DELETE/TRUNCATE sur ledger pour le rôle applicatif ; trigger de refus en défense additionnelle et procédures d’écriture contrôlées. Cela protège les usages applicatifs, pas d’un administrateur DB malveillant ; sauvegardes, séparation des rôles et audit couvrent cette limite.
 
+`reward_grant` reprend la double dimension Customer/tenant avec FK composites. Le rôle runtime ne
+dispose d'aucun droit table direct; l'écriture interne refuse tout contexte Customer et vérifie le
+tenant, la Membership ACTIVE, la Reward ACTIVE et la RewardVersion publiée demandée. La lecture C10
+est une fonction étroite qui prouve la propriété de la Membership avant d'accéder à la version
+historique du grant; elle ne rend aucune autre RewardVersion RETIRED ou DRAFT lisible. Les replays
+passent les mêmes contrôles de contexte et l'événement n'expose aucune PII ni référence source.
+
 ## QR et antifraude
 Le token V1 utilise 24 octets CSPRNG (192 bits) encodés en base64url sans padding, soit 32 caractères
 opaques, sans identifiant ni payload JSON. Seul SHA-256(token UTF-8) est persisté. Le token expire à

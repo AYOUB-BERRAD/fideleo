@@ -154,3 +154,21 @@ Pour `BOUNDED`, `remaining_quantity` est le stock restant, `reserved_quantity` l
 peut modifier les tables directement : les fonctions étroites verrouillent et auditent. Les FK
 sont composites avec `tenant_id`; RLS est activée/forcée. Le Customer ne voit que les versions
 PUBLISHED de récompenses ACTIVE.
+
+## FID-35 — persistance des grants
+
+La migration `0018_fid_35_reward_grants.sql` crée `reward_grant` avec les FK composites
+`(tenant_id,membership_id)` et `(tenant_id,reward_version_id)`. L'unicité
+`(tenant_id,membership_id,source_type,source_ref)` survit à l'expiration de l'idempotence technique.
+Le grant conserve `granted_at`, une échéance nullable et l'état V1 `ACTIVE`; un trigger interdit
+toute mise à jour ou suppression. L'échéance doit être strictement postérieure au début.
+
+RLS est activée et forcée. `fideleo_app` n'a aucun CRUD direct : l'attribution, la recherche de
+source, la projection Customer historique et le garde d'usage passent par quatre fonctions
+`SECURITY DEFINER` à `search_path=pg_catalog`, sans `EXECUTE PUBLIC`. La projection Customer vérifie
+Customer, tenant, Membership ACTIVE et ne retourne ni `source_type` ni `source_ref`.
+
+L'attribution ajoute dans la même transaction l'audit `reward.granted` et l'outbox
+`reward.granted` v1; des triggers différés garantissent la correspondance grant/événement. Les
+index `(tenant,membership,granted_at DESC,id DESC)` fournissent une pagination stable. Aucune table
+FID-36/FID-37 n'est créée et aucun compteur de stock, ledger ou hold n'est modifié.

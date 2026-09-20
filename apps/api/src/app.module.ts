@@ -62,6 +62,11 @@ import {
   RewardDependencies,
   type RewardOperations,
 } from './rewards.controller';
+import {
+  CustomerRewardGrantsController,
+  RewardGrantDependencies,
+  type RewardGrantOperations,
+} from './reward-grants.controller';
 
 @Controller('health')
 @PublicRoute()
@@ -95,6 +100,7 @@ export class AppModule {
       activityOperations?: ActivityOperations;
       loyaltyAdjustmentOperations?: LoyaltyAdjustmentOperations;
       rewardOperations?: RewardOperations;
+      rewardGrantOperations?: RewardGrantOperations;
     } = {},
   ): DynamicModule {
     return {
@@ -117,6 +123,7 @@ export class AppModule {
         LoyaltyAdjustmentsController,
         BusinessRewardsController,
         CustomerRewardsController,
+        CustomerRewardGrantsController,
       ],
       providers: [
         TenantDependencies,
@@ -135,6 +142,9 @@ export class AppModule {
         options.rewardOperations
           ? { provide: RewardDependencies, useValue: options.rewardOperations }
           : RewardDependencies,
+        options.rewardGrantOperations
+          ? { provide: RewardGrantDependencies, useValue: options.rewardGrantOperations }
+          : RewardGrantDependencies,
         {
           provide: SESSION_AUTHENTICATOR,
           useValue: options.sessionAuthenticator ?? createWorkOsSessionAuthenticator(),

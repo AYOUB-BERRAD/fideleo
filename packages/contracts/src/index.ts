@@ -699,6 +699,31 @@ export const customerRewardListResponseSchema = z
   .strict();
 export type CustomerRewardListResponse = z.infer<typeof customerRewardListResponseSchema>;
 
+export const rewardGrantValiditySchema = z.enum(['NOT_YET_VALID', 'VALID', 'EXPIRED']);
+
+export const customerRewardGrantResponseSchema = z
+  .object({
+    grantId: z.string().uuid(),
+    rewardId: z.string().uuid(),
+    rewardVersionId: z.string().uuid(),
+    rewardVersion: z.number().int().positive(),
+    name: z.string(),
+    description: z.string(),
+    unit: programModeSchema,
+    costUnits: postgresNonNegativeBigintSchema,
+    conditions: rewardConditionsSchema,
+    grantedAt: z.string().datetime({ offset: true }),
+    expiresAt: z.string().datetime({ offset: true }).nullable(),
+    validity: rewardGrantValiditySchema,
+  })
+  .strict();
+export type CustomerRewardGrantResponse = z.infer<typeof customerRewardGrantResponseSchema>;
+
+export const customerRewardGrantListResponseSchema = z
+  .object({ items: z.array(customerRewardGrantResponseSchema), nextCursor: z.string().nullable() })
+  .strict();
+export type CustomerRewardGrantListResponse = z.infer<typeof customerRewardGrantListResponseSchema>;
+
 export function parseCreateRewardRequest(value: unknown): CreateRewardRequest {
   return createRewardRequestSchema.parse(value);
 }
@@ -718,6 +743,8 @@ export function parseUpdateRewardStockRequest(value: unknown): UpdateRewardStock
 export function parseRewardListQuery(value: unknown): RewardListQuery {
   return rewardListQuerySchema.parse(value);
 }
+
+export const parseRewardGrantListQuery = parseRewardListQuery;
 
 const activitySourceRefSchema = z
   .string()
@@ -870,6 +897,12 @@ export const apiErrorCodeValues = [
   'REWARD_ARCHIVED',
   'REWARD_CONDITIONS_INVALID',
   'REWARD_COST_INVALID',
+  'REWARD_GRANT_INVALID',
+  'REWARD_GRANT_MEMBERSHIP_NOT_ELIGIBLE',
+  'REWARD_GRANT_NOT_FOUND',
+  'REWARD_GRANT_NOT_USABLE',
+  'REWARD_GRANT_SOURCE_CONFLICT',
+  'REWARD_GRANT_VERSION_NOT_AVAILABLE',
   'REWARD_INVALID',
   'REWARD_NOT_FOUND',
   'REWARD_PROGRAM_UNIT_MISMATCH',
@@ -950,6 +983,12 @@ export const apiErrorStatuses = {
   REWARD_ARCHIVED: [409],
   REWARD_CONDITIONS_INVALID: [422],
   REWARD_COST_INVALID: [422],
+  REWARD_GRANT_INVALID: [422],
+  REWARD_GRANT_MEMBERSHIP_NOT_ELIGIBLE: [409],
+  REWARD_GRANT_NOT_FOUND: [404],
+  REWARD_GRANT_NOT_USABLE: [409],
+  REWARD_GRANT_SOURCE_CONFLICT: [409],
+  REWARD_GRANT_VERSION_NOT_AVAILABLE: [409],
   REWARD_INVALID: [422],
   REWARD_NOT_FOUND: [404],
   REWARD_PROGRAM_UNIT_MISMATCH: [409],
@@ -1122,6 +1161,16 @@ export const rewardStockUpdatedEventV1PayloadSchema = z
   })
   .strict();
 
+export const rewardGrantedEventV1PayloadSchema = z
+  .object({
+    grantId: z.string().uuid(),
+    membershipId: z.string().uuid(),
+    rewardVersionId: z.string().uuid(),
+    grantedAt: z.string().datetime({ offset: true }),
+    expiresAt: z.string().datetime({ offset: true }).nullable(),
+  })
+  .strict();
+
 export const tenantCreatedEventV1Schema = domainEventMetadataSchema
   .extend({
     type: z.literal('tenant.created'),
@@ -1212,6 +1261,16 @@ export const rewardStockUpdatedEventV1Schema = domainEventMetadataSchema
   })
   .strict();
 
+export const rewardGrantedEventV1Schema = domainEventMetadataSchema
+  .extend({
+    type: z.literal('reward.granted'),
+    schemaVersion: z.literal(1),
+    tenantId: z.string().uuid(),
+    aggregateType: z.literal('reward-grant'),
+    payload: rewardGrantedEventV1PayloadSchema,
+  })
+  .strict();
+
 export const domainEventRegistry = {
   'activity.accepted': {
     1: {
@@ -1243,6 +1302,12 @@ export const domainEventRegistry = {
       payloadSchema: rewardStockUpdatedEventV1PayloadSchema,
     },
   },
+  'reward.granted': {
+    1: {
+      eventSchema: rewardGrantedEventV1Schema,
+      payloadSchema: rewardGrantedEventV1PayloadSchema,
+    },
+  },
   'consent.decision-recorded': {
     1: {
       eventSchema: consentDecisionRecordedEventV1Schema,
@@ -1272,6 +1337,7 @@ export const domainEventEnvelopeSchema = z.union([
   loyaltyExpiredEventV1Schema,
   rewardChangedEventV1Schema,
   rewardStockUpdatedEventV1Schema,
+  rewardGrantedEventV1Schema,
   consentDecisionRecordedEventV1Schema,
   membershipJoinedEventV1Schema,
   storeCreatedEventV1Schema,
@@ -1300,6 +1366,8 @@ export type RewardStockUpdatedEventV1Payload = z.infer<
   typeof rewardStockUpdatedEventV1PayloadSchema
 >;
 export type RewardStockUpdatedEventV1 = z.infer<typeof rewardStockUpdatedEventV1Schema>;
+export type RewardGrantedEventV1Payload = z.infer<typeof rewardGrantedEventV1PayloadSchema>;
+export type RewardGrantedEventV1 = z.infer<typeof rewardGrantedEventV1Schema>;
 export type DomainEvent = z.infer<typeof domainEventEnvelopeSchema>;
 export type DomainEventType = keyof typeof domainEventRegistry;
 

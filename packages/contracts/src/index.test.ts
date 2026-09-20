@@ -26,6 +26,7 @@ import {
   parseCreateRewardRequest,
   parseUpdateRewardStockRequest,
   parseUpdateRewardVersionRequest,
+  customerRewardGrantListResponseSchema,
 } from './index';
 
 const envelope = {
@@ -45,6 +46,23 @@ const envelope = {
 } as const;
 
 describe('parseDomainEvent', () => {
+  it('registers reward.granted v1 without source references or PII', () => {
+    const event = {
+      ...envelope,
+      type: 'reward.granted',
+      aggregateType: 'reward-grant',
+      payload: {
+        grantId: envelope.aggregateId,
+        membershipId: '1d84350f-8923-43c7-a05a-fc74ef579ac9',
+        rewardVersionId: '29cc5eab-02da-4161-ab33-5591955fe405',
+        grantedAt: '2026-09-20T10:00:00Z',
+        expiresAt: null,
+      },
+    } as const;
+    expect(parseDomainEvent(event)).toEqual(event);
+    expect(JSON.stringify(event.payload)).not.toMatch(/source|email|phone|subject/iu);
+  });
+
   it('registers reward events without conditions or audit text', () => {
     const event = {
       ...envelope,
@@ -202,6 +220,37 @@ describe('parseDomainEvent', () => {
   it('rejects an unsafe numeric representation for a potentially large integer', () => {
     expect(() =>
       parseDomainEvent({ ...envelope, aggregateVersion: Number(envelope.aggregateVersion) }),
+    ).toThrow();
+  });
+});
+
+describe('Customer reward grants contract', () => {
+  it('preserves bigint cost strings and validates the explicit validity state', () => {
+    const response = {
+      items: [
+        {
+          grantId: envelope.aggregateId,
+          rewardId: '82e35f7f-4ae7-4687-a22a-837221acac18',
+          rewardVersionId: '29cc5eab-02da-4161-ab33-5591955fe405',
+          rewardVersion: 2,
+          name: 'Café',
+          description: 'Description historique',
+          unit: 'POINTS',
+          costUnits: '9007199254740993',
+          conditions: { kind: 'ALWAYS' },
+          grantedAt: '2026-09-20T10:00:00Z',
+          expiresAt: null,
+          validity: 'VALID',
+        },
+      ],
+      nextCursor: null,
+    };
+    expect(customerRewardGrantListResponseSchema.parse(response)).toEqual(response);
+    expect(() =>
+      customerRewardGrantListResponseSchema.parse({
+        ...response,
+        items: [{ ...response.items[0], costUnits: Number.MAX_SAFE_INTEGER }],
+      }),
     ).toThrow();
   });
 });

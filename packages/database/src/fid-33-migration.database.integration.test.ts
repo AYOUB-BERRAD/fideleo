@@ -305,6 +305,7 @@ describe('FID-33 migration backfill from FID-32 data', () => {
       applied: [
         '0016_fid_33_fifo_expiration_reconciliation.sql',
         '0017_fid_34_reward_catalog_stock.sql',
+        '0018_fid_35_reward_grants.sql',
       ],
       pending: [],
     });
