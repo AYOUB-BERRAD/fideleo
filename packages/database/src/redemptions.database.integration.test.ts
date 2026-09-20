@@ -450,12 +450,20 @@ describe('PostgreSQL atomic Redemptions', () => {
     const attempts = await Promise.allSettled(
       commands.map((command) => redemptions.reserve(command)),
     );
-    expect(attempts.filter((attempt) => attempt.status === 'fulfilled')).toHaveLength(1);
-    const active = await owner.query<{ id: string }>(
-      `SELECT id FROM redemption WHERE tenant_id=$1 AND membership_id=$2 AND status='RESERVED'`,
-      [tenantId, memberships[0]],
+    const winners = attempts.filter(
+      (
+        attempt,
+      ): attempt is PromiseFulfilledResult<Awaited<ReturnType<typeof redemptions.reserve>>> =>
+        attempt.status === 'fulfilled',
     );
-    expect(active.rows).toHaveLength(1);
+    expect(winners).toHaveLength(1);
+    const winner = winners[0]!.value.result;
+    const active = await owner.query<{ count: string }>(
+      `SELECT count(*)::text count FROM redemption
+       WHERE tenant_id=$1 AND id=$2 AND membership_id=$3 AND status='RESERVED'`,
+      [tenantId, winner.id, memberships[0]],
+    );
+    expect(active.rows[0]!.count).toBe('1');
     const stock = await owner.query<{ reserved: string }>(
       `SELECT sum(reserved_quantity)::text reserved FROM reward_store_stock
        WHERE tenant_id=$1 AND reward_id=$2`,
@@ -465,7 +473,7 @@ describe('PostgreSQL atomic Redemptions', () => {
     await redemptions.cancel({
       customerId: customers[0]!,
       membershipId: memberships[0]!,
-      redemptionId: active.rows[0]!.id,
+      redemptionId: winner.id,
       idempotencyKey: randomUUID(),
       actorRef: `customer:${customers[0]}`,
       requestId: randomUUID(),
