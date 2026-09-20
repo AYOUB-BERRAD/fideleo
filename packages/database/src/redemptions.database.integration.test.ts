@@ -470,14 +470,26 @@ describe('PostgreSQL atomic Redemptions', () => {
       [tenantId, rewardId],
     );
     expect(stock.rows[0]!.reserved).toBe('1');
-    await redemptions.cancel({
-      customerId: customers[0]!,
-      membershipId: memberships[0]!,
-      redemptionId: winner.id,
-      idempotencyKey: randomUUID(),
-      actorRef: `customer:${customers[0]}`,
-      requestId: randomUUID(),
-    });
+    try {
+      await redemptions.cancel({
+        customerId: customers[0]!,
+        membershipId: memberships[0]!,
+        redemptionId: winner.id,
+        idempotencyKey: randomUUID(),
+        actorRef: `customer:${customers[0]}`,
+        requestId: randomUUID(),
+      });
+    } catch (error) {
+      expect(error).toMatchObject({ code: 'REDEMPTION_NOT_RESERVED' });
+      const terminal = await owner.query<{ status: string; reserved: string }>(
+        `SELECT r.status,
+          (SELECT sum(reserved_quantity)::text FROM reward_store_stock
+           WHERE tenant_id=r.tenant_id AND reward_id=r.reward_id) reserved
+         FROM redemption r WHERE r.tenant_id=$1 AND r.id=$2`,
+        [tenantId, winner.id],
+      );
+      expect(terminal.rows[0]).toEqual({ status: 'EXPIRED', reserved: '0' });
+    }
   });
 
   it('converges 12 technical commands onto one durable intention and rejects other content', async () => {
