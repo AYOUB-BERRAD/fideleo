@@ -39,6 +39,12 @@ d'ADR.
   génération de Membership et identifiant de requête — interdit à toute réponse obsolète de
   modifier données, curseur, message ou loading. Aucun bouton de réservation ou état FID-36/FID-37
   n'est simulé.
+- `CustomerSessionManager` applique aussi cette isolation à la persistance sécurisée : logout et
+  chaque échange d'autorisation avancent synchroniquement une génération; `restore`, `accessToken`
+  et `completeAuthorization` ne peuvent ensuite ni restituer, ni sauvegarder, ni effacer depuis une
+  génération obsolète. Les opérations courtes `load/save/clear` sont sérialisées; les appels réseau
+  restent hors de cette file afin qu'un refresh ou une révocation lente ne bloque pas la session
+  suivante.
 - C08 et C10 partagent une seule `FlatList` selon le mode demandé. Les cartes, l'état vide, la
   pagination et la déconnexion appartiennent au même contenu défilant; les pages de grants sont
   dédupliquées par `grantId`.
@@ -55,25 +61,29 @@ producteurs internes autorisés peuvent appeler le service d'attribution.
 - `pnpm install --frozen-lockfile` : vert avec Node 24.19.0 et pnpm 10.34.5.
 - PostgreSQL 18 / Redis 7 locaux dédiés : migrations vierges 0001→0018 vertes; second `migrate`
   et `migrate:status` retournent chacun `applied=[]`, `pending=[]`.
-- `pnpm check` : vert, 81 fichiers et 530 tests; secret scan, frontières d'architecture,
+- `pnpm check` : vert, 82 fichiers et 541 tests; secret scan, frontières d'architecture,
   OpenAPI, client généré, lint, typecheck et format inclus. Les quatre tests C10 livrés initialement
   étaient des tests de fonctions de présentation; cette suite en compte désormais 5 avec la
   déduplication de pagination. Elle est complétée par 7 tests du composant réellement monté et
-  5 tests du gestionnaire de session.
+  15 tests du gestionnaire de session.
 - Les 7 tests montés pilotent des promesses différées et couvrent logout lent/échoué, Customer
   A→B, réponse après logout, Membership A→B→A, réponses Membership/C08 obsolètes, pagination d'une
   ancienne Membership, erreur/finally obsolètes et liste longue. La vérification mobile rend 14
   droits avec `initialNumToRender=6`, atteint première/dernière carte, pagination et déconnexion,
   ajoute la page suivante sans doublon.
+- Les 10 nouveaux scénarios du gestionnaire reproduisent puis ferment les courses de refresh et de
+  restore tardifs (succès/échec), d'autorisation concurrente, de refresh après logout, de révocation
+  lente/échouée et de `save/clear` retardés. Un huitième test de composant monté utilise le vrai
+  gestionnaire avec un stockage mémoire : A déclenche un refresh, logout puis B se connecte, la
+  réponse A est ignorée, B reste persisté et le chargement suivant emploie le jeton B.
 - `pnpm --filter @fideleo/business test:browser` : 1 parcours B10 passé; C10 est couvert par ses
   tests de composant React Native monté avec adaptateurs réseau différés. Il ne s'agit pas d'un
   parcours sur appareil/simulateur relié à l'API et PostgreSQL.
 - `pnpm build` : vert, 12/12 tâches. Deux générations successives du client conservent l'empreinte
   `329cfba63e337db3ebe6eba7546b026d4175e2ab579a60bfa5b5fbdea85f3565`, sans diff Git.
 - OpenAPI v1 compatible avec la base FID-34 `5e50cd3adc200f30d10fa26bcd023f671be64e88`.
-- GitHub Actions PR #23, run `35475379596`, tentative 1 : quality gate complet vert en 3 min 45 s;
-  API compilée `live=200`, `ready=200`, mutation anonyme `401`, worker arrêté proprement par
-  SIGTERM.
+- GitHub Actions PR #23 : le dernier run antérieur à ce correctif, `35475379596` tentative 1, était
+  vert; le run du correctif de persistance est à relever sur le SHA poussé sans modifier les gates.
 
 ## Risques et prochaine reprise
 

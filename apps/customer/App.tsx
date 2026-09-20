@@ -113,7 +113,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
           callback.code,
           callback.codeVerifier,
         );
-        if (identityRequest.current !== requestId) return;
+        if (!authenticated || identityRequest.current !== requestId) return;
         replaceSession(authenticated, 'Session active.');
       } catch {
         await authorizations.clear().catch(() => undefined);

@@ -181,8 +181,8 @@ FID-34 ne crée aucun endpoint de réservation et ne revendique pas le parcours 
 | Tests FID-35 PostgreSQL et API ciblés | Exit 0 ; 7 tests PostgreSQL et 2 tests API/e2e |
 | Tests FID-35 domaine, application et migration | Exit 0 ; respectivement 3, 2 et 1 tests |
 | Tests C10 de présentation | Exit 0 ; 5 tests de fonctions, dont fusion/déduplication des pages et libellés de validité |
-| Tests C10 du composant monté | Exit 0 ; 7 tests avec promesses différées couvrant session, Customer, Membership, réponses obsolètes, pagination et `FlatList` longue |
-| Tests du gestionnaire de session Customer | Exit 0 ; 5 tests, dont effacement local avant une révocation réseau lente |
+| Tests C10 du composant monté | Exit 0 ; 7 tests avec promesses différées couvrant session, Customer, Membership, réponses obsolètes, pagination et `FlatList` longue, plus 1 test monté avec le vrai `CustomerSessionManager` et un stockage mémoire |
+| Tests du gestionnaire de session Customer | Exit 0 ; 15 tests couvrant refresh/restore tardifs, autorisations concurrentes, logout, révocation lente/échouée et ordre des `save/clear` retardés |
 | `pnpm --filter @fideleo/business test:browser` | Exit 0 ; 1 parcours B10 de non-régression réussi |
 | `pnpm build` | Exit 0 ; 12/12 tâches, API, worker, Customer C10 et Business compilés |
 | Compatibilité OpenAPI contre `5e50cd3adc200f30d10fa26bcd023f671be64e88` | Exit 0 ; contrat v1 compatible |
@@ -190,7 +190,7 @@ FID-34 ne crée aucun endpoint de réservation et ne revendique pas le parcours 
 | Probes de l'API compilée | live `200`, ready `200`, création tenant sans authentification `401` |
 | Probe du worker compilé | Processus démarré puis arrêté proprement par SIGTERM |
 | GitHub Actions PR #23, run `35471676907` | Tentative 1 réussie en 3 min 30 s ; quality gate complet vert, 80 fichiers / 521 tests |
-| Correctifs C10, GitHub Actions PR #23, run `35475379596` | Tentative 1 réussie en 3 min 45 s ; quality gate complet vert, 81 fichiers / 530 tests |
+| Correctifs C10 et persistance de session, validation locale | Exit 0 ; quality gate complet vert, 82 fichiers / 541 tests |
 
 Les tests PostgreSQL démontrent l'unicité durable par source même avec une nouvelle clé technique,
 la convergence des attributions concurrentes vers un grant et un événement, l'immutabilité du
