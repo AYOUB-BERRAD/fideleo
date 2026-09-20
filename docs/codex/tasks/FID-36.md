@@ -14,7 +14,8 @@ consommation. Une référence FID-36 n'est pas un code de remise. FID-36 ne cré
 ## Décisions et invariants
 
 - Migration : `0019_fid_36_atomic_redemptions.sql`; 0001 à 0018 restent immuables.
-- TTL : `expires_at = reserved_at + 10 minutes`, instants serveur; invalide dès `now >= expires_at`.
+- TTL : `expires_at = reserved_at + 10 minutes`, instants serveur normalisés à la milliseconde
+  exposée par JSON; invalide dès `now >= expires_at`.
 - Ordre : compte, Reward/RewardVersion et grant éventuel, lots/hold FIFO, magasin, stock,
   redemption. Le poller réclame d'abord le compte et ne verrouille jamais un stock avant un compte;
   le coeur reste donc compte -> lots/holds -> stock -> redemption.
@@ -46,20 +47,27 @@ consommation. Une référence FID-36 n'est pas un code de remise. FID-36 ne cré
 ## Validation
 
 - Tests ciblés contrats/worker/API/C09 : 4 fichiers et 14 tests réussis le 20 septembre 2026.
-- `pnpm install --frozen-lockfile`, secrets, frontières d'architecture, contrats, compatibilité
-  OpenAPI contre `origin/main`, lint, typecheck et `pnpm build` : réussis.
-- Deux générations successives du client : identiques; grammaire PostgreSQL de 0019 : analysée.
-- `pnpm check` local atteint 52 fichiers/294 tests réussis et échoue uniquement parce que les
-  services PostgreSQL/Redis ne sont pas accessibles (35 suites d'intégration en échec ou ignorées,
-  254 tests ignorés). Il ne constitue donc pas une preuve d'intégration.
-- PostgreSQL 18 local : non exécuté, socket Docker inaccessible à l'utilisateur courant. La
-  migration vierge/upgrade, la concurrence réelle, la réexécution, les probes et le total complet
-  restent à confirmer par la CI de la PR avant livraison.
+- Intégration PostgreSQL FID-36 : 6 tests réussis, dont stock 1/deux Customers, même compte/deux
+  magasins, douze replays d'intention, concurrence sur un grant, frontière exacte d'expiration,
+  annulation/libération unique et rollback injecté après les écritures métier.
+- `pnpm check` CI : 87 fichiers et 555 tests réussis. Secrets, frontières d'architecture,
+  contrats, compatibilité OpenAPI contre `origin/main`, lint, typecheck et format sont verts.
+- Migration PostgreSQL 18 vierge 0001 -> 0019 : réussie. Deuxième migration et statut :
+  `applied=[]`, `pending=[]`. L'upgrade et les migrations historiques FID-33/FID-35 sont couverts
+  par leurs tests d'intégration mis à jour.
+- `pnpm install --frozen-lockfile` et `pnpm build` : réussis; build monorepo 12/12. Deux générations
+  successives du client sont identiques. La grammaire PostgreSQL de 0019 est analysée.
+- Parcours navigateur B10 : 1 test Playwright réussi. Probes API compilée : live 200, ready 200,
+  accès non authentifié 401. Worker compilé démarré puis arrêté proprement par SIGTERM.
+- CI de la PR : gate complet réussi dès la tentative 1 sur le code fonctionnel final.
+- Limite : aucun parcours C09 sur appareil/simulateur réel n'a été exécuté; les tests C09 montent
+  la logique réellement utilisée avec transport contrôlé, tandis que la preuve API -> PostgreSQL
+  est portée séparément par les tests d'intégration réels.
 
 ## Risques et reprise
 
-- Valider 0019 sur PostgreSQL 18 réel avant tout commit; aucune preuve SQL ne doit être revendiquée
-  tant que ce passage n'est pas vert.
+- La recette mobile C09 sur appareil reste à exécuter; elle ne remet pas en cause les invariants
+  PostgreSQL déjà vérifiés mais reste nécessaire pour valider l'ergonomie et le compte à rebours.
 - FID-37 devra verrouiller la redemption après compte/stock selon l'ordre documenté, vérifier
   `RESERVED` et l'échéance, puis poster le DEBIT canonique et confirmer la remise atomiquement.
   Il ne doit pas réutiliser la référence FID-36 comme nonce.
