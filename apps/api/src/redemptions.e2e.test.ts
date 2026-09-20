@@ -69,12 +69,10 @@ describe('Customer Redemptions API', () => {
   };
   const operations: RedemptionOperations = {
     reserve: vi.fn().mockResolvedValue({ replayed: false, result }),
-    cancel: vi
-      .fn()
-      .mockResolvedValue({
-        replayed: false,
-        result: { ...result, status: 'CANCELLED', cancelledAt: at, revision: 2n },
-      }),
+    cancel: vi.fn().mockResolvedValue({
+      replayed: false,
+      result: { ...result, status: 'CANCELLED', cancelledAt: at, revision: 2n },
+    }),
     get: vi.fn().mockResolvedValue(result),
     list: vi.fn().mockResolvedValue({ items: [result], nextCursor: null }),
   };
