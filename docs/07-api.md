@@ -175,4 +175,7 @@ opaque généré par le serveur et exige `Idempotency-Key`. L'audience Staff, la
 permission `rewards.fulfill`, le tenant et le scope magasin sont vérifiés avant tout replay. Le coût,
 le compte, la Membership et la version sont dérivés. Le Customer récupère `fulfillmentNonce` sur
 ses réponses C09 uniquement tant que la réservation est `RESERVED`; `fulfilledAt` et `FULFILLED`
-sont ensuite relus depuis PostgreSQL. Aucune validation offline n'existe.
+sont ensuite relus depuis PostgreSQL. Pour préserver le contrat v1, `status` conserve son ancien
+enum et devient déprécié; `redemptionState` est ajouté comme état canonique. Une Redemption honorée
+utilise le placeholder terminal `status=EXPIRED` et `redemptionState=FULFILLED`; le placeholder sera
+supprimé dans une future v2. Aucune validation offline n'existe.

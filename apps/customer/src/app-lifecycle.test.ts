@@ -327,7 +327,8 @@ describe('C10 mounted customer lifecycle', () => {
       .mockResolvedValueOnce({
         items: [
           reservedResponse({
-            status: 'FULFILLED',
+            status: 'EXPIRED',
+            redemptionState: 'FULFILLED',
             fulfillmentNonce: null,
             fulfilledAt: '2099-09-20T10:05:00.000Z',
             revision: '2',

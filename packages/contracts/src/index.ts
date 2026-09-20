@@ -740,6 +740,7 @@ export const fulfillRedemptionRequestSchema = z
 export type FulfillRedemptionRequest = z.infer<typeof fulfillRedemptionRequestSchema>;
 
 export const redemptionStatusSchema = z.enum(['RESERVED', 'CANCELLED', 'EXPIRED', 'FULFILLED']);
+export const legacyRedemptionStatusSchema = z.enum(['RESERVED', 'CANCELLED', 'EXPIRED']);
 export const customerRedemptionResponseSchema = z
   .object({
     redemptionId: z.string().uuid(),
@@ -755,7 +756,8 @@ export const customerRedemptionResponseSchema = z
     grantId: z.string().uuid().nullable(),
     unit: programModeSchema,
     costUnits: postgresNonNegativeBigintSchema,
-    status: redemptionStatusSchema,
+    status: legacyRedemptionStatusSchema,
+    redemptionState: redemptionStatusSchema.optional(),
     reservedAt: z.string().datetime({ offset: true }),
     expiresAt: z.string().datetime({ offset: true }),
     cancelledAt: z.string().datetime({ offset: true }).nullable(),

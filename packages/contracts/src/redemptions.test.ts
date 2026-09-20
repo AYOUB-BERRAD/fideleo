@@ -45,6 +45,7 @@ describe('redemption contracts', () => {
       unit: 'POINTS',
       costUnits: '9223372036854775807',
       status: 'RESERVED',
+      redemptionState: 'RESERVED',
       reservedAt: '2030-01-01T00:00:00.000Z',
       expiresAt: '2030-01-01T00:10:00.000Z',
       cancelledAt: null,
@@ -52,6 +53,41 @@ describe('redemption contracts', () => {
       revision: '1',
     });
     expect(parsed.costUnits).toBe('9223372036854775807');
+  });
+
+  it('keeps the v1 status enum stable and exposes FULFILLED additively', () => {
+    const base = {
+      redemptionId: '10000000-0000-4000-8000-000000000001',
+      intentKey: '10000000-0000-4000-8000-000000000009',
+      rewardId: '10000000-0000-4000-8000-000000000002',
+      rewardVersionId: '10000000-0000-4000-8000-000000000003',
+      rewardVersion: 1,
+      rewardName: 'Café',
+      description: 'Un café',
+      conditions: { kind: 'ALWAYS' },
+      storeId: '10000000-0000-4000-8000-000000000004',
+      storeName: 'Centre',
+      grantId: null,
+      unit: 'POINTS',
+      costUnits: '1',
+      reservedAt: '2030-01-01T00:00:00.000Z',
+      expiresAt: '2030-01-01T00:10:00.000Z',
+      cancelledAt: null,
+      expiredAt: null,
+      fulfilledAt: '2030-01-01T00:05:00.000Z',
+      fulfillmentNonce: null,
+      revision: '2',
+    };
+    expect(
+      customerRedemptionResponseSchema.parse({
+        ...base,
+        status: 'EXPIRED',
+        redemptionState: 'FULFILLED',
+      }).redemptionState,
+    ).toBe('FULFILLED');
+    expect(() =>
+      customerRedemptionResponseSchema.parse({ ...base, status: 'FULFILLED' }),
+    ).toThrow();
   });
 
   it('registers the four durable transition events', () => {

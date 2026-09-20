@@ -86,7 +86,10 @@ function response(item: CustomerRedemption): CustomerRedemptionResponse {
     grantId: item.grantId,
     unit: item.unit,
     costUnits: item.costUnits.toString(),
-    status: item.status,
+    // V1 compatibility: the original enum cannot be widened. `redemptionState` is canonical;
+    // fulfilled rows use the safe legacy terminal placeholder until a future v2 removes `status`.
+    status: item.status === 'FULFILLED' ? 'EXPIRED' : item.status,
+    redemptionState: item.status,
     reservedAt: item.reservedAt.toISOString(),
     expiresAt: item.expiresAt.toISOString(),
     cancelledAt: item.cancelledAt?.toISOString() ?? null,

@@ -390,7 +390,8 @@ describe('Customer Redemptions API with PostgreSQL', () => {
     expect(fulfilled.statusCode).toBe(200);
     expect(fulfilled.json()).toMatchObject({
       redemptionId: body.redemptionId,
-      status: 'FULFILLED',
+      status: 'EXPIRED',
+      redemptionState: 'FULFILLED',
       fulfillmentNonce: null,
     });
     const proof = await owner.query<{ debits: string; events: string; stock: string }>(

@@ -46,7 +46,7 @@ describe('Staff fulfillment action', () => {
       'fetch',
       vi.fn(
         async () =>
-          new Response(JSON.stringify({ status: 'FULFILLED' }), {
+          new Response(JSON.stringify({ status: 'EXPIRED', redemptionState: 'FULFILLED' }), {
             status: 200,
             headers: { 'content-type': 'application/json' },
           }),

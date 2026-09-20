@@ -37,6 +37,10 @@ function conditionsLabel(conditions: CustomerRewardList['items'][number]['condit
   return conditions.kind === 'ALWAYS' ? 'toujours' : conditions.summary;
 }
 
+function redemptionState(item: CustomerRedemptionList['items'][number]) {
+  return item.redemptionState ?? item.status;
+}
+
 function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
   const [session, setSession] = useState<CustomerSession | null>(null);
   const [email, setEmail] = useState('');
@@ -342,9 +346,9 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
       if (!customerContext.current.isCurrent(requestToken)) return;
       setPendingIntent(null);
       setMessage(
-        reserved.status === 'RESERVED' && Date.parse(reserved.expiresAt) > Date.now()
+        redemptionState(reserved) === 'RESERVED' && Date.parse(reserved.expiresAt) > Date.now()
           ? `Réservation confirmée jusqu’au ${new Date(reserved.expiresAt).toLocaleString()}.`
-          : `Réservation retrouvée avec l’état serveur ${reserved.status}.`,
+          : `Réservation retrouvée avec l’état serveur ${redemptionState(reserved)}.`,
       );
       await loadRedemptions();
     } catch {
@@ -638,12 +642,12 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
                 <Text>
                   {entry.item.storeName} · {entry.item.costUnits} {entry.item.unit}
                 </Text>
-                <Text>État serveur : {entry.item.status}</Text>
+                <Text>État serveur : {redemptionState(entry.item)}</Text>
                 <Text>Échéance : {new Date(entry.item.expiresAt).toLocaleString()}</Text>
-                {entry.item.status === 'RESERVED' && entry.item.fulfillmentNonce ? (
+                {redemptionState(entry.item) === 'RESERVED' && entry.item.fulfillmentNonce ? (
                   <Text selectable>Code de remise : {entry.item.fulfillmentNonce}</Text>
                 ) : null}
-                {entry.item.status === 'FULFILLED' ? (
+                {redemptionState(entry.item) === 'FULFILLED' ? (
                   <Text>
                     Avantage remis
                     {entry.item.fulfilledAt
@@ -652,7 +656,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
                     .
                   </Text>
                 ) : null}
-                {entry.item.status === 'RESERVED' ? (
+                {redemptionState(entry.item) === 'RESERVED' ? (
                   <Button
                     title="Annuler la réservation"
                     disabled={loading !== null}

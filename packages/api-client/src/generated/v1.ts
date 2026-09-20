@@ -1262,6 +1262,11 @@ export interface components {
       intentKey: string;
       /** Format: uuid */
       redemptionId: string;
+      /**
+       * @description État canonique courant de la Redemption.
+       * @enum {unknown}
+       */
+      redemptionState?: 'RESERVED' | 'CANCELLED' | 'EXPIRED' | 'FULFILLED';
       /** Format: date-time */
       reservedAt: string;
       revision: string;
@@ -1271,8 +1276,12 @@ export interface components {
       rewardVersion: number;
       /** Format: uuid */
       rewardVersionId: string;
-      /** @enum {unknown} */
-      status: 'RESERVED' | 'CANCELLED' | 'EXPIRED' | 'FULFILLED';
+      /**
+       * @deprecated
+       * @description Compatibilité v1; utiliser redemptionState. Un fulfillment est représenté ici par le placeholder terminal EXPIRED jusqu'à la v2.
+       * @enum {unknown}
+       */
+      status: 'RESERVED' | 'CANCELLED' | 'EXPIRED';
       /** Format: uuid */
       storeId: string;
       storeName: string;

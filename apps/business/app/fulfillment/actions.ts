@@ -38,6 +38,7 @@ export async function fulfillRedemptionAction(
     const payload = (await response.json().catch(() => null)) as {
       redemptionId?: string;
       status?: string;
+      redemptionState?: string;
       detail?: string;
       code?: string;
     } | null;
@@ -50,7 +51,7 @@ export async function fulfillRedemptionAction(
     }
     return {
       error: null,
-      success: `Avantage validé (${payload?.status ?? 'FULFILLED'}).`,
+      success: `Avantage validé (${payload?.redemptionState ?? payload?.status ?? 'FULFILLED'}).`,
       values: {
         tenantId: values.tenantId ?? '',
         storeId: values.storeId ?? '',

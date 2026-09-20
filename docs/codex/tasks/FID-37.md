@@ -20,6 +20,9 @@
   endpoint Staff tenant/store, contrats/OpenAPI/client, affichage du code C09 et formulaire Staff.
 - `StaffAuthorization.authorize` exige `rewards.fulfill`, le scope magasin et une session active.
 - Idempotence transport et unicité métier du terminal empêchent tout second ledger, stock ou event.
+- Compatibilité OpenAPI v1 : le champ déprécié `status` garde son enum historique; le champ additif
+  `redemptionState` porte l'état canonique et expose `FULFILLED` (placeholder terminal
+  `status=EXPIRED` jusqu'à une future v2).
 
 ## Validation
 
@@ -28,11 +31,11 @@
   statut `applied=[]`, `pending=[]`; upgrade isolé `0020` → `0021` réussi.
 - Tests ciblés : 20/20 intégration PostgreSQL Redemption (dont concurrence fulfillment/expiration,
   coût zéro, rollback et lot expiré sous hold), 2/2 API réelle et 1/1 upgrade migration réussis.
-- `pnpm check` : 90 fichiers et 581 tests réussis. Cela inclut contrats/OpenAPI, client généré,
+- `pnpm check` : 90 fichiers et 582 tests réussis. Cela inclut contrats/OpenAPI, client généré,
   tests C09 montés, action Staff, RLS/concurrence, secret scan, frontières, lint, typecheck et format.
   `pnpm build` : 12 tâches réussies.
 - Deux générations du client sont identiques (SHA-256
-  `2c8dcbbd48d9a8291f1b88c4c0c78b22ba7eb016d3ef35521a36e85340c16b1c`).
+  `e3b7e3ae4707b891ed2c4b1197a45a72f6843fdde7dd29139b6887fef1b99653`).
 - CI de PR : à observer après push du SHA final.
 
 ## Risques et reprise

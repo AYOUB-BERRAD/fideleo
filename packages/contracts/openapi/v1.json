@@ -3463,7 +3463,15 @@
           "grantId": { "type": ["string", "null"], "format": "uuid" },
           "unit": { "$ref": "#/components/schemas/ProgramMode" },
           "costUnits": { "type": "string", "pattern": "^(0|[1-9][0-9]*)$" },
-          "status": { "enum": ["RESERVED", "CANCELLED", "EXPIRED", "FULFILLED"] },
+          "status": {
+            "enum": ["RESERVED", "CANCELLED", "EXPIRED"],
+            "deprecated": true,
+            "description": "Compatibilité v1; utiliser redemptionState. Un fulfillment est représenté ici par le placeholder terminal EXPIRED jusqu'à la v2."
+          },
+          "redemptionState": {
+            "enum": ["RESERVED", "CANCELLED", "EXPIRED", "FULFILLED"],
+            "description": "État canonique courant de la Redemption."
+          },
           "reservedAt": { "type": "string", "format": "date-time" },
           "expiresAt": { "type": "string", "format": "date-time" },
           "cancelledAt": { "type": ["string", "null"], "format": "date-time" },
