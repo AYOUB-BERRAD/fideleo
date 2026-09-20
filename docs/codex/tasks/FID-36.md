@@ -62,8 +62,11 @@ consommation. Une référence FID-36 n'est pas un code de remise. FID-36 ne cré
 - Correctifs de revue : 19 tests ciblés UI/stockage/contrats réussis localement. Ils couvrent le
   remontage après réponse perdue, la persistance Customer/Membership, la RewardVersion historique
   d'un grant et la sortie explicite du mode grant.
-- Quality gate GitHub `35520748087`, tentative 1 : 88 fichiers et 567 tests réussis sur PostgreSQL
-  18 et Redis 7 sur le SHA `a888219`. La suite Redemption PostgreSQL compte 13 tests; ses
+- Quality gate GitHub `35521271370`, tentative 1 : 88 fichiers et 567 tests réussis sur PostgreSQL
+  18 et Redis 7 sur le SHA `d6e20ba`. Les fichiers de tests sont sérialisés parce que les pollers
+  PostgreSQL sont globaux et que les suites d'expiration injectent des horloges futures; les preuves
+  de concurrence restent exécutées sur plusieurs connexions à l'intérieur de chaque suite. La suite
+  Redemption PostgreSQL compte 13 tests; ses
   frontières temporelles sont dérivées du timestamp PostgreSQL persistant afin de vérifier sans
   ambiguïté l'instant précédant l'échéance et l'échéance exacte. Le nettoyage d'une course accepte
   uniquement une annulation réussie ou une expiration terminale complètement libérée. Le
