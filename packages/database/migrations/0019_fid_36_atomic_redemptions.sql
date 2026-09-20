@@ -468,8 +468,10 @@ BEGIN
   PERFORM 1 FROM public.loyalty_account WHERE tenant_id=input_tenant_id AND id=hold_account_id FOR UPDATE;
   SELECT * INTO hold_record FROM public.loyalty_hold WHERE tenant_id=input_tenant_id
     AND id=input_hold_id AND account_id=hold_account_id FOR UPDATE;
-  IF EXISTS (SELECT 1 FROM public.redemption WHERE tenant_id=input_tenant_id
-    AND hold_id=input_hold_id AND status='RESERVED')
+  IF EXISTS (SELECT 1 FROM public.redemption linked_redemption
+    WHERE linked_redemption.tenant_id=input_tenant_id
+      AND linked_redemption.hold_id=input_hold_id
+      AND linked_redemption.status='RESERVED')
   THEN RAISE EXCEPTION 'A Redemption hold must be released through its Redemption.' USING ERRCODE='P3611'; END IF;
   IF hold_record.status <> 'ACTIVE' OR hold_record.expires_at <= input_now THEN
     RAISE EXCEPTION 'Loyalty hold is not active.' USING ERRCODE='P3306'; END IF;
