@@ -265,10 +265,10 @@ BEGIN
     AND store.id=input_store_id AND store.status='ACTIVE' FOR SHARE;
   IF NOT FOUND THEN RAISE EXCEPTION 'Reward stock is unavailable.' USING ERRCODE='P3606'; END IF;
   IF input_grant_id IS NOT NULL THEN
-    SELECT * INTO grant_row FROM public.reward_grant grant
-    WHERE grant.tenant_id=input_tenant_id AND grant.id=input_grant_id
-      AND grant.membership_id=input_membership_id
-      AND grant.reward_version_id=input_reward_version_id FOR KEY SHARE;
+    SELECT * INTO grant_row FROM public.reward_grant grant_record
+    WHERE grant_record.tenant_id=input_tenant_id AND grant_record.id=input_grant_id
+      AND grant_record.membership_id=input_membership_id
+      AND grant_record.reward_version_id=input_reward_version_id FOR KEY SHARE;
     IF NOT FOUND THEN RAISE EXCEPTION 'Reward grant is not usable.' USING ERRCODE='P3604'; END IF;
   END IF;
 
