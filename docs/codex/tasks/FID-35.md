@@ -71,7 +71,7 @@ producteurs internes autorisés peuvent appeler le service d'attribution.
 - `pnpm build` : vert, 12/12 tâches. Deux générations successives du client conservent l'empreinte
   `329cfba63e337db3ebe6eba7546b026d4175e2ab579a60bfa5b5fbdea85f3565`, sans diff Git.
 - OpenAPI v1 compatible avec la base FID-34 `5e50cd3adc200f30d10fa26bcd023f671be64e88`.
-- GitHub Actions PR #23, run `35471676907`, tentative 1 : quality gate complet vert en 3 min 30 s;
+- GitHub Actions PR #23, run `35475379596`, tentative 1 : quality gate complet vert en 3 min 45 s;
   API compilée `live=200`, `ready=200`, mutation anonyme `401`, worker arrêté proprement par
   SIGTERM.
 

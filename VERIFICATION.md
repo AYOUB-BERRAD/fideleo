@@ -190,6 +190,7 @@ FID-34 ne crée aucun endpoint de réservation et ne revendique pas le parcours 
 | Probes de l'API compilée | live `200`, ready `200`, création tenant sans authentification `401` |
 | Probe du worker compilé | Processus démarré puis arrêté proprement par SIGTERM |
 | GitHub Actions PR #23, run `35471676907` | Tentative 1 réussie en 3 min 30 s ; quality gate complet vert, 80 fichiers / 521 tests |
+| Correctifs C10, GitHub Actions PR #23, run `35475379596` | Tentative 1 réussie en 3 min 45 s ; quality gate complet vert, 81 fichiers / 530 tests |
 
 Les tests PostgreSQL démontrent l'unicité durable par source même avec une nouvelle clé technique,
 la convergence des attributions concurrentes vers un grant et un événement, l'immutabilité du
