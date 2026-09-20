@@ -1,7 +1,7 @@
 import type { LoyaltyUnit } from '../loyalty/ledger';
 import type { RewardConditions } from './reward';
 
-export const redemptionStatuses = ['RESERVED', 'CANCELLED', 'EXPIRED'] as const;
+export const redemptionStatuses = ['RESERVED', 'CANCELLED', 'EXPIRED', 'FULFILLED'] as const;
 export type RedemptionStatus = (typeof redemptionStatuses)[number];
 
 export interface Redemption {
@@ -23,6 +23,8 @@ export interface Redemption {
   expiresAt: Date;
   cancelledAt: Date | null;
   expiredAt: Date | null;
+  fulfilledAt: Date | null;
+  fulfillmentNonce: string | null;
   revision: bigint;
 }
 
@@ -49,6 +51,8 @@ export type RedemptionErrorCode =
   | 'REDEMPTION_INVALID'
   | 'REDEMPTION_NOT_FOUND'
   | 'REDEMPTION_NOT_RESERVED'
+  | 'REDEMPTION_FULFILLMENT_NOT_FOUND'
+  | 'REDEMPTION_FULFILLMENT_NOT_RESERVED'
   | 'REDEMPTION_VERSION_UNAVAILABLE';
 
 export class RedemptionError extends Error {
@@ -82,12 +86,25 @@ export interface CancelRedemptionCommand {
   requestId: string;
 }
 
+export interface FulfillRedemptionCommand {
+  tenantId: string;
+  storeId: string;
+  staffMembershipId: string;
+  nonce: string;
+  idempotencyKey: string;
+  actorRef: string;
+  requestId: string;
+}
+
 export interface RedemptionGateway {
   reserve(
     command: ReserveRewardCommand,
   ): Promise<{ replayed: boolean; result: CustomerRedemption }>;
   cancel(
     command: CancelRedemptionCommand,
+  ): Promise<{ replayed: boolean; result: CustomerRedemption }>;
+  fulfill(
+    command: FulfillRedemptionCommand,
   ): Promise<{ replayed: boolean; result: CustomerRedemption }>;
   getCustomer(
     customerId: string,

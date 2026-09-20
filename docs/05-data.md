@@ -196,3 +196,17 @@ susceptibles d'attendre. Il ajoute un règlement borné, reprenable et inter-com
 échus pour le stock ciblé; l'API Customer ne reçoit aucun droit de lecture sur ces autres comptes.
 Une annulation qui dépasse l'échéance sous verrou produit la transition `EXPIRED`, jamais une
 libération `CANCELLED` tardive.
+
+## FID-37 — remise atomique en magasin
+
+La migration `0021_fid_37_store_fulfillment.sql` ajoute à `redemption` un nonce opaque unique,
+`fulfilled_at`, la Membership Staff ayant confirmé et la référence du DEBIT de fulfillment. La
+transition supplémentaire est `RESERVED -> FULFILLED`; elle reste mutuellement exclusive de
+`CANCELLED` et `EXPIRED`.
+
+Le chemin SQL conserve l'ordre compte → lots/hold → stock → redemption et reprend l'heure après le
+dernier verrou. Pour un coût positif, les allocations de la hold sont copiées exactement vers les
+`ledger_allocation` du DEBIT `redemption:<id>` dans la même transaction; aucun nouveau calcul FIFO
+n'est effectué. Pour un stock borné, réservé et restant diminuent ensemble; en illimité, seul le
+réservé diminue. Le coût nul ne crée ni hold ni DEBIT. Audit et `redemption.fulfilled` v1 committent
+avec l'état, le ledger et le stock.

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   createRedemptionRequestSchema,
   customerRedemptionResponseSchema,
+  fulfillRedemptionRequestSchema,
   parseDomainEvent,
 } from './index';
 
@@ -14,6 +15,18 @@ describe('redemption contracts', () => {
     };
     expect(createRedemptionRequestSchema.parse(request)).toEqual(request);
     expect(() => createRedemptionRequestSchema.parse({ ...request, costUnits: '1' })).toThrow();
+  });
+
+  it('accepts only an opaque server nonce for Staff fulfillment', () => {
+    expect(
+      fulfillRedemptionRequestSchema.parse({ nonce: '0123456789abcdefghijklmnopqrstuv' }),
+    ).toEqual({ nonce: '0123456789abcdefghijklmnopqrstuv' });
+    expect(() =>
+      fulfillRedemptionRequestSchema.parse({
+        nonce: '10000000-0000-4000-8000-000000000001',
+        redemptionId: '10000000-0000-4000-8000-000000000001',
+      }),
+    ).toThrow();
   });
 
   it('keeps bigint quantities as decimal strings', () => {
@@ -41,11 +54,12 @@ describe('redemption contracts', () => {
     expect(parsed.costUnits).toBe('9223372036854775807');
   });
 
-  it('registers the three durable transition events', () => {
+  it('registers the four durable transition events', () => {
     for (const [type, status] of [
       ['redemption.reserved', 'RESERVED'],
       ['redemption.cancelled', 'CANCELLED'],
       ['redemption.expired', 'EXPIRED'],
+      ['redemption.fulfilled', 'FULFILLED'],
     ] as const) {
       expect(
         parseDomainEvent({
@@ -71,6 +85,7 @@ describe('redemption contracts', () => {
             costUnits: '0',
             reservedAt: '2030-01-01T00:00:00.000Z',
             expiresAt: '2030-01-01T00:10:00.000Z',
+            ...(status === 'FULFILLED' ? { fulfilledAt: '2030-01-01T00:05:00.000Z' } : {}),
             status,
           },
         }).type,

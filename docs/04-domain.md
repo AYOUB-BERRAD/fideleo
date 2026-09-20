@@ -37,6 +37,10 @@ sa date effective ni ses règles historiques. La précondition optimiste compare
 la version publiée observée, et non `updated_at`.
 Activity : received → accepted ou rejected ; accepted → partially_reversed ou reversed via événements et écritures de compensation.
 Redemption : reserved → fulfilled, cancelled ou expired. Les trois états terminaux sont mutuellement exclusifs. Un retour après fulfilled ouvre un rapprochement ; il n’efface pas l’action.
+
+FID-37 matérialise `FULFILLED` sous verrou après contrôle du nonce, du tenant, du magasin et de la
+permission Staff. Le DEBIT payant consomme les lots déjà protégés par la hold; le coût nul ne crée
+aucune écriture comptable. Une expiration atteinte pendant l'attente des verrous gagne sans remise.
 Campaign : draft → approved → scheduled → running → completed ; pause/cancel bloquent les nouveaux envois, pas ceux déjà acceptés par le fournisseur.
 AutomationVersion : draft → active → paused → retired. Chaque run fige la version.
 

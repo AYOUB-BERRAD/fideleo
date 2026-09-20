@@ -38,6 +38,8 @@ describe('PostgreSQL atomic Redemptions', () => {
   const customers: string[] = [randomUUID(), randomUUID()];
   const memberships: string[] = [randomUUID(), randomUUID()];
   const accounts: string[] = [randomUUID(), randomUUID()];
+  const staffUserId = randomUUID();
+  const staffMembershipId = randomUUID();
   let rewardId: string;
   let versionId: string;
 
@@ -253,6 +255,22 @@ describe('PostgreSQL atomic Redemptions', () => {
       `INSERT INTO loyalty_program(id,tenant_id,name,status,created_at,updated_at)
       VALUES($1,$2,'Points','ACTIVE',$3,$3)`,
       [programId, tenantId, base],
+    );
+    await owner.query(
+      `INSERT INTO staff_user(id,provider,subject,display_name,status,created_at,updated_at)
+       VALUES($1,'workos',$2,'Cashier FID-37','ACTIVE',$3,$3)`,
+      [staffUserId, `${prefix}-staff`, base],
+    );
+    await owner.query(
+      `INSERT INTO staff_membership(id,tenant_id,staff_user_id,role,status,all_stores,
+         created_at,updated_at,revoked_at)
+       VALUES($1,$2,$3,'CASHIER','ACTIVE',false,$4,$4,NULL)`,
+      [staffMembershipId, tenantId, staffUserId, base],
+    );
+    await owner.query(
+      `INSERT INTO staff_store_scope(id,tenant_id,staff_membership_id,store_id,created_at)
+       VALUES($1,$2,$3,$4,$5)`,
+      [randomUUID(), tenantId, staffMembershipId, storeId, base],
     );
     await owner.query(
       `INSERT INTO program_version(id,tenant_id,program_id,version,mode,status,timezone,effective_from,expires_after_days,created_at,updated_at,published_at,retired_at)
@@ -1017,6 +1035,366 @@ describe('PostgreSQL atomic Redemptions', () => {
       stock: '0',
       terminal_events: '1',
       terminal_audits: '1',
+    });
+  });
+
+  it('fulfills from the exact protected lots once and consumes bounded stock once', async () => {
+    const fixture = await createPublishedReward(3n);
+    const reservation = await redemptions.reserve({
+      customerId: customers[0]!,
+      membershipId: memberships[0]!,
+      rewardVersionId: fixture.versionId,
+      storeId,
+      grantId: null,
+      intentKey: randomUUID(),
+      idempotencyKey: randomUUID(),
+      actorRef: `customer:${customers[0]}`,
+      requestId: randomUUID(),
+    });
+    expect(reservation.result.fulfillmentNonce).toMatch(/^[A-Za-z0-9_-]{32}$/u);
+    expect(reservation.result.fulfillmentNonce).not.toBe(reservation.result.id);
+    const key = randomUUID();
+    const command = {
+      tenantId,
+      storeId,
+      staffMembershipId,
+      nonce: reservation.result.fulfillmentNonce!,
+      idempotencyKey: key,
+      actorRef: `staff-membership:${staffMembershipId}`,
+      requestId: randomUUID(),
+    };
+    const fulfilled = await redemptions.fulfill(command);
+    const replay = await redemptions.fulfill(command);
+    expect(fulfilled.result.status).toBe('FULFILLED');
+    expect(fulfilled.result.fulfillmentNonce).toBeNull();
+    expect(replay.replayed).toBe(true);
+    await expect(
+      redemptions.fulfill({ ...command, idempotencyKey: randomUUID() }),
+    ).rejects.toMatchObject({ code: 'REDEMPTION_FULFILLMENT_NOT_RESERVED' });
+    const proof = await owner.query<{
+      debits: string;
+      allocated: string;
+      hold_status: string;
+      reserved: string;
+      remaining: string;
+      events: string;
+      audits: string;
+    }>(
+      `SELECT
+       (SELECT count(*)::text FROM ledger_entry WHERE tenant_id=$1 AND account_id=$2
+          AND source_key='redemption:'||$3::text AND quantity=-3) debits,
+       (SELECT COALESCE(sum(a.quantity),0)::text FROM ledger_allocation a
+          JOIN ledger_entry e ON e.tenant_id=a.tenant_id AND e.id=a.debit_entry_id
+          WHERE e.source_key='redemption:'||$3::text) allocated,
+       (SELECT h.status FROM loyalty_hold h JOIN redemption r ON r.hold_id=h.id
+          WHERE r.id=$3::uuid) hold_status,
+       (SELECT reserved_quantity::text FROM reward_store_stock WHERE tenant_id=$1
+          AND reward_id=$4 AND store_id=$5) reserved,
+       (SELECT remaining_quantity::text FROM reward_store_stock WHERE tenant_id=$1
+          AND reward_id=$4 AND store_id=$5) remaining,
+       (SELECT count(*)::text FROM outbox_event WHERE aggregate_id=$3::uuid
+          AND event_type='redemption.fulfilled') events,
+       (SELECT count(*)::text FROM audit_event WHERE resource_id=$3::uuid
+          AND action='redemption.fulfilled') audits`,
+      [tenantId, accounts[0], reservation.result.id, fixture.rewardId, storeId],
+    );
+    expect(proof.rows[0]).toEqual({
+      debits: '1',
+      allocated: '3',
+      hold_status: 'RELEASED',
+      reserved: '0',
+      remaining: '0',
+      events: '1',
+      audits: '1',
+    });
+    const reconciled = await owner.query<{
+      account_balance: string;
+      available: string;
+      debt: string;
+      created_lots: number;
+      created_allocations: number;
+    }>('SELECT * FROM fideleo_reconcile_loyalty_account($1,$2,clock_timestamp())', [
+      tenantId,
+      accounts[0],
+    ]);
+    expect(reconciled.rows[0]).toMatchObject({
+      account_balance: '2',
+      available: '2',
+      debt: '0',
+      created_lots: 0,
+      created_allocations: 0,
+    });
+    const secondReconciliation = await owner.query<{
+      created_lots: number;
+      created_allocations: number;
+    }>('SELECT * FROM fideleo_reconcile_loyalty_account($1,$2,clock_timestamp())', [
+      tenantId,
+      accounts[0],
+    ]);
+    expect(secondReconciliation.rows[0]).toMatchObject({
+      created_lots: 0,
+      created_allocations: 0,
+    });
+  });
+
+  it('consumes the protected lot even when it expires while the Redemption hold is active', async () => {
+    const fixture = await createPublishedReward(1n);
+    const reservation = await redemptions.reserve({
+      customerId: customers[0]!,
+      membershipId: memberships[0]!,
+      rewardVersionId: fixture.versionId,
+      storeId,
+      grantId: null,
+      intentKey: randomUUID(),
+      idempotencyKey: randomUUID(),
+      actorRef: `customer:${customers[0]}`,
+      requestId: randomUUID(),
+    });
+    const protectedLot = await owner.query<{ point_lot_id: string }>(
+      `SELECT allocation.point_lot_id FROM loyalty_hold_allocation allocation
+       JOIN redemption ON redemption.hold_id=allocation.hold_id
+       WHERE redemption.id=$1`,
+      [reservation.result.id],
+    );
+    const pointLotId = protectedLot.rows[0]!.point_lot_id;
+    const fixtureClient = await owner.connect();
+    try {
+      await fixtureClient.query('BEGIN');
+      await fixtureClient.query("SET LOCAL session_replication_role='replica'");
+      await fixtureClient.query(
+        "UPDATE point_lot SET expires_at=clock_timestamp()-interval '1 second' WHERE id=$1",
+        [pointLotId],
+      );
+      await fixtureClient.query('COMMIT');
+      const fulfilled = await redemptions.fulfill({
+        tenantId,
+        storeId,
+        staffMembershipId,
+        nonce: reservation.result.fulfillmentNonce!,
+        idempotencyKey: randomUUID(),
+        actorRef: `staff-membership:${staffMembershipId}`,
+        requestId: randomUUID(),
+      });
+      expect(fulfilled.result.status).toBe('FULFILLED');
+      const proof = await owner.query<{ point_lot_id: string; quantity: string }>(
+        `SELECT allocation.point_lot_id,allocation.quantity::text
+         FROM ledger_allocation allocation JOIN ledger_entry entry
+           ON entry.tenant_id=allocation.tenant_id AND entry.id=allocation.debit_entry_id
+         WHERE entry.source_key='redemption:'||$1::text`,
+        [reservation.result.id],
+      );
+      expect(proof.rows).toEqual([{ point_lot_id: pointLotId, quantity: '1' }]);
+    } finally {
+      await fixtureClient.query('BEGIN');
+      await fixtureClient.query("SET LOCAL session_replication_role='replica'");
+      await fixtureClient.query('UPDATE point_lot SET expires_at=NULL WHERE id=$1', [pointLotId]);
+      await fixtureClient.query('COMMIT');
+      fixtureClient.release();
+    }
+    await owner.query('SELECT * FROM fideleo_reconcile_loyalty_account($1,$2,clock_timestamp())', [
+      tenantId,
+      accounts[0],
+    ]);
+  });
+
+  it('fulfills cost zero without a ledger debit and rejects the wrong store', async () => {
+    const fixture = await createPublishedReward(0n);
+    const reservation = await redemptions.reserve({
+      customerId: customers[1]!,
+      membershipId: memberships[1]!,
+      rewardVersionId: fixture.versionId,
+      storeId,
+      grantId: null,
+      intentKey: randomUUID(),
+      idempotencyKey: randomUUID(),
+      actorRef: `customer:${customers[1]}`,
+      requestId: randomUUID(),
+    });
+    const command = {
+      tenantId,
+      storeId,
+      staffMembershipId,
+      nonce: reservation.result.fulfillmentNonce!,
+      idempotencyKey: randomUUID(),
+      actorRef: `staff-membership:${staffMembershipId}`,
+      requestId: randomUUID(),
+    };
+    await expect(
+      redemptions.fulfill({ ...command, nonce: '0'.repeat(32), idempotencyKey: randomUUID() }),
+    ).rejects.toMatchObject({ code: 'REDEMPTION_FULFILLMENT_NOT_FOUND' });
+    await expect(
+      redemptions.fulfill({ ...command, storeId: secondStoreId, idempotencyKey: randomUUID() }),
+    ).rejects.toMatchObject({ code: 'REDEMPTION_FULFILLMENT_NOT_FOUND' });
+    const result = await redemptions.fulfill(command);
+    expect(result.result.status).toBe('FULFILLED');
+    const proof = await owner.query<{ debits: string; hold_id: string | null; remaining: string }>(
+      `SELECT
+       (SELECT count(*)::text FROM ledger_entry WHERE tenant_id=$1
+          AND source_key='redemption:'||$2::text) debits,
+       r.hold_id,
+       (SELECT remaining_quantity::text FROM reward_store_stock WHERE id=r.stock_id) remaining
+       FROM redemption r WHERE r.id=$2::uuid`,
+      [tenantId, reservation.result.id],
+    );
+    expect(proof.rows[0]).toEqual({ debits: '0', hold_id: null, remaining: '0' });
+  });
+
+  it('allows only one of two concurrent fulfillment commands to consume a reservation', async () => {
+    const fixture = await createPublishedReward(2n);
+    const reservation = await redemptions.reserve({
+      customerId: customers[1]!,
+      membershipId: memberships[1]!,
+      rewardVersionId: fixture.versionId,
+      storeId,
+      grantId: null,
+      intentKey: randomUUID(),
+      idempotencyKey: randomUUID(),
+      actorRef: `customer:${customers[1]}`,
+      requestId: randomUUID(),
+    });
+    const commands = Array.from({ length: 2 }, () => ({
+      tenantId,
+      storeId,
+      staffMembershipId,
+      nonce: reservation.result.fulfillmentNonce!,
+      idempotencyKey: randomUUID(),
+      actorRef: `staff-membership:${staffMembershipId}`,
+      requestId: randomUUID(),
+    }));
+    const attempts = await Promise.allSettled(
+      commands.map((command) => redemptions.fulfill(command)),
+    );
+    expect(attempts.filter((attempt) => attempt.status === 'fulfilled')).toHaveLength(1);
+    const proof = await owner.query<{ debits: string; events: string; remaining: string }>(
+      `SELECT
+       (SELECT count(*)::text FROM ledger_entry WHERE tenant_id=$1
+          AND source_key='redemption:'||$2::text) debits,
+       (SELECT count(*)::text FROM outbox_event WHERE aggregate_id=$2::uuid
+          AND event_type='redemption.fulfilled') events,
+       (SELECT remaining_quantity::text FROM reward_store_stock WHERE tenant_id=$1
+          AND reward_id=$3 AND store_id=$4) remaining`,
+      [tenantId, reservation.result.id, fixture.rewardId, storeId],
+    );
+    expect(proof.rows[0]).toEqual({ debits: '1', events: '1', remaining: '0' });
+  });
+
+  it.each(['after-fulfillment', 'after-fulfillment-outbox'] as const)(
+    'rolls back every fulfillment effect when failure occurs %s',
+    async (failurePoint) => {
+      const fixture = await createPublishedReward(1n);
+      const reservation = await redemptions.reserve({
+        customerId: customers[0]!,
+        membershipId: memberships[0]!,
+        rewardVersionId: fixture.versionId,
+        storeId,
+        grantId: null,
+        intentKey: randomUUID(),
+        idempotencyKey: randomUUID(),
+        actorRef: `customer:${customers[0]}`,
+        requestId: randomUUID(),
+      });
+      const failing = new PostgresRedemptionGateway(runtime, randomUUID, async (point) => {
+        if (point === failurePoint) throw new Error(`injected ${failurePoint}`);
+      });
+      await expect(
+        failing.fulfill({
+          tenantId,
+          storeId,
+          staffMembershipId,
+          nonce: reservation.result.fulfillmentNonce!,
+          idempotencyKey: randomUUID(),
+          actorRef: `staff-membership:${staffMembershipId}`,
+          requestId: randomUUID(),
+        }),
+      ).rejects.toThrow(`injected ${failurePoint}`);
+      const proof = await owner.query<{
+        status: string;
+        hold_status: string;
+        debits: string;
+        fulfilled_events: string;
+        fulfilled_audits: string;
+        reserved: string;
+      }>(
+        `SELECT r.status,h.status hold_status,
+         (SELECT count(*)::text FROM ledger_entry WHERE tenant_id=r.tenant_id
+            AND source_key='redemption:'||r.id::text) debits,
+         (SELECT count(*)::text FROM outbox_event WHERE aggregate_id=r.id
+            AND event_type='redemption.fulfilled') fulfilled_events,
+         (SELECT count(*)::text FROM audit_event WHERE resource_id=r.id
+            AND action='redemption.fulfilled') fulfilled_audits,
+         stock.reserved_quantity::text reserved
+         FROM redemption r JOIN loyalty_hold h ON h.id=r.hold_id
+         JOIN reward_store_stock stock ON stock.id=r.stock_id WHERE r.id=$1`,
+        [reservation.result.id],
+      );
+      expect(proof.rows[0]).toEqual({
+        status: 'RESERVED',
+        hold_status: 'ACTIVE',
+        debits: '0',
+        fulfilled_events: '0',
+        fulfilled_audits: '0',
+        reserved: '1',
+      });
+      await redemptions.cancel({
+        customerId: customers[0]!,
+        membershipId: memberships[0]!,
+        redemptionId: reservation.result.id,
+        idempotencyKey: randomUUID(),
+        actorRef: `customer:${customers[0]}`,
+        requestId: randomUUID(),
+      });
+    },
+  );
+
+  it('serializes concurrent fulfillment and expiration into one terminal state', async () => {
+    const fixture = await createPublishedReward(1n);
+    const expiresAt = new Date(Date.now() - 50);
+    const due = await insertHistoricalReservation({
+      customerIndex: 0,
+      rewardId: fixture.rewardId,
+      rewardVersionId: fixture.versionId,
+      storeId,
+      costUnits: 1n,
+      reservedAt: new Date(expiresAt.getTime() - 600_000),
+      expiresAt,
+    });
+    const nonce = await owner.query<{ fulfillment_nonce: string }>(
+      'SELECT fulfillment_nonce FROM redemption WHERE id=$1',
+      [due.redemptionId],
+    );
+    const attempts = await Promise.allSettled([
+      redemptions.fulfill({
+        tenantId,
+        storeId,
+        staffMembershipId,
+        nonce: nonce.rows[0]!.fulfillment_nonce,
+        idempotencyKey: randomUUID(),
+        actorRef: `staff-membership:${staffMembershipId}`,
+        requestId: randomUUID(),
+      }),
+      expiration.processDue(25),
+    ]);
+    expect(attempts.some((attempt) => attempt.status === 'fulfilled')).toBe(true);
+    const proof = await owner.query<{
+      status: string;
+      debits: string;
+      terminal_events: string;
+      stock: string;
+    }>(
+      `SELECT r.status,
+       (SELECT count(*)::text FROM ledger_entry WHERE tenant_id=r.tenant_id
+          AND source_key='redemption:'||r.id::text) debits,
+       (SELECT count(*)::text FROM outbox_event WHERE aggregate_id=r.id
+          AND event_type IN ('redemption.fulfilled','redemption.expired')) terminal_events,
+       (SELECT reserved_quantity::text FROM reward_store_stock WHERE id=r.stock_id) stock
+       FROM redemption r WHERE r.id=$1`,
+      [due.redemptionId],
+    );
+    expect(proof.rows[0]).toEqual({
+      status: 'EXPIRED',
+      debits: '0',
+      terminal_events: '1',
+      stock: '0',
     });
   });
 });

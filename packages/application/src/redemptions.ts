@@ -1,5 +1,6 @@
 import type {
   CancelRedemptionCommand,
+  FulfillRedemptionCommand,
   RedemptionGateway,
   ReserveRewardCommand,
 } from '@fideleo/domain';
@@ -15,6 +16,13 @@ export class CancelRedemption {
   constructor(private readonly gateway: RedemptionGateway) {}
   execute(command: CancelRedemptionCommand) {
     return this.gateway.cancel(command);
+  }
+}
+
+export class FulfillRedemption {
+  constructor(private readonly gateway: RedemptionGateway) {}
+  execute(command: FulfillRedemptionCommand) {
+    return this.gateway.fulfill(command);
   }
 }
 

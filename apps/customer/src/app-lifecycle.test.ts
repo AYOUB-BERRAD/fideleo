@@ -156,6 +156,8 @@ function reservedResponse(overrides: Record<string, unknown> = {}) {
     costUnits: '42',
     description: 'Réservation',
     expiredAt: null,
+    fulfilledAt: null,
+    fulfillmentNonce: '0123456789abcdefghijklmnopqrstuv',
     expiresAt: '2099-09-20T10:10:00.000Z',
     grantId: null,
     redemptionId: '50000000-0000-4000-8000-000000000001',
@@ -317,6 +319,33 @@ describe('C10 mounted customer lifecycle', () => {
     expect(second[2].intentKey).toBe(first[2].intentKey);
     expect(second[3]).toBe(first[3]);
     expect(harness.api.redemptions).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the fulfillment code and refreshes C09 to the server FULFILLED state', async () => {
+    harness.api.redemptions
+      .mockResolvedValueOnce({ items: [reservedResponse()], nextCursor: null })
+      .mockResolvedValueOnce({
+        items: [
+          reservedResponse({
+            status: 'FULFILLED',
+            fulfillmentNonce: null,
+            fulfilledAt: '2099-09-20T10:05:00.000Z',
+            revision: '2',
+          }),
+        ],
+        nextCursor: null,
+      });
+    const renderer = await mount();
+    await loadMemberships(renderer);
+    await select(renderer, membershipA);
+    await press(renderer.root, 'Mes réservations');
+    expect(containsText(renderer.root, 'Code de remise : 0123456789abcdefghijklmnopqrstuv')).toBe(
+      true,
+    );
+    await press(renderer.root, 'Actualiser l’état serveur');
+    expect(containsText(renderer.root, 'État serveur : FULFILLED')).toBe(true);
+    expect(containsText(renderer.root, 'Avantage remis')).toBe(true);
+    expect(contains(renderer, 'Code de remise :')).toBe(false);
   });
 
   it('restores one uncertain intention after a full remount without creating a new identity', async () => {

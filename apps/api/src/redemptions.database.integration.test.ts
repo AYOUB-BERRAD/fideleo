@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import {
   CancelRedemption,
+  FulfillRedemption,
   GetCustomerRedemption,
   ListCustomerRedemptions,
   ReserveReward,
@@ -42,6 +43,10 @@ describe('Customer Redemptions API with PostgreSQL', () => {
   const programId = randomUUID();
   const programVersionId = randomUUID();
   const storeId = randomUUID();
+  const otherStoreId = randomUUID();
+  const staffUserId = randomUUID();
+  const staffMembershipId = randomUUID();
+  const staffSubject = `${prefix}-staff`;
   let rewardId: string;
   let rewardVersionId: string;
   let server: FastifyInstance;
@@ -60,6 +65,8 @@ describe('Customer Redemptions API with PostgreSQL', () => {
   };
 
   beforeAll(async () => {
+    process.env.DATABASE_URL ??= runtimeUrl;
+    process.env.REDIS_URL ??= 'redis://localhost:6379';
     await owner.query(
       `INSERT INTO tenant(id,name,slug,status,locale,brand_config,created_at,updated_at,suspended_at)
        VALUES($1,'FID-36 API',$2,'ACTIVE','fr-FR',$3,$4,$4,NULL)`,
@@ -84,6 +91,42 @@ describe('Customer Redemptions API with PostgreSQL', () => {
         },
         at,
       ],
+    );
+    await owner.query(
+      `INSERT INTO store(id,tenant_id,name,code,timezone,status,google_review_url,hours,
+        brand_config,version,created_at,updated_at,suspended_at)
+       VALUES($1,$2,'Autre',$3,'UTC','ACTIVE',NULL,$4,NULL,1,$5,$5,NULL)`,
+      [
+        otherStoreId,
+        tenantId,
+        `${prefix}-other`,
+        {
+          monday: [],
+          tuesday: [],
+          wednesday: [],
+          thursday: [],
+          friday: [],
+          saturday: [],
+          sunday: [],
+        },
+        at,
+      ],
+    );
+    await owner.query(
+      `INSERT INTO staff_user(id,provider,subject,display_name,status,created_at,updated_at)
+       VALUES($1,'workos',$2,'Cashier API','ACTIVE',$3,$3)`,
+      [staffUserId, staffSubject, at],
+    );
+    await owner.query(
+      `INSERT INTO staff_membership(id,tenant_id,staff_user_id,role,status,all_stores,
+        created_at,updated_at,revoked_at)
+       VALUES($1,$2,$3,'CASHIER','ACTIVE',false,$4,$4,NULL)`,
+      [staffMembershipId, tenantId, staffUserId, at],
+    );
+    await owner.query(
+      `INSERT INTO staff_store_scope(id,tenant_id,staff_membership_id,store_id,created_at)
+       VALUES($1,$2,$3,$4,$5)`,
+      [randomUUID(), tenantId, staffMembershipId, storeId, at],
     );
     await owner.query(
       `INSERT INTO loyalty_program(id,tenant_id,name,status,created_at,updated_at)
@@ -180,11 +223,13 @@ describe('Customer Redemptions API with PostgreSQL', () => {
 
     const reserve = new ReserveReward(gateway);
     const cancel = new CancelRedemption(gateway);
+    const fulfill = new FulfillRedemption(gateway);
     const get = new GetCustomerRedemption(gateway);
     const list = new ListCustomerRedemptions(gateway);
     const operations: RedemptionOperations = {
       reserve: (command) => reserve.execute(command),
       cancel: (command) => cancel.execute(command),
+      fulfill: (command) => fulfill.execute(command),
       get: (currentCustomerId, currentMembershipId, id) =>
         get.execute(currentCustomerId, currentMembershipId, id),
       list: (currentCustomerId, currentMembershipId, page) =>
@@ -205,6 +250,7 @@ describe('Customer Redemptions API with PostgreSQL', () => {
       eraseIdentity: async () => undefined,
     };
     sessions.register('fid36-real-token', customer.subject, 'Customer', 'customer');
+    sessions.register('fid37-staff-token', staffSubject, 'Cashier API', 'staff');
     const app = await createApiApplication({
       sessionAuthenticator: sessions,
       customerSessions,
@@ -304,5 +350,59 @@ describe('Customer Redemptions API with PostgreSQL', () => {
       reserved_events: '1',
       cancelled_events: '1',
     });
+  });
+
+  it('authorizes Staff by store and fulfills through controller, use case and PostgreSQL', async () => {
+    const reserved = await server.inject({
+      method: 'POST',
+      url: `/v1/me/memberships/${membershipId}/redemptions`,
+      headers: {
+        authorization: 'Bearer fid36-real-token',
+        'idempotency-key': randomUUID(),
+      },
+      payload: { rewardVersionId, storeId, intentKey: randomUUID() },
+    });
+    expect(reserved.statusCode).toBe(201);
+    const body = reserved.json<{ redemptionId: string; fulfillmentNonce: string }>();
+    expect(body.fulfillmentNonce).toMatch(/^[A-Za-z0-9_-]{32}$/u);
+
+    const forbidden = await server.inject({
+      method: 'POST',
+      url: `/v1/tenants/${tenantId}/stores/${otherStoreId}/redemptions/fulfillment`,
+      headers: {
+        authorization: 'Bearer fid37-staff-token',
+        'idempotency-key': randomUUID(),
+      },
+      payload: { nonce: body.fulfillmentNonce },
+    });
+    expect(forbidden.statusCode).toBe(403);
+
+    const request = {
+      method: 'POST' as const,
+      url: `/v1/tenants/${tenantId}/stores/${storeId}/redemptions/fulfillment`,
+      headers: {
+        authorization: 'Bearer fid37-staff-token',
+        'idempotency-key': randomUUID(),
+      },
+      payload: { nonce: body.fulfillmentNonce },
+    };
+    const fulfilled = await server.inject(request);
+    expect(fulfilled.statusCode).toBe(200);
+    expect(fulfilled.json()).toMatchObject({
+      redemptionId: body.redemptionId,
+      status: 'FULFILLED',
+      fulfillmentNonce: null,
+    });
+    const proof = await owner.query<{ debits: string; events: string; stock: string }>(
+      `SELECT
+       (SELECT count(*)::text FROM ledger_entry
+         WHERE tenant_id=$1 AND source_key='redemption:'||$2::text) debits,
+       (SELECT count(*)::text FROM outbox_event
+         WHERE aggregate_id=$2::uuid AND event_type='redemption.fulfilled') events,
+       (SELECT reserved_quantity::text||':'||remaining_quantity::text
+         FROM reward_store_stock WHERE tenant_id=$1 AND reward_id=$3 AND store_id=$4) stock`,
+      [tenantId, body.redemptionId, rewardId, storeId],
+    );
+    expect(proof.rows[0]).toEqual({ debits: '1', events: '1', stock: '0:0' });
   });
 });

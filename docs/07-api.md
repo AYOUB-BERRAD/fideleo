@@ -29,7 +29,7 @@ Pagination curseur stable (created_at,id), limite par défaut 25 et maximale 100
 | Business | POST /v1/business/programs/{programId}/versions/{versionId}/publication | Publication atomique sous If-Match |
 | Business | POST /v1/business/activities | Valider visite ou observation autorisée |
 | Business | POST /v1/business/loyalty-adjustments | Correction compensatoire avec motif |
-| Business | POST /v1/business/redemptions/{id}/fulfill | Remise atomique |
+| Business | POST /v1/tenants/{tenantId}/stores/{storeId}/redemptions/fulfillment | Remise atomique par nonce |
 | Business | GET /v1/tenants/{tenantId}/memberships/{id} | Profil Membership minimal tenant-scoped |
 | Business | POST /v1/tenants/{tenantId}/memberships/{id}/suspension | Suspension Owner/Manager idempotente |
 | Business | POST /v1/tenants/{tenantId}/memberships/{id}/activation | Levée explicite de suspension Owner/Manager |
@@ -165,4 +165,14 @@ Les GET collection/détail relisent l'état autoritatif et la cancellation POST 
 réservation encore active. Les réponses exposent `intentKey`, la version/conditions historiques,
 le magasin, le coût en chaîne décimale, l'état et l'échéance. C09 utilise `intentKey` pour retrouver
 une intention incertaine après reconnexion sans prolonger son TTL. Aucun endpoint public de hold,
-de compteur réservé ou de fulfillment n'est ajouté.
+ni de mutation directe du compteur réservé n'est ajouté; le fulfillment Staff étroit est décrit
+ci-dessous.
+
+## FID-37 — fulfillment Staff
+
+`POST /v1/tenants/{tenantId}/stores/{storeId}/redemptions/fulfillment` reçoit seulement le nonce
+opaque généré par le serveur et exige `Idempotency-Key`. L'audience Staff, la session active, la
+permission `rewards.fulfill`, le tenant et le scope magasin sont vérifiés avant tout replay. Le coût,
+le compte, la Membership et la version sont dérivés. Le Customer récupère `fulfillmentNonce` sur
+ses réponses C09 uniquement tant que la réservation est `RESERVED`; `fulfilledAt` et `FULFILLED`
+sont ensuite relus depuis PostgreSQL. Aucune validation offline n'existe.

@@ -64,7 +64,9 @@ FID-34 branche B10 sur les endpoints réels : liste, historique, création/édit
 magasin, avec erreurs explicites et conservation des saisies. C08 devient une lecture réelle par
 Membership avec chargement, vide, erreur/retry, coût, unité, conditions, disponibilité magasin et
 insuffisance d'unités. FID-36 raccorde les cartes au choix magasin puis à C09; la référence affichée
-n'est pas un code de remise et la confirmation Staff reste à FID-37.
+devient avec FID-37 un nonce de remise opaque, visible seulement pendant `RESERVED`. C09 relit ensuite
+PostgreSQL pour afficher `FULFILLED`. Le parcours Staff minimal accepte la saisie/copie du code; il
+n'existe ni scanner caméra obligatoire ni validation offline.
 
 FID-35 branche C10 sur `GET /me/memberships/{membershipId}/reward-grants`. Pour le commerçant
 sélectionné, l'écran affiche le contenu historique, coût/unité, conditions, attribution, échéance et

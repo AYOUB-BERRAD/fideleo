@@ -640,6 +640,18 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
                 </Text>
                 <Text>État serveur : {entry.item.status}</Text>
                 <Text>Échéance : {new Date(entry.item.expiresAt).toLocaleString()}</Text>
+                {entry.item.status === 'RESERVED' && entry.item.fulfillmentNonce ? (
+                  <Text selectable>Code de remise : {entry.item.fulfillmentNonce}</Text>
+                ) : null}
+                {entry.item.status === 'FULFILLED' ? (
+                  <Text>
+                    Avantage remis
+                    {entry.item.fulfilledAt
+                      ? ` le ${new Date(entry.item.fulfilledAt).toLocaleString()}`
+                      : ''}
+                    .
+                  </Text>
+                ) : null}
                 {entry.item.status === 'RESERVED' ? (
                   <Button
                     title="Annuler la réservation"
@@ -647,7 +659,11 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
                     onPress={() => void cancelRedemption(entry.item.redemptionId)}
                   />
                 ) : null}
-                <Text>Cette référence n'est pas encore un code de remise en magasin.</Text>
+                <Button
+                  title="Actualiser l’état serveur"
+                  disabled={loading !== null}
+                  onPress={() => void loadRedemptions()}
+                />
               </View>
             )
           }
