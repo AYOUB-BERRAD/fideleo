@@ -148,7 +148,9 @@ remise n'est ajouté par FID-34; FID-36 raccorde désormais les magasins disponi
 La Membership est résolue depuis la session et PostgreSQL; aucun tenant fourni par le client ne
 décide de la propriété. L'ordre est `grantedAt DESC, grantId DESC`. La réponse sérialise le coût
 bigint en chaîne décimale et expose le nom, la description, la version, l'unité, les conditions, les
-dates et `NOT_YET_VALID|VALID|EXPIRED`.
+dates et `NOT_YET_VALID|VALID|EXPIRED`. Le champ additif `consumed` vaut `true` dès qu'une
+Redemption liée est `FULFILLED`; C10 conserve alors l'historique mais ne propose plus de réserver
+ce droit.
 
 Cette projection peut restituer uniquement la RewardVersion historique référencée par un grant du
 Customer, même si elle est RETIRED. Elle n'élargit pas le catalogue Customer et ne retourne pas la

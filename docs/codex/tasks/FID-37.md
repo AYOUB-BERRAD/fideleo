@@ -13,11 +13,15 @@
   la hold vers `ledger_allocation`; elle ne relâche jamais la hold avant un débit FIFO générique.
 - Le coût nul ne crée aucun DEBIT. `BOUNDED` décrémente réservé et restant; `UNLIMITED` décrémente
   seulement réservé. L'audit et `redemption.fulfilled` v1 sont atomiques avec la transition.
+- Le grant est consommé par l'historique Redemption : l'index unique partiel commun à `RESERVED`
+  et `FULFILLED` libère le droit après `CANCELLED|EXPIRED`, mais jamais après fulfillment.
 
 ## État implémenté
 
-- Migration unique `0021_fid_37_store_fulfillment.sql`, modèles domain/application/database,
+- Migration de livraison `0021_fid_37_store_fulfillment.sql`, modèles domain/application/database,
   endpoint Staff tenant/store, contrats/OpenAPI/client, affichage du code C09 et formulaire Staff.
+- Le correctif `0022_fid_37_single_use_reward_grants.sql` empêche durablement une seconde
+  réservation d'un grant honoré; C10 reçoit le booléen additif `consumed` et masque son action.
 - `StaffAuthorization.authorize` exige `rewards.fulfill`, le scope magasin et une session active.
 - Idempotence transport et unicité métier du terminal empêchent tout second ledger, stock ou event.
 - Compatibilité OpenAPI v1 : le champ déprécié `status` garde son enum historique; le champ additif
@@ -27,15 +31,18 @@
 ## Validation
 
 - `pnpm install --frozen-lockfile` : réussi avec Node/pnpm du dépôt.
-- PostgreSQL 18 et Redis 7 dédiés : migration vierge `0001` → `0021` réussie; second passage et
-  statut `applied=[]`, `pending=[]`; upgrade isolé `0020` → `0021` réussi.
-- Tests ciblés : 20/20 intégration PostgreSQL Redemption (dont concurrence fulfillment/expiration,
-  coût zéro, rollback et lot expiré sous hold), 2/2 API réelle et 1/1 upgrade migration réussis.
-- `pnpm check` : 90 fichiers et 582 tests réussis. Cela inclut contrats/OpenAPI, client généré,
+- Reproduction sur le schéma `0021` : après fulfillment, une nouvelle intention avec le même grant
+  créait effectivement une seconde Redemption `RESERVED`; le test ciblé échouait sur cette mutation.
+- PostgreSQL 18 et Redis 7 dédiés : migration vierge `0001` → `0022` réussie; second passage et
+  statut `applied=[]`, `pending=[]`; upgrade isolé `0021` → `0022` réussi.
+- Tests ciblés : 24/24 intégration PostgreSQL Redemption (fulfillment puis refus, réutilisation
+  après cancellation/expiration, course fulfillment/réservation), 7/7 grants, 2/2 API/PostgreSQL,
+  12/12 composant Customer et 1/1 upgrade `0021` → `0022` réussis.
+- `pnpm check` : 91 fichiers et 588 tests réussis. Cela inclut contrats/OpenAPI, client généré,
   tests C09 montés, action Staff, RLS/concurrence, secret scan, frontières, lint, typecheck et format.
   `pnpm build` : 12 tâches réussies.
 - Deux générations du client sont identiques (SHA-256
-  `e3b7e3ae4707b891ed2c4b1197a45a72f6843fdde7dd29139b6887fef1b99653`).
+  `92c89358cf7df6b937ebcf9b734fd6173bb6de0681b5e162d81c4b6c8238d56c`).
 - CI de PR : à observer après push du SHA final.
 
 ## Risques et reprise

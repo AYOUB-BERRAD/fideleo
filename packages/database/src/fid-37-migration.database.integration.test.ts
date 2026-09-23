@@ -65,7 +65,10 @@ describe('FID-37 migration upgrade from 0020', () => {
 
   it('adds fulfillment state and narrow functions exactly once', async () => {
     const first = await runMigrations(ownerPool, migrationsDirectory);
-    expect(first).toEqual({ applied: ['0021_fid_37_store_fulfillment.sql'], pending: [] });
+    expect(first).toEqual({
+      applied: ['0021_fid_37_store_fulfillment.sql', '0022_fid_37_single_use_reward_grants.sql'],
+      pending: [],
+    });
     expect(await runMigrations(ownerPool, migrationsDirectory)).toEqual({
       applied: [],
       pending: [],

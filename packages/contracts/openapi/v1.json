@@ -3391,7 +3391,11 @@
           "conditions": { "$ref": "#/components/schemas/RewardConditions" },
           "grantedAt": { "type": "string", "format": "date-time" },
           "expiresAt": { "type": ["string", "null"], "format": "date-time" },
-          "validity": { "type": "string", "enum": ["NOT_YET_VALID", "VALID", "EXPIRED"] }
+          "validity": { "type": "string", "enum": ["NOT_YET_VALID", "VALID", "EXPIRED"] },
+          "consumed": {
+            "type": "boolean",
+            "description": "True lorsque ce droit a déjà produit une Redemption FULFILLED et ne peut plus être réservé."
+          }
         },
         "additionalProperties": false
       },

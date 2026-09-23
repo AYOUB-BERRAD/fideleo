@@ -1310,6 +1310,8 @@ export interface components {
     };
     CustomerRewardGrant: {
       conditions: components['schemas']['RewardConditions'];
+      /** @description True lorsque ce droit a déjà produit une Redemption FULFILLED et ne peut plus être réservé. */
+      consumed?: boolean;
       costUnits: string;
       description: string;
       /** Format: date-time */

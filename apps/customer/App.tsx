@@ -622,8 +622,9 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
                     : 'Sans échéance'}
                 </Text>
                 <Text>{rewardGrantValidityLabel(entry.item.validity)}</Text>
+                {entry.item.consumed ? <Text>Droit déjà utilisé</Text> : null}
                 <Text>La validité ne garantit ni le stock ni une future réservation.</Text>
-                {entry.item.validity === 'VALID' ? (
+                {entry.item.validity === 'VALID' && entry.item.consumed !== true ? (
                   <Button
                     title="Choisir un magasin pour ce droit"
                     disabled={loading !== null}

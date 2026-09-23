@@ -58,8 +58,9 @@ describe('PostgreSQL atomic Redemptions', () => {
     throw new Error('Redemption call did not reach the expected PostgreSQL lock wait.');
   }
 
-  async function createPublishedReward(costUnits: bigint, stock = 1n) {
-    const created = await rewards.create({
+  async function createPublishedReward(costUnits: bigint, stock = 1n, at?: Date) {
+    const catalog = at ? new PostgresRewardCatalogGateway(runtime, () => at) : rewards;
+    const created = await catalog.create({
       tenantId,
       idempotencyKey: randomUUID(),
       actorRef: 'staff:test',
@@ -73,7 +74,7 @@ describe('PostgreSQL atomic Redemptions', () => {
     });
     const createdRewardId = created.result.reward.id;
     const createdVersionId = created.result.versions[0]!.id;
-    await rewards.publish({
+    await catalog.publish({
       tenantId,
       rewardId: createdRewardId,
       versionId: createdVersionId,
@@ -82,7 +83,7 @@ describe('PostgreSQL atomic Redemptions', () => {
       actorRef: 'staff:test',
       requestId: randomUUID(),
     });
-    await rewards.updateStock({
+    await catalog.updateStock({
       tenantId,
       rewardId: createdRewardId,
       storeId,
@@ -97,11 +98,48 @@ describe('PostgreSQL atomic Redemptions', () => {
     return { rewardId: createdRewardId, versionId: createdVersionId };
   }
 
+  async function createGrantFor(
+    rewardVersionId: string,
+    customerIndex = 0,
+    grantedAt = new Date(),
+  ) {
+    return grants.grant({
+      tenantId,
+      membershipId: memberships[customerIndex]!,
+      rewardVersionId,
+      sourceType: 'FID37_CONSUMPTION',
+      sourceRef: randomUUID(),
+      grantedAt,
+      expiresAt: new Date(grantedAt.getTime() + 2 * 60 * 60 * 1000),
+      idempotencyKey: randomUUID(),
+      actorRef: 'internal:test',
+      requestId: randomUUID(),
+    });
+  }
+
+  async function replenishAccount(customerIndex: number, quantity: bigint) {
+    await ledger.transaction(tenantId, (transaction) =>
+      transaction.postEntry(
+        createLedgerEntry({
+          id: randomUUID(),
+          tenantId,
+          accountId: accounts[customerIndex]!,
+          entryKind: 'CREDIT',
+          quantity,
+          sourceKey: `${prefix}:replenish:${randomUUID()}`,
+          occurredAt: new Date(),
+          recordedAt: new Date(),
+        }),
+      ),
+    );
+  }
+
   async function insertHistoricalReservation(input: {
     customerIndex: number;
     rewardId: string;
     rewardVersionId: string;
     storeId: string;
+    grantId?: string | null;
     costUnits: bigint;
     reservedAt: Date;
     expiresAt: Date;
@@ -141,7 +179,7 @@ describe('PostgreSQL atomic Redemptions', () => {
         `INSERT INTO redemption(id,tenant_id,membership_id,account_id,reward_id,
           reward_version_id,stock_id,store_id,grant_id,hold_id,intent_key,unit,cost_units,status,
           reserved_at,expires_at,revision,created_at,updated_at)
-         VALUES($1,$2,$3,$4,$5,$6,$7,$8,NULL,$9,$10,'POINTS',$11,'RESERVED',$12,$13,1,$12,$12)`,
+         VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'POINTS',$12,'RESERVED',$13,$14,1,$13,$13)`,
         [
           redemptionId,
           tenantId,
@@ -151,6 +189,7 @@ describe('PostgreSQL atomic Redemptions', () => {
           input.rewardVersionId,
           stock.rows[0]!.id,
           input.storeId,
+          input.grantId ?? null,
           holdId,
           randomUUID(),
           input.costUnits.toString(),
@@ -174,8 +213,8 @@ describe('PostgreSQL atomic Redemptions', () => {
          VALUES($1,$2,$3,'redemption.reserved',1,'redemption',$4,1,$5,$5,$6,NULL,
           'test:historical-fixture',jsonb_build_object('redemptionId',$4::uuid,
           'membershipId',$7::uuid,'rewardVersionId',$8::uuid,'storeId',$9::uuid,
-          'grantId',NULL,'unit','POINTS','costUnits',$10::text,'reservedAt',$5::timestamptz,
-          'expiresAt',$11::timestamptz,'status','RESERVED'),$5)`,
+          'grantId',$10::uuid,'unit','POINTS','costUnits',$11::text,'reservedAt',$5::timestamptz,
+          'expiresAt',$12::timestamptz,'status','RESERVED'),$5)`,
         [
           eventId,
           tenantId,
@@ -186,6 +225,7 @@ describe('PostgreSQL atomic Redemptions', () => {
           memberships[input.customerIndex],
           input.rewardVersionId,
           input.storeId,
+          input.grantId ?? null,
           input.costUnits.toString(),
           input.expiresAt,
         ],
@@ -1135,6 +1175,273 @@ describe('PostgreSQL atomic Redemptions', () => {
       created_lots: 0,
       created_allocations: 0,
     });
+  });
+
+  it('refuses a new reservation after the same grant was fulfilled', async () => {
+    const fixture = await createPublishedReward(1n, 2n);
+    await rewards.updateStock({
+      tenantId,
+      rewardId: fixture.rewardId,
+      storeId: secondStoreId,
+      expectedRevision: 0n,
+      idempotencyKey: randomUUID(),
+      actorRef: 'staff:test',
+      requestId: randomUUID(),
+      mode: 'BOUNDED',
+      remainingQuantity: 2n,
+      reason: 'consumed grant proof',
+    });
+    const grant = await createGrantFor(fixture.versionId);
+    const first = await redemptions.reserve({
+      customerId: customers[0]!,
+      membershipId: memberships[0]!,
+      rewardVersionId: fixture.versionId,
+      storeId,
+      grantId: grant.result.id,
+      intentKey: randomUUID(),
+      idempotencyKey: randomUUID(),
+      actorRef: `customer:${customers[0]}`,
+      requestId: randomUUID(),
+    });
+    await redemptions.fulfill({
+      tenantId,
+      storeId,
+      staffMembershipId,
+      nonce: first.result.fulfillmentNonce!,
+      idempotencyKey: randomUUID(),
+      actorRef: `staff-membership:${staffMembershipId}`,
+      requestId: randomUUID(),
+    });
+
+    const nextCustomerSession = new PostgresRedemptionGateway(runtime);
+    const attempts = await Promise.allSettled(
+      [
+        { gateway: redemptions, candidateStoreId: storeId },
+        { gateway: nextCustomerSession, candidateStoreId: secondStoreId },
+      ].map(({ gateway, candidateStoreId }) =>
+        gateway.reserve({
+          customerId: customers[0]!,
+          membershipId: memberships[0]!,
+          rewardVersionId: fixture.versionId,
+          storeId: candidateStoreId,
+          grantId: grant.result.id,
+          intentKey: randomUUID(),
+          idempotencyKey: randomUUID(),
+          actorRef: `customer:${customers[0]}`,
+          requestId: randomUUID(),
+        }),
+      ),
+    );
+    expect(attempts.every((attempt) => attempt.status === 'rejected')).toBe(true);
+    for (const attempt of attempts) {
+      expect(attempt).toMatchObject({
+        status: 'rejected',
+        reason: { code: 'REDEMPTION_GRANT_INVALID' },
+      });
+    }
+    const customerGrants = await grants.listCustomer(customers[0]!, memberships[0]!, {
+      limit: 50,
+      cursor: null,
+      now: new Date(),
+    });
+    expect(customerGrants.items.find((item) => item.grant.id === grant.result.id)).toMatchObject({
+      validity: 'VALID',
+      consumed: true,
+    });
+    const proof = await owner.query<{ fulfilled: string; active: string; debits: string }>(
+      `SELECT
+       count(*) FILTER (WHERE status='FULFILLED')::text fulfilled,
+       count(*) FILTER (WHERE status='RESERVED')::text active,
+       (SELECT count(*)::text FROM ledger_entry
+         WHERE tenant_id=$1 AND source_key='redemption:'||$3::text) debits
+       FROM redemption WHERE tenant_id=$1 AND grant_id=$2`,
+      [tenantId, grant.result.id, first.result.id],
+    );
+    expect(proof.rows[0]).toEqual({ fulfilled: '1', active: '0', debits: '1' });
+    await replenishAccount(0, 1n);
+  });
+
+  it('allows a still-valid grant to be reserved again after cancellation', async () => {
+    const fixture = await createPublishedReward(1n, 2n);
+    const grant = await createGrantFor(fixture.versionId);
+    const first = await redemptions.reserve({
+      customerId: customers[0]!,
+      membershipId: memberships[0]!,
+      rewardVersionId: fixture.versionId,
+      storeId,
+      grantId: grant.result.id,
+      intentKey: randomUUID(),
+      idempotencyKey: randomUUID(),
+      actorRef: `customer:${customers[0]}`,
+      requestId: randomUUID(),
+    });
+    await redemptions.cancel({
+      customerId: customers[0]!,
+      membershipId: memberships[0]!,
+      redemptionId: first.result.id,
+      idempotencyKey: randomUUID(),
+      actorRef: `customer:${customers[0]}`,
+      requestId: randomUUID(),
+    });
+    const second = await redemptions.reserve({
+      customerId: customers[0]!,
+      membershipId: memberships[0]!,
+      rewardVersionId: fixture.versionId,
+      storeId,
+      grantId: grant.result.id,
+      intentKey: randomUUID(),
+      idempotencyKey: randomUUID(),
+      actorRef: `customer:${customers[0]}`,
+      requestId: randomUUID(),
+    });
+    expect(second.result).toMatchObject({ status: 'RESERVED', grantId: grant.result.id });
+    await redemptions.cancel({
+      customerId: customers[0]!,
+      membershipId: memberships[0]!,
+      redemptionId: second.result.id,
+      idempotencyKey: randomUUID(),
+      actorRef: `customer:${customers[0]}`,
+      requestId: randomUUID(),
+    });
+  });
+
+  it('allows a still-valid grant to be reserved again after expiration', async () => {
+    const timelineStart = new Date(Date.now() - 20 * 60 * 1000);
+    const fixture = await createPublishedReward(1n, 1n, timelineStart);
+    const grant = await createGrantFor(
+      fixture.versionId,
+      0,
+      new Date(timelineStart.getTime() + 60_000),
+    );
+    const expiresAt = new Date(Date.now() - 50);
+    const first = await insertHistoricalReservation({
+      customerIndex: 0,
+      rewardId: fixture.rewardId,
+      rewardVersionId: fixture.versionId,
+      storeId,
+      grantId: grant.result.id,
+      costUnits: 1n,
+      reservedAt: new Date(expiresAt.getTime() - 600_000),
+      expiresAt,
+    });
+    expect((await expiration.processDue(25)).expired).toBe(1);
+    const second = await redemptions.reserve({
+      customerId: customers[0]!,
+      membershipId: memberships[0]!,
+      rewardVersionId: fixture.versionId,
+      storeId,
+      grantId: grant.result.id,
+      intentKey: randomUUID(),
+      idempotencyKey: randomUUID(),
+      actorRef: `customer:${customers[0]}`,
+      requestId: randomUUID(),
+    });
+    expect(second.result).toMatchObject({ status: 'RESERVED', grantId: grant.result.id });
+    const statuses = await owner.query<{ status: string }>(
+      'SELECT status FROM redemption WHERE id=ANY($1::uuid[]) ORDER BY status',
+      [[first.redemptionId, second.result.id]],
+    );
+    expect(statuses.rows.map(({ status }) => status).sort()).toEqual(['EXPIRED', 'RESERVED']);
+    await redemptions.cancel({
+      customerId: customers[0]!,
+      membershipId: memberships[0]!,
+      redemptionId: second.result.id,
+      idempotencyKey: randomUUID(),
+      actorRef: `customer:${customers[0]}`,
+      requestId: randomUUID(),
+    });
+  });
+
+  it('serializes fulfillment against a new reservation of the same grant', async () => {
+    const fixture = await createPublishedReward(1n, 2n);
+    await rewards.updateStock({
+      tenantId,
+      rewardId: fixture.rewardId,
+      storeId: secondStoreId,
+      expectedRevision: 0n,
+      idempotencyKey: randomUUID(),
+      actorRef: 'staff:test',
+      requestId: randomUUID(),
+      mode: 'BOUNDED',
+      remainingQuantity: 1n,
+      reason: 'fulfillment grant race',
+    });
+    const grant = await createGrantFor(fixture.versionId);
+    const first = await redemptions.reserve({
+      customerId: customers[0]!,
+      membershipId: memberships[0]!,
+      rewardVersionId: fixture.versionId,
+      storeId,
+      grantId: grant.result.id,
+      intentKey: randomUUID(),
+      idempotencyKey: randomUUID(),
+      actorRef: `customer:${customers[0]}`,
+      requestId: randomUUID(),
+    });
+    const blocker = await owner.connect();
+    await blocker.query('BEGIN');
+    await blocker.query('SELECT 1 FROM loyalty_account WHERE id=$1 FOR UPDATE', [accounts[0]]);
+    const fulfillmentPromise = redemptions.fulfill({
+      tenantId,
+      storeId,
+      staffMembershipId,
+      nonce: first.result.fulfillmentNonce!,
+      idempotencyKey: randomUUID(),
+      actorRef: `staff-membership:${staffMembershipId}`,
+      requestId: randomUUID(),
+    });
+    await waitForBlockedRedemptionCall();
+    const competingPromise = redemptions.reserve({
+      customerId: customers[0]!,
+      membershipId: memberships[0]!,
+      rewardVersionId: fixture.versionId,
+      storeId: secondStoreId,
+      grantId: grant.result.id,
+      intentKey: randomUUID(),
+      idempotencyKey: randomUUID(),
+      actorRef: `customer:${customers[0]}`,
+      requestId: randomUUID(),
+    });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    await blocker.query('COMMIT');
+    blocker.release();
+    const [fulfillment, competingReservation] = await Promise.allSettled([
+      fulfillmentPromise,
+      competingPromise,
+    ]);
+    expect(fulfillment).toMatchObject({
+      status: 'fulfilled',
+      value: { result: { status: 'FULFILLED' } },
+    });
+    expect(competingReservation).toMatchObject({ status: 'rejected' });
+    const proof = await owner.query<{
+      fulfilled: string;
+      active: string;
+      debits: string;
+      active_holds: string;
+      reserved_stock: string;
+    }>(
+      `SELECT
+       count(*) FILTER (WHERE status='FULFILLED')::text fulfilled,
+       count(*) FILTER (WHERE status='RESERVED')::text active,
+       (SELECT count(*)::text FROM ledger_entry
+         WHERE tenant_id=$1 AND source_key='redemption:'||$3::text) debits,
+       (SELECT count(*)::text FROM loyalty_hold hold
+         JOIN redemption redemption ON redemption.hold_id=hold.id
+         WHERE redemption.tenant_id=$1 AND redemption.grant_id=$2 AND hold.status='ACTIVE') active_holds,
+       (SELECT sum(reserved_quantity)::text FROM reward_store_stock
+         WHERE tenant_id=$1 AND reward_id=$4 AND store_id=ANY($5::uuid[])) reserved_stock
+       FROM redemption WHERE tenant_id=$1 AND grant_id=$2`,
+      [tenantId, grant.result.id, first.result.id, fixture.rewardId, [storeId, secondStoreId]],
+    );
+    expect(proof.rows[0]).toEqual({
+      fulfilled: '1',
+      active: '0',
+      debits: '1',
+      active_holds: '0',
+      reserved_stock: '0',
+    });
+    await replenishAccount(0, 1n);
   });
 
   it('consumes the protected lot even when it expires while the Redemption hold is active', async () => {

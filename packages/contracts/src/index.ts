@@ -715,6 +715,7 @@ export const customerRewardGrantResponseSchema = z
     grantedAt: z.string().datetime({ offset: true }),
     expiresAt: z.string().datetime({ offset: true }).nullable(),
     validity: rewardGrantValiditySchema,
+    consumed: z.boolean().optional(),
   })
   .strict();
 export type CustomerRewardGrantResponse = z.infer<typeof customerRewardGrantResponseSchema>;

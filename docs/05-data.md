@@ -181,9 +181,11 @@ seul tenant. Les triggers différés contrôlent également compte/Membership/un
 stock/Reward/store et hold/compte/quantité/échéance.
 
 Une intention est unique par `(tenant_id,membership_id,intent_key)`. Une réservation active par
-grant est garantie par index partiel. `expires_at = reserved_at + 10 minutes`; un coût positif impose
-une hold exacte, un coût nul interdit une hold. Les rattachements sont immuables et les seules
-transitions sont `RESERVED -> CANCELLED|EXPIRED`.
+grant est garantie par index partiel. Depuis `0022_fid_37_single_use_reward_grants.sql`, le même
+slot unique couvre `RESERVED` et `FULFILLED` : annulation/expiration permettent une nouvelle
+réservation, mais fulfillment consomme le grant définitivement. `expires_at = reserved_at + 10
+minutes`; un coût positif impose une hold exacte, un coût nul interdit une hold. Les rattachements
+sont immuables et les seules transitions sont `RESERVED -> CANCELLED|EXPIRED|FULFILLED`.
 
 L'ordre est compte → lots/holds FIFO → stock → redemption. La création, l'annulation et
 l'expiration mettent à jour la hold, `reserved_quantity`, la redemption, l'audit et l'outbox dans

@@ -1,0 +1,94 @@
+import { randomUUID } from 'node:crypto';
+import { copyFile, mkdtemp, readdir, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { Pool } from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { runMigrations } from './migrations';
+
+const ownerUrl =
+  process.env.DATABASE_MIGRATION_URL ??
+  'postgresql://fideleo_owner:local_owner_only@localhost:5432/fideleo';
+const databaseName = `fideleo_fid37_grant_upgrade_${randomUUID().replaceAll('-', '')}`;
+
+function inDatabase(connectionString: string, database: string): string {
+  const url = new URL(connectionString);
+  url.pathname = `/${database}`;
+  return url.toString();
+}
+
+describe('FID-37 single-use grant migration upgrade from 0021', () => {
+  const adminPool = new Pool({ connectionString: inDatabase(ownerUrl, 'fideleo') });
+  let ownerPool: Pool;
+  let previousDirectory: string;
+  const migrationsDirectory = path.resolve('packages/database/migrations');
+
+  beforeAll(async () => {
+    await adminPool.query(`CREATE DATABASE ${databaseName}`);
+    ownerPool = new Pool({ connectionString: inDatabase(ownerUrl, databaseName) });
+    previousDirectory = await mkdtemp(path.join(tmpdir(), 'fideleo-fid37-grant-pre-'));
+    const filenames = (await readdir(migrationsDirectory)).filter(
+      (filename) => filename.endsWith('.sql') && filename < '0022_',
+    );
+    await Promise.all(
+      filenames.map((filename) =>
+        copyFile(path.join(migrationsDirectory, filename), path.join(previousDirectory, filename)),
+      ),
+    );
+    const migrated = await runMigrations(ownerPool, previousDirectory);
+    expect(migrated.applied.at(-1)).toBe('0021_fid_37_store_fulfillment.sql');
+  }, 30_000);
+
+  afterAll(async () => {
+    const errors: unknown[] = [];
+    try {
+      await ownerPool?.end();
+    } catch (error) {
+      errors.push(error);
+    }
+    try {
+      await adminPool.query(`DROP DATABASE IF EXISTS ${databaseName} WITH (FORCE)`);
+    } catch (error) {
+      errors.push(error);
+    }
+    try {
+      await adminPool.end();
+    } catch (error) {
+      errors.push(error);
+    }
+    try {
+      if (previousDirectory) await rm(previousDirectory, { recursive: true, force: true });
+    } catch (error) {
+      errors.push(error);
+    }
+    if (errors.length) throw new AggregateError(errors, 'FID-37 grant migration teardown failed.');
+  });
+
+  it('adds the durable grant-consumption guard exactly once', async () => {
+    const first = await runMigrations(ownerPool, migrationsDirectory);
+    expect(first).toEqual({
+      applied: ['0022_fid_37_single_use_reward_grants.sql'],
+      pending: [],
+    });
+    expect(await runMigrations(ownerPool, migrationsDirectory)).toEqual({
+      applied: [],
+      pending: [],
+    });
+    expect(await runMigrations(ownerPool, migrationsDirectory, false)).toEqual({
+      applied: [],
+      pending: [],
+    });
+    const proof = await ownerPool.query<{ index_definition: string; projection: string }>(
+      `SELECT
+       (SELECT indexdef FROM pg_indexes WHERE schemaname='public'
+         AND indexname='redemption_one_consumable_grant_idx') index_definition,
+       to_regprocedure('fideleo_list_customer_reward_grants_v2(uuid,integer,timestamptz,uuid,timestamptz)')::text projection`,
+    );
+    expect(proof.rows[0]!.index_definition).toContain(
+      "status = ANY (ARRAY['RESERVED'::text, 'FULFILLED'::text])",
+    );
+    expect(proof.rows[0]!.projection).toBe(
+      'fideleo_list_customer_reward_grants_v2(uuid,integer,timestamp with time zone,uuid,timestamp with time zone)',
+    );
+  }, 30_000);
+});

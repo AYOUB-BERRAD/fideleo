@@ -241,6 +241,7 @@ describe('Customer reward grants contract', () => {
           grantedAt: '2026-09-20T10:00:00Z',
           expiresAt: null,
           validity: 'VALID',
+          consumed: false,
         },
       ],
       nextCursor: null,

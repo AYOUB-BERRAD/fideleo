@@ -48,6 +48,7 @@ interface CustomerGrantRow {
   cost_units: string;
   conditions: RewardConditions;
   validity: RewardGrantValidity;
+  consumed: boolean;
 }
 
 interface GrantJson {
@@ -277,7 +278,7 @@ export class PostgresRewardGrantGateway implements RewardGrantGateway {
       let result;
       try {
         result = await client.query<CustomerGrantRow>(
-          'SELECT * FROM fideleo_list_customer_reward_grants($1,$2,$3,$4,$5)',
+          'SELECT * FROM fideleo_list_customer_reward_grants_v2($1,$2,$3,$4,$5)',
           [
             membershipId,
             page.limit + 1,
@@ -309,6 +310,7 @@ export class PostgresRewardGrantGateway implements RewardGrantGateway {
         costUnits: BigInt(row.cost_units),
         conditions: row.conditions,
         validity: row.validity,
+        consumed: row.consumed,
       }));
       const last = visible.at(-1);
       return {

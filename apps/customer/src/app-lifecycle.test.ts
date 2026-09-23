@@ -131,6 +131,7 @@ function grant(name: string, grantId: string) {
     rewardVersionId: grantId.replace(/.$/u, 'b'),
     unit: 'POINTS' as const,
     validity: 'VALID' as const,
+    consumed: false,
   };
 }
 
@@ -319,6 +320,27 @@ describe('C10 mounted customer lifecycle', () => {
     expect(second[2].intentKey).toBe(first[2].intentKey);
     expect(second[3]).toBe(first[3]);
     expect(harness.api.redemptions).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a fulfilled grant as consumed and no longer offers reservation', async () => {
+    harness.api.rewardGrants.mockResolvedValue({
+      items: [
+        {
+          ...grant('Droit consommé', '20000000-0000-4000-8000-000000000008'),
+          consumed: true,
+        },
+      ],
+      nextCursor: null,
+    });
+    const renderer = await mount();
+    await loadMemberships(renderer);
+    await select(renderer, membershipA);
+    await press(renderer.root, 'Mes avantages');
+
+    expect(contains(renderer, 'Droit déjà utilisé')).toBe(true);
+    expect(
+      renderer.root.findAllByProps({ title: 'Choisir un magasin pour ce droit' }),
+    ).toHaveLength(0);
   });
 
   it('shows the fulfillment code and refreshes C09 to the server FULFILLED state', async () => {

@@ -198,6 +198,10 @@ V1 ne persiste que l'état `ACTIVE`; la validité temporelle est dérivée à l'
 `now >= expires_at`. `expires_at=NULL` signifie sans échéance. Le garde réutilisable vérifie aussi
 le tenant et la Membership attendus, mais ne réserve ni unités ni stock.
 
+Une Redemption `FULFILLED` consomme définitivement le droit. Une Redemption `CANCELLED` ou
+`EXPIRED` ne le consomme pas et le grant peut être réservé à nouveau s'il reste temporellement
+valide. La validité temporelle et la consommation sont deux dimensions distinctes dans C10.
+
 L'attribution interne écrit atomiquement le grant immutable, l'audit et `reward.granted` v1. Aucun
 producteur tiers/challenge automatique ni endpoint d'attribution Customer/Staff n'est livré. Elle
 ne crée aucun ledger, lot, `loyalty_hold` ou mouvement de stock et ne rend pas la Reward gratuite.

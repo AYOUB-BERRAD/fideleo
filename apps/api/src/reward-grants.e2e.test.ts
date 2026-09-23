@@ -228,6 +228,7 @@ describe('Customer reward grants API', () => {
         costUnits: string;
         conditions: unknown;
         validity: string;
+        consumed: boolean;
       }>;
       nextCursor: string | null;
     }>();
@@ -237,6 +238,7 @@ describe('Customer reward grants API', () => {
       costUnits: '12',
       conditions: { kind: 'TERMS', summary: 'Valable une fois.' },
       validity: 'EXPIRED',
+      consumed: false,
     });
     expect(firstPage.nextCursor).not.toBeNull();
     const second = await server.inject({

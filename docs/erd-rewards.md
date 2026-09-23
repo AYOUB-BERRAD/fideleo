@@ -209,7 +209,9 @@ version. L'état V1 est `ACTIVE`; l'expiration est dérivée à la lecture sans 
 | revision | bigint | Non | — |
 
 Unicité : `(tenant_id,membership_id,intent_key)`, `(tenant_id,hold_id)` et index partiel unique sur
-`(tenant_id,grant_id)` lorsque l'état est `RESERVED`. Le coût zéro impose `hold_id IS NULL`; sinon la
+`(tenant_id,grant_id)` lorsque l'état est `RESERVED` ou `FULFILLED`. `CANCELLED` et `EXPIRED`
+libèrent le droit pour une nouvelle réservation valide; `FULFILLED` le consomme définitivement.
+Le coût zéro impose `hold_id IS NULL`; sinon la
 hold appartient au même compte, porte exactement le coût et partage l'échéance. Le TTL SQL est
 exactement dix minutes. Les rattachements sont immuables et la machine d'état actuelle est
 `RESERVED -> CANCELLED|EXPIRED|FULFILLED`. Le nonce est distinct de l'identifiant et de l'intention;

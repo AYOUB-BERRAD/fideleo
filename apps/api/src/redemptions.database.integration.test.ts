@@ -10,6 +10,7 @@ import {
   PostgresLoyaltyLedgerRepository,
   PostgresRedemptionGateway,
   PostgresRewardCatalogGateway,
+  PostgresRewardGrantGateway,
   withTenantTransaction,
 } from '@fideleo/database';
 import { createLedgerEntry, type Customer } from '@fideleo/domain';
@@ -31,6 +32,7 @@ describe('Customer Redemptions API with PostgreSQL', () => {
   const runtime = new Pool({ connectionString: runtimeUrl });
   const owner = new Pool({ connectionString: ownerUrl });
   const rewards = new PostgresRewardCatalogGateway(runtime);
+  const grants = new PostgresRewardGrantGateway(runtime);
   const ledger = new PostgresLoyaltyLedgerRepository(runtime);
   const gateway = new PostgresRedemptionGateway(runtime);
   const sessions = new FakeSessionAuthenticator();
@@ -49,6 +51,7 @@ describe('Customer Redemptions API with PostgreSQL', () => {
   const staffSubject = `${prefix}-staff`;
   let rewardId: string;
   let rewardVersionId: string;
+  let grantId: string;
   let server: FastifyInstance;
   let close: () => Promise<void> = async () => undefined;
 
@@ -220,6 +223,21 @@ describe('Customer Redemptions API with PostgreSQL', () => {
       remainingQuantity: 1n,
       reason: 'API integration fixture',
     });
+    const grantedAt = new Date();
+    grantId = (
+      await grants.grant({
+        tenantId,
+        membershipId,
+        rewardVersionId,
+        sourceType: 'FID37_API_CONSUMPTION',
+        sourceRef: randomUUID(),
+        grantedAt,
+        expiresAt: new Date(grantedAt.getTime() + 60 * 60 * 1000),
+        idempotencyKey: randomUUID(),
+        actorRef: 'internal:test',
+        requestId: randomUUID(),
+      })
+    ).result.id;
 
     const reserve = new ReserveReward(gateway);
     const cancel = new CancelRedemption(gateway);
@@ -360,7 +378,7 @@ describe('Customer Redemptions API with PostgreSQL', () => {
         authorization: 'Bearer fid36-real-token',
         'idempotency-key': randomUUID(),
       },
-      payload: { rewardVersionId, storeId, intentKey: randomUUID() },
+      payload: { rewardVersionId, storeId, grantId, intentKey: randomUUID() },
     });
     expect(reserved.statusCode).toBe(201);
     const body = reserved.json<{ redemptionId: string; fulfillmentNonce: string }>();
@@ -405,5 +423,17 @@ describe('Customer Redemptions API with PostgreSQL', () => {
       [tenantId, body.redemptionId, rewardId, storeId],
     );
     expect(proof.rows[0]).toEqual({ debits: '1', events: '1', stock: '0:0' });
+
+    const customerGrants = await server.inject({
+      method: 'GET',
+      url: `/v1/me/memberships/${membershipId}/reward-grants`,
+      headers: { authorization: 'Bearer fid36-real-token' },
+    });
+    expect(customerGrants.statusCode).toBe(200);
+    expect(
+      customerGrants.json<{ items: Array<{ grantId: string; consumed?: boolean }> }>(),
+    ).toMatchObject({
+      items: [expect.objectContaining({ grantId, consumed: true })],
+    });
   });
 });
