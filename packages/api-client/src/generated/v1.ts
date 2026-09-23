@@ -828,6 +828,23 @@ export interface paths {
     patch: operations['updateStore'];
     trace?: never;
   };
+  '/tenants/{tenantId}/stores/{storeId}/redemptions/fulfillment': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Confirme en magasin une réservation active au moyen de son nonce à usage unique */
+    post: operations['fulfillStoreRedemption'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/tenants/{tenantId}/suspension': {
     parameters: {
       query?: never;
@@ -947,6 +964,8 @@ export interface components {
       | 'REDEMPTION_INVALID'
       | 'REDEMPTION_NOT_FOUND'
       | 'REDEMPTION_NOT_RESERVED'
+      | 'REDEMPTION_FULFILLMENT_NOT_FOUND'
+      | 'REDEMPTION_FULFILLMENT_NOT_RESERVED'
       | 'REDEMPTION_VERSION_UNAVAILABLE'
       | 'RETURN_QUANTITY_EXCEEDS_SOURCE'
       | 'SESSION_INVALID'
@@ -1234,12 +1253,20 @@ export interface components {
       expiredAt: string | null;
       /** Format: date-time */
       expiresAt: string;
+      /** Format: date-time */
+      fulfilledAt?: string | null;
+      fulfillmentNonce?: string | null;
       /** Format: uuid */
       grantId: string | null;
       /** Format: uuid */
       intentKey: string;
       /** Format: uuid */
       redemptionId: string;
+      /**
+       * @description État canonique courant de la Redemption.
+       * @enum {unknown}
+       */
+      redemptionState?: 'RESERVED' | 'CANCELLED' | 'EXPIRED' | 'FULFILLED';
       /** Format: date-time */
       reservedAt: string;
       revision: string;
@@ -1249,7 +1276,11 @@ export interface components {
       rewardVersion: number;
       /** Format: uuid */
       rewardVersionId: string;
-      /** @enum {unknown} */
+      /**
+       * @deprecated
+       * @description Compatibilité v1; utiliser redemptionState. Un fulfillment est représenté ici par le placeholder terminal EXPIRED jusqu'à la v2.
+       * @enum {unknown}
+       */
       status: 'RESERVED' | 'CANCELLED' | 'EXPIRED';
       /** Format: uuid */
       storeId: string;
@@ -1279,6 +1310,8 @@ export interface components {
     };
     CustomerRewardGrant: {
       conditions: components['schemas']['RewardConditions'];
+      /** @description True lorsque ce droit a déjà produit une Redemption FULFILLED et ne peut plus être réservé. */
+      consumed?: boolean;
       costUnits: string;
       description: string;
       /** Format: date-time */
@@ -1379,6 +1412,9 @@ export interface components {
        * @enum {string}
        */
       type: 'FIXED_VISIT';
+    };
+    FulfillRedemptionRequest: {
+      nonce: string;
     };
     JoinMembershipRequest: Record<string, never>;
     Liveness: {
@@ -3829,6 +3865,66 @@ export interface operations {
       };
       /** @description En-tête If-Match requis */
       428: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      503: components['responses']['IdentityProviderProblem'];
+    };
+  };
+  fulfillStoreRedemption: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Clé opaque de retry HTTP; distincte de l'identité durable source/sourceRef */
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+      };
+      path: {
+        storeId: components['parameters']['StoreId'];
+        tenantId: components['parameters']['TenantId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['FulfillRedemptionRequest'];
+      };
+    };
+    responses: {
+      /** @description Réservation honorée une fois, ou replay du même résultat */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CustomerRedemption'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['AuthorizationProblem'];
+      /** @description Nonce, tenant ou magasin hors scope */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Fulfillment déjà terminal ou conflit idempotent */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Entrée invalide */
+      422: {
         headers: {
           [name: string]: unknown;
         };

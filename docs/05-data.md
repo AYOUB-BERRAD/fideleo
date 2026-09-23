@@ -181,9 +181,11 @@ seul tenant. Les triggers différés contrôlent également compte/Membership/un
 stock/Reward/store et hold/compte/quantité/échéance.
 
 Une intention est unique par `(tenant_id,membership_id,intent_key)`. Une réservation active par
-grant est garantie par index partiel. `expires_at = reserved_at + 10 minutes`; un coût positif impose
-une hold exacte, un coût nul interdit une hold. Les rattachements sont immuables et les seules
-transitions sont `RESERVED -> CANCELLED|EXPIRED`.
+grant est garantie par index partiel. Depuis `0022_fid_37_single_use_reward_grants.sql`, le même
+slot unique couvre `RESERVED` et `FULFILLED` : annulation/expiration permettent une nouvelle
+réservation, mais fulfillment consomme le grant définitivement. `expires_at = reserved_at + 10
+minutes`; un coût positif impose une hold exacte, un coût nul interdit une hold. Les rattachements
+sont immuables et les seules transitions sont `RESERVED -> CANCELLED|EXPIRED|FULFILLED`.
 
 L'ordre est compte → lots/holds FIFO → stock → redemption. La création, l'annulation et
 l'expiration mettent à jour la hold, `reserved_quantity`, la redemption, l'audit et l'outbox dans
@@ -196,3 +198,17 @@ susceptibles d'attendre. Il ajoute un règlement borné, reprenable et inter-com
 échus pour le stock ciblé; l'API Customer ne reçoit aucun droit de lecture sur ces autres comptes.
 Une annulation qui dépasse l'échéance sous verrou produit la transition `EXPIRED`, jamais une
 libération `CANCELLED` tardive.
+
+## FID-37 — remise atomique en magasin
+
+La migration `0021_fid_37_store_fulfillment.sql` ajoute à `redemption` un nonce opaque unique,
+`fulfilled_at`, la Membership Staff ayant confirmé et la référence du DEBIT de fulfillment. La
+transition supplémentaire est `RESERVED -> FULFILLED`; elle reste mutuellement exclusive de
+`CANCELLED` et `EXPIRED`.
+
+Le chemin SQL conserve l'ordre compte → lots/hold → stock → redemption et reprend l'heure après le
+dernier verrou. Pour un coût positif, les allocations de la hold sont copiées exactement vers les
+`ledger_allocation` du DEBIT `redemption:<id>` dans la même transaction; aucun nouveau calcul FIFO
+n'est effectué. Pour un stock borné, réservé et restant diminuent ensemble; en illimité, seul le
+réservé diminue. Le coût nul ne crée ni hold ni DEBIT. Audit et `redemption.fulfilled` v1 committent
+avec l'état, le ledger et le stock.

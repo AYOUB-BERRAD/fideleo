@@ -1,0 +1,88 @@
+import { randomUUID } from 'node:crypto';
+import { copyFile, mkdtemp, readdir, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { Pool } from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { closePoolsAndDropTestDatabase } from './migration-test-teardown';
+import { runMigrations } from './migrations';
+
+const ownerUrl =
+  process.env.DATABASE_MIGRATION_URL ??
+  'postgresql://fideleo_owner:local_owner_only@localhost:5432/fideleo';
+const databaseName = `fideleo_fid37_upgrade_${randomUUID().replaceAll('-', '')}`;
+function inDatabase(connectionString: string, database: string): string {
+  const url = new URL(connectionString);
+  url.pathname = `/${database}`;
+  return url.toString();
+}
+
+describe('FID-37 migration upgrade from 0020', () => {
+  const adminPool = new Pool({ connectionString: inDatabase(ownerUrl, 'fideleo') });
+  let ownerPool: Pool;
+  let previousDirectory: string;
+  const migrationsDirectory = path.resolve('packages/database/migrations');
+
+  beforeAll(async () => {
+    await adminPool.query(`CREATE DATABASE ${databaseName}`);
+    ownerPool = new Pool({ connectionString: inDatabase(ownerUrl, databaseName) });
+    previousDirectory = await mkdtemp(path.join(tmpdir(), 'fideleo-fid37-pre-'));
+    const filenames = (await readdir(migrationsDirectory)).filter(
+      (filename) => filename.endsWith('.sql') && filename < '0021_',
+    );
+    await Promise.all(
+      filenames.map((filename) =>
+        copyFile(path.join(migrationsDirectory, filename), path.join(previousDirectory, filename)),
+      ),
+    );
+    const migrated = await runMigrations(ownerPool, previousDirectory);
+    expect(migrated.applied.at(-1)).toBe('0020_fid_36_review_fixes.sql');
+  }, 30_000);
+
+  afterAll(async () => {
+    const errors: unknown[] = [];
+    try {
+      await closePoolsAndDropTestDatabase(adminPool, databaseName, ownerPool ? [ownerPool] : []);
+    } catch (error) {
+      errors.push(error);
+    }
+    try {
+      await adminPool.end();
+    } catch (error) {
+      errors.push(error);
+    }
+    try {
+      if (previousDirectory) await rm(previousDirectory, { recursive: true, force: true });
+    } catch (error) {
+      errors.push(error);
+    }
+    if (errors.length) throw new AggregateError(errors, 'FID-37 migration teardown failed.');
+  });
+
+  it('adds fulfillment state and narrow functions exactly once', async () => {
+    const first = await runMigrations(ownerPool, migrationsDirectory);
+    expect(first).toEqual({
+      applied: ['0021_fid_37_store_fulfillment.sql', '0022_fid_37_single_use_reward_grants.sql'],
+      pending: [],
+    });
+    expect(await runMigrations(ownerPool, migrationsDirectory)).toEqual({
+      applied: [],
+      pending: [],
+    });
+    expect(await runMigrations(ownerPool, migrationsDirectory, false)).toEqual({
+      applied: [],
+      pending: [],
+    });
+    const proof = await ownerPool.query<{ columns: string; functions: string }>(
+      `SELECT
+       (SELECT count(*)::text FROM information_schema.columns
+         WHERE table_schema='public' AND table_name='redemption'
+           AND column_name IN ('fulfillment_nonce','fulfilled_at',
+             'fulfilled_by_staff_membership_id','fulfillment_ledger_entry_id')) columns,
+       (SELECT count(*)::text FROM pg_proc
+         WHERE proname IN ('fideleo_fulfill_redemption',
+           'fideleo_consume_redemption_hold_locked')) functions`,
+    );
+    expect(proof.rows[0]).toEqual({ columns: '4', functions: '2' });
+  }, 30_000);
+});

@@ -1,9 +1,14 @@
 import { randomUUID } from 'node:crypto';
-import type { RedemptionCancelledEventV1, RedemptionReservedEventV1 } from '@fideleo/contracts';
+import type {
+  RedemptionCancelledEventV1,
+  RedemptionFulfilledEventV1,
+  RedemptionReservedEventV1,
+} from '@fideleo/contracts';
 import {
   RedemptionError,
   type CancelRedemptionCommand,
   type CustomerRedemption,
+  type FulfillRedemptionCommand,
   type RedemptionErrorCode,
   type RedemptionExpirationProcessor,
   type RedemptionGateway,
@@ -33,11 +38,13 @@ interface RedemptionRow {
   intent_key: string;
   unit: 'POINTS' | 'VISITS';
   cost_units: string;
-  redemption_status: 'RESERVED' | 'CANCELLED' | 'EXPIRED';
+  redemption_status: 'RESERVED' | 'CANCELLED' | 'EXPIRED' | 'FULFILLED';
   reserved_at: Date;
   expires_at: Date;
   cancelled_at: Date | null;
   expired_at: Date | null;
+  fulfilled_at: Date | null;
+  fulfillment_nonce: string | null;
   revision: string;
   reward_name: string;
   reward_version: number;
@@ -69,6 +76,12 @@ interface CancellationRow {
   expiration_command_id: string | null;
 }
 
+interface FulfillmentRow {
+  redemption_id: string;
+  redemption_status: 'FULFILLED' | 'EXPIRED';
+  expiration_command_id: string | null;
+}
+
 function postgresCode(error: unknown): string | undefined {
   return typeof error === 'object' && error !== null && 'code' in error
     ? String(error.code)
@@ -92,6 +105,10 @@ function mapError(error: unknown): never {
       'REDEMPTION_INSUFFICIENT_STOCK',
       'Expired stock commitments are still being settled. Retry the same intent.',
     ],
+    P3701: ['REDEMPTION_INVALID', 'Redemption fulfillment input is invalid.'],
+    P3702: ['REDEMPTION_FULFILLMENT_NOT_FOUND', 'Redemption fulfillment was not found.'],
+    P3703: ['REDEMPTION_FULFILLMENT_NOT_RESERVED', 'Redemption is no longer reserved.'],
+    P3704: ['REDEMPTION_INVALID', 'Redemption fulfillment projections are inconsistent.'],
     P3507: ['REDEMPTION_GRANT_INVALID', 'Reward grant is not usable.'],
     P3303: ['REDEMPTION_INSUFFICIENT_UNITS', 'Loyalty units are insufficient.'],
     P3304: ['REDEMPTION_DEBT_OUTSTANDING', 'Loyalty debt is outstanding.'],
@@ -121,6 +138,8 @@ function toRedemption(row: RedemptionRow): CustomerRedemption {
     expiresAt: row.expires_at,
     cancelledAt: row.cancelled_at,
     expiredAt: row.expired_at,
+    fulfilledAt: row.fulfilled_at,
+    fulfillmentNonce: row.fulfillment_nonce,
     revision: BigInt(row.revision),
     rewardName: row.reward_name,
     rewardVersion: row.reward_version,
@@ -135,11 +154,16 @@ function toCurrentRedemption(row: RedemptionRow, now = new Date()): CustomerRede
   if (item.status === 'RESERVED' && now >= item.expiresAt) {
     item.status = 'EXPIRED';
     item.expiredAt = item.expiresAt;
+    item.fulfillmentNonce = null;
   }
   return item;
 }
 
-export type RedemptionFailurePoint = 'after-hold-stock-redemption' | 'after-outbox';
+export type RedemptionFailurePoint =
+  | 'after-hold-stock-redemption'
+  | 'after-outbox'
+  | 'after-fulfillment'
+  | 'after-fulfillment-outbox';
 
 export class PostgresRedemptionGateway implements RedemptionGateway {
   private readonly executor: PostgresAsyncCommandExecutor;
@@ -169,7 +193,7 @@ export class PostgresRedemptionGateway implements RedemptionGateway {
 
   private async snapshot(client: PoolClient, tenantId: string, id: string) {
     const result = await client.query<RedemptionRow>(
-      'SELECT * FROM fideleo_redemption_snapshot($1,$2)',
+      'SELECT * FROM fideleo_redemption_snapshot_v2($1,$2)',
       [tenantId, id],
     );
     if (!result.rows[0])
@@ -401,11 +425,91 @@ export class PostgresRedemptionGateway implements RedemptionGateway {
     };
   }
 
+  async fulfill(command: FulfillRedemptionCommand) {
+    let execution;
+    try {
+      execution = await this.executor.execute<RedemptionJson>({
+        tenantId: command.tenantId,
+        commandName: 'redemption.fulfill.v1',
+        idempotencyKey: `${command.staffMembershipId}:${command.storeId}:${command.idempotencyKey}`,
+        validatedRequest: { storeId: command.storeId, nonce: command.nonce },
+        execute: async (context) => {
+          const changed = await context.client.query<FulfillmentRow>(
+            'SELECT * FROM fideleo_fulfill_redemption($1,$2,$3,$4,$5,$6,$7)',
+            [
+              command.tenantId,
+              command.storeId,
+              command.staffMembershipId,
+              command.nonce,
+              command.actorRef,
+              command.requestId,
+              this.uuid(),
+            ],
+          );
+          const transition = changed.rows[0]!;
+          if (transition.redemption_status === 'EXPIRED') {
+            if (!transition.expiration_command_id) {
+              throw new RedemptionError('REDEMPTION_INVALID', 'The expiration command is missing.');
+            }
+            return (await context.replayFrom(
+              transition.expiration_command_id,
+              transition.redemption_id,
+            )) as unknown as RedemptionJson;
+          }
+          const snapshot = await this.snapshot(
+            context.client,
+            command.tenantId,
+            transition.redemption_id,
+          );
+          await this.failureHook?.('after-fulfillment', context.client);
+          const event: RedemptionFulfilledEventV1 = {
+            eventId: this.uuid(),
+            type: 'redemption.fulfilled',
+            schemaVersion: 1,
+            tenantId: command.tenantId,
+            aggregateType: 'redemption',
+            aggregateId: snapshot.id,
+            aggregateVersion: '2',
+            occurredAt: snapshot.fulfilledAt!.toISOString(),
+            recordedAt: snapshot.fulfilledAt!.toISOString(),
+            correlationId: command.requestId,
+            causationId: null,
+            actorRef: command.actorRef,
+            payload: {
+              redemptionId: snapshot.id,
+              membershipId: snapshot.membershipId,
+              rewardVersionId: snapshot.rewardVersionId,
+              storeId: snapshot.storeId,
+              grantId: snapshot.grantId,
+              unit: snapshot.unit,
+              costUnits: snapshot.costUnits.toString(),
+              reservedAt: snapshot.reservedAt.toISOString(),
+              expiresAt: snapshot.expiresAt.toISOString(),
+              fulfilledAt: snapshot.fulfilledAt!.toISOString(),
+              status: 'FULFILLED',
+            },
+          };
+          await context.publish(event, []);
+          await this.failureHook?.('after-fulfillment-outbox', context.client);
+          return { redemptionId: snapshot.id };
+        },
+      });
+    } catch (error) {
+      return mapError(error);
+    }
+    return {
+      replayed: execution.replayed,
+      result: await withTenantTransaction(this.pool, command.tenantId, (client) =>
+        this.snapshot(client, command.tenantId, execution.result.redemptionId),
+      ),
+    };
+  }
+
   async getCustomer(customerId: string, membershipId: string, redemptionId: string) {
     const tenantId = await this.tenant(customerId, membershipId);
     return withCustomerTenantTransaction(this.pool, customerId, tenantId, async (client) => {
       const result = await client.query<RedemptionRow>(
-        `SELECT snapshot.* FROM fideleo_redemption_snapshot($1,$2) snapshot
+        `SELECT snapshot.* FROM fideleo_redemption_snapshot_v2($1,$2) snapshot
           WHERE snapshot.membership_id=$3`,
         [tenantId, redemptionId, membershipId],
       );
@@ -423,7 +527,7 @@ export class PostgresRedemptionGateway implements RedemptionGateway {
     const tenantId = await this.tenant(customerId, membershipId);
     return withCustomerTenantTransaction(this.pool, customerId, tenantId, async (client) => {
       const result = await client.query<RedemptionRow>(
-        'SELECT * FROM fideleo_list_customer_redemptions($1,$2,$3,$4,$5)',
+        'SELECT * FROM fideleo_list_customer_redemptions_v2($1,$2,$3,$4,$5)',
         [
           customerId,
           membershipId,

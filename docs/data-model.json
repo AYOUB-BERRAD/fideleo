@@ -1446,6 +1446,30 @@
           "ref": null
         },
         {
+          "name": "fulfillment_nonce",
+          "type": "text",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "fulfilled_at",
+          "type": "timestamptz",
+          "nullable": true,
+          "ref": null
+        },
+        {
+          "name": "fulfilled_by_staff_membership_id",
+          "type": "uuid",
+          "nullable": true,
+          "ref": "staff_membership"
+        },
+        {
+          "name": "fulfillment_ledger_entry_id",
+          "type": "uuid",
+          "nullable": true,
+          "ref": "ledger_entry"
+        },
+        {
           "name": "unit",
           "type": "text",
           "nullable": false,
@@ -1459,7 +1483,7 @@
         }
       ],
       "unique": "tenant_id,membership_id,intent_key; tenant_id,hold_id; active tenant_id,grant_id",
-      "rules": "FID-36: RESERVED vers CANCELLED ou EXPIRED; expires_at=reserved_at+10 minutes; coût positif porté par une loyalty_hold exacte, coût nul sans hold; stock Reward/Store engagé atomiquement. FID-37 ajoutera la remise et son nonce sans réinterpréter l'identifiant de réservation."
+      "rules": "RESERVED vers CANCELLED, EXPIRED ou FULFILLED; expires_at=reserved_at+10 minutes; nonce serveur opaque distinct de l'id; fulfillment payant lié à un DEBIT exact issu des allocations de hold; coût nul sans hold ni DEBIT; stock Reward/Store consommé atomiquement."
     },
     {
       "group": "Engagement",

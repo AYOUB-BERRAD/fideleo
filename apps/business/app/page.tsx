@@ -14,6 +14,7 @@ export default async function Page() {
       <p>Session Staff AuthKit active pour {user.firstName ?? user.email}.</p>
       <p>
         <Link href="/rewards">Administrer le catalogue de récompenses</Link>
+        <Link href="/fulfillment">Valider un avantage en magasin</Link>
       </p>
       <form action={logout}>
         <button type="submit">Se déconnecter</button>

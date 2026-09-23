@@ -37,6 +37,10 @@ sa date effective ni ses règles historiques. La précondition optimiste compare
 la version publiée observée, et non `updated_at`.
 Activity : received → accepted ou rejected ; accepted → partially_reversed ou reversed via événements et écritures de compensation.
 Redemption : reserved → fulfilled, cancelled ou expired. Les trois états terminaux sont mutuellement exclusifs. Un retour après fulfilled ouvre un rapprochement ; il n’efface pas l’action.
+
+FID-37 matérialise `FULFILLED` sous verrou après contrôle du nonce, du tenant, du magasin et de la
+permission Staff. Le DEBIT payant consomme les lots déjà protégés par la hold; le coût nul ne crée
+aucune écriture comptable. Une expiration atteinte pendant l'attente des verrous gagne sans remise.
 Campaign : draft → approved → scheduled → running → completed ; pause/cancel bloquent les nouveaux envois, pas ceux déjà acceptés par le fournisseur.
 AutomationVersion : draft → active → paused → retired. Chaque run fige la version.
 
@@ -193,6 +197,10 @@ V1 ne persiste que l'état `ACTIVE`; la validité temporelle est dérivée à l'
 `NOT_YET_VALID` avant `granted_at`, `VALID` sur `[granted_at,expires_at)` et `EXPIRED` dès
 `now >= expires_at`. `expires_at=NULL` signifie sans échéance. Le garde réutilisable vérifie aussi
 le tenant et la Membership attendus, mais ne réserve ni unités ni stock.
+
+Une Redemption `FULFILLED` consomme définitivement le droit. Une Redemption `CANCELLED` ou
+`EXPIRED` ne le consomme pas et le grant peut être réservé à nouveau s'il reste temporellement
+valide. La validité temporelle et la consommation sont deux dimensions distinctes dans C10.
 
 L'attribution interne écrit atomiquement le grant immutable, l'audit et `reward.granted` v1. Aucun
 producteur tiers/challenge automatique ni endpoint d'attribution Customer/Staff n'est livré. Elle

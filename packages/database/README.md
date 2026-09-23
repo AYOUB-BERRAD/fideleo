@@ -269,3 +269,17 @@ réévalue alors grant, lots, stock et échéance commune hold/redemption. Avant
 une primitive interne règle par batch les engagements échus du Reward/Store, tous comptes confondus,
 en conservant l'ordre compte → lots FIFO → hold/stock. L'annulation qui franchit l'échéance pendant
 une attente adopte l'expiration durable existante sans publier un événement d'annulation fictif.
+
+## FID-37 — fulfillment magasin
+
+`0021_fid_37_store_fulfillment.sql` ajoute le nonce serveur et la transition `FULFILLED`. La
+fonction runtime étroite verrouille compte, lots/hold, stock puis redemption, revalide l'échéance,
+et transforme les allocations protégées de la hold en allocations du DEBIT canonique sans refaire
+le FIFO. L'état, le ledger, la fin de hold, la consommation de stock, l'audit et l'outbox sont une
+seule transaction. Le nonce ne dispense jamais du contexte tenant, du scope magasin ou de
+`rewards.fulfill`; aucun droit CRUD brut n'est ajouté.
+
+`0022_fid_37_single_use_reward_grants.sql` étend l'index unique du grant à
+`status IN ('RESERVED','FULFILLED')`. L'historique Redemption devient la projection durable de
+consommation : `CANCELLED`/`EXPIRED` libèrent le slot, `FULFILLED` le conserve définitivement. Le
+garde SQL et la projection Customer `consumed` relisent la même vérité PostgreSQL.

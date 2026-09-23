@@ -115,4 +115,20 @@ describe('OpenAPI error contract', () => {
       'REWARD_GRANT_INVALID',
     );
   });
+
+  it('documents Staff fulfillment as a nonce-only store-scoped operation', async () => {
+    const document = await openApiDocument();
+    const path = object(
+      object(document.paths)['/tenants/{tenantId}/stores/{storeId}/redemptions/fulfillment'],
+    );
+    const operation = object(path.post);
+    expect(operation['x-fideleo-permission']).toBe('rewards.fulfill');
+    const responses = object(operation.responses);
+    expect(resolveLocalRef(document, responses['404'])['x-fideleo-error-codes']).toEqual([
+      'REDEMPTION_FULFILLMENT_NOT_FOUND',
+    ]);
+    expect(resolveLocalRef(document, responses['409'])['x-fideleo-error-codes']).toContain(
+      'REDEMPTION_FULFILLMENT_NOT_RESERVED',
+    );
+  });
 });

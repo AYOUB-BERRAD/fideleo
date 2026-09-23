@@ -308,6 +308,8 @@ describe('FID-33 migration backfill from FID-32 data', () => {
         '0018_fid_35_reward_grants.sql',
         '0019_fid_36_atomic_redemptions.sql',
         '0020_fid_36_review_fixes.sql',
+        '0021_fid_37_store_fulfillment.sql',
+        '0022_fid_37_single_use_reward_grants.sql',
       ],
       pending: [],
     });

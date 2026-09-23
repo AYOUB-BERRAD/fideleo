@@ -70,6 +70,7 @@ import {
 import {
   CustomerRedemptionsController,
   RedemptionDependencies,
+  StaffRedemptionsController,
   type RedemptionOperations,
 } from './redemptions.controller';
 
@@ -131,6 +132,7 @@ export class AppModule {
         CustomerRewardsController,
         CustomerRewardGrantsController,
         CustomerRedemptionsController,
+        StaffRedemptionsController,
       ],
       providers: [
         TenantDependencies,

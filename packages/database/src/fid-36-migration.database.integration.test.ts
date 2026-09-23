@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { closePoolsAndDropTestDatabase } from './migration-test-teardown';
 import { runMigrations } from './migrations';
 
 const ownerUrl =
@@ -41,12 +42,7 @@ describe('FID-36 review-fix migration upgrade from 0019', () => {
   afterAll(async () => {
     const errors: unknown[] = [];
     try {
-      await ownerPool?.end();
-    } catch (error) {
-      errors.push(error);
-    }
-    try {
-      await adminPool.query(`DROP DATABASE IF EXISTS ${databaseName} WITH (FORCE)`);
+      await closePoolsAndDropTestDatabase(adminPool, databaseName, ownerPool ? [ownerPool] : []);
     } catch (error) {
       errors.push(error);
     }
@@ -63,7 +59,7 @@ describe('FID-36 review-fix migration upgrade from 0019', () => {
     if (errors.length) throw new AggregateError(errors, 'FID-36 migration teardown failed.');
   });
 
-  it('preserves FID-36 data and applies 0020 exactly once', async () => {
+  it('preserves FID-36 data and applies later migrations exactly once', async () => {
     const tenantId = randomUUID();
     await ownerPool.query(
       `INSERT INTO tenant(id,name,slug,status,locale,brand_config,created_at,updated_at,suspended_at)
@@ -71,7 +67,14 @@ describe('FID-36 review-fix migration upgrade from 0019', () => {
       [tenantId, `fid36-upgrade-${tenantId.slice(0, 8)}`, { primaryColor: '#123ABC' }],
     );
     const first = await runMigrations(ownerPool, migrationsDirectory);
-    expect(first).toEqual({ applied: ['0020_fid_36_review_fixes.sql'], pending: [] });
+    expect(first).toEqual({
+      applied: [
+        '0020_fid_36_review_fixes.sql',
+        '0021_fid_37_store_fulfillment.sql',
+        '0022_fid_37_single_use_reward_grants.sql',
+      ],
+      pending: [],
+    });
     expect(await runMigrations(ownerPool, migrationsDirectory)).toEqual({
       applied: [],
       pending: [],

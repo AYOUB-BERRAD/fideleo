@@ -74,6 +74,10 @@ erDiagram
     timestamptz expires_at
     timestamptz cancelled_at "nullable"
     timestamptz expired_at "nullable"
+    text fulfillment_nonce "unique opaque code"
+    timestamptz fulfilled_at "nullable"
+    uuid fulfilled_by_staff_membership_id FK "nullable"
+    uuid fulfillment_ledger_entry_id FK "nullable when cost is zero"
     bigint revision
   }
   tenant ||--o{ reward : "tenant_id"
@@ -97,9 +101,9 @@ erDiagram
   loyalty_hold o|--o| redemption : "hold_id"
 ```
 
-Ce diagramme décrit les tables effectivement livrées jusqu'à FID-36. Les allocations d'unités
-restent celles de `loyalty_hold`; FID-36 ne crée aucune seconde projection FIFO. Le fulfillment et
-son nonce restent à FID-37.
+Ce diagramme décrit les tables effectivement livrées jusqu'à FID-37. Les allocations d'unités
+restent celles de `loyalty_hold`; le fulfillment transforme atomiquement ces allocations en
+`ledger_allocation` sans seconde projection FIFO.
 
 ## Dictionnaire
 
@@ -198,13 +202,20 @@ version. L'état V1 est `ACTIVE`; l'expiration est dérivée à la lecture sans 
 | expires_at | timestamptz | Non | — |
 | cancelled_at | timestamptz | Oui | — |
 | expired_at | timestamptz | Oui | — |
+| fulfillment_nonce | text | Non | unique |
+| fulfilled_at | timestamptz | Oui | — |
+| fulfilled_by_staff_membership_id | uuid | Oui | staff_membership |
+| fulfillment_ledger_entry_id | uuid | Oui | ledger_entry |
 | revision | bigint | Non | — |
 
 Unicité : `(tenant_id,membership_id,intent_key)`, `(tenant_id,hold_id)` et index partiel unique sur
-`(tenant_id,grant_id)` lorsque l'état est `RESERVED`. Le coût zéro impose `hold_id IS NULL`; sinon la
+`(tenant_id,grant_id)` lorsque l'état est `RESERVED` ou `FULFILLED`. `CANCELLED` et `EXPIRED`
+libèrent le droit pour une nouvelle réservation valide; `FULFILLED` le consomme définitivement.
+Le coût zéro impose `hold_id IS NULL`; sinon la
 hold appartient au même compte, porte exactement le coût et partage l'échéance. Le TTL SQL est
-exactement dix minutes. Les rattachements sont immuables et les seules transitions FID-36 sont
-`RESERVED -> CANCELLED|EXPIRED`.
+exactement dix minutes. Les rattachements sont immuables et la machine d'état actuelle est
+`RESERVED -> CANCELLED|EXPIRED|FULFILLED`. Le nonce est distinct de l'identifiant et de l'intention;
+la référence ledger est obligatoire pour un fulfillment payant et absente pour un coût nul.
 
 
 Source Confluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3342372

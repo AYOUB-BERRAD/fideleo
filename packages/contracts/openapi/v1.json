@@ -1868,6 +1868,66 @@
           }
         }
       }
+    },
+    "/tenants/{tenantId}/stores/{storeId}/redemptions/fulfillment": {
+      "post": {
+        "operationId": "fulfillStoreRedemption",
+        "summary": "Confirme en magasin une réservation active au moyen de son nonce à usage unique",
+        "security": [{ "workOsBearer": [] }],
+        "x-fideleo-audience": "staff",
+        "x-fideleo-permission": "rewards.fulfill",
+        "parameters": [
+          { "$ref": "#/components/parameters/TenantId" },
+          { "$ref": "#/components/parameters/StoreId" },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/FulfillRedemptionRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Réservation honorée une fois, ou replay du même résultat",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CustomerRedemption" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "403": { "$ref": "#/components/responses/AuthorizationProblem" },
+          "404": {
+            "description": "Nonce, tenant ou magasin hors scope",
+            "x-fideleo-error-codes": ["REDEMPTION_FULFILLMENT_NOT_FOUND"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "409": {
+            "description": "Fulfillment déjà terminal ou conflit idempotent",
+            "x-fideleo-error-codes": [
+              "IDEMPOTENCY_KEY_REUSED",
+              "IDEMPOTENCY_NOT_REPLAYABLE",
+              "REDEMPTION_FULFILLMENT_NOT_RESERVED"
+            ],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "422": {
+            "description": "Entrée invalide",
+            "x-fideleo-error-codes": ["REDEMPTION_INVALID", "VALIDATION_FAILED"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "503": { "$ref": "#/components/responses/IdentityProviderProblem" }
+        }
+      }
     }
   },
   "components": {
@@ -3331,7 +3391,11 @@
           "conditions": { "$ref": "#/components/schemas/RewardConditions" },
           "grantedAt": { "type": "string", "format": "date-time" },
           "expiresAt": { "type": ["string", "null"], "format": "date-time" },
-          "validity": { "type": "string", "enum": ["NOT_YET_VALID", "VALID", "EXPIRED"] }
+          "validity": { "type": "string", "enum": ["NOT_YET_VALID", "VALID", "EXPIRED"] },
+          "consumed": {
+            "type": "boolean",
+            "description": "True lorsque ce droit a déjà produit une Redemption FULFILLED et ne peut plus être réservé."
+          }
         },
         "additionalProperties": false
       },
@@ -3355,6 +3419,14 @@
           "storeId": { "type": "string", "format": "uuid" },
           "grantId": { "type": ["string", "null"], "format": "uuid" },
           "intentKey": { "type": "string", "format": "uuid" }
+        },
+        "additionalProperties": false
+      },
+      "FulfillRedemptionRequest": {
+        "type": "object",
+        "required": ["nonce"],
+        "properties": {
+          "nonce": { "type": "string", "pattern": "^[A-Za-z0-9_-]{32}$" }
         },
         "additionalProperties": false
       },
@@ -3395,11 +3467,24 @@
           "grantId": { "type": ["string", "null"], "format": "uuid" },
           "unit": { "$ref": "#/components/schemas/ProgramMode" },
           "costUnits": { "type": "string", "pattern": "^(0|[1-9][0-9]*)$" },
-          "status": { "enum": ["RESERVED", "CANCELLED", "EXPIRED"] },
+          "status": {
+            "enum": ["RESERVED", "CANCELLED", "EXPIRED"],
+            "deprecated": true,
+            "description": "Compatibilité v1; utiliser redemptionState. Un fulfillment est représenté ici par le placeholder terminal EXPIRED jusqu'à la v2."
+          },
+          "redemptionState": {
+            "enum": ["RESERVED", "CANCELLED", "EXPIRED", "FULFILLED"],
+            "description": "État canonique courant de la Redemption."
+          },
           "reservedAt": { "type": "string", "format": "date-time" },
           "expiresAt": { "type": "string", "format": "date-time" },
           "cancelledAt": { "type": ["string", "null"], "format": "date-time" },
           "expiredAt": { "type": ["string", "null"], "format": "date-time" },
+          "fulfilledAt": { "type": ["string", "null"], "format": "date-time" },
+          "fulfillmentNonce": {
+            "type": ["string", "null"],
+            "pattern": "^[A-Za-z0-9_-]{32}$"
+          },
           "revision": { "type": "string", "pattern": "^[1-9][0-9]*$" }
         },
         "additionalProperties": false
@@ -3488,6 +3573,8 @@
           "REDEMPTION_INVALID",
           "REDEMPTION_NOT_FOUND",
           "REDEMPTION_NOT_RESERVED",
+          "REDEMPTION_FULFILLMENT_NOT_FOUND",
+          "REDEMPTION_FULFILLMENT_NOT_RESERVED",
           "REDEMPTION_VERSION_UNAVAILABLE",
           "RETURN_QUANTITY_EXCEEDS_SOURCE",
           "SESSION_INVALID",
@@ -3580,6 +3667,8 @@
           "REDEMPTION_INVALID": [422],
           "REDEMPTION_NOT_FOUND": [404],
           "REDEMPTION_NOT_RESERVED": [409],
+          "REDEMPTION_FULFILLMENT_NOT_FOUND": [404],
+          "REDEMPTION_FULFILLMENT_NOT_RESERVED": [409],
           "REDEMPTION_VERSION_UNAVAILABLE": [409],
           "RETURN_QUANTITY_EXCEEDS_SOURCE": [409],
           "SESSION_INVALID": [401],

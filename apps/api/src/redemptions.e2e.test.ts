@@ -60,6 +60,8 @@ describe('Customer Redemptions API', () => {
     expiresAt: new Date(at.getTime() + 600_000),
     cancelledAt: null,
     expiredAt: null,
+    fulfilledAt: null,
+    fulfillmentNonce: '0123456789abcdefghijklmnopqrstuv',
     revision: 1n,
     rewardName: 'Café',
     rewardVersion: 1,
@@ -72,6 +74,16 @@ describe('Customer Redemptions API', () => {
     cancel: vi.fn().mockResolvedValue({
       replayed: false,
       result: { ...result, status: 'CANCELLED', cancelledAt: at, revision: 2n },
+    }),
+    fulfill: vi.fn().mockResolvedValue({
+      replayed: false,
+      result: {
+        ...result,
+        status: 'FULFILLED',
+        fulfilledAt: at,
+        fulfillmentNonce: null,
+        revision: 2n,
+      },
     }),
     get: vi.fn().mockResolvedValue(result),
     list: vi.fn().mockResolvedValue({ items: [result], nextCursor: null }),
