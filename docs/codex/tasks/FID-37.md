@@ -38,6 +38,9 @@
 - Tests ciblés : 24/24 intégration PostgreSQL Redemption (fulfillment puis refus, réutilisation
   après cancellation/expiration, course fulfillment/réservation), 7/7 grants, 2/2 API/PostgreSQL,
   12/12 composant Customer et 1/1 upgrade `0021` → `0022` réussis.
+- Les teardowns d'upgrade FID-36/FID-37 ferment désormais leurs pools, attendent de façon bornée
+  la disparition des sessions puis ne forcent une terminaison qu'en secours. Dix processus
+  indépendants sur les trois upgrades ont réussi, soit 30/30 tests, sans `57P01` non géré.
 - `pnpm check` : 91 fichiers et 588 tests réussis. Cela inclut contrats/OpenAPI, client généré,
   tests C09 montés, action Staff, RLS/concurrence, secret scan, frontières, lint, typecheck et format.
   `pnpm build` : 12 tâches réussies.

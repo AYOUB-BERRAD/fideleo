@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { closePoolsAndDropTestDatabase } from './migration-test-teardown';
 import { runMigrations } from './migrations';
 
 const ownerUrl =
@@ -41,12 +42,7 @@ describe('FID-36 review-fix migration upgrade from 0019', () => {
   afterAll(async () => {
     const errors: unknown[] = [];
     try {
-      await ownerPool?.end();
-    } catch (error) {
-      errors.push(error);
-    }
-    try {
-      await adminPool.query(`DROP DATABASE IF EXISTS ${databaseName} WITH (FORCE)`);
+      await closePoolsAndDropTestDatabase(adminPool, databaseName, ownerPool ? [ownerPool] : []);
     } catch (error) {
       errors.push(error);
     }
