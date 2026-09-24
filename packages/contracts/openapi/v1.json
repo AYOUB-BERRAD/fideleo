@@ -1723,6 +1723,63 @@
         }
       }
     },
+    "/me/memberships/{membershipId}/loyalty": {
+      "get": {
+        "operationId": "getMyMembershipLoyalty",
+        "summary": "Lit la position fidélité autoritative et une page d'historique",
+        "description": "La position est réglée depuis le ledger PostgreSQL et l'historique expose une provenance structurée sans source_key brute.",
+        "security": [{ "workOsBearer": [] }],
+        "x-fideleo-audience": "customer",
+        "parameters": [
+          { "$ref": "#/components/parameters/MembershipId" },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 25 }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "minLength": 1, "maxLength": 1024 }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Position et historique Customer-scoped",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CustomerLoyalty" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "404": {
+            "description": "Membership absente ou appartenant à un autre Customer",
+            "x-fideleo-error-codes": ["CUSTOMER_LOYALTY_NOT_FOUND"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "409": {
+            "description": "Programme fidélité indisponible",
+            "x-fideleo-error-codes": ["CUSTOMER_LOYALTY_PROGRAM_UNAVAILABLE"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "422": {
+            "description": "Identifiant ou pagination invalide",
+            "x-fideleo-error-codes": ["CUSTOMER_LOYALTY_INVALID", "VALIDATION_FAILED"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "503": { "$ref": "#/components/responses/IdentityProviderProblem" }
+        }
+      }
+    },
     "/me/memberships/{membershipId}/reward-grants": {
       "get": {
         "operationId": "listMyMembershipRewardGrants",
@@ -2706,6 +2763,146 @@
         },
         "additionalProperties": false
       },
+      "CustomerLoyaltyActivitySource": {
+        "type": "object",
+        "required": [
+          "kind",
+          "activityId",
+          "activityKind",
+          "activityOccurredAt",
+          "originalQuantity",
+          "storeId",
+          "storeName"
+        ],
+        "properties": {
+          "kind": { "const": "ACTIVITY" },
+          "activityId": { "type": "string", "format": "uuid" },
+          "activityKind": { "enum": ["VISIT", "PURCHASE"] },
+          "activityOccurredAt": { "type": "string", "format": "date-time" },
+          "originalQuantity": { "type": "string", "pattern": "^[1-9][0-9]*$" },
+          "storeId": { "type": "string", "format": "uuid" },
+          "storeName": { "type": "string" }
+        },
+        "additionalProperties": false
+      },
+      "CustomerLoyaltyAdjustmentSource": {
+        "type": "object",
+        "required": [
+          "kind",
+          "adjustmentId",
+          "adjustmentKind",
+          "activityId",
+          "activityKind",
+          "activityOccurredAt",
+          "originalQuantity",
+          "storeId",
+          "storeName"
+        ],
+        "properties": {
+          "kind": { "const": "ADJUSTMENT" },
+          "adjustmentId": { "type": "string", "format": "uuid" },
+          "adjustmentKind": { "enum": ["RETURN", "CORRECTION"] },
+          "activityId": { "type": "string", "format": "uuid" },
+          "activityKind": { "enum": ["VISIT", "PURCHASE"] },
+          "activityOccurredAt": { "type": "string", "format": "date-time" },
+          "originalQuantity": { "type": "string", "pattern": "^[1-9][0-9]*$" },
+          "storeId": { "type": "string", "format": "uuid" },
+          "storeName": { "type": "string" }
+        },
+        "additionalProperties": false
+      },
+      "CustomerLoyaltyRewardSource": {
+        "type": "object",
+        "required": ["kind", "redemptionId", "rewardName", "storeId", "storeName"],
+        "properties": {
+          "kind": { "const": "REWARD_FULFILLMENT" },
+          "redemptionId": { "type": "string", "format": "uuid" },
+          "rewardName": { "type": "string" },
+          "storeId": { "type": "string", "format": "uuid" },
+          "storeName": { "type": "string" }
+        },
+        "additionalProperties": false
+      },
+      "CustomerLoyaltyHistorySource": {
+        "oneOf": [
+          { "$ref": "#/components/schemas/CustomerLoyaltyActivitySource" },
+          { "$ref": "#/components/schemas/CustomerLoyaltyAdjustmentSource" },
+          { "$ref": "#/components/schemas/CustomerLoyaltyRewardSource" },
+          {
+            "type": "object",
+            "required": ["kind"],
+            "properties": { "kind": { "const": "EXPIRATION" } },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": ["kind"],
+            "properties": { "kind": { "const": "OTHER" } },
+            "additionalProperties": false
+          }
+        ]
+      },
+      "CustomerLoyaltyHistoryEntry": {
+        "type": "object",
+        "required": [
+          "ledgerEntryId",
+          "entryKind",
+          "quantity",
+          "occurredAt",
+          "recordedAt",
+          "source"
+        ],
+        "properties": {
+          "ledgerEntryId": { "type": "string", "format": "uuid" },
+          "entryKind": { "enum": ["CREDIT", "DEBIT"] },
+          "quantity": { "type": "string", "pattern": "^-?(0|[1-9][0-9]*)$" },
+          "occurredAt": { "type": "string", "format": "date-time" },
+          "recordedAt": { "type": "string", "format": "date-time" },
+          "source": { "$ref": "#/components/schemas/CustomerLoyaltyHistorySource" }
+        },
+        "additionalProperties": false
+      },
+      "CustomerLoyalty": {
+        "type": "object",
+        "required": [
+          "membershipId",
+          "membershipStatus",
+          "programName",
+          "programStatus",
+          "unit",
+          "balance",
+          "available",
+          "debt",
+          "activeHolds",
+          "asOf",
+          "history"
+        ],
+        "properties": {
+          "membershipId": { "type": "string", "format": "uuid" },
+          "membershipStatus": { "enum": ["ACTIVE", "SUSPENDED", "CLOSED"] },
+          "programName": { "type": "string" },
+          "programStatus": { "enum": ["ACTIVE", "RETIRED"] },
+          "unit": { "$ref": "#/components/schemas/ProgramMode" },
+          "balance": { "type": "string", "pattern": "^-?(0|[1-9][0-9]*)$" },
+          "available": { "type": "string", "pattern": "^(0|[1-9][0-9]*)$" },
+          "debt": { "type": "string", "pattern": "^(0|[1-9][0-9]*)$" },
+          "activeHolds": { "type": "string", "pattern": "^(0|[1-9][0-9]*)$" },
+          "asOf": { "type": "string", "format": "date-time" },
+          "history": {
+            "type": "object",
+            "required": ["items", "nextCursor"],
+            "properties": {
+              "items": {
+                "type": "array",
+                "items": { "$ref": "#/components/schemas/CustomerLoyaltyHistoryEntry" }
+              },
+              "nextCursor": { "type": ["string", "null"] }
+            },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      },
       "CustomerMerchantStore": {
         "type": "object",
         "required": ["storeId", "name"],
@@ -3616,6 +3813,9 @@
           "CUSTOMER_ERASURE_INVALID",
           "CUSTOMER_EXPORT_INVALID",
           "CUSTOMER_EXPORT_UNAVAILABLE",
+          "CUSTOMER_LOYALTY_INVALID",
+          "CUSTOMER_LOYALTY_NOT_FOUND",
+          "CUSTOMER_LOYALTY_PROGRAM_UNAVAILABLE",
           "IDENTITY_PROVIDER_UNAVAILABLE",
           "IDEMPOTENCY_KEY_REUSED",
           "IDEMPOTENCY_NOT_REPLAYABLE",
@@ -3710,6 +3910,9 @@
           "CUSTOMER_ERASURE_INVALID": [409],
           "CUSTOMER_EXPORT_INVALID": [409],
           "CUSTOMER_EXPORT_UNAVAILABLE": [404],
+          "CUSTOMER_LOYALTY_INVALID": [422],
+          "CUSTOMER_LOYALTY_NOT_FOUND": [404],
+          "CUSTOMER_LOYALTY_PROGRAM_UNAVAILABLE": [409],
           "IDENTITY_PROVIDER_UNAVAILABLE": [503],
           "IDEMPOTENCY_KEY_REUSED": [409],
           "IDEMPOTENCY_NOT_REPLAYABLE": [409],

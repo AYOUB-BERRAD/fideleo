@@ -15,6 +15,7 @@ import { Button, FlatList, Text, View } from 'react-native';
 import {
   GeneratedCustomerApi,
   type CustomerMerchantList,
+  type CustomerLoyalty,
   type CustomerQrToken,
   type CustomerRewardGrantList,
   type CustomerRewardList,
@@ -22,6 +23,12 @@ import {
   type CustomerSession,
   type MembershipList,
 } from './src/api';
+import {
+  historySourceLabel,
+  loyaltyUnitLabel,
+  mergeLoyaltyHistory,
+  type CustomerLoyaltyHistoryEntry,
+} from './src/customer-loyalty-view';
 import {
   mergeMembershipPage,
   mergeMerchantPage,
@@ -51,6 +58,12 @@ type CustomerContent =
   | { kind: 'benefit'; item: CustomerRewardGrantList['items'][number] }
   | { kind: 'redemption'; item: CustomerRedemptionList['items'][number] };
 
+type LoyaltyFreshness = {
+  customerId: string;
+  membershipId: string;
+  status: 'CURRENT' | 'REFRESH_REQUIRED';
+};
+
 function conditionsLabel(conditions: CustomerRewardList['items'][number]['conditions']): string {
   return conditions.kind === 'ALWAYS' ? 'toujours' : conditions.summary;
 }
@@ -78,6 +91,8 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
   const [catalogue, setCatalogue] = useState<CustomerRewardList | null>(null);
   const [benefits, setBenefits] = useState<CustomerRewardGrantList | null>(null);
   const [redemptions, setRedemptions] = useState<CustomerRedemptionList | null>(null);
+  const [loyalty, setLoyalty] = useState<CustomerLoyalty | null>(null);
+  const [loyaltyFreshness, setLoyaltyFreshness] = useState<LoyaltyFreshness | null>(null);
   const [contentMode, setContentMode] = useState<'catalogue' | 'benefits' | 'redemptions' | null>(
     null,
   );
@@ -126,6 +141,8 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
     setCatalogue(null);
     setBenefits(null);
     setRedemptions(null);
+    setLoyalty(null);
+    setLoyaltyFreshness(null);
     setPendingIntent(null);
     setContentMode(null);
     setSelectedGrant(null);
@@ -228,6 +245,19 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
     setLoading(kind);
     return context;
   }, []);
+
+  const markLoyaltyFreshness = (
+    requestToken: CustomerRequestToken,
+    status: LoyaltyFreshness['status'],
+  ): boolean => {
+    if (!requestToken.customerId || !customerContext.current.isCurrent(requestToken)) return false;
+    setLoyaltyFreshness({
+      customerId: requestToken.customerId,
+      membershipId: requestToken.membershipId,
+      status,
+    });
+    return true;
+  };
 
   const loadMemberships = useCallback(
     async (cursor?: string) => {
@@ -433,6 +463,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
     const requestToken = startRequest('catalogue');
     if (!preserveGrant) setSelectedGrant(null);
     setContentMode('catalogue');
+    setScreen('rewards');
     try {
       const accessToken = await sessions.accessToken();
       if (!accessToken) {
@@ -457,6 +488,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
     const membershipId = selectedMembership;
     const requestToken = startRequest('benefits');
     setContentMode('benefits');
+    setScreen('rewards');
     try {
       const accessToken = await sessions.accessToken();
       if (!accessToken) {
@@ -481,6 +513,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
     const membershipId = selectedMembership;
     const requestToken = startRequest('redemptions');
     setContentMode('redemptions');
+    setScreen('rewards');
     try {
       const accessToken = await sessions.accessToken();
       if (!accessToken) {
@@ -512,13 +545,28 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
             }
           : page,
       );
-      setMessage(
-        recovered
-          ? `Intention retrouvée avec l’état serveur ${recovered.status}.`
-          : page.items.length === 0 && !cursor
-            ? 'Aucune réservation.'
-            : 'Réservations à jour.',
-      );
+      markLoyaltyFreshness(requestToken, 'REFRESH_REQUIRED');
+      let loyaltyWasRefreshed = false;
+      try {
+        const authoritativeLoyalty = await api.loyalty(accessToken, membershipId);
+        if (!customerContext.current.isCurrent(requestToken)) return;
+        setLoyalty(authoritativeLoyalty);
+        markLoyaltyFreshness(requestToken, 'CURRENT');
+        loyaltyWasRefreshed = true;
+      } catch {
+        if (!customerContext.current.isCurrent(requestToken)) return;
+      }
+      if (!loyaltyWasRefreshed) {
+        setMessage('Réservation à jour. Position fidélité à actualiser.');
+      } else {
+        setMessage(
+          recovered
+            ? `Intention retrouvée avec l’état serveur ${recovered.status}.`
+            : page.items.length === 0 && !cursor
+              ? 'Aucune réservation.'
+              : 'Réservations à jour.',
+        );
+      }
     } catch {
       if (customerContext.current.isCurrent(requestToken)) {
         setMessage('Réservations indisponibles. Réessayez.');
@@ -528,10 +576,34 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
     }
   };
 
+  const loadLoyalty = async (membershipId: string, cursor?: string, announce = true) => {
+    const requestToken = startRequest('loyalty');
+    try {
+      const accessToken = await sessions.accessToken();
+      if (!accessToken) {
+        replaceSession(null, 'Votre session a expiré. Reconnectez-vous.');
+        return;
+      }
+      if (!customerContext.current.isCurrent(requestToken)) return;
+      const page = await api.loyalty(accessToken, membershipId, cursor);
+      if (!customerContext.current.isCurrent(requestToken)) return;
+      setLoyalty((current) => mergeLoyaltyHistory(current, page, Boolean(cursor)));
+      markLoyaltyFreshness(requestToken, 'CURRENT');
+      if (announce) setMessage('Votre position fidélité est à jour.');
+    } catch {
+      if (!customerContext.current.isCurrent(requestToken)) return;
+      markLoyaltyFreshness(requestToken, 'REFRESH_REQUIRED');
+      setMessage('Votre fidélité est indisponible. Réessayez.');
+    } finally {
+      if (customerContext.current.isCurrent(requestToken)) setLoading(null);
+    }
+  };
+
   const reserve = async (rewardVersionId: string, storeId: string, grantId: string | null) => {
     if (!selectedMembership || !session) return;
     const membershipId = selectedMembership;
     const requestToken = startRequest('mutation');
+    let reservationWasSubmitted = false;
     try {
       const sameContent =
         pendingIntent?.customerId === session.customer.id &&
@@ -566,6 +638,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
         return;
       }
       if (!customerContext.current.isCurrent(requestToken)) return;
+      reservationWasSubmitted = true;
       const reserved = await api.reserve(
         accessToken,
         membershipId,
@@ -574,6 +647,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
       );
       await redemptionIntentStorage.clear(session.customer.id, membershipId);
       if (!customerContext.current.isCurrent(requestToken)) return;
+      markLoyaltyFreshness(requestToken, 'REFRESH_REQUIRED');
       setPendingIntent(null);
       setMessage(
         redemptionState(reserved) === 'RESERVED' && Date.parse(reserved.expiresAt) > Date.now()
@@ -583,6 +657,9 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
       await loadRedemptions();
     } catch {
       if (customerContext.current.isCurrent(requestToken)) {
+        if (reservationWasSubmitted) {
+          markLoyaltyFreshness(requestToken, 'REFRESH_REQUIRED');
+        }
         setMessage('Réservation incertaine ou refusée. La même intention sera rejouée.');
       }
     } finally {
@@ -607,6 +684,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
     if (!selectedMembership) return;
     const membershipId = selectedMembership;
     const requestToken = startRequest('mutation');
+    let cancellationWasSubmitted = false;
     try {
       const accessToken = await sessions.accessToken();
       if (!accessToken) {
@@ -614,12 +692,17 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
         return;
       }
       if (!customerContext.current.isCurrent(requestToken)) return;
+      cancellationWasSubmitted = true;
       await api.cancelRedemption(accessToken, membershipId, redemptionId, `cancel-${redemptionId}`);
       if (!customerContext.current.isCurrent(requestToken)) return;
+      markLoyaltyFreshness(requestToken, 'REFRESH_REQUIRED');
       setMessage('Réservation annulée.');
       await loadRedemptions();
     } catch {
       if (customerContext.current.isCurrent(requestToken)) {
+        if (cancellationWasSubmitted) {
+          markLoyaltyFreshness(requestToken, 'REFRESH_REQUIRED');
+        }
         setMessage('Annulation refusée ou réservation déjà terminée.');
       }
     } finally {
@@ -633,6 +716,8 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
     setCatalogue(null);
     setBenefits(null);
     setRedemptions(null);
+    setLoyalty(null);
+    setLoyaltyFreshness(null);
     setContentMode(null);
     setSelectedGrant(null);
     setLoading(null);
@@ -640,15 +725,19 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
     setMessage('Adhésion sélectionnée.');
     if (!session) return;
     const requestToken = startRequest('mutation');
+    let restored: PendingRedemptionIntent | null = null;
     try {
-      const restored = await redemptionIntentStorage.load(session.customer.id, membershipId);
+      restored = await redemptionIntentStorage.load(session.customer.id, membershipId);
       if (!customerContext.current.isCurrent(requestToken)) return;
       setPendingIntent(restored);
       if (restored) {
         setMessage('Une réservation incertaine peut être reprise avec son intention d’origine.');
       }
     } finally {
-      if (customerContext.current.isCurrent(requestToken)) setLoading(null);
+      if (customerContext.current.isCurrent(requestToken)) {
+        setLoading(null);
+        void loadLoyalty(membershipId, undefined, !restored);
+      }
     }
   };
 
@@ -756,7 +845,6 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
                   <DesignButton
                     testID={`membership-${membership.membershipId}`}
                     label={`Ouvrir ${merchantName}`}
-                    disabled={membership.status !== 'ACTIVE'}
                     onPress={() => void selectMembership(membership.membershipId)}
                   />
                 </View>
@@ -782,6 +870,231 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
                 label="Se déconnecter"
                 variant="secondary"
                 onPress={() => void signOut()}
+              />
+            </View>
+          }
+        />
+      </View>
+    );
+  }
+
+  if (session && screen === 'loyalty') {
+    const membership = memberships.find((item) => item.membershipId === selectedMembership);
+    const merchant = membership ? merchantForTenant(membership.tenantId) : undefined;
+    const currentLoyaltyFreshness =
+      loyaltyFreshness?.customerId === session.customer.id &&
+      loyaltyFreshness.membershipId === selectedMembership
+        ? loyaltyFreshness.status
+        : null;
+    const loyaltyRefreshRequired = currentLoyaltyFreshness === 'REFRESH_REQUIRED';
+    return (
+      <View style={{ backgroundColor: colors.background, flex: 1 }}>
+        <FlatList<never>
+          accessibilityLabel="Ma fidélité enseigne"
+          contentContainerStyle={{ gap: spacing.md, padding: spacing.xl }}
+          data={[]}
+          renderItem={() => null}
+          ListHeaderComponent={
+            <View style={{ gap: spacing.md }}>
+              <Text
+                accessibilityRole="header"
+                style={{ color: colors.textPrimary, fontSize: typography.size.heading }}
+              >
+                {merchant?.name ?? 'Ma fidélité'}
+              </Text>
+              {loading === 'loyalty' && !loyalty ? (
+                <LoadingState title="Chargement de votre fidélité" />
+              ) : loyalty ? (
+                <>
+                  <Text style={{ color: colors.textSecondary }}>
+                    {loyalty.programName} · {loyaltyUnitLabel(loyalty.unit)}
+                  </Text>
+                  {loyalty.membershipStatus !== 'ACTIVE' || loyalty.programStatus !== 'ACTIVE' ? (
+                    <Feedback tone="warning">
+                      Cette fidélité n’est pas active. Son historique reste consultable, mais aucune
+                      disponibilité opérationnelle n’est présumée.
+                    </Feedback>
+                  ) : null}
+                  {loyaltyRefreshRequired ? (
+                    <Card elevated>
+                      <View style={{ gap: spacing.sm }}>
+                        <Feedback tone="warning">
+                          Votre réservation est à jour, mais votre position fidélité doit être
+                          actualisée.
+                        </Feedback>
+                        <DesignButton
+                          label="Actualiser depuis le serveur"
+                          loading={loading === 'loyalty'}
+                          onPress={() => void loadLoyalty(selectedMembership)}
+                        />
+                      </View>
+                    </Card>
+                  ) : (
+                    <Card elevated>
+                      <View style={{ gap: spacing.sm }}>
+                        <Text>
+                          Solde serveur : {loyalty.balance} {loyaltyUnitLabel(loyalty.unit)}
+                        </Text>
+                        <Text>
+                          Disponible : {loyalty.available} {loyaltyUnitLabel(loyalty.unit)}
+                        </Text>
+                        <Text>
+                          Réservé : {loyalty.activeHolds} {loyaltyUnitLabel(loyalty.unit)}
+                        </Text>
+                        {loyalty.debt !== '0' ? (
+                          <Feedback tone="warning">
+                            Dette fidélité : {loyalty.debt} {loyaltyUnitLabel(loyalty.unit)}.
+                            Disponible : 0.
+                          </Feedback>
+                        ) : null}
+                      </View>
+                    </Card>
+                  )}
+                  {pendingIntent ? (
+                    <Card>
+                      <View style={{ gap: spacing.sm }}>
+                        <Feedback tone="warning">
+                          Une réservation incertaine peut être reprise avec son intention d’origine.
+                        </Feedback>
+                        <DesignButton
+                          label="Reprendre la réservation incertaine"
+                          disabled={loading !== null}
+                          onPress={() =>
+                            void reserve(
+                              pendingIntent.rewardVersionId,
+                              pendingIntent.storeId,
+                              pendingIntent.grantId,
+                            )
+                          }
+                        />
+                        <DesignButton
+                          label="Abandonner l’intention incertaine"
+                          variant="secondary"
+                          disabled={loading !== null}
+                          onPress={() => void abandonPendingIntent()}
+                        />
+                      </View>
+                    </Card>
+                  ) : null}
+                  <DesignButton
+                    label="Voir l’historique"
+                    disabled={loyaltyRefreshRequired}
+                    onPress={() => setScreen('history')}
+                  />
+                  <DesignButton
+                    label="Afficher les récompenses"
+                    disabled={
+                      loyalty.membershipStatus !== 'ACTIVE' || loyalty.programStatus !== 'ACTIVE'
+                    }
+                    onPress={() => void loadCatalogue(false)}
+                  />
+                  <DesignButton
+                    label="Mes avantages"
+                    variant="secondary"
+                    onPress={() => void loadBenefits()}
+                  />
+                  <DesignButton
+                    label="Mes réservations"
+                    variant="secondary"
+                    onPress={() => void loadRedemptions()}
+                  />
+                </>
+              ) : (
+                <ErrorState
+                  title="Fidélité indisponible"
+                  description={message}
+                  action={
+                    <DesignButton
+                      label="Réessayer"
+                      onPress={() => void loadLoyalty(selectedMembership)}
+                    />
+                  }
+                />
+              )}
+            </View>
+          }
+          ListFooterComponent={
+            <View style={{ gap: spacing.sm, paddingTop: spacing.md }}>
+              {loyalty && !loyaltyRefreshRequired ? (
+                <DesignButton
+                  label="Actualiser depuis le serveur"
+                  variant="secondary"
+                  loading={loading === 'loyalty'}
+                  onPress={() => void loadLoyalty(selectedMembership)}
+                />
+              ) : null}
+              <DesignButton
+                label="Retour à l’accueil"
+                variant="secondary"
+                onPress={() => setScreen('home')}
+              />
+            </View>
+          }
+        />
+      </View>
+    );
+  }
+
+  if (session && screen === 'history') {
+    const unit = loyalty ? loyaltyUnitLabel(loyalty.unit) : 'unités';
+    return (
+      <View style={{ backgroundColor: colors.background, flex: 1 }}>
+        <FlatList<CustomerLoyaltyHistoryEntry>
+          testID="customer-loyalty-history"
+          accessibilityLabel="Historique fidélité"
+          contentContainerStyle={{ gap: spacing.md, padding: spacing.xl }}
+          data={loyalty?.history.items ?? []}
+          keyExtractor={(entry) => entry.ledgerEntryId}
+          ListHeaderComponent={
+            <View style={{ gap: spacing.md }}>
+              <Text accessibilityRole="header" style={{ fontSize: typography.size.heading }}>
+                Historique
+              </Text>
+              <Text>Ordre et dates fournis par le serveur.</Text>
+            </View>
+          }
+          ListEmptyComponent={
+            loading === 'loyalty' ? (
+              <LoadingState title="Chargement de l’historique" />
+            ) : message.startsWith('Votre fidélité est indisponible') ? (
+              <ErrorState title="Historique indisponible" description={message} />
+            ) : (
+              <EmptyState title="Aucun mouvement" description="Votre historique apparaîtra ici." />
+            )
+          }
+          renderItem={({ item }) => (
+            <Card>
+              <View style={{ gap: spacing.sm }}>
+                <Text accessibilityRole="header">{historySourceLabel(item)}</Text>
+                <Text>
+                  {item.quantity} {unit}
+                </Text>
+                <Text>{new Date(item.occurredAt).toLocaleString()}</Text>
+                {item.source.kind === 'ADJUSTMENT' ? (
+                  <Text>
+                    Source : activité {item.source.activityKind === 'PURCHASE' ? 'achat' : 'visite'}{' '}
+                    du {new Date(item.source.activityOccurredAt).toLocaleString()} · quantité
+                    initiale {item.source.originalQuantity}.
+                  </Text>
+                ) : null}
+              </View>
+            </Card>
+          )}
+          ListFooterComponent={
+            <View style={{ gap: spacing.sm, paddingTop: spacing.md }}>
+              {loyalty?.history.nextCursor ? (
+                <DesignButton
+                  label="Afficher plus"
+                  loading={loading === 'loyalty'}
+                  onPress={() =>
+                    void loadLoyalty(selectedMembership, loyalty.history.nextCursor ?? undefined)
+                  }
+                />
+              ) : null}
+              <DesignButton
+                label="Retour à ma fidélité"
+                variant="secondary"
+                onPress={() => setScreen('loyalty')}
               />
             </View>
           }
@@ -1031,7 +1344,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
             <View style={{ gap: 12 }}>
               <Text accessibilityRole="header">Fideleo</Text>
               <Text>{session.customer.verifiedEmail}</Text>
-              <Button title="Retour à l’accueil" onPress={() => setScreen('home')} />
+              <Button title="Retour à ma fidélité" onPress={() => setScreen('loyalty')} />
               {memberships.map((membership, index) => {
                 const merchantName =
                   merchantForTenant(membership.tenantId)?.name ?? `Enseigne ${index + 1}`;

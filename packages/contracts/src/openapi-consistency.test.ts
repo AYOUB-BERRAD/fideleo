@@ -116,6 +116,25 @@ describe('OpenAPI error contract', () => {
     );
   });
 
+  it('documents Customer loyalty position and structured history errors', async () => {
+    const document = await openApiDocument();
+    const path = object(object(document.paths)['/me/memberships/{membershipId}/loyalty']);
+    const responses = object(object(path.get).responses);
+    const success = resolveLocalRef(
+      document,
+      object(object(object(responses['200']).content)['application/json']).schema,
+    );
+    expect(success).toMatchObject({
+      required: expect.arrayContaining(['balance', 'available', 'debt', 'activeHolds', 'history']),
+    });
+    expect(resolveLocalRef(document, responses['404'])['x-fideleo-error-codes']).toEqual([
+      'CUSTOMER_LOYALTY_NOT_FOUND',
+    ]);
+    expect(resolveLocalRef(document, responses['422'])['x-fideleo-error-codes']).toContain(
+      'CUSTOMER_LOYALTY_INVALID',
+    );
+  });
+
   it('documents Staff fulfillment as a nonce-only store-scoped operation', async () => {
     const document = await openApiDocument();
     const path = object(

@@ -78,6 +78,11 @@ import {
   CustomerMerchantsController,
   type CustomerMerchantOperations,
 } from './customer-merchants.controller';
+import {
+  CustomerLoyaltyController,
+  CustomerLoyaltyDependencies,
+  type CustomerLoyaltyOperations,
+} from './customer-loyalty.controller';
 
 @Controller('health')
 @PublicRoute()
@@ -114,6 +119,7 @@ export class AppModule {
       rewardGrantOperations?: RewardGrantOperations;
       redemptionOperations?: RedemptionOperations;
       customerMerchantOperations?: CustomerMerchantOperations;
+      customerLoyaltyOperations?: CustomerLoyaltyOperations;
     } = {},
   ): DynamicModule {
     return {
@@ -125,6 +131,7 @@ export class AppModule {
         CustomerSessionController,
         CustomerMembershipsController,
         CustomerMerchantsController,
+        CustomerLoyaltyController,
         BusinessMembershipsController,
         CustomerConsentsController,
         CustomerQrTokensController,
@@ -177,6 +184,9 @@ export class AppModule {
         options.customerMerchantOperations
           ? { provide: CustomerMerchantDependencies, useValue: options.customerMerchantOperations }
           : CustomerMerchantDependencies,
+        options.customerLoyaltyOperations
+          ? { provide: CustomerLoyaltyDependencies, useValue: options.customerLoyaltyOperations }
+          : CustomerLoyaltyDependencies,
         options.consentOperations
           ? { provide: ConsentDependencies, useValue: options.consentOperations }
           : ConsentDependencies,

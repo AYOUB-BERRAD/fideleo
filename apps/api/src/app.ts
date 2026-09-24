@@ -11,6 +11,7 @@ import type { CustomerDataRightsOperations } from './customer-data-rights.contro
 import type { RewardGrantOperations } from './reward-grants.controller';
 import type { RedemptionOperations } from './redemptions.controller';
 import type { CustomerMerchantOperations } from './customer-merchants.controller';
+import type { CustomerLoyaltyOperations } from './customer-loyalty.controller';
 import { ProblemExceptionFilter } from './problem';
 
 export async function createApiApplication(
@@ -24,6 +25,7 @@ export async function createApiApplication(
     rewardGrantOperations?: RewardGrantOperations;
     redemptionOperations?: RedemptionOperations;
     customerMerchantOperations?: CustomerMerchantOperations;
+    customerLoyaltyOperations?: CustomerLoyaltyOperations;
   } = {},
 ): Promise<NestFastifyApplication> {
   const app = await NestFactory.create<NestFastifyApplication>(

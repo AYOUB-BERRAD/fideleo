@@ -1,6 +1,13 @@
 import type { CustomerMerchantList, CustomerQrToken, MembershipList } from './api';
 
-export type CustomerScreen = 'home' | 'loyalty' | 'qr' | 'discover' | 'join';
+export type CustomerScreen =
+  | 'home'
+  | 'loyalty'
+  | 'history'
+  | 'rewards'
+  | 'qr'
+  | 'discover'
+  | 'join';
 
 export function mergeMembershipPage(
   current: MembershipList | null,
