@@ -208,5 +208,20 @@ ne crée aucun ledger, lot, `loyalty_hold` ou mouvement de stock et ne rend pas 
 La lecture C10 est une projection Customer étroite par propriété du grant : elle peut restituer sa
 version devenue RETIRED sans élargir la policy générale du catalogue aux historiques ou aux DRAFTs.
 
+## FID-55 — port POS provider-neutral
+
+Le port entrant POS V1 transporte exactement trois observations externes : `SaleObserved`,
+`VisitObserved` et `SaleReversed`. Elles portent une version de schéma, une identité d'événement,
+une référence magasin externe, un instant avec offset et un payload fermé. Les références vente,
+visite, retour et membre sont opaques; `externalMemberRef` n'est jamais une preuve de Membership.
+Les montants vente/retour sont des unités mineures positives, lossless en chaînes décimales bigint,
+avec devise ISO-4217 explicite. Ils décrivent le système source et n'ont aucune valeur de wallet.
+
+Ces observations entrantes ne sont pas ajoutées au registre des événements métier/outbox Fideleo et
+n'entraînent aucune Activity, écriture ledger, Membership ou rapprochement dans FID-55.
+`SaleReversed` décrit un retour complet ou partiel observé; il n'exécute aucun remboursement. Le
+transport signé et l'inbox durable appartiennent à FID-56, le mapping et les retours orphelins ou
+désordonnés à FID-57, et tout adaptateur fournisseur réel à FID-58.
+
 
 Source Confluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407899

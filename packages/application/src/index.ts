@@ -16,3 +16,4 @@ export * from './loyalty-fifo';
 export * from './rewards';
 export * from './reward-grants';
 export * from './redemptions';
+export * from './pos';
