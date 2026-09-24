@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import type { StaffRole } from '@fideleo/domain';
+import { IssueCustomerQrToken } from '@fideleo/application';
+import { PostgresCustomerQrRepository } from '@fideleo/database';
+import type { Customer, StaffRole } from '@fideleo/domain';
 import type { FastifyInstance } from 'fastify';
 import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -38,6 +40,7 @@ describe('Activity earnings API', () => {
   const tokens = ['OWNER', 'MANAGER', 'CASHIER', 'MARKETING', 'ANALYST'] as const;
   let server: FastifyInstance;
   let closeApplication: () => Promise<void>;
+  let activeCustomer!: Customer;
 
   function headers(role: (typeof tokens)[number], key = randomUUID()) {
     return {
@@ -122,6 +125,19 @@ describe('Activity earnings API', () => {
          ) VALUES ($1, 'workos', $2, $3, $4, 'ACTIVE', $4, $4, NULL)`,
         [customerId, `${prefix}-${customerId}`, `${customerId}@example.test`, now],
       );
+      if (membershipId === memberActive) {
+        activeCustomer = {
+          id: customerId,
+          provider: 'workos',
+          subject: `${prefix}-${customerId}`,
+          verifiedEmail: `${customerId}@example.test`,
+          emailVerifiedAt: now,
+          status: 'ACTIVE',
+          createdAt: now,
+          updatedAt: now,
+          closedAt: null,
+        };
+      }
       await ownerPool.query(
         `INSERT INTO membership (
            id, tenant_id, customer_id, status, created_at, updated_at,
@@ -317,6 +333,117 @@ describe('Activity earnings API', () => {
     });
     expect(second.statusCode).toBe(201);
     expect(second.json()).toEqual(first.json());
+  });
+
+  it('replays a lost Staff visit response when operation key and occurredAt stay unchanged', async () => {
+    const operationKey = randomUUID();
+    const occurredAt = '2026-09-16T10:45:00.123Z';
+    const sourceRef = `staff-operation:${operationKey}`;
+    const payload = staffPayload({ sourceRef, occurredAt });
+    const request = () =>
+      server.inject({
+        method: 'POST',
+        url: '/v1/business/activities',
+        headers: headers('CASHIER', operationKey),
+        payload,
+      });
+
+    const committed = await request();
+    expect(committed.statusCode, committed.body).toBe(201);
+
+    // The first response is deliberately treated as lost. The browser retries the same intent.
+    const replay = await request();
+    expect(replay.statusCode, replay.body).toBe(201);
+    expect(replay.json()).toEqual(committed.json());
+    expect(replay.json()).not.toMatchObject({ code: 'IDEMPOTENCY_KEY_REUSED' });
+
+    const counts = await ownerPool.query<{ activities: string; credits: string }>(
+      `SELECT
+       count(DISTINCT activity.id)::text activities,
+       count(DISTINCT entry.id)::text credits
+       FROM activity
+       LEFT JOIN ledger_entry entry
+         ON entry.tenant_id=activity.tenant_id
+        AND entry.source_key='activity:' || activity.id::text
+       WHERE activity.tenant_id=$1 AND activity.source='STAFF' AND activity.source_ref=$2`,
+      [tenantA, sourceRef],
+    );
+    expect(counts.rows).toEqual([{ activities: '1', credits: '1' }]);
+  });
+
+  it('turns a real concurrent double submit into one Activity and one ledger CREDIT', async () => {
+    const key = randomUUID();
+    const sourceRef = `${prefix}:fid40-double-click`;
+    const payload = staffPayload({ sourceRef });
+    const responses = await Promise.all(
+      Array.from({ length: 2 }, () =>
+        server.inject({
+          method: 'POST',
+          url: '/v1/business/activities',
+          headers: headers('CASHIER', key),
+          payload,
+        }),
+      ),
+    );
+    expect(responses.map(({ statusCode }) => statusCode)).toEqual([201, 201]);
+    expect(responses[1]!.json()).toEqual(responses[0]!.json());
+    const counts = await ownerPool.query<{ activities: string; credits: string }>(
+      `SELECT
+       count(DISTINCT activity.id)::text activities,
+       count(DISTINCT entry.id)::text credits
+       FROM activity
+       LEFT JOIN ledger_entry entry
+         ON entry.tenant_id=activity.tenant_id
+        AND entry.source_key='activity:' || activity.id::text
+       WHERE activity.tenant_id=$1 AND activity.source='STAFF' AND activity.source_ref=$2`,
+      [tenantA, sourceRef],
+    );
+    expect(counts.rows).toEqual([{ activities: '1', credits: '1' }]);
+  });
+
+  it('integrates a real Customer QR resolution with one guided Staff visit and CREDIT', async () => {
+    const issued = await new IssueCustomerQrToken({
+      repository: new PostgresCustomerQrRepository(runtimePool),
+      newId: randomUUID,
+      now: () => new Date(),
+    }).execute(activeCustomer);
+    const resolved = await server.inject({
+      method: 'POST',
+      url: '/v1/business/qr-resolutions',
+      headers: { authorization: 'Bearer cashier-token' },
+      payload: { token: issued.token, tenantId: tenantA, storeId: storeA },
+    });
+    expect(resolved.statusCode, resolved.body).toBe(200);
+    expect(resolved.json()).toMatchObject({
+      status: 'MEMBERSHIP_FOUND',
+      membershipId: memberActive,
+      membershipStatus: 'ACTIVE',
+    });
+
+    const key = randomUUID();
+    const sourceRef = `${prefix}:fid40-integrated-visit`;
+    const activity = await server.inject({
+      method: 'POST',
+      url: '/v1/business/activities',
+      headers: headers('CASHIER', key),
+      payload: staffPayload({
+        membershipId: resolved.json<{ membershipId: string }>().membershipId,
+        sourceRef,
+      }),
+    });
+    expect(activity.statusCode, activity.body).toBe(201);
+    expect(activity.json()).toMatchObject({ status: 'ACCEPTED', earnedQuantity: '5' });
+    const counts = await ownerPool.query<{ activities: string; credits: string }>(
+      `SELECT count(DISTINCT activity.id)::text activities,
+              count(DISTINCT entry.id)::text credits
+       FROM activity
+       JOIN ledger_entry entry
+         ON entry.tenant_id=activity.tenant_id
+        AND entry.source_key='activity:' || activity.id::text
+       WHERE activity.tenant_id=$1 AND activity.source_ref=$2`,
+      [tenantA, sourceRef],
+    );
+    expect(counts.rows).toEqual([{ activities: '1', credits: '1' }]);
   });
 
   it('validates POS money as positive lossless bigint plus recognized ISO-4217 currency', async () => {

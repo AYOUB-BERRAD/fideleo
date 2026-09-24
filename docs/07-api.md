@@ -129,6 +129,12 @@ atomique est `loyalty.adjusted` v1 et omet le motif libre.
 200 lecture/modification ; 201 création ; 202 travail asynchrone avec operationId ; 204 suppression autorisée d’un brouillon ; 400 format ; 401 session ; 403 permission ; 404 ressource absente ou hors scope ; 409 conflit métier ; 412 version ; 422 validation sémantique ; 429 quota avec Retry-After ; 503 dépendance indisponible.
 Format application/problem+json : type, title, status, code stable, detail non sensible, instance, requestId, errors[{path,code}]. Pas de stack, SQL, email ou secret. Les réponses de succès contiennent la ressource utile ; une opération async expose GET /v1/operations/{id}, lui-même protégé.
 
+Le poste Business lit `GET /v1/business/operation-contexts`. Cette projection Staff-only dérive
+l'identité du bearer et ne retourne que les tenants/stores actifs du scope courant, avec les
+capacités `canResolveQr`, `canEarn` et `canFulfill` issues des permissions existantes. La préférence
+de contexte du navigateur n'est jamais une autorisation ; B03, B04 et B05 gardent leurs contrôles
+Staff/store et session respectifs.
+
 ## Intégrations et notifications
 Webhook signé sur les octets bruts, timestamp et tolérance bornée, secret rotatif, limitation de taille. Enregistrement durable inbox avant accusé, statut reçu/traité/rejeté, retries et rapprochement. Aucun appel fournisseur sous verrou de ledger.
 Les événements sortants ont une clé stable, schéma versionné et retries bornés. Un consommateur ne déduit pas l’ordre global des horodatages. Toute rupture de contrat utilise une nouvelle version et un plan de coexistence.

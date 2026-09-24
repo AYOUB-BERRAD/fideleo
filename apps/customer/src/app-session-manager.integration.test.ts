@@ -4,6 +4,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
+vi.mock('react-native-qrcode-svg', () => ({
+  default: function MockQrCode() {
+    return null;
+  },
+}));
+
 const harness = vi.hoisted(() => ({
   api: {
     current: vi.fn(),

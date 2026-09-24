@@ -26,6 +26,16 @@ function resolveLocalRef(document: OpenApiNode, value: unknown): OpenApiNode {
 }
 
 describe('OpenAPI error contract', () => {
+  it('documents the Staff operation contexts as a Staff-only narrow projection', async () => {
+    const document = await openApiDocument();
+    const operation = object(object(object(document.paths)['/business/operation-contexts']).get);
+    expect(operation.operationId).toBe('listBusinessOperationContexts');
+    expect(operation['x-fideleo-audience']).toBe('staff');
+    expect(JSON.stringify(object(object(operation.responses)['200']))).toContain(
+      'BusinessOperationContextList',
+    );
+  });
+
   it('matches the shared machine-readable code and status registry', async () => {
     const document = await openApiDocument();
     const components = object(document.components);

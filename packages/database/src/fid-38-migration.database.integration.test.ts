@@ -72,6 +72,7 @@ describe('FID-38 Customer merchant directory migration upgrade from 0022', () =>
       applied: [
         '0023_fid_38_customer_merchant_directory.sql',
         '0024_fid_39_customer_loyalty_history.sql',
+        '0025_fid_40_business_operation_context.sql',
       ],
       pending: [],
     });

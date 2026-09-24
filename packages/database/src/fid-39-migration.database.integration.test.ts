@@ -68,7 +68,10 @@ describe('FID-39 Customer loyalty history migration upgrade from 0023', () => {
       [tenantId, `fid39-upgrade-${tenantId.slice(0, 8)}`, { primaryColor: '#123ABC' }],
     );
     expect(await runMigrations(ownerPool, migrationsDirectory)).toEqual({
-      applied: ['0024_fid_39_customer_loyalty_history.sql'],
+      applied: [
+        '0024_fid_39_customer_loyalty_history.sql',
+        '0025_fid_40_business_operation_context.sql',
+      ],
       pending: [],
     });
     expect(await runMigrations(ownerPool, migrationsDirectory)).toEqual({

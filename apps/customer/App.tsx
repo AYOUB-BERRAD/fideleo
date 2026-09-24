@@ -12,6 +12,7 @@ import {
 } from '@fideleo/ui-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button, FlatList, Text, View } from 'react-native';
+import QRCode from 'react-native-qrcode-svg';
 import {
   GeneratedCustomerApi,
   type CustomerMerchantList,
@@ -1127,6 +1128,14 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
           <Card elevated>
             <View style={{ gap: spacing.md }}>
               <Text>Présentez ce code au personnel du magasin.</Text>
+              <View
+                accessible
+                accessibilityLabel="QR sécurisé à présenter au personnel du magasin"
+                style={{ alignItems: 'center', padding: spacing.md }}
+                testID="customer-secure-qr"
+              >
+                <QRCode value={qrToken.token} size={208} />
+              </View>
               <Text accessibilityLabel={`Code sécurisé ${qrToken.token}`} selectable>
                 {qrToken.token}
               </Text>

@@ -83,6 +83,10 @@ import {
   CustomerLoyaltyDependencies,
   type CustomerLoyaltyOperations,
 } from './customer-loyalty.controller';
+import {
+  BusinessOperationContextDependencies,
+  BusinessOperationContextsController,
+} from './business-operation-contexts.controller';
 
 @Controller('health')
 @PublicRoute()
@@ -137,6 +141,7 @@ export class AppModule {
         CustomerQrTokensController,
         CustomerDataRightsController,
         BusinessQrResolutionsController,
+        BusinessOperationContextsController,
         TenantsController,
         StoresController,
         ProgramsController,
@@ -152,6 +157,7 @@ export class AppModule {
         TenantDependencies,
         StoreDependencies,
         StaffAuthorization,
+        BusinessOperationContextDependencies,
         ProgramDependencies,
         options.activityOperations
           ? { provide: ActivityDependencies, useValue: options.activityOperations }

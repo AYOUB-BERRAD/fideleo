@@ -1,0 +1,233 @@
+import {
+  OperationApiError,
+  OperationsConsole,
+  type CameraSession,
+  type OperationContext,
+  type OperationsTransport,
+} from '../app/operations/operations-console';
+
+export const tenantA = '10000000-0000-4000-8000-000000000001';
+export const tenantB = '10000000-0000-4000-8000-000000000002';
+export const storeA = '20000000-0000-4000-8000-000000000001';
+export const storeB = '20000000-0000-4000-8000-000000000002';
+const membershipId = '30000000-0000-4000-8000-000000000001';
+
+declare global {
+  interface Window {
+    operationKeys?: string[];
+    activityInputs?: Array<{
+      tenantId: string;
+      storeId: string;
+      membershipId: string;
+      operationKey: string;
+      occurredAt: string;
+    }>;
+    resolvedToken?: string;
+    operationAccess?: 'ACTIVE' | 'REVOKED' | 'OTHER_STORE';
+    cameraStops?: number;
+    cameraStartResolvers?: Array<() => void>;
+    cameraSessionStops?: number[];
+  }
+}
+
+function context(overrides: Partial<OperationContext> = {}): OperationContext {
+  return {
+    tenantId: tenantA,
+    tenantName: 'Maison A',
+    staffMembershipId: '40000000-0000-4000-8000-000000000001',
+    role: 'CASHIER',
+    stores: [
+      { storeId: storeA, storeName: 'Centre', canResolveQr: true, canEarn: true, canFulfill: true },
+    ],
+    ...overrides,
+  };
+}
+
+function transport(overrides: Partial<OperationsTransport> = {}): OperationsTransport {
+  return {
+    contexts: async () => ({ contexts: [context()] }),
+    resolveQr: async () => ({
+      resolutionId: '50000000-0000-4000-8000-000000000001',
+      status: 'MEMBERSHIP_FOUND',
+      membershipId,
+      membershipStatus: 'ACTIVE',
+      expiresAt: '2099-09-24T12:00:00.000Z',
+    }),
+    recordVisit: async () => ({
+      activityId: '60000000-0000-4000-8000-000000000001',
+      status: 'ACCEPTED',
+      unit: 'VISITS',
+      earnedQuantity: '1',
+      balance: '12',
+      occurredAt: '2026-09-24T12:00:00.000Z',
+    }),
+    fulfill: async () => ({
+      redemptionId: '70000000-0000-4000-8000-000000000001',
+      status: 'EXPIRED',
+      redemptionState: 'FULFILLED',
+    }),
+    ...overrides,
+  };
+}
+
+export function SelectionStory() {
+  const contexts = [
+    context(),
+    context({
+      tenantId: tenantB,
+      tenantName: 'Maison B',
+      staffMembershipId: '40000000-0000-4000-8000-000000000002',
+      stores: [{ ...context().stores[0]!, storeId: storeB, storeName: 'Nord' }],
+    }),
+  ];
+  return (
+    <OperationsConsole
+      transport={transport({ contexts: async () => ({ contexts }) })}
+      revalidationMs={0}
+    />
+  );
+}
+
+export function CameraDeniedStory() {
+  const denied = (): CameraSession => ({
+    start: async () => {
+      throw new DOMException('denied', 'NotAllowedError');
+    },
+    stop() {},
+  });
+  return (
+    <OperationsConsole
+      transport={transport({
+        resolveQr: async (input) => {
+          window.resolvedToken = input.token;
+          return {
+            resolutionId: '50000000-0000-4000-8000-000000000001',
+            status: 'MEMBERSHIP_REQUIRED',
+            expiresAt: '2099-09-24T12:00:00.000Z',
+          };
+        },
+      })}
+      cameraFactory={denied}
+      revalidationMs={0}
+    />
+  );
+}
+
+export function CameraSuccessStory() {
+  window.cameraStops = 0;
+  const camera = (): CameraSession => ({
+    async start(_video, onCode) {
+      window.setTimeout(() => onCode('scanned-customer-token'), 0);
+    },
+    stop() {
+      window.cameraStops = (window.cameraStops ?? 0) + 1;
+    },
+  });
+  return <OperationsConsole transport={transport()} cameraFactory={camera} revalidationMs={0} />;
+}
+
+export function ActivityRetryStory() {
+  let calls = 0;
+  window.operationKeys = [];
+  window.activityInputs = [];
+  return (
+    <OperationsConsole
+      transport={transport({
+        recordVisit: async (input) => {
+          window.operationKeys!.push(input.operationKey);
+          window.activityInputs!.push({ ...input });
+          calls += 1;
+          if (calls === 1) throw new Error('response lost');
+          return {
+            activityId: '60000000-0000-4000-8000-000000000001',
+            status: 'ACCEPTED',
+            unit: 'VISITS',
+            earnedQuantity: '1',
+            balance: '12',
+            occurredAt: '2026-09-24T12:00:00.000Z',
+          };
+        },
+      })}
+      revalidationMs={0}
+      now={() => Date.parse('2026-09-24T14:15:16.123Z')}
+    />
+  );
+}
+
+export function CameraDoubleStartStory() {
+  window.cameraStartResolvers = [];
+  window.cameraSessionStops = [];
+  let sequence = 0;
+  const camera = (): CameraSession => {
+    const index = sequence++;
+    window.cameraSessionStops![index] = 0;
+    return {
+      start: async () =>
+        new Promise<void>((resolve) => {
+          window.cameraStartResolvers!.push(resolve);
+        }),
+      stop() {
+        window.cameraSessionStops![index] = (window.cameraSessionStops![index] ?? 0) + 1;
+      },
+    };
+  };
+  return <OperationsConsole transport={transport()} cameraFactory={camera} revalidationMs={0} />;
+}
+
+export function FulfillmentRetryStory() {
+  let calls = 0;
+  window.operationKeys = [];
+  return (
+    <OperationsConsole
+      transport={transport({
+        fulfill: async (input) => {
+          window.operationKeys!.push(input.operationKey);
+          calls += 1;
+          if (calls === 1) throw new Error('response lost');
+          return {
+            redemptionId: '70000000-0000-4000-8000-000000000001',
+            status: 'EXPIRED',
+            redemptionState: 'FULFILLED',
+          };
+        },
+      })}
+      revalidationMs={0}
+    />
+  );
+}
+
+export function RevocationStory() {
+  window.operationAccess ??= 'ACTIVE';
+  return (
+    <OperationsConsole
+      transport={transport({
+        contexts: async () => ({
+          contexts:
+            window.operationAccess === 'REVOKED'
+              ? []
+              : window.operationAccess === 'OTHER_STORE'
+                ? [
+                    context({
+                      stores: [{ ...context().stores[0]!, storeId: storeB, storeName: 'Nord' }],
+                    }),
+                  ]
+                : [context()],
+        }),
+      })}
+      revalidationMs={20}
+    />
+  );
+}
+
+export function InvalidQrStory() {
+  return (
+    <OperationsConsole
+      transport={transport({
+        resolveQr: async () => {
+          throw new OperationApiError(409, 'QR_TOKEN_INVALID', 'hidden');
+        },
+      })}
+      revalidationMs={0}
+    />
+  );
+}

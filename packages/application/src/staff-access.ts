@@ -11,9 +11,19 @@ import {
   type StaffAccess,
   type StaffAccessRepository,
   type StaffPermission,
+  type StaffOperationContext,
+  type StaffOperationContextRepository,
   type StaffTenantOnboardingRepository,
   type Tenant,
 } from '@fideleo/domain';
+
+export class ListStaffOperationContexts {
+  constructor(private readonly repository: StaffOperationContextRepository) {}
+
+  execute(identity: ExternalStaffIdentity): Promise<readonly StaffOperationContext[]> {
+    return this.repository.listOperationContexts(identity);
+  }
+}
 
 export interface AuthenticatedStaffContext {
   access: StaffAccess;

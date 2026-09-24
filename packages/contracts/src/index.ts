@@ -462,6 +462,34 @@ export const businessQrResolutionResponseSchema = z.discriminatedUnion('status',
 
 export type BusinessQrResolutionResponse = z.infer<typeof businessQrResolutionResponseSchema>;
 
+export const businessOperationContextSchema = z
+  .object({
+    tenantId: z.string().uuid(),
+    tenantName: z.string().min(1).max(120),
+    staffMembershipId: z.string().uuid(),
+    role: z.enum(['OWNER', 'MANAGER', 'CASHIER', 'MARKETING', 'ANALYST']),
+    stores: z.array(
+      z
+        .object({
+          storeId: z.string().uuid(),
+          storeName: z.string().min(1).max(120),
+          canResolveQr: z.boolean(),
+          canEarn: z.boolean(),
+          canFulfill: z.boolean(),
+        })
+        .strict(),
+    ),
+  })
+  .strict();
+
+export const businessOperationContextListResponseSchema = z
+  .object({ contexts: z.array(businessOperationContextSchema) })
+  .strict();
+
+export type BusinessOperationContextListResponse = z.infer<
+  typeof businessOperationContextListResponseSchema
+>;
+
 export const consentChannelSchema = z.enum(['EMAIL']);
 export const consentDecisionValueSchema = z.enum(['GRANTED', 'DENIED']);
 

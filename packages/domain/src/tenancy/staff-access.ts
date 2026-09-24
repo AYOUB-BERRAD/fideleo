@@ -230,6 +230,23 @@ export interface StaffAccessRepository {
   findAccess(identity: ExternalStaffIdentity, tenantId: string): Promise<StaffAccess | null>;
 }
 
+export interface StaffOperationStore {
+  id: string;
+  name: string;
+}
+
+export interface StaffOperationContext {
+  tenantId: string;
+  tenantName: string;
+  staffMembershipId: string;
+  role: StaffRole;
+  stores: readonly StaffOperationStore[];
+}
+
+export interface StaffOperationContextRepository {
+  listOperationContexts(identity: ExternalStaffIdentity): Promise<readonly StaffOperationContext[]>;
+}
+
 export interface StaffTenantOnboardingTransaction {
   ensureStaffUser(candidate: StaffUser): Promise<StaffUser>;
   insertTenant(tenant: Tenant): Promise<void>;

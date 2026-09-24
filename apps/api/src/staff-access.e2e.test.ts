@@ -196,6 +196,164 @@ describe('staff access API', () => {
     },
   );
 
+  it('projects only active operation contexts and derives capabilities from the role matrix', async () => {
+    const cashier = await server.inject({
+      method: 'GET',
+      url: '/v1/business/operation-contexts',
+      headers: headers('cashier'),
+    });
+    expect(cashier.statusCode).toBe(200);
+    expect(cashier.json()).toEqual({
+      contexts: [
+        {
+          tenantId: tenantA,
+          tenantName: 'Tenant tenant-a',
+          staffMembershipId: membershipIds.get('cashier'),
+          role: 'CASHIER',
+          stores: [
+            {
+              storeId: storeA1,
+              storeName: 'Store a-one',
+              canResolveQr: true,
+              canEarn: true,
+              canFulfill: true,
+            },
+          ],
+        },
+      ],
+    });
+
+    const owner = await server.inject({
+      method: 'GET',
+      url: '/v1/business/operation-contexts',
+      headers: headers('owner-a'),
+    });
+    expect(owner.statusCode).toBe(200);
+    expect(
+      owner.json<{ contexts: Array<{ stores: Array<{ storeId: string }> }> }>().contexts[0]!.stores,
+    ).toEqual(
+      expect.arrayContaining([
+        {
+          storeId: storeA1,
+          storeName: 'Store a-one',
+          canResolveQr: true,
+          canEarn: true,
+          canFulfill: true,
+        },
+        {
+          storeId: storeA2,
+          storeName: 'Store a-two',
+          canResolveQr: true,
+          canEarn: true,
+          canFulfill: true,
+        },
+      ]),
+    );
+
+    const marketing = await server.inject({
+      method: 'GET',
+      url: '/v1/business/operation-contexts',
+      headers: headers('marketing'),
+    });
+    expect(marketing.statusCode).toBe(200);
+    expect(marketing.json()).toMatchObject({
+      contexts: [
+        {
+          tenantId: tenantA,
+          role: 'MARKETING',
+          stores: [{ canResolveQr: false, canEarn: false, canFulfill: false }],
+        },
+      ],
+    });
+  });
+
+  it('never exposes another Staff identity contexts and drops revoked memberships', async () => {
+    const before = await server.inject({
+      method: 'GET',
+      url: '/v1/business/operation-contexts',
+      headers: headers('manager'),
+    });
+    expect(before.json<{ contexts: Array<{ tenantId: string }> }>().contexts).toHaveLength(1);
+    expect(before.json<{ contexts: Array<{ tenantId: string }> }>().contexts[0]!.tenantId).toBe(
+      tenantA,
+    );
+    await ownerPool.query(
+      `UPDATE staff_membership
+       SET status='REVOKED', revoked_at=clock_timestamp(), updated_at=clock_timestamp()
+       WHERE id=$1`,
+      [membershipIds.get('manager')],
+    );
+    const after = await server.inject({
+      method: 'GET',
+      url: '/v1/business/operation-contexts',
+      headers: headers('manager'),
+    });
+    expect(after.statusCode).toBe(200);
+    expect(after.json()).toEqual({ contexts: [] });
+    await ownerPool.query(
+      `UPDATE staff_membership SET status='ACTIVE', revoked_at=NULL, updated_at=clock_timestamp()
+       WHERE id=$1`,
+      [membershipIds.get('manager')],
+    );
+  });
+
+  it('drops operation contexts when the WorkOS session is revoked', async () => {
+    sessions.revokeToken('cashier');
+    const response = await server.inject({
+      method: 'GET',
+      url: '/v1/business/operation-contexts',
+      headers: headers('cashier'),
+    });
+    expect(response.statusCode).toBe(401);
+    expect(response.json()).toMatchObject({ code: 'SESSION_REVOKED' });
+    sessions.restoreToken('cashier');
+  });
+
+  it('excludes suspended stores and tenants from the operation workstation', async () => {
+    await ownerPool.query(
+      `UPDATE store SET status='SUSPENDED', suspended_at=clock_timestamp(), updated_at=clock_timestamp()
+       WHERE id=$1`,
+      [storeA2],
+    );
+    const withoutStore = await server.inject({
+      method: 'GET',
+      url: '/v1/business/operation-contexts',
+      headers: headers('owner-a'),
+    });
+    expect(
+      withoutStore.json<{ contexts: Array<{ stores: Array<{ storeId: string }> }> }>().contexts[0]!
+        .stores,
+    ).toEqual([
+      {
+        storeId: storeA1,
+        storeName: 'Store a-one',
+        canResolveQr: true,
+        canEarn: true,
+        canFulfill: true,
+      },
+    ]);
+    await ownerPool.query(
+      `UPDATE store SET status='ACTIVE', suspended_at=NULL, updated_at=clock_timestamp() WHERE id=$1`,
+      [storeA2],
+    );
+
+    await ownerPool.query(
+      `UPDATE tenant SET status='SUSPENDED', suspended_at=clock_timestamp(), updated_at=clock_timestamp()
+       WHERE id=$1`,
+      [tenantB],
+    );
+    const withoutTenant = await server.inject({
+      method: 'GET',
+      url: '/v1/business/operation-contexts',
+      headers: headers('owner-b'),
+    });
+    expect(withoutTenant.json()).toEqual({ contexts: [] });
+    await ownerPool.query(
+      `UPDATE tenant SET status='ACTIVE', suspended_at=NULL, updated_at=clock_timestamp() WHERE id=$1`,
+      [tenantB],
+    );
+  });
+
   it('allows a scoped manager to mutate its store and audits the membership identity', async () => {
     const response = await server.inject({
       method: 'PATCH',

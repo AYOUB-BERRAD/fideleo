@@ -16,7 +16,9 @@
     "expo-secure-store": "~57.0.4",
     "expo-web-browser": "~57.0.3",
     "react": "19.2.3",
-    "react-native": "0.86.3"
+    "react-native": "0.86.3",
+    "react-native-qrcode-svg": "6.3.24",
+    "react-native-svg": "15.15.4"
   },
   "devDependencies": {
     "@types/react": "19.3.0",

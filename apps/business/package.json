@@ -10,6 +10,7 @@
     "test:browser": "playwright test -c playwright-ct.config.ts"
   },
   "dependencies": {
+    "@fideleo/design-tokens": "workspace:*",
     "@fideleo/ui-web": "workspace:*",
     "@workos-inc/authkit-nextjs": "4.3.1",
     "@workos-inc/node": "10.13.0",
