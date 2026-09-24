@@ -744,6 +744,73 @@ describe('C10 mounted customer lifecycle', () => {
     ).toHaveLength(2);
   });
 
+  it('resolves the real merchant name for a Membership beyond the first directory page', async () => {
+    harness.api.memberships.mockResolvedValue({ items: [membershipB], nextCursor: null });
+    const firstDirectoryPage = Array.from({ length: 20 }, (_, index) => {
+      const item = membership(`60000000-0000-4000-8000-${String(2_000 + index).padStart(12, '0')}`);
+      return merchant(`Enseigne page 1 n°${index + 1}`, item);
+    });
+    harness.api.merchants
+      .mockResolvedValueOnce({
+        items: firstDirectoryPage,
+        nextCursor: 'merchant-next',
+      })
+      .mockResolvedValueOnce({
+        items: [merchant('Enseigne B', membershipB)],
+        nextCursor: null,
+      });
+
+    const renderer = await mount();
+    await vi.waitFor(() => expect(button(renderer.root, 'Ouvrir Enseigne B')).toBeDefined());
+    expect(harness.api.merchants).toHaveBeenNthCalledWith(2, 'access-token', '', 'merchant-next');
+  });
+
+  it('reloads Home after navigation invalidates the initial Membership request', async () => {
+    const initialMemberships = deferred<{
+      items: ReturnType<typeof membership>[];
+      nextCursor: null;
+    }>();
+    harness.api.memberships
+      .mockReturnValueOnce(initialMemberships.promise)
+      .mockResolvedValueOnce({ items: [membershipA], nextCursor: null });
+    const renderer = await mount();
+    await vi.waitFor(() => expect(harness.api.memberships).toHaveBeenCalledTimes(1));
+
+    await press(renderer.root, 'Mon QR');
+    await vi.waitFor(() => expect(contains(renderer, 'Mon QR sécurisé')).toBe(true));
+    await act(async () => initialMemberships.resolve({ items: [membershipA], nextCursor: null }));
+    await press(renderer.root, 'Retour à l’accueil');
+
+    await vi.waitFor(() => expect(harness.api.memberships).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => expect(button(renderer.root, 'Ouvrir Enseigne A')).toBeDefined());
+  });
+
+  it('keeps Home merchant names independent from a filtered Discovery search', async () => {
+    harness.api.merchants
+      .mockResolvedValueOnce({
+        items: [merchant('Alpha', membershipA), merchant('Beta', membershipB)],
+        nextCursor: null,
+      })
+      .mockResolvedValueOnce({
+        items: [merchant('Alpha', membershipA), merchant('Beta', membershipB)],
+        nextCursor: null,
+      })
+      .mockResolvedValueOnce({ items: [merchant('Beta', membershipB)], nextCursor: null });
+    const renderer = await mount();
+    await vi.waitFor(() => expect(button(renderer.root, 'Ouvrir Alpha')).toBeDefined());
+    expect(button(renderer.root, 'Ouvrir Beta')).toBeDefined();
+
+    await press(renderer.root, 'Découvrir des enseignes');
+    const search = renderer.root.find((node) => String(node.type) === 'TextInput');
+    await act(async () => search.props.onChangeText('Beta'));
+    await press(renderer.root, 'Rechercher');
+    await vi.waitFor(() => expect(containsText(renderer.root, 'Beta')).toBe(true));
+    await press(renderer.root, 'Retour à l’accueil');
+
+    expect(button(renderer.root, 'Ouvrir Alpha')).toBeDefined();
+    expect(button(renderer.root, 'Ouvrir Beta')).toBeDefined();
+  });
+
   it('recovers a committed join after a lost response and displays one Membership', async () => {
     const discoverable = {
       ...merchant('Maison Café', membershipA),
@@ -774,6 +841,41 @@ describe('C10 mounted customer lifecycle', () => {
           node.props.testID === `membership-${membershipA.membershipId}`,
       ),
     ).toHaveLength(1);
+  });
+
+  it('recovers a committed join from beyond the former twentieth-page limit', async () => {
+    const discoverable = {
+      ...merchant('Maison Lointaine', membershipA),
+      membershipId: null,
+      membershipStatus: null,
+    };
+    let membershipRequest = 0;
+    harness.api.memberships.mockImplementation(() => {
+      membershipRequest += 1;
+      if (membershipRequest === 1) return Promise.resolve({ items: [], nextCursor: null });
+      const recoveryPage = membershipRequest - 1;
+      if (recoveryPage <= 20) {
+        const item = membership(
+          `70000000-0000-4000-8000-${String(1_000 + recoveryPage).padStart(12, '0')}`,
+        );
+        return Promise.resolve({ items: [item], nextCursor: `recovery-${recoveryPage}` });
+      }
+      return Promise.resolve({ items: [membershipA], nextCursor: null });
+    });
+    harness.api.merchants.mockResolvedValue({ items: [discoverable], nextCursor: null });
+    harness.api.join.mockRejectedValueOnce(new Error('response lost after commit'));
+    const renderer = await mount();
+    await vi.waitFor(() => expect(contains(renderer, 'Aucune fidélité pour le moment')).toBe(true));
+
+    await press(renderer.root, 'Découvrir des enseignes');
+    await press(renderer.root, 'Rejoindre Maison Lointaine');
+    await press(renderer.root, 'Confirmer mon adhésion');
+
+    await vi.waitFor(() =>
+      expect(contains(renderer, 'Votre fidélité Maison Lointaine est active.')).toBe(true),
+    );
+    expect(harness.api.memberships).toHaveBeenCalledTimes(22);
+    expect(button(renderer.root, 'Ouvrir Maison Lointaine')).toBeDefined();
   });
 
   it('shows QR expiry, never presents an expired token as valid, and renews online', async () => {

@@ -21,12 +21,17 @@ navigation et ne remplace ni `CustomerSessionManager`, ni `CustomerRequestContex
   `SECURITY DEFINER`, sans nouvelle table ni lecture runtime brute cross-tenant.
 
 La reprise d'une adhésion dont la réponse est incertaine relit les Memberships serveur. L'unicité
-PostgreSQL Customer/tenant reste la garantie durable ; l'interface déduplique également les pages.
+PostgreSQL Customer/tenant reste la garantie durable ; l'interface déduplique également les pages,
+parcourt jusqu'à la cible ou la fin et refuse un curseur serveur répété.
 
 ## Invariants d'interface
 
 - Toute requête dépendante porte les générations session, Customer, Membership et requête. Une
   réponse obsolète ne modifie ni données, ni curseur, ni erreur, ni chargement du contexte courant.
+- L'accueil n'est marqué chargé qu'après acceptation de la réponse courante. Une navigation qui
+  invalide le chargement initial entraîne donc un nouveau chargement au retour.
+- Les métadonnées d'enseignes nécessaires aux Memberships chargées sont résolues sur les pages du
+  directory jusqu'aux tenants recherchés. Elles sont distinctes des résultats filtrés de C04.
 - Un changement A vers B vide les projections tenant-scoped avant le chargement B ; le retour tardif
   de A est ignoré.
 - Le QR affiché provient uniquement du token opaque serveur. À `now >= expiresAt`, sa valeur n'est
@@ -36,13 +41,15 @@ PostgreSQL Customer/tenant reste la garantie durable ; l'interface déduplique �
 ## Validation
 
 - Présentation Customer ciblée, cycle session/contexte, pagination, reprise d'adhésion et QR :
-  20 tests Vitest (composant monté et helpers) réussis avec transport contrôlé.
+  25 tests Vitest (composant monté, intégration du vrai gestionnaire de session et helpers) réussis
+  avec transport contrôlé. Ils couvrent aussi un nom hors première page, le retour après chargement
+  initial invalidé, une reprise d'adhésion en page 21 et l'indépendance Home/Discovery.
 - API/PostgreSQL réel : 3 tests de projection, pagination/recherche, isolation A/B et adhésion
   rejouée ; la base contient exactement une Membership Customer/tenant.
 - Migration : base PostgreSQL 18 vierge `0001→0023`, upgrade isolé `0022→0023`, second passage
   `applied=[]`, statut `pending=[]` et aucune base temporaire résiduelle.
 - Client : deux générations successives bit-à-bit identiques ; compatibilité OpenAPI additive verte.
-- `pnpm install --frozen-lockfile` réussi ; `pnpm check` réussi avec 97 fichiers / 613 tests ;
+- `pnpm install --frozen-lockfile` réussi ; `pnpm check` réussi avec 97 fichiers / 617 tests ;
   `pnpm build` réussi avec 12 tâches.
 
 ## Limites et handoff

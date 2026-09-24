@@ -65,7 +65,8 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
   const [message, setMessage] = useState('Chargement de la session…');
   const [membershipPage, setMembershipPage] = useState<MembershipList | null>(null);
   const memberships = membershipPage?.items ?? [];
-  const [merchants, setMerchants] = useState<CustomerMerchantList | null>(null);
+  const [membershipMerchants, setMembershipMerchants] = useState<CustomerMerchantList['items']>([]);
+  const [discoveryResults, setDiscoveryResults] = useState<CustomerMerchantList | null>(null);
   const [merchantQuery, setMerchantQuery] = useState('');
   const [selectedMerchant, setSelectedMerchant] = useState<
     CustomerMerchantList['items'][number] | null
@@ -114,7 +115,8 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
 
   const resetBusinessState = useCallback(() => {
     setMembershipPage(null);
-    setMerchants(null);
+    setMembershipMerchants([]);
+    setDiscoveryResults(null);
     setMerchantQuery('');
     setSelectedMerchant(null);
     setQrToken(null);
@@ -239,12 +241,32 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
         if (!customerContext.current.isCurrent(requestToken)) return;
         const page = await api.memberships(accessToken, cursor);
         if (!customerContext.current.isCurrent(requestToken)) return;
-        setMembershipPage((current) => mergeMembershipPage(current, page, Boolean(cursor)));
-        if (!cursor) {
-          const directory = await api.merchants(accessToken, '');
+        const requiredTenantIds = new Set(page.items.map((membership) => membership.tenantId));
+        const metadata: CustomerMerchantList['items'] = [];
+        const seenCursors = new Set<string>();
+        let merchantCursor: string | undefined;
+        while (requiredTenantIds.size > 0) {
+          const directoryPage = await api.merchants(accessToken, '', merchantCursor);
           if (!customerContext.current.isCurrent(requestToken)) return;
-          setMerchants(directory);
+          for (const merchant of directoryPage.items) {
+            if (requiredTenantIds.delete(merchant.tenantId)) metadata.push(merchant);
+          }
+          if (!directoryPage.nextCursor) break;
+          if (seenCursors.has(directoryPage.nextCursor)) {
+            throw new Error('Merchant directory cursor repeated.');
+          }
+          seenCursors.add(directoryPage.nextCursor);
+          merchantCursor = directoryPage.nextCursor;
         }
+        if (!customerContext.current.isCurrent(requestToken)) return;
+        setMembershipPage((current) => mergeMembershipPage(current, page, Boolean(cursor)));
+        setMembershipMerchants((current) => [
+          ...current.filter(
+            (known) => !metadata.some((merchant) => merchant.tenantId === known.tenantId),
+          ),
+          ...metadata,
+        ]);
+        if (!cursor) loadedCustomer.current = requestToken.customerId;
         setMessage(
           page.items.length === 0 && !cursor
             ? "Vous n'avez encore aucune fidélité."
@@ -261,10 +283,9 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
   );
 
   useEffect(() => {
-    if (!session || loadedCustomer.current === session.customer.id) return;
-    loadedCustomer.current = session.customer.id;
+    if (!session || screen !== 'home' || loadedCustomer.current === session.customer.id) return;
     void loadMemberships();
-  }, [loadMemberships, session]);
+  }, [loadMemberships, screen, session]);
 
   useEffect(() => {
     if (screen !== 'qr' || !qrToken) return;
@@ -284,7 +305,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
       if (!customerContext.current.isCurrent(requestToken)) return;
       const page = await api.merchants(accessToken, merchantQuery, cursor);
       if (!customerContext.current.isCurrent(requestToken)) return;
-      setMerchants((current) => mergeMerchantPage(current, page, Boolean(cursor)));
+      setDiscoveryResults((current) => mergeMerchantPage(current, page, Boolean(cursor)));
       setMessage(
         page.items.length === 0 && !cursor ? 'Aucune enseigne trouvée.' : 'Enseignes à jour.',
       );
@@ -325,11 +346,17 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
     if (!qrTokenIsUsable(qrToken, Date.now())) void issueQrToken();
   };
 
-  const recoverMemberships = async (accessToken: string, tenantId: string) => {
+  const recoverMemberships = async (
+    accessToken: string,
+    tenantId: string,
+    requestToken: CustomerRequestToken,
+  ) => {
     const pages: MembershipList['items'] = [];
+    const seenCursors = new Set<string>();
     let cursor: string | undefined;
-    for (let pageIndex = 0; pageIndex < 20; pageIndex += 1) {
+    while (customerContext.current.isCurrent(requestToken)) {
       const page = await api.memberships(accessToken, cursor);
+      if (!customerContext.current.isCurrent(requestToken)) return null;
       pages.push(
         ...page.items.filter(
           (item) => !pages.some((known) => known.membershipId === item.membershipId),
@@ -338,9 +365,13 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
       if (pages.some((item) => item.tenantId === tenantId) || !page.nextCursor) {
         return { items: pages, nextCursor: page.nextCursor };
       }
+      if (seenCursors.has(page.nextCursor)) {
+        throw new Error('Membership cursor repeated.');
+      }
+      seenCursors.add(page.nextCursor);
       cursor = page.nextCursor;
     }
-    return { items: pages, nextCursor: cursor ?? null };
+    return null;
   };
 
   const joinSelectedMerchant = async () => {
@@ -360,12 +391,12 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
         // A lost response can follow a committed join. Read the authoritative Memberships before
         // deciding whether the operation failed; PostgreSQL uniqueness also makes a retry safe.
       }
-      const refreshed = await recoverMemberships(accessToken, merchant.tenantId);
-      if (!customerContext.current.isCurrent(requestToken)) return;
+      const refreshed = await recoverMemberships(accessToken, merchant.tenantId, requestToken);
+      if (!refreshed || !customerContext.current.isCurrent(requestToken)) return;
       const joined = refreshed.items.find((item) => item.tenantId === merchant.tenantId);
       if (!joined) throw new Error('membership unavailable');
       setMembershipPage(refreshed);
-      setMerchants((current) =>
+      setDiscoveryResults((current) =>
         current
           ? {
               ...current,
@@ -377,6 +408,11 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
             }
           : current,
       );
+      setMembershipMerchants((current) => [
+        ...current.filter((known) => known.tenantId !== merchant.tenantId),
+        { ...merchant, membershipId: joined.membershipId, membershipStatus: joined.status },
+      ]);
+      loadedCustomer.current = requestToken.customerId;
       setScreen('home');
       setSelectedMerchant(null);
       setMessage(`Votre fidélité ${merchant.name} est active.`);
@@ -630,7 +666,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
   }, [benefits, catalogue, contentMode, redemptions]);
 
   const merchantForTenant = (tenantId: string) =>
-    merchants?.items.find((merchant) => merchant.tenantId === tenantId);
+    membershipMerchants.find((merchant) => merchant.tenantId === tenantId);
 
   if (session && screen === 'home') {
     return (
@@ -658,7 +694,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
                   variant="secondary"
                   onPress={() => {
                     setScreen('discover');
-                    if (!merchants) void loadMerchants();
+                    if (!discoveryResults) void loadMerchants();
                   }}
                 />
               </View>
@@ -689,7 +725,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
                       label="Découvrir des enseignes"
                       onPress={() => {
                         setScreen('discover');
-                        if (!merchants) void loadMerchants();
+                        if (!discoveryResults) void loadMerchants();
                       }}
                     />
                     <DesignButton label="Afficher mon QR" variant="secondary" onPress={openQr} />
@@ -821,7 +857,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
           testID="customer-merchant-directory"
           accessibilityLabel="Découvrir une enseigne"
           contentContainerStyle={{ gap: spacing.md, padding: spacing.xl }}
-          data={merchants?.items ?? []}
+          data={discoveryResults?.items ?? []}
           keyExtractor={(merchant) => merchant.tenantId}
           ListHeaderComponent={
             <View style={{ gap: spacing.md }}>
@@ -837,7 +873,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
                 onChangeText={setMerchantQuery}
                 returnKeyType="search"
                 onSubmitEditing={() => {
-                  setMerchants(null);
+                  setDiscoveryResults(null);
                   void loadMerchants();
                 }}
               />
@@ -845,7 +881,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
                 label="Rechercher"
                 loading={loading === 'merchants'}
                 onPress={() => {
-                  setMerchants(null);
+                  setDiscoveryResults(null);
                   void loadMerchants();
                 }}
               />
@@ -902,11 +938,11 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
           )}
           ListFooterComponent={
             <View style={{ gap: spacing.sm, paddingTop: spacing.md }}>
-              {merchants?.nextCursor ? (
+              {discoveryResults?.nextCursor ? (
                 <DesignButton
                   label="Afficher plus d’enseignes"
                   loading={loading === 'merchants'}
-                  onPress={() => void loadMerchants(merchants.nextCursor ?? undefined)}
+                  onPress={() => void loadMerchants(discoveryResults.nextCursor ?? undefined)}
                 />
               ) : null}
               <DesignButton
