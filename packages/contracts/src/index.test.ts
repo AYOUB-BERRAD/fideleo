@@ -29,6 +29,8 @@ import {
   customerRewardGrantListResponseSchema,
   customerMerchantListResponseSchema,
   parseCustomerMerchantDirectoryQuery,
+  parseCustomerLoyaltyHistoryQuery,
+  customerLoyaltyResponseSchema,
 } from './index';
 
 const envelope = {
@@ -736,6 +738,56 @@ describe('Customer merchant directory contracts', () => {
         nextCursor: null,
       }),
     ).toThrow();
+  });
+});
+
+describe('Customer loyalty contracts', () => {
+  it('keeps bigint values as decimal strings and validates structured adjustment provenance', () => {
+    expect(parseCustomerLoyaltyHistoryQuery({ limit: '100', cursor: 'opaque' })).toEqual({
+      limit: 100,
+      cursor: 'opaque',
+    });
+    expect(() => parseCustomerLoyaltyHistoryQuery({ limit: 101 })).toThrow();
+    const response = {
+      membershipId: '7755b135-2f6a-448d-a1d9-dff079678913',
+      membershipStatus: 'ACTIVE' as const,
+      programName: 'Mes points',
+      programStatus: 'ACTIVE' as const,
+      unit: 'POINTS' as const,
+      balance: '9007199254740993',
+      available: '9007199254740990',
+      debt: '0',
+      activeHolds: '3',
+      asOf: '2026-09-24T10:00:00.000Z',
+      history: {
+        items: [
+          {
+            ledgerEntryId: '5f6a3fc7-1ac3-4b2b-a8ca-3114378f48c8',
+            entryKind: 'DEBIT' as const,
+            quantity: '-3',
+            occurredAt: '2026-09-24T09:30:00.000Z',
+            recordedAt: '2026-09-24T09:30:01.000Z',
+            source: {
+              kind: 'ADJUSTMENT' as const,
+              adjustmentId: '318d3f88-9349-4d8e-aee4-d1514c1431e8',
+              adjustmentKind: 'RETURN' as const,
+              activityId: '1d84350f-8923-43c7-a05a-fc74ef579ac9',
+              activityKind: 'PURCHASE' as const,
+              activityOccurredAt: '2026-09-24T09:00:00.000Z',
+              originalQuantity: '10',
+              storeId: '43e15a49-dcb1-45db-9938-fbf39f355b29',
+              storeName: 'Centre',
+            },
+          },
+        ],
+        nextCursor: null,
+      },
+    };
+    expect(customerLoyaltyResponseSchema.parse(response)).toEqual(response);
+    expect(() =>
+      customerLoyaltyResponseSchema.parse({ ...response, balance: Number(response.balance) }),
+    ).toThrow();
+    expect(JSON.stringify(response)).not.toContain('sourceKey');
   });
 });
 

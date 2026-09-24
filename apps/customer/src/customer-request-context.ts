@@ -5,6 +5,7 @@ export type CustomerRequestKind =
   | 'catalogue'
   | 'benefits'
   | 'redemptions'
+  | 'loyalty'
   | 'mutation';
 
 export interface CustomerRequestToken {

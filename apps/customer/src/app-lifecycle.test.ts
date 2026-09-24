@@ -9,6 +9,7 @@ const harness = vi.hoisted(() => ({
     memberships: vi.fn(),
     merchants: vi.fn(),
     join: vi.fn(),
+    loyalty: vi.fn(),
     issueQrToken: vi.fn(),
     recover: vi.fn(),
     rewardGrants: vi.fn(),
@@ -166,6 +167,22 @@ function reward(name: string, rewardId: string) {
   };
 }
 
+function loyaltyResponse(membershipId: string, balance = '9007199254740993') {
+  return {
+    membershipId,
+    membershipStatus: 'ACTIVE' as const,
+    programName: 'Programme Fidélité',
+    programStatus: 'ACTIVE' as const,
+    unit: 'POINTS' as const,
+    balance,
+    available: balance,
+    debt: '0',
+    activeHolds: '0',
+    asOf: '2026-09-24T10:00:00.000Z',
+    history: { items: [], nextCursor: null },
+  };
+}
+
 function reservedResponse(overrides: Record<string, unknown> = {}) {
   return {
     cancelledAt: null,
@@ -293,6 +310,9 @@ describe('C10 mounted customer lifecycle', () => {
       nextCursor: null,
     });
     harness.api.join.mockResolvedValue(membershipA);
+    harness.api.loyalty.mockImplementation((_accessToken: string, membershipId: string) =>
+      Promise.resolve(loyaltyResponse(membershipId)),
+    );
     harness.api.issueQrToken.mockResolvedValue({
       token: ['0123456789', 'abcdefghijklmnopqrstuv'].join(''),
       expiresAt: '2099-09-20T10:01:00.000Z',
@@ -333,6 +353,133 @@ describe('C10 mounted customer lifecycle', () => {
     expect(contains(renderer, membershipA.tenantId)).toBe(false);
   });
 
+  it('shows C06 server position and paginates C07 with adjustment provenance', async () => {
+    const adjustment = {
+      ledgerEntryId: '60000000-0000-4000-8000-000000000001',
+      entryKind: 'DEBIT' as const,
+      quantity: '-3',
+      occurredAt: '2026-09-24T09:30:00.000Z',
+      recordedAt: '2026-09-24T09:30:01.000Z',
+      source: {
+        kind: 'ADJUSTMENT' as const,
+        adjustmentId: '61000000-0000-4000-8000-000000000001',
+        adjustmentKind: 'RETURN' as const,
+        activityId: '62000000-0000-4000-8000-000000000001',
+        activityKind: 'PURCHASE' as const,
+        activityOccurredAt: '2026-09-24T09:00:00.000Z',
+        originalQuantity: '10',
+        storeId: '63000000-0000-4000-8000-000000000001',
+        storeName: 'Centre Alpha',
+      },
+    };
+    harness.api.loyalty
+      .mockResolvedValueOnce({
+        membershipId: membershipA.membershipId,
+        membershipStatus: 'ACTIVE',
+        programName: 'Programme Alpha',
+        programStatus: 'ACTIVE',
+        unit: 'POINTS',
+        balance: '-20',
+        available: '0',
+        debt: '20',
+        activeHolds: '0',
+        asOf: '2026-09-24T10:00:00.000Z',
+        history: { items: [adjustment], nextCursor: 'page-2' },
+      })
+      .mockResolvedValueOnce({
+        membershipId: membershipA.membershipId,
+        membershipStatus: 'ACTIVE',
+        programName: 'Programme Alpha',
+        programStatus: 'ACTIVE',
+        unit: 'POINTS',
+        balance: '-20',
+        available: '0',
+        debt: '20',
+        activeHolds: '0',
+        asOf: '2026-09-24T10:00:01.000Z',
+        history: {
+          items: [{ ...adjustment, ledgerEntryId: adjustment.ledgerEntryId.replace(/1$/u, '2') }],
+          nextCursor: null,
+        },
+      });
+    const renderer = await mount();
+    await loadMemberships(renderer);
+    await select(renderer, membershipA);
+    await vi.waitFor(() =>
+      expect(containsText(renderer.root, 'Solde serveur : -20 points')).toBe(true),
+    );
+    expect(containsText(renderer.root, 'Dette fidélité : 20 points')).toBe(true);
+    await press(renderer.root, 'Voir l’historique');
+    expect(containsText(renderer.root, 'Retour de l’activité')).toBe(true);
+    expect(containsText(renderer.root, 'Source : activité achat')).toBe(true);
+    await press(renderer.root, 'Afficher plus');
+    expect(renderer.root.findAllByProps({ accessibilityRole: 'header' }).length).toBeGreaterThan(1);
+    expect(harness.api.loyalty).toHaveBeenLastCalledWith(
+      'access-token',
+      membershipA.membershipId,
+      'page-2',
+    );
+  });
+
+  it('uses the loyalty response re-read after fulfillment instead of subtracting locally', async () => {
+    harness.api.loyalty
+      .mockResolvedValueOnce({
+        membershipId: membershipA.membershipId,
+        membershipStatus: 'ACTIVE',
+        programName: 'Programme Alpha',
+        programStatus: 'ACTIVE',
+        unit: 'POINTS',
+        balance: '100',
+        available: '70',
+        debt: '0',
+        activeHolds: '30',
+        asOf: '2026-09-24T10:00:00.000Z',
+        history: { items: [], nextCursor: null },
+      })
+      .mockResolvedValueOnce({
+        membershipId: membershipA.membershipId,
+        membershipStatus: 'ACTIVE',
+        programName: 'Programme Alpha',
+        programStatus: 'ACTIVE',
+        unit: 'POINTS',
+        balance: '85',
+        available: '85',
+        debt: '0',
+        activeHolds: '0',
+        asOf: '2026-09-24T10:05:00.000Z',
+        history: { items: [], nextCursor: null },
+      });
+    harness.api.redemptions.mockResolvedValue({
+      items: [reservedResponse({ status: 'FULFILLED', redemptionState: 'FULFILLED' })],
+      nextCursor: null,
+    });
+    const renderer = await mount();
+    await loadMemberships(renderer);
+    await select(renderer, membershipA);
+    await press(renderer.root, 'Mes réservations');
+    await press(renderer.root, 'Retour à ma fidélité');
+    expect(containsText(renderer.root, 'Solde serveur : 85 points')).toBe(true);
+    expect(containsText(renderer.root, 'Solde serveur : 70 points')).toBe(false);
+  });
+
+  it('ignores a late C06 response after switching from Membership A to B', async () => {
+    const oldA = deferred<ReturnType<typeof loyaltyResponse>>();
+    harness.api.loyalty
+      .mockReturnValueOnce(oldA.promise)
+      .mockResolvedValueOnce(loyaltyResponse(membershipB.membershipId, '222'));
+    const renderer = await mount();
+    await loadMemberships(renderer);
+    await select(renderer, membershipA);
+    await press(renderer.root, 'Retour à l’accueil');
+    await select(renderer, membershipB);
+    await vi.waitFor(() =>
+      expect(containsText(renderer.root, 'Solde serveur : 222 points')).toBe(true),
+    );
+    await act(async () => oldA.resolve(loyaltyResponse(membershipA.membershipId, '111')));
+    expect(containsText(renderer.root, 'Solde serveur : 222 points')).toBe(true);
+    expect(containsText(renderer.root, 'Solde serveur : 111 points')).toBe(false);
+  });
+
   it('reuses one durable reservation intention after a lost response', async () => {
     const item = {
       ...reward('Café réservable', '30000000-0000-4000-8000-000000000001'),
@@ -357,6 +504,8 @@ describe('C10 mounted customer lifecycle', () => {
     await select(renderer, membershipA);
     await press(renderer.root, 'Afficher les récompenses');
     await press(renderer.root, 'Réserver chez Centre');
+    expect(contains(renderer, 'Réservation confirmée')).toBe(false);
+    expect(containsText(renderer.root, 'Réservation incertaine ou refusée')).toBe(true);
     await press(renderer.root, 'Réserver chez Centre');
     expect(harness.api.reserve).toHaveBeenCalledTimes(2);
     const first = harness.api.reserve.mock.calls[0]!;

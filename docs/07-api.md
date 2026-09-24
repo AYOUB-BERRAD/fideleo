@@ -17,7 +17,7 @@ Pagination curseur stable (created_at,id), limite par défaut 25 et maximale 100
 | Client | POST /v1/me/qr-tokens | Générer un QR court |
 | Client | POST /v1/tenants/{tenantId}/memberships | Adhésion volontaire ; identité issue de la session |
 | Client | POST /v1/me/memberships/{id}/closure | Fermeture volontaire sans suppression de la relation |
-| Client | GET /v1/me/memberships/{id}/loyalty | Soldes, ledger paginé, tiers, challenges, streaks |
+| Client | GET /v1/me/memberships/{id}/loyalty | Position autoritative et ledger paginé avec provenance structurée |
 | Client | POST /v1/me/memberships/{id}/redemptions | Réserver une récompense |
 | Client | PUT /v1/me/memberships/{id}/consents/{channel} | Consentement versionné |
 | Client | GET /v1/me/memberships/{id}/consents | Dernière décision marketing par canal |
@@ -163,6 +163,16 @@ Cette projection peut restituer uniquement la RewardVersion historique référen
 Customer, même si elle est RETIRED. Elle n'élargit pas le catalogue Customer et ne retourne pas la
 provenance interne. Il n'existe aucun endpoint public d'attribution, de réservation, de consommation
 ou de remise dans FID-35.
+
+## FID-39 — fidélité et historique Customer
+
+`GET /v1/me/memberships/{membershipId}/loyalty` dérive tenant, programme et compte depuis la
+Membership possédée par le Customer authentifié. La réponse règle la position FIFO PostgreSQL avant
+de retourner `balance`, `available`, `debt`, `activeHolds` et une page du ledger. La pagination
+keyset suit `(occurredAt, ledgerEntryId)` en ordre décroissant. La provenance fermée distingue
+Activity, compensation liée à son Activity, fulfillment et expiration, sans exposer `source_key` ni
+donnée Staff. Toutes les quantités sont des chaînes décimales. Tiers, challenges et streaks restent
+absents tant qu'ADR-008 n'est pas accepté.
 
 ## FID-36 — réservations Customer
 

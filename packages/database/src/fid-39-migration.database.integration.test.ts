@@ -1,0 +1,112 @@
+import { randomUUID } from 'node:crypto';
+import { copyFile, mkdtemp, readdir, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { Pool } from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { closePoolsAndDropTestDatabase } from './migration-test-teardown';
+import { runMigrations } from './migrations';
+
+const ownerUrl =
+  process.env.DATABASE_MIGRATION_URL ??
+  'postgresql://fideleo_owner:local_owner_only@localhost:5432/fideleo';
+const databaseName = `fideleo_fid39_upgrade_${randomUUID().replaceAll('-', '')}`;
+
+function inDatabase(connectionString: string, database: string): string {
+  const url = new URL(connectionString);
+  url.pathname = `/${database}`;
+  return url.toString();
+}
+
+describe('FID-39 Customer loyalty history migration upgrade from 0023', () => {
+  const adminPool = new Pool({ connectionString: inDatabase(ownerUrl, 'fideleo') });
+  let ownerPool: Pool;
+  let previousDirectory: string;
+  const migrationsDirectory = path.resolve('packages/database/migrations');
+
+  beforeAll(async () => {
+    await adminPool.query(`CREATE DATABASE ${databaseName}`);
+    ownerPool = new Pool({ connectionString: inDatabase(ownerUrl, databaseName) });
+    previousDirectory = await mkdtemp(path.join(tmpdir(), 'fideleo-fid39-pre-'));
+    const filenames = (await readdir(migrationsDirectory)).filter(
+      (filename) => filename.endsWith('.sql') && filename < '0024_',
+    );
+    await Promise.all(
+      filenames.map((filename) =>
+        copyFile(path.join(migrationsDirectory, filename), path.join(previousDirectory, filename)),
+      ),
+    );
+    const migrated = await runMigrations(ownerPool, previousDirectory);
+    expect(migrated.applied.at(-1)).toBe('0023_fid_38_customer_merchant_directory.sql');
+  }, 30_000);
+
+  afterAll(async () => {
+    const errors: unknown[] = [];
+    try {
+      await closePoolsAndDropTestDatabase(adminPool, databaseName, ownerPool ? [ownerPool] : []);
+    } catch (error) {
+      errors.push(error);
+    }
+    try {
+      await adminPool.end();
+    } catch (error) {
+      errors.push(error);
+    }
+    try {
+      if (previousDirectory) await rm(previousDirectory, { recursive: true, force: true });
+    } catch (error) {
+      errors.push(error);
+    }
+    if (errors.length) throw new AggregateError(errors, 'FID-39 migration teardown failed.');
+  });
+
+  it('preserves data, restricts runtime functions and reruns with no pending migration', async () => {
+    const tenantId = randomUUID();
+    await ownerPool.query(
+      `INSERT INTO tenant(id,name,slug,status,locale,brand_config,created_at,updated_at,suspended_at)
+       VALUES($1,'FID-39 existing tenant',$2,'ACTIVE','fr-FR',$3,clock_timestamp(),clock_timestamp(),NULL)`,
+      [tenantId, `fid39-upgrade-${tenantId.slice(0, 8)}`, { primaryColor: '#123ABC' }],
+    );
+    expect(await runMigrations(ownerPool, migrationsDirectory)).toEqual({
+      applied: ['0024_fid_39_customer_loyalty_history.sql'],
+      pending: [],
+    });
+    expect(await runMigrations(ownerPool, migrationsDirectory)).toEqual({
+      applied: [],
+      pending: [],
+    });
+    expect(await runMigrations(ownerPool, migrationsDirectory, false)).toEqual({
+      applied: [],
+      pending: [],
+    });
+    const proof = await ownerPool.query<{
+      tenants: string;
+      position_function: string;
+      history_function: string;
+      public_position: boolean;
+      app_position: boolean;
+      public_history: boolean;
+      app_history: boolean;
+    }>(
+      `SELECT
+       (SELECT count(*) FROM tenant WHERE id=$1)::text tenants,
+       to_regprocedure('fideleo_customer_loyalty_position(uuid,uuid,timestamptz)')::text position_function,
+       to_regprocedure('fideleo_list_customer_loyalty_history(uuid,uuid,integer,timestamptz,uuid)')::text history_function,
+       has_function_privilege('public','fideleo_customer_loyalty_position(uuid,uuid,timestamptz)','EXECUTE') public_position,
+       has_function_privilege('fideleo_app','fideleo_customer_loyalty_position(uuid,uuid,timestamptz)','EXECUTE') app_position,
+       has_function_privilege('public','fideleo_list_customer_loyalty_history(uuid,uuid,integer,timestamptz,uuid)','EXECUTE') public_history,
+       has_function_privilege('fideleo_app','fideleo_list_customer_loyalty_history(uuid,uuid,integer,timestamptz,uuid)','EXECUTE') app_history`,
+      [tenantId],
+    );
+    expect(proof.rows[0]).toEqual({
+      tenants: '1',
+      position_function: 'fideleo_customer_loyalty_position(uuid,uuid,timestamp with time zone)',
+      history_function:
+        'fideleo_list_customer_loyalty_history(uuid,uuid,integer,timestamp with time zone,uuid)',
+      public_position: false,
+      app_position: true,
+      public_history: false,
+      app_history: true,
+    });
+  }, 30_000);
+});

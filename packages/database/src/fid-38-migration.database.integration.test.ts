@@ -69,7 +69,10 @@ describe('FID-38 Customer merchant directory migration upgrade from 0022', () =>
     );
 
     expect(await runMigrations(ownerPool, migrationsDirectory)).toEqual({
-      applied: ['0023_fid_38_customer_merchant_directory.sql'],
+      applied: [
+        '0023_fid_38_customer_merchant_directory.sql',
+        '0024_fid_39_customer_loyalty_history.sql',
+      ],
       pending: [],
     });
     expect(await runMigrations(ownerPool, migrationsDirectory)).toEqual({

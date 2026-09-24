@@ -593,6 +593,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/me/memberships/{membershipId}/loyalty': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Lit la position fidélité autoritative et une page d'historique
+     * @description La position est réglée depuis le ledger PostgreSQL et l'historique expose une provenance structurée sans source_key brute.
+     */
+    get: operations['getMyMembershipLoyalty'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/me/memberships/{membershipId}/redemptions': {
     parameters: {
       query?: never;
@@ -930,6 +950,9 @@ export interface components {
       | 'CUSTOMER_ERASURE_INVALID'
       | 'CUSTOMER_EXPORT_INVALID'
       | 'CUSTOMER_EXPORT_UNAVAILABLE'
+      | 'CUSTOMER_LOYALTY_INVALID'
+      | 'CUSTOMER_LOYALTY_NOT_FOUND'
+      | 'CUSTOMER_LOYALTY_PROGRAM_UNAVAILABLE'
       | 'IDENTITY_PROVIDER_UNAVAILABLE'
       | 'IDEMPOTENCY_KEY_REUSED'
       | 'IDEMPOTENCY_NOT_REPLAYABLE'
@@ -1248,6 +1271,92 @@ export interface components {
     CustomerLifecycle: {
       /** @constant */
       status: 'CLOSED';
+    };
+    CustomerLoyalty: {
+      activeHolds: string;
+      /** Format: date-time */
+      asOf: string;
+      available: string;
+      balance: string;
+      debt: string;
+      history: {
+        items: components['schemas']['CustomerLoyaltyHistoryEntry'][];
+        nextCursor: string | null;
+      };
+      /** Format: uuid */
+      membershipId: string;
+      /** @enum {unknown} */
+      membershipStatus: 'ACTIVE' | 'SUSPENDED' | 'CLOSED';
+      programName: string;
+      /** @enum {unknown} */
+      programStatus: 'ACTIVE' | 'RETIRED';
+      unit: components['schemas']['ProgramMode'];
+    };
+    CustomerLoyaltyActivitySource: {
+      /** Format: uuid */
+      activityId: string;
+      /** @enum {unknown} */
+      activityKind: 'VISIT' | 'PURCHASE';
+      /** Format: date-time */
+      activityOccurredAt: string;
+      /** @constant */
+      kind: 'ACTIVITY';
+      originalQuantity: string;
+      /** Format: uuid */
+      storeId: string;
+      storeName: string;
+    };
+    CustomerLoyaltyAdjustmentSource: {
+      /** Format: uuid */
+      activityId: string;
+      /** @enum {unknown} */
+      activityKind: 'VISIT' | 'PURCHASE';
+      /** Format: date-time */
+      activityOccurredAt: string;
+      /** Format: uuid */
+      adjustmentId: string;
+      /** @enum {unknown} */
+      adjustmentKind: 'RETURN' | 'CORRECTION';
+      /** @constant */
+      kind: 'ADJUSTMENT';
+      originalQuantity: string;
+      /** Format: uuid */
+      storeId: string;
+      storeName: string;
+    };
+    CustomerLoyaltyHistoryEntry: {
+      /** @enum {unknown} */
+      entryKind: 'CREDIT' | 'DEBIT';
+      /** Format: uuid */
+      ledgerEntryId: string;
+      /** Format: date-time */
+      occurredAt: string;
+      quantity: string;
+      /** Format: date-time */
+      recordedAt: string;
+      source: components['schemas']['CustomerLoyaltyHistorySource'];
+    };
+    CustomerLoyaltyHistorySource:
+      | components['schemas']['CustomerLoyaltyActivitySource']
+      | components['schemas']['CustomerLoyaltyAdjustmentSource']
+      | components['schemas']['CustomerLoyaltyRewardSource']
+      | {
+          /** @constant */
+          kind: 'EXPIRATION';
+        }
+      | {
+          /** @constant */
+          kind: 'OTHER';
+        };
+    CustomerLoyaltyRewardSource: {
+      /** @constant */
+      kind: 'REWARD_FULFILLMENT';
+      /** Format: uuid */
+      redemptionId: string;
+      rewardName: string;
+      /** Format: uuid */
+      storeId: string;
+      storeName: string;
     };
     CustomerMerchant: {
       /** Format: uuid */
@@ -3258,6 +3367,60 @@ export interface operations {
         };
       };
       /** @description Canal, identifiant ou payload invalide */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      503: components['responses']['IdentityProviderProblem'];
+    };
+  };
+  getMyMembershipLoyalty: {
+    parameters: {
+      query?: {
+        cursor?: string;
+        limit?: number;
+      };
+      header?: never;
+      path: {
+        membershipId: components['parameters']['MembershipId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Position et historique Customer-scoped */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CustomerLoyalty'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      /** @description Membership absente ou appartenant à un autre Customer */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Programme fidélité indisponible */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Identifiant ou pagination invalide */
       422: {
         headers: {
           [name: string]: unknown;

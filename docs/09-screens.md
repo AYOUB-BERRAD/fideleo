@@ -13,7 +13,7 @@ Ce catalogue définit les écrans et leurs comportements ; il ne prétend pas li
 | C03 | Client | Mon QR | QR plein écran, renouvellement, luminosité et alternative accessible | Expiration visible ; hors ligne bloquant pour l’usage | Identity |
 | C04 | Client | Découvrir une enseigne | Recherche de commerces publiés et détails magasin ; rejoindre | Pas de résultat ; adhésion suspendue ; consentement refusé | Memberships |
 | C05 | Client | Adhésion | Règles du programme, consentements marketing distincts ; accepter | Refus marketing compatible avec adhésion | Memberships |
-| C06 | Client | Ma fidélité enseigne | Points/visites, progression, tier et actions reward | Dette expliquée ; programme retiré ; solde actualisé | Loyalty |
+| C06 | Client | Ma fidélité enseigne | Solde, disponible, dette, réservations d'unités et actions reward | Dette expliquée ; programme retiré ; solde serveur actualisé | Loyalty |
 | C07 | Client | Historique | Crédits, consommations, compensations, expiration ; détail provenance | Liste vide ; pagination ; événement corrigé relié à source | Loyalty |
 | C08 | Client | Catalogue rewards | Avantages, coût/conditions, magasins éligibles ; filtrer | Stock épuisé ; points insuffisants ; règle historique | Rewards |
 | C09 | Client | Reward et réservation | Conditions, délai serveur, confirmer, relire et annuler | Conflit stock/unités ; expiration ; annulation | Rewards |
@@ -78,3 +78,8 @@ la projection minimale `GET /me/merchants` et l'adhésion existante. L'accueil c
 gère l'état vide, la pagination et le changement d'enseigne sans réutiliser les réponses tardives.
 C04 reste une recherche nominale bornée, sans carte, géolocalisation, ranking ni anticipation de
 FID-73. C05 sépare explicitement l'adhésion de tout consentement marketing.
+
+FID-39 branche C06/C07 sur la position et le ledger PostgreSQL autoritatifs. C06 ne calcule aucun
+solde local après une remise. C07 pagine sans doublon et explique les crédits Activity, les
+compensations reliées à leur Activity source, les expirations et les fulfillments. Les mentions
+historiques de tier/progression restent hors périmètre tant qu'ADR-008 est proposé.

@@ -285,6 +285,97 @@ export function parseMembershipListQuery(value: unknown): MembershipListQuery {
   return membershipListQuerySchema.parse(value);
 }
 
+export const customerLoyaltyHistoryQuerySchema = z
+  .object({
+    cursor: z.string().min(1).max(1024).optional(),
+    limit: z.coerce.number().int().min(1).max(100).default(25),
+  })
+  .strict();
+
+export type CustomerLoyaltyHistoryQuery = z.infer<typeof customerLoyaltyHistoryQuerySchema>;
+
+const customerLoyaltyActivitySourceSchema = z
+  .object({
+    kind: z.literal('ACTIVITY'),
+    activityId: z.string().uuid(),
+    activityKind: z.enum(['VISIT', 'PURCHASE']),
+    activityOccurredAt: z.string().datetime({ offset: true }),
+    originalQuantity: positiveDecimalIntegerSchema,
+    storeId: z.string().uuid(),
+    storeName: z.string(),
+  })
+  .strict();
+
+const customerLoyaltyAdjustmentSourceSchema = z
+  .object({
+    kind: z.literal('ADJUSTMENT'),
+    adjustmentId: z.string().uuid(),
+    adjustmentKind: z.enum(['RETURN', 'CORRECTION']),
+    activityId: z.string().uuid(),
+    activityKind: z.enum(['VISIT', 'PURCHASE']),
+    activityOccurredAt: z.string().datetime({ offset: true }),
+    originalQuantity: positiveDecimalIntegerSchema,
+    storeId: z.string().uuid(),
+    storeName: z.string(),
+  })
+  .strict();
+
+const customerLoyaltyRewardSourceSchema = z
+  .object({
+    kind: z.literal('REWARD_FULFILLMENT'),
+    redemptionId: z.string().uuid(),
+    rewardName: z.string(),
+    storeId: z.string().uuid(),
+    storeName: z.string(),
+  })
+  .strict();
+
+export const customerLoyaltyHistorySourceSchema = z.discriminatedUnion('kind', [
+  customerLoyaltyActivitySourceSchema,
+  customerLoyaltyAdjustmentSourceSchema,
+  customerLoyaltyRewardSourceSchema,
+  z.object({ kind: z.literal('EXPIRATION') }).strict(),
+  z.object({ kind: z.literal('OTHER') }).strict(),
+]);
+
+export const customerLoyaltyHistoryEntrySchema = z
+  .object({
+    ledgerEntryId: z.string().uuid(),
+    entryKind: z.enum(['CREDIT', 'DEBIT']),
+    quantity: decimalIntegerSchema,
+    occurredAt: z.string().datetime({ offset: true }),
+    recordedAt: z.string().datetime({ offset: true }),
+    source: customerLoyaltyHistorySourceSchema,
+  })
+  .strict();
+
+export const customerLoyaltyResponseSchema = z
+  .object({
+    membershipId: z.string().uuid(),
+    membershipStatus: z.enum(['ACTIVE', 'SUSPENDED', 'CLOSED']),
+    programName: z.string(),
+    programStatus: z.enum(['ACTIVE', 'RETIRED']),
+    unit: z.enum(['POINTS', 'VISITS']),
+    balance: decimalIntegerSchema,
+    available: nonNegativeDecimalIntegerSchema,
+    debt: nonNegativeDecimalIntegerSchema,
+    activeHolds: nonNegativeDecimalIntegerSchema,
+    asOf: z.string().datetime({ offset: true }),
+    history: z
+      .object({
+        items: z.array(customerLoyaltyHistoryEntrySchema),
+        nextCursor: z.string().nullable(),
+      })
+      .strict(),
+  })
+  .strict();
+
+export type CustomerLoyaltyResponse = z.infer<typeof customerLoyaltyResponseSchema>;
+
+export function parseCustomerLoyaltyHistoryQuery(value: unknown): CustomerLoyaltyHistoryQuery {
+  return customerLoyaltyHistoryQuerySchema.parse(value);
+}
+
 export const customerMerchantDirectoryQuerySchema = z
   .object({
     cursor: z.string().min(1).max(1024).optional(),
@@ -976,6 +1067,9 @@ export const apiErrorCodeValues = [
   'CUSTOMER_ERASURE_INVALID',
   'CUSTOMER_EXPORT_INVALID',
   'CUSTOMER_EXPORT_UNAVAILABLE',
+  'CUSTOMER_LOYALTY_INVALID',
+  'CUSTOMER_LOYALTY_NOT_FOUND',
+  'CUSTOMER_LOYALTY_PROGRAM_UNAVAILABLE',
   'IDENTITY_PROVIDER_UNAVAILABLE',
   'IDEMPOTENCY_KEY_REUSED',
   'IDEMPOTENCY_NOT_REPLAYABLE',
@@ -1074,6 +1168,9 @@ export const apiErrorStatuses = {
   CUSTOMER_ERASURE_INVALID: [409],
   CUSTOMER_EXPORT_INVALID: [409],
   CUSTOMER_EXPORT_UNAVAILABLE: [404],
+  CUSTOMER_LOYALTY_INVALID: [422],
+  CUSTOMER_LOYALTY_NOT_FOUND: [404],
+  CUSTOMER_LOYALTY_PROGRAM_UNAVAILABLE: [409],
   IDENTITY_PROVIDER_UNAVAILABLE: [503],
   IDEMPOTENCY_KEY_REUSED: [409],
   IDEMPOTENCY_NOT_REPLAYABLE: [409],
