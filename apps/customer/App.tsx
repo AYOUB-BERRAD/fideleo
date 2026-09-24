@@ -59,6 +59,7 @@ import { CustomerSessionManager } from './src/session-manager';
 import {
   CustomerRequestContext,
   type CustomerRequestKind,
+  type CustomerSessionToken,
   type CustomerRequestToken,
 } from './src/customer-request-context';
 import { mergeRewardGrantPage, rewardGrantValidityLabel } from './src/reward-grants-view';
@@ -129,6 +130,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
   const [lifecycleConfirmation, setLifecycleConfirmation] = useState<'CLOSURE' | 'ERASURE' | null>(
     null,
   );
+  const [lifecyclePending, setLifecyclePending] = useState<'CLOSURE' | 'ERASURE' | null>(null);
   const [notificationPermission, setNotificationPermission] =
     useState<CustomerNotificationPermission>('UNDETERMINED');
   const [pendingDeepLink, setPendingDeepLink] = useState<PendingDeepLink | null>(null);
@@ -145,6 +147,10 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
   const loadedCustomer = useRef<string | null>(null);
   const activeCustomerId = useRef<string | null>(null);
   const dataRightsInFlight = useRef<string | null>(null);
+  const lifecycleInFlight = useRef<{
+    kind: 'CLOSURE' | 'ERASURE';
+    session: CustomerSessionToken;
+  } | null>(null);
   const identityRequest = useRef(0);
   const customerContext = useRef(new CustomerRequestContext());
   const redirectUri = useMemo(() => createCustomerRedirectUri(AuthSession.makeRedirectUri), []);
@@ -191,6 +197,8 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
     setExportGrant(null);
     setCustomerExport(null);
     setLifecycleConfirmation(null);
+    setLifecyclePending(null);
+    lifecycleInFlight.current = null;
     setNotificationPermission('UNDETERMINED');
     setDeepLinkMessage('');
     setPendingIntent(null);
@@ -577,41 +585,52 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
     }
   };
 
-  const reconcileLifecycleFailure = async (requestToken: CustomerRequestToken) => {
-    const restored = await sessions.restore();
-    if (!customerContext.current.isCurrent(requestToken)) return;
-    if (!restored) {
+  const reconcileLifecycleFailure = async (sessionToken: CustomerSessionToken) => {
+    const reconciliation = await sessions.reconcileAfterUncertainLifecycle();
+    if (!customerContext.current.isSameSession(sessionToken)) return;
+    if (reconciliation.status === 'INACTIVE') {
       replaceSession(null, 'Le compte ou la session n’est plus actif.');
+      await authorizations.clear().catch(() => undefined);
       return;
     }
-    setMessage('Résultat incertain. Votre session reste active ; vous pouvez réessayer.');
+    if (reconciliation.status === 'ACTIVE') setSession(reconciliation.session);
+    setMessage(
+      reconciliation.status === 'ACTIVE'
+        ? 'Résultat incertain. La session reste active ; vous pouvez réessayer.'
+        : 'Résultat incertain. Impossible de vérifier l’état du compte pour le moment. Reconnectez le réseau puis réessayez.',
+    );
   };
 
   const submitLifecycle = async (kind: 'CLOSURE' | 'ERASURE') => {
-    const operation = `${session?.customer.id ?? 'none'}:${kind}`;
-    if (dataRightsInFlight.current === operation) return;
-    dataRightsInFlight.current = operation;
-    const requestToken = startRequest('data-rights');
+    if (!session || lifecycleInFlight.current) return;
+    const operation = {
+      kind,
+      session: customerContext.current.snapshotSession(),
+    };
+    lifecycleInFlight.current = operation;
+    setLifecyclePending(kind);
     try {
       const accessToken = await sessions.accessToken();
+      if (!customerContext.current.isSameSession(operation.session)) return;
       if (!accessToken) {
         replaceSession(null, 'Votre session a expiré. Reconnectez-vous.');
         return;
       }
-      if (!customerContext.current.isCurrent(requestToken)) return;
       if (kind === 'CLOSURE') await api.closeAccount(accessToken);
       else await api.eraseAccount(accessToken);
-      if (!customerContext.current.isCurrent(requestToken)) return;
+      if (!customerContext.current.isSameSession(operation.session)) return;
       replaceSession(null, kind === 'CLOSURE' ? 'Compte fermé.' : 'Données personnelles effacées.');
       await sessions.logout().catch(() => undefined);
       await authorizations.clear().catch(() => undefined);
     } catch {
-      if (customerContext.current.isCurrent(requestToken)) {
-        await reconcileLifecycleFailure(requestToken);
+      if (customerContext.current.isSameSession(operation.session)) {
+        await reconcileLifecycleFailure(operation.session);
       }
     } finally {
-      if (dataRightsInFlight.current === operation) dataRightsInFlight.current = null;
-      if (customerContext.current.isCurrent(requestToken)) setLoading(null);
+      if (lifecycleInFlight.current === operation) {
+        lifecycleInFlight.current = null;
+        setLifecyclePending(null);
+      }
     }
   };
 
@@ -1350,7 +1369,8 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
                         label="Confirmer la fermeture du compte"
                         accessibilityHint="Ferme le compte et supprime les credentials locaux après confirmation serveur"
                         variant="danger"
-                        loading={loading === 'data-rights'}
+                        disabled={lifecyclePending !== null && lifecyclePending !== 'CLOSURE'}
+                        loading={lifecyclePending === 'CLOSURE'}
                         onPress={() => void submitLifecycle('CLOSURE')}
                       />
                     </>
@@ -1358,6 +1378,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
                     <DesignButton
                       label="Préparer la fermeture"
                       variant="secondary"
+                      disabled={lifecyclePending !== null}
                       onPress={() => setLifecycleConfirmation('CLOSURE')}
                     />
                   )}
@@ -1377,7 +1398,8 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
                         label="Confirmer l’effacement irréversible"
                         accessibilityHint="Désidentifie les données personnelles après confirmation serveur"
                         variant="danger"
-                        loading={loading === 'data-rights'}
+                        disabled={lifecyclePending !== null && lifecyclePending !== 'ERASURE'}
+                        loading={lifecyclePending === 'ERASURE'}
                         onPress={() => void submitLifecycle('ERASURE')}
                       />
                     </>
@@ -1385,6 +1407,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
                     <DesignButton
                       label="Préparer l’effacement"
                       variant="danger"
+                      disabled={lifecyclePending !== null}
                       onPress={() => setLifecycleConfirmation('ERASURE')}
                     />
                   )}

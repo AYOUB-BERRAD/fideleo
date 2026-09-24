@@ -1,6 +1,6 @@
 import type { components } from '@fideleo/api-client';
 import { describe, expect, it, vi } from 'vitest';
-import type { CustomerApi } from './api';
+import { CustomerApiError, type CustomerApi } from './api';
 import type { CustomerSessionStorage, StoredCustomerSession } from './session-storage';
 import { CustomerSessionManager } from './session-manager';
 
@@ -87,6 +87,81 @@ function authentication(
 }
 
 describe('Customer mobile session', () => {
+  it('reconciles a current session as active without changing stored credentials', async () => {
+    const { manager, session, storage } = fixture();
+    storage.value = session;
+
+    await expect(manager.reconcileAfterUncertainLifecycle()).resolves.toMatchObject({
+      status: 'ACTIVE',
+      session: { customer },
+    });
+    expect(storage.value).toEqual(session);
+  });
+
+  it('keeps current credentials when lifecycle reconciliation cannot reach the network', async () => {
+    const { api, manager, session, storage } = fixture();
+    storage.value = session;
+    vi.mocked(api.current).mockRejectedValue(
+      new CustomerApiError('NETWORK_ERROR', 'network unavailable'),
+    );
+
+    await expect(manager.reconcileAfterUncertainLifecycle()).resolves.toEqual({
+      status: 'UNKNOWN',
+    });
+    expect(storage.value).toEqual(session);
+  });
+
+  it('clears current credentials when lifecycle reconciliation proves revocation', async () => {
+    const { api, manager, session, storage } = fixture();
+    storage.value = session;
+    vi.mocked(api.current).mockRejectedValue(
+      new CustomerApiError('SESSION_REVOKED', 'session revoked'),
+    );
+
+    await expect(manager.reconcileAfterUncertainLifecycle()).resolves.toEqual({
+      status: 'INACTIVE',
+    });
+    expect(storage.value).toBeNull();
+  });
+
+  it('keeps an expired session refresh token when reconciliation is offline', async () => {
+    const { api, manager, storage } = fixture();
+    storage.value = expiredSessionA;
+    vi.mocked(api.refresh).mockRejectedValue(
+      new CustomerApiError('IDENTITY_PROVIDER_UNAVAILABLE', 'provider unavailable'),
+    );
+
+    await expect(manager.reconcileAfterUncertainLifecycle()).resolves.toEqual({
+      status: 'UNKNOWN',
+    });
+    expect(storage.value).toEqual(expiredSessionA);
+  });
+
+  it('clears an expired session when refresh is explicitly invalid', async () => {
+    const { api, manager, storage } = fixture();
+    storage.value = expiredSessionA;
+    vi.mocked(api.refresh).mockRejectedValue(
+      new CustomerApiError('SESSION_INVALID', 'refresh session invalid'),
+    );
+
+    await expect(manager.reconcileAfterUncertainLifecycle()).resolves.toEqual({
+      status: 'INACTIVE',
+    });
+    expect(storage.value).toBeNull();
+  });
+
+  it('persists refreshed credentials when lifecycle reconciliation succeeds', async () => {
+    const { manager, storage } = fixture();
+    storage.value = expiredSessionA;
+
+    await expect(manager.reconcileAfterUncertainLifecycle()).resolves.toMatchObject({
+      status: 'ACTIVE',
+      session: { customer },
+    });
+    expect(storage.value?.accessToken).toBe('refreshed-value');
+    expect(storage.value?.refreshToken).toBe('refresh-value');
+  });
+
   it('persists exchanged material through the secure-storage abstraction', async () => {
     const { manager, session, storage } = fixture();
     await manager.completeAuthorization('authorization-code', 'v'.repeat(64));

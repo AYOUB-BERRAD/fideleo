@@ -49,6 +49,7 @@ const harness = vi.hoisted(() => ({
     accessToken: vi.fn(),
     completeAuthorization: vi.fn(),
     logout: vi.fn(),
+    reconcileAfterUncertainLifecycle: vi.fn(),
     restore: vi.fn(),
   },
 }));
@@ -328,6 +329,10 @@ describe('C10 mounted customer lifecycle', () => {
     harness.sessions.restore.mockResolvedValue(customerA);
     harness.sessions.accessToken.mockResolvedValue('access-token');
     harness.sessions.logout.mockResolvedValue(undefined);
+    harness.sessions.reconcileAfterUncertainLifecycle.mockResolvedValue({
+      status: 'ACTIVE',
+      session: customerA,
+    });
     harness.authorizations.clear.mockResolvedValue(undefined);
     harness.authorizations.load.mockResolvedValue({
       codeVerifier: 'v'.repeat(43),
@@ -1412,6 +1417,103 @@ describe('C10 mounted customer lifecycle', () => {
     await vi.waitFor(() => expect(contains(renderer, 'Se connecter avec AuthKit')).toBe(true));
     expect(harness.api.closeAccount).toHaveBeenCalledTimes(1);
     expect(harness.sessions.logout).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the Customer session after an offline lifecycle request and offline reconciliation', async () => {
+    harness.api.closeAccount
+      .mockRejectedValueOnce(new CustomerApiError('NETWORK_ERROR', 'request lost'))
+      .mockResolvedValueOnce(undefined);
+    harness.sessions.reconcileAfterUncertainLifecycle.mockResolvedValueOnce({
+      status: 'UNKNOWN',
+    });
+    const renderer = await mount();
+    await loadMemberships(renderer);
+    await press(renderer.root, 'Profil');
+    await press(renderer.root, 'Préparer la fermeture');
+    await press(renderer.root, 'Confirmer la fermeture du compte');
+
+    await vi.waitFor(() =>
+      expect(containsText(renderer.root, 'Impossible de vérifier l’état du compte')).toBe(true),
+    );
+    expect(contains(renderer, 'a@example.com')).toBe(true);
+    expect(contains(renderer, 'Se connecter avec AuthKit')).toBe(false);
+    expect(harness.sessions.logout).not.toHaveBeenCalled();
+    expect(button(renderer.root, 'Confirmer la fermeture du compte')).toBeDefined();
+
+    await press(renderer.root, 'Confirmer la fermeture du compte');
+    await vi.waitFor(() => expect(contains(renderer, 'Se connecter avec AuthKit')).toBe(true));
+    expect(harness.api.closeAccount).toHaveBeenCalledTimes(2);
+    expect(harness.sessions.logout).toHaveBeenCalledTimes(1);
+  });
+
+  it('clears the Customer UI when reconciliation proves a lost closure response committed', async () => {
+    harness.api.closeAccount.mockRejectedValueOnce(
+      new CustomerApiError('NETWORK_ERROR', 'response lost after commit'),
+    );
+    harness.sessions.reconcileAfterUncertainLifecycle.mockResolvedValueOnce({
+      status: 'INACTIVE',
+    });
+    const renderer = await mount();
+    await loadMemberships(renderer);
+    await press(renderer.root, 'Profil');
+    await press(renderer.root, 'Préparer la fermeture');
+    await press(renderer.root, 'Confirmer la fermeture du compte');
+
+    await vi.waitFor(() => expect(contains(renderer, 'Se connecter avec AuthKit')).toBe(true));
+    expect(contains(renderer, 'a@example.com')).toBe(false);
+    expect(harness.authorizations.clear).toHaveBeenCalled();
+  });
+
+  it('finalizes confirmed closure despite navigation starting another request', async () => {
+    const closure = deferred<void>();
+    harness.api.closeAccount.mockReturnValueOnce(closure.promise);
+    const renderer = await mount();
+    await loadMemberships(renderer);
+    await press(renderer.root, 'Profil');
+    await press(renderer.root, 'Préparer la fermeture');
+    await startPress(renderer.root, 'Confirmer la fermeture du compte');
+    await press(renderer.root, 'Notifications');
+    await act(async () => closure.resolve());
+
+    await vi.waitFor(() => expect(contains(renderer, 'Se connecter avec AuthKit')).toBe(true));
+    expect(harness.sessions.logout).toHaveBeenCalledTimes(1);
+    expect(contains(renderer, 'a@example.com')).toBe(false);
+  });
+
+  it('does not let a completed Customer A lifecycle clear a newer Customer B session', async () => {
+    const closureA = deferred<void>();
+    harness.api.closeAccount.mockReturnValueOnce(closureA.promise);
+    const renderer = await mount();
+    await loadMemberships(renderer);
+    await press(renderer.root, 'Profil');
+    await press(renderer.root, 'Préparer la fermeture');
+    await startPress(renderer.root, 'Confirmer la fermeture du compte');
+
+    harness.sessions.completeAuthorization.mockResolvedValue(customerB);
+    harness.authResult = { type: 'success' };
+    await act(async () => renderer.update(React.createElement(App)));
+    await vi.waitFor(() => expect(contains(renderer, 'b@example.com')).toBe(true));
+    await act(async () => closureA.resolve());
+
+    expect(contains(renderer, 'b@example.com')).toBe(true);
+    expect(contains(renderer, 'Se connecter avec AuthKit')).toBe(false);
+    expect(harness.sessions.logout).not.toHaveBeenCalled();
+  });
+
+  it('allows only one destructive lifecycle operation at a time', async () => {
+    const closure = deferred<void>();
+    harness.api.closeAccount.mockReturnValueOnce(closure.promise);
+    const renderer = await mount();
+    await loadMemberships(renderer);
+    await press(renderer.root, 'Profil');
+    await press(renderer.root, 'Préparer la fermeture');
+    await startPress(renderer.root, 'Confirmer la fermeture du compte');
+
+    const erasure = button(renderer.root, 'Préparer l’effacement');
+    expect(erasure.props.accessibilityState).toMatchObject({ disabled: true });
+    expect(erasure.props.onPress).toBeUndefined();
+    expect(harness.api.eraseAccount).not.toHaveBeenCalled();
+    await act(async () => closure.resolve());
   });
 
   it('exposes accessible consent semantics on the critical mobile path', async () => {

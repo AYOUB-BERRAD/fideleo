@@ -1,5 +1,26 @@
-import type { CustomerApi, CustomerAuthentication, CustomerSession } from './api';
+import {
+  CustomerApiError,
+  type CustomerApi,
+  type CustomerAuthentication,
+  type CustomerSession,
+} from './api';
 import type { CustomerSessionStorage, StoredCustomerSession } from './session-storage';
+
+export type SessionReconciliation =
+  | { status: 'ACTIVE'; session: CustomerSession }
+  | { status: 'INACTIVE' }
+  | { status: 'UNKNOWN' };
+
+const inactiveSessionCodes = new Set([
+  'AUTHENTICATION_REQUIRED',
+  'CUSTOMER_CLOSED',
+  'SESSION_INVALID',
+  'SESSION_REVOKED',
+]);
+
+function isDefinitivelyInactive(error: unknown): boolean {
+  return error instanceof CustomerApiError && inactiveSessionCodes.has(error.code);
+}
 
 export class CustomerSessionManager {
   private generation = 0;
@@ -82,6 +103,28 @@ export class CustomerSessionManager {
     } catch {
       await this.clear(generation);
       return null;
+    }
+  }
+
+  async reconcileAfterUncertainLifecycle(): Promise<SessionReconciliation> {
+    const generation = this.generation;
+    const stored = await this.load(generation);
+    if (!this.isCurrent(generation)) return { status: 'UNKNOWN' };
+    if (!stored) return { status: 'INACTIVE' };
+    try {
+      if (this.accessIsValid(stored)) {
+        const session = await this.api.current(stored.accessToken);
+        return this.isCurrent(generation) ? { status: 'ACTIVE', session } : { status: 'UNKNOWN' };
+      }
+      const authentication = await this.api.refresh({ refreshToken: stored.refreshToken });
+      if (!this.isCurrent(generation)) return { status: 'UNKNOWN' };
+      const session = await this.persist(authentication, generation);
+      return session ? { status: 'ACTIVE', session } : { status: 'UNKNOWN' };
+    } catch (error) {
+      if (!this.isCurrent(generation) || !isDefinitivelyInactive(error)) {
+        return { status: 'UNKNOWN' };
+      }
+      return (await this.clear(generation)) ? { status: 'INACTIVE' } : { status: 'UNKNOWN' };
     }
   }
 

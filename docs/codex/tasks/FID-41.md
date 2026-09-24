@@ -19,20 +19,27 @@ tenant/magasin déjà autorisé par FID-40 sans créer de nouveau réglage méti
   fermées.
 - Export, closure et erasure réutilisent FID-27. L'export reste dans l'application authentifiée ;
   aucun bearer n'est placé dans une URL externe. Closure/erasure requièrent une confirmation et ne
-  purgent le local qu'après confirmation serveur ou invalidation reconciliée de la session.
+  purgent le local qu'après confirmation serveur ou invalidation explicitement classée de la
+  session. Une panne réseau de réconciliation conserve les credentials et permet le retry.
+- La finalisation destructive est liée à la génération de session Customer, pas à une requête ou à
+  un écran. Navigation et changement de Membership ne l'annulent pas ; une nouvelle session ne peut
+  jamais être effacée par la fin tardive d'une opération précédente.
 - Les nouveaux textes sont dans un catalogue typé avec fallback français, formatage `Intl` et
   direction RTL. Cela ne prétend pas traduire les écrans C01–C10.
 
 ## Validation
 
 - `pnpm install --frozen-lockfile` : vert avec Node 24.19.0 et pnpm 10.34.5.
-- `pnpm check` : vert sur PostgreSQL 18 vierge migré 0001→0025, 107 fichiers et 681 tests ;
+- `pnpm check` : vert sur PostgreSQL 18 vierge migré 0001→0025, 108 fichiers et 694 tests ;
   secrets, frontières d'architecture, OpenAPI, client généré, lint, types et format inclus.
 - `pnpm build` : vert, 12 tâches de build réussies, dont les routes Business `/settings` et API.
 - Tests FID-41 ciblés : 130 tests Customer/domain/contrats et 17 tests API/PostgreSQL réels,
   tous verts. Ils couvrent notamment le retrait EMAIL persistant après remontage, l'isolation A/B,
   le conflit de policy, le refus d'une Loyalty étrangère, l'export et les actions destructives.
 - Tests navigateur Business : 12/12 verts, dont B24 au clavier et retrait automatique d'accès.
+- Tests Customer lifecycle/SessionManager ciblés : 67/67 verts. Ils couvrent la classification
+  `ACTIVE`/`INACTIVE`/`UNKNOWN`, le refresh hors ligne non destructif, la réponse destructive perdue,
+  la navigation concurrente, le remplacement A→B et l'exclusion mutuelle closure/erasure.
 - Migration de validation : 0001→0025 appliquées, second passage `applied=[]`, `pending=[]`. FID-41
   n'ajoute ni ne modifie de migration.
 

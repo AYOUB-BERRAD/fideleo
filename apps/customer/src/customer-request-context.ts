@@ -21,6 +21,11 @@ export interface CustomerRequestToken {
   sessionGeneration: number;
 }
 
+export interface CustomerSessionToken {
+  customerId: string | null;
+  sessionGeneration: number;
+}
+
 export class CustomerRequestContext {
   private customerId: string | null = null;
   private membershipGeneration = 0;
@@ -52,6 +57,19 @@ export class CustomerRequestContext {
       requestId: this.requestId,
       sessionGeneration: this.sessionGeneration,
     };
+  }
+
+  snapshotSession(): CustomerSessionToken {
+    return {
+      customerId: this.customerId,
+      sessionGeneration: this.sessionGeneration,
+    };
+  }
+
+  isSameSession(context: CustomerSessionToken): boolean {
+    return (
+      context.customerId === this.customerId && context.sessionGeneration === this.sessionGeneration
+    );
   }
 
   isCurrent(context: CustomerRequestToken): boolean {
