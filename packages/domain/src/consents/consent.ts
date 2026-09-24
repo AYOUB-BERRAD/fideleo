@@ -80,6 +80,10 @@ const policies: Record<ConsentChannel, ConsentPolicy> = {
   },
 };
 
+export function currentConsentPolicies(): ConsentPolicy[] {
+  return consentChannels.map((channel) => ({ ...policies[channel] }));
+}
+
 export function currentConsentPolicy(
   channel: ConsentChannel,
   expectedVersion: string,

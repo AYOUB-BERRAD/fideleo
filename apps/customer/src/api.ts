@@ -14,6 +14,21 @@ export type CustomerRewardGrantList = components['schemas']['CustomerRewardGrant
 export type CustomerRedemption = components['schemas']['CustomerRedemption'];
 export type CustomerRedemptionList = components['schemas']['CustomerRedemptionList'];
 export type CustomerLoyalty = components['schemas']['CustomerLoyalty'];
+export type ConsentPolicyList = components['schemas']['ConsentPolicyList'];
+export type CurrentConsentList = components['schemas']['CurrentConsentList'];
+export type CurrentConsent = components['schemas']['CurrentConsent'];
+export type CustomerExportGrant = components['schemas']['CustomerExportGrant'];
+export type CustomerDataExport = components['schemas']['CustomerDataExport'];
+
+export class CustomerApiError extends Error {
+  constructor(
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'CustomerApiError';
+  }
+}
 
 export interface CustomerApi {
   exchange(
@@ -28,7 +43,13 @@ export interface CustomerApi {
 }
 
 function successful<T>(data: T | undefined, error: unknown, operation: string): T {
-  if (error !== undefined || data === undefined) throw new Error(`${operation} failed.`);
+  if (error !== undefined || data === undefined) {
+    const problem = error as { code?: unknown; detail?: unknown } | undefined;
+    throw new CustomerApiError(
+      typeof problem?.code === 'string' ? problem.code : 'NETWORK_ERROR',
+      typeof problem?.detail === 'string' ? problem.detail : `${operation} failed.`,
+    );
+  }
   return data;
 }
 
@@ -183,5 +204,66 @@ export class GeneratedCustomerApi implements CustomerApi {
       },
     );
     return successful(data, error, 'Redemption cancellation');
+  }
+
+  async consentPolicies(accessToken: string): Promise<ConsentPolicyList> {
+    const { data, error } = await this.client.GET('/me/consent-policies', {
+      headers: { authorization: `Bearer ${accessToken}` },
+    });
+    return successful(data, error, 'Customer consent policies');
+  }
+
+  async consents(accessToken: string, membershipId: string): Promise<CurrentConsentList> {
+    const { data, error } = await this.client.GET('/me/memberships/{membershipId}/consents', {
+      params: { path: { membershipId } },
+      headers: { authorization: `Bearer ${accessToken}` },
+    });
+    return successful(data, error, 'Customer consents');
+  }
+
+  async recordConsent(
+    accessToken: string,
+    membershipId: string,
+    decision: 'GRANTED' | 'DENIED',
+    policyVersion: string,
+  ): Promise<CurrentConsent> {
+    const { data, error } = await this.client.PUT(
+      '/me/memberships/{membershipId}/consents/{channel}',
+      {
+        params: { path: { membershipId, channel: 'EMAIL' } },
+        body: { decision, policyVersion },
+        headers: { authorization: `Bearer ${accessToken}` },
+      },
+    );
+    return successful(data, error, 'Customer consent decision');
+  }
+
+  async requestExport(accessToken: string): Promise<CustomerExportGrant> {
+    const { data, error } = await this.client.POST('/me/exports', {
+      headers: { authorization: `Bearer ${accessToken}` },
+    });
+    return successful(data, error, 'Customer export request');
+  }
+
+  async downloadExport(accessToken: string, exportId: string): Promise<CustomerDataExport> {
+    const { data, error } = await this.client.GET('/me/exports/{exportId}', {
+      params: { path: { exportId } },
+      headers: { authorization: `Bearer ${accessToken}` },
+    });
+    return successful(data, error, 'Customer export download');
+  }
+
+  async closeAccount(accessToken: string): Promise<void> {
+    const { data, error } = await this.client.POST('/me/closure', {
+      headers: { authorization: `Bearer ${accessToken}` },
+    });
+    successful(data, error, 'Customer closure');
+  }
+
+  async eraseAccount(accessToken: string): Promise<void> {
+    const { data, error } = await this.client.POST('/me/erasure', {
+      headers: { authorization: `Bearer ${accessToken}` },
+    });
+    successful(data, error, 'Customer erasure');
   }
 }

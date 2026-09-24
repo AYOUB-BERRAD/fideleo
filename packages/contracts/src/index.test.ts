@@ -824,6 +824,23 @@ describe('Customer loyalty contracts', () => {
 });
 
 describe('consent request contracts', () => {
+  it('exposes the current policy text and version as a closed Customer-safe contract', async () => {
+    const { consentPolicyListResponseSchema } = await import('./index');
+    expect(
+      consentPolicyListResponseSchema.parse({
+        items: [
+          {
+            channel: 'EMAIL',
+            version: 'email-marketing-v1',
+            text: 'Texte présenté',
+          },
+        ],
+      }),
+    ).toEqual({
+      items: [{ channel: 'EMAIL', version: 'email-marketing-v1', text: 'Texte présenté' }],
+    });
+  });
+
   it('accepts only an explicit decision and presented policy version', () => {
     expect(
       parseRecordConsentDecisionRequest({

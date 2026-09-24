@@ -62,7 +62,7 @@ describe('generated Fideleo API client', () => {
     expect(listed.data?.items).toEqual([membership]);
   });
 
-  it('exposes typed Customer consent read and append-only decision operations', async () => {
+  it('exposes typed Customer policy, consent read and append-only decision operations', async () => {
     const membershipId = '6f80b492-298b-4b27-9179-47ed41389b30';
     const current: components['schemas']['CurrentConsent'] = {
       channel: 'EMAIL',
@@ -76,7 +76,21 @@ describe('generated Fideleo API client', () => {
       fetch: async (request) => {
         methods.push(request.method);
         return new Response(
-          JSON.stringify(request.method === 'GET' ? { items: [current] } : current),
+          JSON.stringify(
+            request.url.endsWith('/me/consent-policies')
+              ? {
+                  items: [
+                    {
+                      channel: 'EMAIL',
+                      version: 'email-marketing-v1',
+                      text: 'Texte serveur',
+                    },
+                  ],
+                }
+              : request.method === 'GET'
+                ? { items: [current] }
+                : current,
+          ),
           { headers: { 'content-type': 'application/json' }, status: 200 },
         );
       },
@@ -89,10 +103,12 @@ describe('generated Fideleo API client', () => {
     const listed = await client.GET('/me/memberships/{membershipId}/consents', {
       params: { path: { membershipId } },
     });
+    const policies = await client.GET('/me/consent-policies');
 
     expect(recorded.data).toEqual(current);
     expect(listed.data?.items).toEqual([current]);
-    expect(methods).toEqual(['PUT', 'GET']);
+    expect(policies.data?.items[0]?.version).toBe('email-marketing-v1');
+    expect(methods).toEqual(['PUT', 'GET', 'GET']);
   });
 
   it('exposes typed Customer QR issuance and Staff resolution operations', async () => {

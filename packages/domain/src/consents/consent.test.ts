@@ -1,7 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { currentConsentPolicy, reconstituteConsentDecision } from './consent';
+import {
+  currentConsentPolicies,
+  currentConsentPolicy,
+  reconstituteConsentDecision,
+} from './consent';
 
 describe('marketing consent decisions', () => {
+  it('publishes the current policy without requiring a caller-owned version', () => {
+    expect(currentConsentPolicies()).toEqual([
+      {
+        channel: 'EMAIL',
+        version: 'email-marketing-v1',
+        text: 'J’accepte de recevoir par e-mail les communications marketing de ce commerçant.',
+      },
+    ]);
+  });
+
   it('uses the single justified V1 EMAIL policy and rejects a stale presented version', () => {
     expect(currentConsentPolicy('EMAIL', 'email-marketing-v1')).toMatchObject({
       channel: 'EMAIL',

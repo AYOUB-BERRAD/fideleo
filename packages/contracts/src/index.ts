@@ -523,6 +523,20 @@ export const currentConsentListResponseSchema = z
 
 export type CurrentConsentListResponse = z.infer<typeof currentConsentListResponseSchema>;
 
+export const consentPolicyResponseSchema = z
+  .object({
+    channel: consentChannelSchema,
+    version: z.string().min(1).max(100),
+    text: z.string().min(1).max(10_000),
+  })
+  .strict();
+
+export const consentPolicyListResponseSchema = z
+  .object({ items: z.array(consentPolicyResponseSchema) })
+  .strict();
+
+export type ConsentPolicyListResponse = z.infer<typeof consentPolicyListResponseSchema>;
+
 export const customerExportGrantResponseSchema = z
   .object({
     exportId: z.string().uuid(),

@@ -89,3 +89,9 @@ FID-39 branche C06/C07 sur la position et le ledger PostgreSQL autoritatifs. C06
 solde local après une remise. C07 pagine sans doublon et explique les crédits Activity, les
 compensations reliées à leur Activity source, les expirations et les fulfillments. Les mentions
 historiques de tier/progression restent hors périmètre tant qu'ADR-008 est proposé.
+
+FID-41 branche C14 sur la permission notification locale uniquement, sans Campaign ni push token.
+C15 lit la session existante, les consentements tenant-scoped à la demande et les droits de données
+FID-27. Les deep links acceptés sont une liste fermée et toute ressource Loyalty est revalidée par
+l'API Customer-scoped. B24 relit le contexte Business FID-40 et retire les données dès que l'accès
+n'est plus autorisé.

@@ -485,6 +485,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/me/consent-policies': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Liste les textes de consentement marketing actuellement présentables
+     * @description Projection Customer-safe sans décision personnelle. La version et le texte sont fournis par le domaine afin que le client ne les code pas en dur.
+     */
+    get: operations['listMyConsentPolicies'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/me/erasure': {
     parameters: {
       query?: never;
@@ -1171,6 +1191,14 @@ export interface components {
     ConsentChannel: 'EMAIL';
     /** @enum {string} */
     ConsentDecision: 'GRANTED' | 'DENIED';
+    ConsentPolicy: {
+      channel: components['schemas']['ConsentChannel'];
+      text: string;
+      version: string;
+    };
+    ConsentPolicyList: {
+      items: components['schemas']['ConsentPolicy'][];
+    };
     CreateLoyaltyProgramRequest: {
       name: string;
     };
@@ -3158,6 +3186,28 @@ export interface operations {
           'application/problem+json': components['schemas']['Problem'];
         };
       };
+      503: components['responses']['IdentityProviderProblem'];
+    };
+  };
+  listMyConsentPolicies: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Policies actuellement supportées */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ConsentPolicyList'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
       503: components['responses']['IdentityProviderProblem'];
     };
   };

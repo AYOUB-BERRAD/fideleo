@@ -26,6 +26,16 @@ function resolveLocalRef(document: OpenApiNode, value: unknown): OpenApiNode {
 }
 
 describe('OpenAPI error contract', () => {
+  it('publishes the current consent policy as machine-readable Customer data', async () => {
+    const document = await openApiDocument();
+    const operation = object(object(object(document.paths)['/me/consent-policies']).get);
+    expect(operation.operationId).toBe('listMyConsentPolicies');
+    expect(operation['x-fideleo-audience']).toBe('customer');
+    expect(JSON.stringify(object(object(operation.responses)['200']))).toContain(
+      'ConsentPolicyList',
+    );
+  });
+
   it('documents the Staff operation contexts as a Staff-only narrow projection', async () => {
     const document = await openApiDocument();
     const operation = object(object(object(document.paths)['/business/operation-contexts']).get);

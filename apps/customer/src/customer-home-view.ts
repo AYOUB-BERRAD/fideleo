@@ -7,7 +7,10 @@ export type CustomerScreen =
   | 'rewards'
   | 'qr'
   | 'discover'
-  | 'join';
+  | 'join'
+  | 'profile'
+  | 'profile-consents'
+  | 'notifications';
 
 export function mergeMembershipPage(
   current: MembershipList | null,

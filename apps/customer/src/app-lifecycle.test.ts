@@ -1,7 +1,9 @@
 import React from 'react';
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { Linking } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
+import type * as CustomerApiModule from './api';
 
 vi.mock('react-native-qrcode-svg', () => ({
   default: function MockQrCode() {
@@ -24,6 +26,13 @@ const harness = vi.hoisted(() => ({
     redemptions: vi.fn(),
     reserve: vi.fn(),
     cancelRedemption: vi.fn(),
+    consentPolicies: vi.fn(),
+    consents: vi.fn(),
+    recordConsent: vi.fn(),
+    requestExport: vi.fn(),
+    downloadExport: vi.fn(),
+    closeAccount: vi.fn(),
+    eraseAccount: vi.fn(),
   },
   authResult: null as Record<string, unknown> | null,
   authorizations: {
@@ -56,12 +65,20 @@ vi.mock('expo-auth-session', () => ({
 }));
 
 vi.mock('expo-web-browser', () => ({ maybeCompleteAuthSession: vi.fn() }));
-vi.mock('./api', () => ({
-  GeneratedCustomerApi: class {
-    constructor() {
-      return harness.api;
-    }
-  },
+vi.mock('./api', async (importOriginal) => {
+  const actual = await importOriginal<typeof CustomerApiModule>();
+  return {
+    ...actual,
+    GeneratedCustomerApi: class {
+      constructor() {
+        return harness.api;
+      }
+    },
+  };
+});
+vi.mock('./notification-permissions', () => ({
+  readNotificationPermission: vi.fn().mockResolvedValue('DENIED'),
+  requestNotificationPermission: vi.fn().mockResolvedValue('DENIED'),
 }));
 vi.mock('./config', () => ({
   readCustomerAuthConfig: () => ({
@@ -95,6 +112,11 @@ vi.mock('./session-storage', () => ({
   },
 }));
 import App from '../App';
+import { CustomerApiError } from './api';
+import {
+  readNotificationPermission,
+  requestNotificationPermission,
+} from './notification-permissions';
 
 const customerA = session('00000000-0000-4000-8000-000000000001', 'a@example.com');
 const customerB = session('00000000-0000-4000-8000-000000000002', 'b@example.com');
@@ -271,6 +293,13 @@ async function mount() {
   return renderer;
 }
 
+async function flush(): Promise<void> {
+  await act(async () => {
+    await Promise.resolve();
+    await Promise.resolve();
+  });
+}
+
 async function loadMemberships(renderer: ReactTestRenderer) {
   await vi.waitFor(() =>
     expect(
@@ -328,6 +357,38 @@ describe('C10 mounted customer lifecycle', () => {
     harness.api.redemptions.mockResolvedValue({ items: [], nextCursor: null });
     harness.api.reserve.mockResolvedValue(reservedResponse());
     harness.api.cancelRedemption.mockResolvedValue({});
+    harness.api.consentPolicies.mockResolvedValue({
+      items: [
+        {
+          channel: 'EMAIL',
+          version: 'email-marketing-v1',
+          text: 'Texte marketing serveur.',
+        },
+      ],
+    });
+    harness.api.consents.mockResolvedValue({ items: [] });
+    harness.api.recordConsent.mockResolvedValue({
+      channel: 'EMAIL',
+      decision: 'DENIED',
+      policyVersion: 'email-marketing-v1',
+      recordedAt: '2026-09-24T12:00:00.000Z',
+    });
+    harness.api.requestExport.mockResolvedValue({
+      exportId: '70000000-0000-4000-8000-000000000001',
+      downloadUrl: '/v1/me/exports/70000000-0000-4000-8000-000000000001',
+      expiresAt: '2026-09-24T12:10:00.000Z',
+    });
+    harness.api.downloadExport.mockResolvedValue({
+      schemaVersion: 1,
+      exportedAt: '2026-09-24T12:00:00.000Z',
+      customer: { ...customerA.customer, closedAt: null },
+      memberships: [],
+    });
+    harness.api.closeAccount.mockResolvedValue(undefined);
+    harness.api.eraseAccount.mockResolvedValue(undefined);
+    vi.mocked(readNotificationPermission).mockResolvedValue('DENIED');
+    vi.mocked(requestNotificationPermission).mockResolvedValue('DENIED');
+    vi.spyOn(Linking, 'getInitialURL').mockResolvedValue(null);
   });
 
   it('purges Customer A immediately during a slow failed logout and starts Customer B empty', async () => {
@@ -1187,6 +1248,202 @@ describe('C10 mounted customer lifecycle', () => {
     await vi.waitFor(() => expect(contains(renderer, 'Se connecter avec AuthKit')).toBe(true));
     expect(contains(renderer, 'Votre session a expiré')).toBe(true);
     expect(contains(renderer, 'Enseigne A')).toBe(false);
+  });
+
+  it('persists an EMAIL withdrawal across a full remount and keeps the Membership active', async () => {
+    const first = await mount();
+    await loadMemberships(first);
+    await press(first.root, 'Profil');
+    await press(first.root, 'Gérer les préférences de Enseigne A');
+    await vi.waitFor(() => expect(contains(first, 'Texte marketing serveur.')).toBe(true));
+    await press(first.root, 'Désactiver les communications marketing par e-mail');
+    expect(harness.api.recordConsent).toHaveBeenCalledWith(
+      'access-token',
+      membershipA.membershipId,
+      'DENIED',
+      'email-marketing-v1',
+    );
+    await vi.waitFor(() => expect(containsText(first.root, 'État serveur : Désactivé')).toBe(true));
+    await act(async () => first.unmount());
+
+    harness.api.consents.mockResolvedValue({
+      items: [
+        {
+          channel: 'EMAIL',
+          decision: 'DENIED',
+          policyVersion: 'email-marketing-v1',
+          recordedAt: '2026-09-24T12:00:00.000Z',
+        },
+      ],
+    });
+    const reconnected = await mount();
+    await loadMemberships(reconnected);
+    await press(reconnected.root, 'Profil');
+    await press(reconnected.root, 'Gérer les préférences de Enseigne A');
+    await vi.waitFor(() =>
+      expect(containsText(reconnected.root, 'État serveur : Désactivé')).toBe(true),
+    );
+    await press(reconnected.root, 'Retour au profil');
+    expect(containsText(reconnected.root, 'Adhésion : Active')).toBe(true);
+  });
+
+  it('keeps consent state scoped to each Membership and ignores a late response from A', async () => {
+    const slowA = deferred<{ items: unknown[] }>();
+    harness.api.consents.mockReturnValueOnce(slowA.promise).mockResolvedValueOnce({
+      items: [
+        {
+          channel: 'EMAIL',
+          decision: 'GRANTED',
+          policyVersion: 'email-marketing-v1',
+          recordedAt: '2026-09-24T12:00:00.000Z',
+        },
+      ],
+    });
+    const renderer = await mount();
+    await loadMemberships(renderer);
+    await press(renderer.root, 'Profil');
+    await startPress(renderer.root, 'Gérer les préférences de Enseigne A');
+    await press(renderer.root, 'Retour au profil');
+    await press(renderer.root, 'Gérer les préférences de Enseigne B');
+    await flush();
+    await vi.waitFor(() => expect(containsText(renderer.root, 'État serveur : Activé')).toBe(true));
+    await act(async () =>
+      slowA.resolve({
+        items: [
+          {
+            channel: 'EMAIL',
+            decision: 'DENIED',
+            policyVersion: 'email-marketing-v1',
+            recordedAt: '2026-09-24T12:00:00.000Z',
+          },
+        ],
+      }),
+    );
+    expect(containsText(renderer.root, 'État serveur : Activé')).toBe(true);
+    expect(containsText(renderer.root, 'État serveur : Désactivé')).toBe(false);
+  });
+
+  it('reloads a changed policy and requires another explicit consent action', async () => {
+    harness.api.recordConsent.mockRejectedValueOnce(
+      new CustomerApiError('CONSENT_POLICY_VERSION_MISMATCH', 'changed'),
+    );
+    harness.api.consentPolicies
+      .mockResolvedValueOnce({
+        items: [{ channel: 'EMAIL', version: 'email-marketing-v1', text: 'Ancien texte.' }],
+      })
+      .mockResolvedValueOnce({
+        items: [
+          { channel: 'EMAIL', version: 'email-marketing-v2', text: 'Nouveau texte serveur.' },
+        ],
+      });
+    const renderer = await mount();
+    await loadMemberships(renderer);
+    await press(renderer.root, 'Profil');
+    await press(renderer.root, 'Gérer les préférences de Enseigne A');
+    await press(renderer.root, 'Activer les communications marketing par e-mail');
+    await vi.waitFor(() => expect(contains(renderer, 'Nouveau texte serveur.')).toBe(true));
+    expect(contains(renderer, 'Relisez-le puis confirmez explicitement')).toBe(true);
+    expect(harness.api.recordConsent).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows denied OS notification permission without changing EMAIL consent', async () => {
+    const renderer = await mount();
+    await loadMemberships(renderer);
+    await press(renderer.root, 'Notifications');
+    await flush();
+    await vi.waitFor(() =>
+      expect(contains(renderer, 'notifications sont refusées dans les réglages')).toBe(true),
+    );
+    expect(contains(renderer, 'indépendante de vos consentements marketing')).toBe(true);
+    expect(harness.api.recordConsent).not.toHaveBeenCalled();
+  });
+
+  it('rejects a foreign Loyalty deep link through the Customer-scoped server read', async () => {
+    vi.mocked(Linking.getInitialURL).mockResolvedValueOnce(
+      'fideleo://loyalty/90000000-0000-4000-8000-000000000099',
+    );
+    harness.api.loyalty.mockRejectedValueOnce(new Error('not found'));
+    const renderer = await mount();
+    await flush();
+    await vi.waitFor(() =>
+      expect(contains(renderer, 'Contenu indisponible ou non autorisé.')).toBe(true),
+    );
+    expect(contains(renderer, 'Solde serveur')).toBe(false);
+    expect(harness.api.loyalty).toHaveBeenCalledWith(
+      'access-token',
+      '90000000-0000-4000-8000-000000000099',
+    );
+  });
+
+  it('never executes an external or destructive deep link', async () => {
+    vi.mocked(Linking.getInitialURL).mockResolvedValueOnce(
+      'fideleo://open?url=https://evil.example',
+    );
+    const renderer = await mount();
+    await flush();
+    await vi.waitFor(() =>
+      expect(contains(renderer, 'Ce contenu n’est plus disponible.')).toBe(true),
+    );
+    expect(harness.api.closeAccount).not.toHaveBeenCalled();
+    expect(harness.api.eraseAccount).not.toHaveBeenCalled();
+    expect(harness.api.loyalty).not.toHaveBeenCalled();
+  });
+
+  it('retrieves an authenticated export without opening its path externally', async () => {
+    const renderer = await mount();
+    await loadMemberships(renderer);
+    await press(renderer.root, 'Profil');
+    await press(renderer.root, 'Demander mon export');
+    await vi.waitFor(() => expect(contains(renderer, 'Export généré le')).toBe(true));
+    expect(harness.api.requestExport).toHaveBeenCalledWith('access-token');
+    expect(harness.api.downloadExport).toHaveBeenCalledWith(
+      'access-token',
+      '70000000-0000-4000-8000-000000000001',
+    );
+  });
+
+  it('requires confirmation and clears the session only after server-confirmed closure', async () => {
+    const renderer = await mount();
+    await loadMemberships(renderer);
+    await press(renderer.root, 'Profil');
+    await press(renderer.root, 'Préparer la fermeture');
+    expect(harness.api.closeAccount).not.toHaveBeenCalled();
+    await press(renderer.root, 'Confirmer la fermeture du compte');
+    await vi.waitFor(() => expect(contains(renderer, 'Se connecter avec AuthKit')).toBe(true));
+    expect(harness.api.closeAccount).toHaveBeenCalledTimes(1);
+    expect(harness.sessions.logout).toHaveBeenCalledTimes(1);
+  });
+
+  it('exposes accessible consent semantics on the critical mobile path', async () => {
+    const renderer = await mount();
+    await loadMemberships(renderer);
+    await press(renderer.root, 'Profil');
+    await press(renderer.root, 'Gérer les préférences de Enseigne A');
+    await vi.waitFor(() => expect(contains(renderer, 'Texte marketing serveur.')).toBe(true));
+    const withdrawal = button(renderer.root, 'Désactiver les communications marketing par e-mail');
+    expect(withdrawal.props).toMatchObject({
+      accessibilityRole: 'button',
+      accessibilityHint: 'Retire votre consentement marketing sans fermer votre fidélité',
+      accessibilityState: { disabled: false, busy: false },
+    });
+  });
+
+  it('blocks a double erasure confirmation while the first server request is pending', async () => {
+    const pending = deferred<void>();
+    harness.api.eraseAccount.mockReturnValue(pending.promise);
+    const renderer = await mount();
+    await loadMemberships(renderer);
+    await press(renderer.root, 'Profil');
+    await press(renderer.root, 'Préparer l’effacement');
+    const confirm = button(renderer.root, 'Confirmer l’effacement irréversible');
+    await act(async () => {
+      void confirm.props.onPress();
+      void confirm.props.onPress();
+      await Promise.resolve();
+    });
+    expect(harness.api.eraseAccount).toHaveBeenCalledTimes(1);
+    await act(async () => pending.resolve());
+    await vi.waitFor(() => expect(contains(renderer, 'Se connecter avec AuthKit')).toBe(true));
   });
 });
 

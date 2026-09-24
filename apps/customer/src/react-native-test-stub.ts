@@ -14,6 +14,10 @@ export const Pressable = primitive('Pressable');
 export const Text = primitive('Text');
 export const TextInput = primitive('TextInput');
 export const View = primitive('View');
+export const Linking = {
+  getInitialURL: async () => null,
+  addEventListener: () => ({ remove() {} }),
+};
 
 export function FlatList({
   data,

@@ -6,6 +6,6 @@
     "version": "0.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
-    "plugins": ["expo-secure-store"]
+    "plugins": ["expo-secure-store", "expo-notifications"]
   }
 }

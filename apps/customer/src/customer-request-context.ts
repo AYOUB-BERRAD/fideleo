@@ -6,7 +6,11 @@ export type CustomerRequestKind =
   | 'benefits'
   | 'redemptions'
   | 'loyalty'
-  | 'mutation';
+  | 'mutation'
+  | 'profile'
+  | 'consents'
+  | 'data-rights'
+  | 'deeplink';
 
 export interface CustomerRequestToken {
   customerId: string | null;
