@@ -17,6 +17,8 @@
   branding tenant, locales FR/arabe et éventuels thèmes futurs sans les implémenter ici.
 - Le web utilise propriétés CSS logiques et focus inline visible. Le native utilise start/end,
   `direction`/`writingDirection`, touch targets de 48 px et ne désactive pas le scaling du texte.
+- Le `FormField` native transmet un nom accessible cross-platform au contrôle enfant; `required`
+  complète ce nom avec une annonce remplaçable via `requiredAnnouncement` pour la localisation.
 - Les packages UI dépendent uniquement des tokens et de leurs peers de rendu; aucun import métier,
   database ou `apps/*`.
 
@@ -34,8 +36,9 @@
 
 ## Validation
 
-- Tests unitaires ciblés tokens/web/native : 3 fichiers, 10 tests réussis.
-- `pnpm check` : réussi; 94 fichiers et 598 tests Vitest réussis, secrets, frontières
+- Tests unitaires ciblés tokens/web/native : 3 fichiers, 12 tests réussis, dont association directe
+  `FormField`/contrôle et annonce required avec label personnalisé, hint, disabled et RTL.
+- `pnpm check` : réussi; 94 fichiers et 600 tests Vitest réussis, secrets, frontières
   d'architecture, contrats, lint, typecheck et format inclus.
 - Playwright Chromium : 2 parcours réussis, preuve design system et non-régression B10.
 - `pnpm install --frozen-lockfile` et `pnpm build` : réussis; build Turbo 12/12 tâches.

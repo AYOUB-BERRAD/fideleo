@@ -1,7 +1,16 @@
 import { createElement, useState } from 'react';
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
+import { TextInput as NativeTextInput } from 'react-native';
 import { describe, expect, it, vi } from 'vitest';
-import { Button, EmptyState, ErrorState, ForbiddenState, LoadingState, TextField } from './index';
+import {
+  Button,
+  EmptyState,
+  ErrorState,
+  ForbiddenState,
+  FormField,
+  LoadingState,
+  TextField,
+} from './index';
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -18,6 +27,49 @@ function primitive(root: ReactTestInstance, name: string) {
 }
 
 describe('@fideleo/ui-native public primitives', () => {
+  it('gives a control used directly in FormField an accessible name from its label', () => {
+    const renderer = render(
+      createElement(FormField, {
+        children: createElement(NativeTextInput, { onChangeText: () => undefined, value: '' }),
+        label: 'Name',
+      }),
+    );
+
+    expect(primitive(renderer.root, 'TextInput').props.accessibilityLabel).toBe('Name');
+  });
+
+  it('announces required fields while preserving custom accessibility and disabled RTL state', () => {
+    const required = render(
+      createElement(TextField, {
+        label: 'Name',
+        onChangeText: () => undefined,
+        required: true,
+        value: '',
+      }),
+    );
+    expect(primitive(required.root, 'TextInput').props.accessibilityLabel).toBe('Name, Required');
+
+    const customized = render(
+      createElement(TextField, {
+        accessibilityHint: 'يظهر في الملف',
+        accessibilityLabel: 'الاسم المفضل',
+        direction: 'rtl',
+        disabled: true,
+        label: 'الاسم',
+        onChangeText: () => undefined,
+        required: true,
+        requiredAnnouncement: 'مطلوب',
+        value: '',
+      }),
+    );
+    expect(primitive(customized.root, 'TextInput').props).toMatchObject({
+      accessibilityHint: 'يظهر في الملف',
+      accessibilityLabel: 'الاسم المفضل, مطلوب',
+      accessibilityState: { disabled: true },
+      editable: false,
+    });
+  });
+
   it('uses an accessible 48px touch target and blocks disabled/loading actions', () => {
     const onPress = vi.fn();
     const renderer = render(createElement(Button, { label: 'Continue', loading: true, onPress }));

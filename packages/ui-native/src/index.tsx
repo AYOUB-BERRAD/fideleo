@@ -1,5 +1,12 @@
 import { colors, dimensions, elevation, radii, spacing, typography } from '@fideleo/design-tokens';
-import { useId, useState, type ReactNode } from 'react';
+import {
+  cloneElement,
+  isValidElement,
+  useId,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -118,13 +125,21 @@ export function Button({
   );
 }
 
+export interface FormFieldControlAccessibilityProps {
+  accessibilityHint?: string;
+  accessibilityLabel?: string;
+}
+
 export interface FormFieldProps {
-  children: ReactNode;
+  children:
+    | ReactElement<FormFieldControlAccessibilityProps>
+    | ((props: FormFieldControlAccessibilityProps) => ReactNode);
   direction?: Direction;
   error?: string;
   hint?: string;
   label: string;
   required?: boolean;
+  requiredAnnouncement?: string;
 }
 
 export function FormField({
@@ -134,7 +149,23 @@ export function FormField({
   hint,
   label,
   required = false,
+  requiredAnnouncement = 'Required',
 }: FormFieldProps) {
+  const controlHint = error ?? hint;
+  const accessibleName = (controlLabel?: string) => {
+    const name = controlLabel ?? label;
+    return required ? `${name}, ${requiredAnnouncement}` : name;
+  };
+  const control =
+    typeof children === 'function'
+      ? children({ accessibilityHint: controlHint, accessibilityLabel: accessibleName() })
+      : isValidElement<FormFieldControlAccessibilityProps>(children)
+        ? cloneElement(children, {
+            accessibilityHint: children.props.accessibilityHint ?? controlHint,
+            accessibilityLabel: accessibleName(children.props.accessibilityLabel),
+          })
+        : children;
+
   return (
     <View style={{ direction, gap: spacing.xs, width: '100%' }}>
       <Text
@@ -149,7 +180,7 @@ export function FormField({
         {label}
         {required ? ' *' : ''}
       </Text>
-      {children}
+      {control}
       {hint ? (
         <Text
           style={{
@@ -191,6 +222,7 @@ export interface TextFieldProps extends Omit<TextInputProps, 'style'> {
   inputStyle?: StyleProp<TextStyle>;
   label: string;
   required?: boolean;
+  requiredAnnouncement?: string;
 }
 
 export function TextField({
@@ -204,13 +236,21 @@ export function TextField({
   inputStyle,
   label,
   required = false,
+  requiredAnnouncement,
   ...inputProps
 }: TextFieldProps) {
   const generatedId = useId().replaceAll(':', '');
   const errorOrHint = error ?? hint;
   return (
     <View style={containerStyle}>
-      <FormField direction={direction} error={error} hint={hint} label={label} required={required}>
+      <FormField
+        direction={direction}
+        error={error}
+        hint={hint}
+        label={label}
+        required={required}
+        requiredAnnouncement={requiredAnnouncement}
+      >
         <TextInput
           {...inputProps}
           accessibilityHint={accessibilityHint ?? errorOrHint}
