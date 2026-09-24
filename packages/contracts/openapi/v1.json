@@ -463,6 +463,27 @@
         }
       }
     },
+    "/business/operation-contexts": {
+      "get": {
+        "operationId": "listBusinessOperationContexts",
+        "summary": "Liste les contextes tenant et magasin accessibles au Staff connecté",
+        "description": "Projection étroite dérivée de l'identité Staff authentifiée. Seuls les tenants, StaffMemberships et magasins actifs réellement accessibles sont retournés; la sélection côté navigateur ne confère aucun droit.",
+        "security": [{ "workOsBearer": [] }],
+        "x-fideleo-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Contextes opérationnels actifs et capacités dérivées des permissions existantes",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/BusinessOperationContextList" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "503": { "$ref": "#/components/responses/IdentityProviderProblem" }
+        }
+      }
+    },
     "/me/memberships": {
       "get": {
         "operationId": "listMyMemberships",
@@ -3040,6 +3061,46 @@
             "additionalProperties": false
           }
         ]
+      },
+      "BusinessOperationContextList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["contexts"],
+        "properties": {
+          "contexts": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/BusinessOperationContext" }
+          }
+        }
+      },
+      "BusinessOperationContext": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["tenantId", "tenantName", "staffMembershipId", "role", "stores"],
+        "properties": {
+          "tenantId": { "type": "string", "format": "uuid" },
+          "tenantName": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "staffMembershipId": { "type": "string", "format": "uuid" },
+          "role": {
+            "type": "string",
+            "enum": ["OWNER", "MANAGER", "CASHIER", "MARKETING", "ANALYST"]
+          },
+          "stores": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["storeId", "storeName", "canResolveQr", "canEarn", "canFulfill"],
+              "properties": {
+                "storeId": { "type": "string", "format": "uuid" },
+                "storeName": { "type": "string", "minLength": 1, "maxLength": 120 },
+                "canResolveQr": { "type": "boolean" },
+                "canEarn": { "type": "boolean" },
+                "canFulfill": { "type": "boolean" }
+              }
+            }
+          }
+        }
       },
       "ProgramMode": { "type": "string", "enum": ["POINTS", "VISITS"] },
       "ProgramVersionStatus": {

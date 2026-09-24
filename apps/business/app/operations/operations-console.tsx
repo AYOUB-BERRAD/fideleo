@@ -1,0 +1,644 @@
+'use client';
+
+import { colors, spacing, typography } from '@fideleo/design-tokens';
+import {
+  Button,
+  EmptyState,
+  Feedback,
+  ForbiddenState,
+  LoadingState,
+  Surface,
+  TextField,
+} from '@fideleo/ui-web';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+
+export interface OperationStore {
+  storeId: string;
+  storeName: string;
+  canResolveQr: boolean;
+  canEarn: boolean;
+  canFulfill: boolean;
+}
+
+export interface OperationContext {
+  tenantId: string;
+  tenantName: string;
+  staffMembershipId: string;
+  role: 'OWNER' | 'MANAGER' | 'CASHIER' | 'MARKETING' | 'ANALYST';
+  stores: OperationStore[];
+}
+
+export interface QrResolution {
+  resolutionId: string;
+  status: 'MEMBERSHIP_FOUND' | 'MEMBERSHIP_REQUIRED';
+  membershipId?: string;
+  membershipStatus?: 'ACTIVE' | 'SUSPENDED' | 'CLOSED';
+  expiresAt: string;
+}
+
+export interface ActivityResult {
+  activityId: string;
+  status: 'ACCEPTED';
+  unit: 'POINTS' | 'VISITS';
+  earnedQuantity: string;
+  balance: string;
+  occurredAt: string;
+}
+
+export interface FulfillmentResult {
+  redemptionId: string;
+  redemptionState?: string;
+  status: string;
+}
+
+export interface OperationsTransport {
+  contexts(): Promise<{ contexts: OperationContext[] }>;
+  resolveQr(input: { tenantId: string; storeId: string; token: string }): Promise<QrResolution>;
+  recordVisit(input: {
+    tenantId: string;
+    storeId: string;
+    membershipId: string;
+    operationKey: string;
+  }): Promise<ActivityResult>;
+  fulfill(input: {
+    tenantId: string;
+    storeId: string;
+    nonce: string;
+    operationKey: string;
+  }): Promise<FulfillmentResult>;
+}
+
+export interface CameraSession {
+  start(video: HTMLVideoElement, onCode: (code: string) => void): Promise<void>;
+  stop(): void;
+}
+
+interface BarcodeDetectorLike {
+  detect(source: HTMLVideoElement): Promise<Array<{ rawValue?: string }>>;
+}
+
+interface BarcodeDetectorConstructor {
+  new (options: { formats: string[] }): BarcodeDetectorLike;
+}
+
+export class OperationApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+async function request<T>(url: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(url, { ...init, cache: 'no-store' });
+  const payload = (await response.json().catch(() => null)) as
+    | (T & { code?: string; detail?: string })
+    | null;
+  if (!response.ok) {
+    throw new OperationApiError(
+      response.status,
+      payload?.code ?? 'NETWORK_ERROR',
+      payload?.detail ?? `Erreur HTTP ${response.status}.`,
+    );
+  }
+  if (!payload) throw new Error('Réponse serveur vide.');
+  return payload;
+}
+
+export const browserOperationsTransport: OperationsTransport = {
+  contexts: () => request('/operations/api/contexts'),
+  resolveQr: (input) =>
+    request('/operations/api/qr', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(input),
+    }),
+  recordVisit: (input) =>
+    request('/operations/api/activity', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(input),
+    }),
+  fulfill: (input) =>
+    request('/operations/api/fulfillment', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(input),
+    }),
+};
+
+export function createBrowserCameraSession(): CameraSession {
+  let stream: MediaStream | null = null;
+  let frame: number | null = null;
+  let stopped = false;
+  return {
+    async start(video, onCode) {
+      const detectorConstructor = (
+        globalThis as typeof globalThis & {
+          BarcodeDetector?: BarcodeDetectorConstructor;
+        }
+      ).BarcodeDetector;
+      if (!navigator.mediaDevices?.getUserMedia || !detectorConstructor) {
+        throw new Error('CAMERA_UNSUPPORTED');
+      }
+      stopped = false;
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+      video.srcObject = stream;
+      await video.play();
+      const detector = new detectorConstructor({ formats: ['qr_code'] });
+      const scan = async () => {
+        if (stopped) return;
+        try {
+          const [result] = await detector.detect(video);
+          if (result?.rawValue) {
+            onCode(result.rawValue);
+            return;
+          }
+        } catch {
+          // A transient frame decode error is not a permission or transport failure.
+        }
+        frame = requestAnimationFrame(() => void scan());
+      };
+      frame = requestAnimationFrame(() => void scan());
+    },
+    stop() {
+      stopped = true;
+      if (frame !== null) cancelAnimationFrame(frame);
+      frame = null;
+      for (const track of stream?.getTracks() ?? []) track.stop();
+      stream = null;
+    },
+  };
+}
+
+function CameraCapture({
+  label,
+  onCode,
+  sessionFactory = createBrowserCameraSession,
+}: {
+  label: string;
+  onCode: (code: string) => void;
+  sessionFactory?: () => CameraSession;
+}) {
+  const video = useRef<HTMLVideoElement>(null);
+  const session = useRef<CameraSession | null>(null);
+  const [cameraState, setCameraState] = useState<'IDLE' | 'ACTIVE' | 'ERROR'>('IDLE');
+  const [cameraMessage, setCameraMessage] = useState('');
+
+  const stop = useCallback(() => {
+    session.current?.stop();
+    session.current = null;
+    setCameraState('IDLE');
+  }, []);
+
+  useEffect(() => stop, [stop]);
+
+  const start = async () => {
+    if (!video.current) return;
+    session.current?.stop();
+    const next = sessionFactory();
+    session.current = next;
+    setCameraMessage('');
+    try {
+      await next.start(video.current, (code) => {
+        next.stop();
+        session.current = null;
+        setCameraState('IDLE');
+        onCode(code);
+      });
+      setCameraState('ACTIVE');
+    } catch (error) {
+      next.stop();
+      session.current = null;
+      setCameraState('ERROR');
+      setCameraMessage(
+        error instanceof DOMException && error.name === 'NotAllowedError'
+          ? 'Accès caméra refusé. Collez le code sécurisé ci-dessous.'
+          : 'Caméra indisponible. Collez le code sécurisé ci-dessous.',
+      );
+    }
+  };
+
+  return (
+    <div style={{ display: 'grid', gap: spacing.sm }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: spacing.sm }}>
+        <Button type="button" variant="secondary" onClick={() => void start()}>
+          {label}
+        </Button>
+        {cameraState === 'ACTIVE' ? (
+          <Button type="button" variant="secondary" onClick={stop}>
+            Arrêter la caméra
+          </Button>
+        ) : null}
+      </div>
+      <video
+        ref={video}
+        aria-label="Aperçu caméra local"
+        muted
+        playsInline
+        hidden={cameraState !== 'ACTIVE'}
+        style={{ inlineSize: '100%', maxInlineSize: 480 }}
+      />
+      {cameraMessage ? <Feedback tone="warning">{cameraMessage}</Feedback> : null}
+    </div>
+  );
+}
+
+const preferenceKey = 'fideleo.business.operation-context.v1';
+
+function operationId(): string {
+  return globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
+}
+
+function roleLabel(role: OperationContext['role']): string {
+  return {
+    OWNER: 'Propriétaire',
+    MANAGER: 'Manager',
+    CASHIER: 'Caisse',
+    MARKETING: 'Marketing',
+    ANALYST: 'Analyse',
+  }[role];
+}
+
+export function OperationsConsole({
+  transport = browserOperationsTransport,
+  cameraFactory = createBrowserCameraSession,
+  revalidationMs = 30_000,
+  now = () => Date.now(),
+}: {
+  transport?: OperationsTransport;
+  cameraFactory?: () => CameraSession;
+  revalidationMs?: number;
+  now?: () => number;
+}) {
+  const [contexts, setContexts] = useState<OperationContext[] | null>(null);
+  const [selection, setSelection] = useState<{ tenantId: string; storeId: string } | null>(null);
+  const [contextMessage, setContextMessage] = useState('');
+  const [qrCode, setQrCode] = useState('');
+  const [qrResolution, setQrResolution] = useState<QrResolution | null>(null);
+  const [qrPending, setQrPending] = useState(false);
+  const [qrMessage, setQrMessage] = useState('');
+  const [activityPending, setActivityPending] = useState(false);
+  const [activityMessage, setActivityMessage] = useState('');
+  const [activityResult, setActivityResult] = useState<ActivityResult | null>(null);
+  const [nonce, setNonce] = useState('');
+  const [fulfillmentPending, setFulfillmentPending] = useState(false);
+  const [fulfillmentMessage, setFulfillmentMessage] = useState('');
+  const requestGeneration = useRef(0);
+  const activityKey = useRef(operationId());
+  const fulfillmentKey = useRef(operationId());
+  const activityInFlight = useRef(false);
+  const fulfillmentInFlight = useRef(false);
+  const contextInvalidated = useRef(false);
+
+  const selectedContext = contexts?.find((item) => item.tenantId === selection?.tenantId);
+  const selectedStore = selectedContext?.stores.find((item) => item.storeId === selection?.storeId);
+
+  const choose = useCallback((next: { tenantId: string; storeId: string } | null) => {
+    contextInvalidated.current = false;
+    setSelection(next);
+    setQrResolution(null);
+    setQrMessage('');
+    setActivityMessage('');
+    setActivityResult(null);
+    setFulfillmentMessage('');
+    if (next) localStorage.setItem(preferenceKey, JSON.stringify(next));
+    else localStorage.removeItem(preferenceKey);
+  }, []);
+
+  const loadContexts = useCallback(async () => {
+    const generation = requestGeneration.current + 1;
+    requestGeneration.current = generation;
+    try {
+      const response = await transport.contexts();
+      if (requestGeneration.current !== generation) return;
+      setContexts(response.contexts);
+      setContextMessage('');
+      setSelection((current) => {
+        let candidate = current;
+        if (!candidate) {
+          try {
+            candidate = JSON.parse(localStorage.getItem(preferenceKey) ?? 'null') as typeof current;
+          } catch {
+            localStorage.removeItem(preferenceKey);
+          }
+        }
+        const valid = response.contexts
+          .find((context) => context.tenantId === candidate?.tenantId)
+          ?.stores.some((store) => store.storeId === candidate?.storeId);
+        if (valid) {
+          contextInvalidated.current = false;
+          return candidate;
+        }
+        if (candidate) {
+          contextInvalidated.current = true;
+          localStorage.removeItem(preferenceKey);
+          setQrResolution(null);
+          setContextMessage('Votre accès à ce contexte magasin a été retiré.');
+          return null;
+        }
+        if (contextInvalidated.current) return null;
+        if (response.contexts.length === 1 && response.contexts[0]!.stores.length === 1) {
+          const only = {
+            tenantId: response.contexts[0]!.tenantId,
+            storeId: response.contexts[0]!.stores[0]!.storeId,
+          };
+          localStorage.setItem(preferenceKey, JSON.stringify(only));
+          return only;
+        }
+        return null;
+      });
+    } catch {
+      if (requestGeneration.current === generation) {
+        setContextMessage('Impossible de vérifier vos accès. Les opérations sont suspendues.');
+        setSelection(null);
+      }
+    }
+  }, [transport]);
+
+  useEffect(() => {
+    void loadContexts();
+    const interval =
+      revalidationMs > 0 ? window.setInterval(() => void loadContexts(), revalidationMs) : null;
+    const visible = () => {
+      if (document.visibilityState === 'visible') void loadContexts();
+    };
+    document.addEventListener('visibilitychange', visible);
+    return () => {
+      requestGeneration.current += 1;
+      if (interval !== null) window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', visible);
+    };
+  }, [loadContexts, revalidationMs]);
+
+  useEffect(() => {
+    if (!qrResolution) return;
+    const delay = Math.max(0, Date.parse(qrResolution.expiresAt) - now());
+    const timeout = window.setTimeout(() => {
+      setQrResolution(null);
+      setQrMessage('Le contexte client a expiré. Scannez un nouveau code.');
+    }, delay);
+    return () => window.clearTimeout(timeout);
+  }, [now, qrResolution]);
+
+  const resolveCode = async (code: string) => {
+    if (!selection || !selectedStore?.canResolveQr || qrPending) return;
+    setQrCode(code);
+    setQrPending(true);
+    setQrMessage('');
+    setQrResolution(null);
+    try {
+      const result = await transport.resolveQr({ ...selection, token: code });
+      setQrResolution(result);
+      setQrMessage(
+        result.status === 'MEMBERSHIP_REQUIRED'
+          ? 'Le client doit rejoindre cette enseigne depuis son application.'
+          : result.membershipStatus === 'ACTIVE'
+            ? 'Client identifié. Fidélité active.'
+            : 'Client identifié, mais la fidélité ne permet pas un gain.',
+      );
+      setQrCode('');
+      activityKey.current = operationId();
+    } catch (error) {
+      setQrMessage(
+        error instanceof OperationApiError && error.code === 'QR_TOKEN_INVALID'
+          ? 'Ce code n’est plus valide. Demandez au client de le renouveler.'
+          : 'Résolution impossible. Vérifiez le réseau puis réessayez.',
+      );
+      if (error instanceof OperationApiError && error.status === 403) void loadContexts();
+    } finally {
+      setQrPending(false);
+    }
+  };
+
+  const recordVisit = async () => {
+    if (
+      activityInFlight.current ||
+      !selection ||
+      !selectedStore?.canEarn ||
+      qrResolution?.status !== 'MEMBERSHIP_FOUND' ||
+      qrResolution.membershipStatus !== 'ACTIVE' ||
+      !qrResolution.membershipId
+    )
+      return;
+    activityInFlight.current = true;
+    setActivityPending(true);
+    setActivityMessage('');
+    try {
+      const result = await transport.recordVisit({
+        ...selection,
+        membershipId: qrResolution.membershipId,
+        operationKey: activityKey.current,
+      });
+      setActivityResult(result);
+      setActivityMessage('Visite enregistrée depuis la réponse serveur.');
+      setQrResolution(null);
+      activityKey.current = operationId();
+    } catch (error) {
+      setActivityMessage('Résultat incertain. Réessayez avec la même opération.');
+      if (error instanceof OperationApiError && error.status === 403) void loadContexts();
+    } finally {
+      activityInFlight.current = false;
+      setActivityPending(false);
+    }
+  };
+
+  const fulfill = async (code = nonce) => {
+    if (fulfillmentInFlight.current || !selection || !selectedStore?.canFulfill || !code) return;
+    fulfillmentInFlight.current = true;
+    setFulfillmentPending(true);
+    setFulfillmentMessage('');
+    try {
+      const result = await transport.fulfill({
+        ...selection,
+        nonce: code,
+        operationKey: fulfillmentKey.current,
+      });
+      setFulfillmentMessage(
+        result.redemptionState === 'FULFILLED'
+          ? 'Avantage validé par le serveur.'
+          : `État serveur : ${result.redemptionState ?? result.status}.`,
+      );
+      setNonce('');
+      fulfillmentKey.current = operationId();
+    } catch (error) {
+      setFulfillmentMessage('Validation incertaine. Réessayez avec le même code.');
+      if (error instanceof OperationApiError && error.status === 403) void loadContexts();
+    } finally {
+      fulfillmentInFlight.current = false;
+      setFulfillmentPending(false);
+    }
+  };
+
+  const tenantOptions = useMemo(() => contexts ?? [], [contexts]);
+  if (!contexts) return <LoadingState title="Vérification de vos accès magasin" />;
+  if (contexts.length === 0)
+    return (
+      <ForbiddenState
+        title="Accès opérations indisponible"
+        description={contextMessage || 'Aucun contexte magasin actif ne vous est attribué.'}
+        action={<Button onClick={() => void loadContexts()}>Revérifier mes accès</Button>}
+      />
+    );
+
+  return (
+    <div style={{ color: colors.textPrimary, display: 'grid', gap: spacing.lg }}>
+      <Surface elevated>
+        <h1 style={{ fontSize: typography.size.heading, marginBlockStart: 0 }}>
+          Opérations magasin
+        </h1>
+        {contextMessage ? <Feedback tone="warning">{contextMessage}</Feedback> : null}
+        <div style={{ display: 'grid', gap: spacing.md }}>
+          <label>
+            Enseigne
+            <select
+              aria-label="Enseigne"
+              value={selection?.tenantId ?? ''}
+              onChange={(event) => {
+                const context = tenantOptions.find((item) => item.tenantId === event.target.value);
+                choose(
+                  context
+                    ? { tenantId: context.tenantId, storeId: context.stores[0]?.storeId ?? '' }
+                    : null,
+                );
+              }}
+            >
+              <option value="">Choisir une enseigne</option>
+              {tenantOptions.map((context) => (
+                <option key={context.tenantId} value={context.tenantId}>
+                  {context.tenantName}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Magasin
+            <select
+              aria-label="Magasin"
+              disabled={!selectedContext}
+              value={selection?.storeId ?? ''}
+              onChange={(event) =>
+                choose(
+                  selectedContext
+                    ? { tenantId: selectedContext.tenantId, storeId: event.target.value }
+                    : null,
+                )
+              }
+            >
+              <option value="">Choisir un magasin</option>
+              {(selectedContext?.stores ?? []).map((store) => (
+                <option key={store.storeId} value={store.storeId}>
+                  {store.storeName}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        {selectedContext && selectedStore ? (
+          <p role="status">
+            Enseigne : {selectedContext.tenantName} · Magasin : {selectedStore.storeName} · Rôle :{' '}
+            {roleLabel(selectedContext.role)}
+          </p>
+        ) : null}
+      </Surface>
+
+      {!selectedStore ? (
+        <EmptyState
+          title="Choisissez votre magasin"
+          description="Le contexte sera revalidé avant chaque opération."
+        />
+      ) : (
+        <>
+          {selectedStore.canResolveQr ? (
+            <Surface>
+              <h2>B03 — Identifier un client</h2>
+              <CameraCapture
+                label="Scanner le QR client"
+                onCode={(code) => void resolveCode(code)}
+                sessionFactory={cameraFactory}
+              />
+              <TextField
+                label="Code sécurisé du client"
+                autoComplete="off"
+                value={qrCode}
+                onChange={(event) => setQrCode(event.target.value)}
+              />
+              <Button
+                loading={qrPending}
+                disabled={!qrCode}
+                onClick={() => void resolveCode(qrCode)}
+              >
+                Identifier le client
+              </Button>
+              {qrMessage ? (
+                <Feedback
+                  tone={qrResolution?.status === 'MEMBERSHIP_FOUND' ? 'success' : 'warning'}
+                >
+                  {qrMessage}
+                </Feedback>
+              ) : null}
+              {qrResolution?.status === 'MEMBERSHIP_FOUND' &&
+              qrResolution.membershipStatus === 'ACTIVE' &&
+              selectedStore.canEarn ? (
+                <div style={{ marginBlockStart: spacing.md }}>
+                  <h2>B04 — Enregistrer une activité</h2>
+                  <p>La visite sera horodatée par le serveur.</p>
+                  <Button loading={activityPending} onClick={() => void recordVisit()}>
+                    Enregistrer une visite
+                  </Button>
+                </div>
+              ) : null}
+              {activityMessage ? (
+                <Feedback tone={activityResult ? 'success' : 'warning'}>{activityMessage}</Feedback>
+              ) : null}
+              {activityResult ? (
+                <p role="status">
+                  Gain : {activityResult.earnedQuantity}{' '}
+                  {activityResult.unit === 'POINTS' ? 'points' : 'visites'} · Solde serveur :{' '}
+                  {activityResult.balance}
+                </p>
+              ) : null}
+            </Surface>
+          ) : null}
+
+          {selectedStore.canFulfill ? (
+            <Surface>
+              <h2>B05 — Remettre une récompense</h2>
+              <CameraCapture
+                label="Scanner le code de remise"
+                onCode={(code) => {
+                  setNonce(code);
+                  void fulfill(code);
+                }}
+                sessionFactory={cameraFactory}
+              />
+              <TextField
+                label="Code de remise"
+                autoComplete="off"
+                value={nonce}
+                onChange={(event) => setNonce(event.target.value)}
+              />
+              <Button loading={fulfillmentPending} disabled={!nonce} onClick={() => void fulfill()}>
+                Valider la remise
+              </Button>
+              {fulfillmentMessage ? (
+                <Feedback tone={fulfillmentMessage.startsWith('Avantage') ? 'success' : 'warning'}>
+                  {fulfillmentMessage}
+                </Feedback>
+              ) : null}
+            </Surface>
+          ) : null}
+
+          {!selectedStore.canResolveQr && !selectedStore.canEarn && !selectedStore.canFulfill ? (
+            <ForbiddenState
+              title="Aucune opération autorisée"
+              description="Votre rôle permet de consulter ce magasin, mais pas d’effectuer les opérations B03, B04 ou B05."
+            />
+          ) : null}
+        </>
+      )}
+    </div>
+  );
+}

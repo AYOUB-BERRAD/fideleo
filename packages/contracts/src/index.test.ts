@@ -14,6 +14,7 @@ import {
   parseUpdateStoreRequest,
   problemDetailSchema,
   businessQrResolutionResponseSchema,
+  businessOperationContextListResponseSchema,
   customerQrTokenResponseSchema,
   customerDataExportResponseSchema,
   customerExportGrantResponseSchema,
@@ -688,6 +689,37 @@ describe('Customer QR contracts', () => {
         businessQrResolutionResponseSchema.parse({ ...required, ...forbidden }),
       ).toThrow();
     }
+  });
+});
+
+describe('Business operation context contracts', () => {
+  it('exposes only store labels, role and the three existing operational capabilities', () => {
+    const response = {
+      contexts: [
+        {
+          tenantId: '7755b135-2f6a-448d-a1d9-dff079678913',
+          tenantName: 'Maison Délice',
+          staffMembershipId: '318d3f88-9349-4d8e-aee4-d1514c1431e8',
+          role: 'CASHIER',
+          stores: [
+            {
+              storeId: '5f6a3fc7-1ac3-4b2b-a8ca-3114378f48c8',
+              storeName: 'Centre',
+              canResolveQr: true,
+              canEarn: true,
+              canFulfill: true,
+            },
+          ],
+        },
+      ],
+    } as const;
+    expect(businessOperationContextListResponseSchema.parse(response)).toEqual(response);
+    expect(() =>
+      businessOperationContextListResponseSchema.parse({
+        ...response,
+        contexts: [{ ...response.contexts[0], customerEmail: 'forbidden@example.test' }],
+      }),
+    ).toThrow();
   });
 });
 

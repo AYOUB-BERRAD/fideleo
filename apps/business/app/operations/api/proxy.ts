@@ -1,0 +1,51 @@
+import { withAuth } from '@workos-inc/authkit-nextjs';
+import { NextResponse } from 'next/server';
+
+const apiBase = process.env.FIDELEO_API_URL ?? 'http://127.0.0.1:3001/v1';
+
+export async function operationApiRequest(
+  path: string,
+  init: RequestInit = {},
+): Promise<NextResponse> {
+  const { accessToken } = await withAuth({ ensureSignedIn: true });
+  const response = await fetch(`${apiBase}${path}`, {
+    ...init,
+    headers: { ...init.headers, authorization: `Bearer ${accessToken}` },
+    cache: 'no-store',
+  });
+  return new NextResponse(await response.text(), {
+    status: response.status,
+    headers: { 'content-type': response.headers.get('content-type') ?? 'application/json' },
+  });
+}
+
+export async function jsonBody(request: Request): Promise<Record<string, unknown>> {
+  const value = (await request.json()) as unknown;
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+  return value as Record<string, unknown>;
+}
+
+export function requiredString(body: Record<string, unknown>, key: string): string {
+  const value = body[key];
+  return typeof value === 'string' ? value : '';
+}
+
+export function uuidString(body: Record<string, unknown>, key: string): string | null {
+  const value = requiredString(body, key);
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(value)
+    ? value
+    : null;
+}
+
+export function invalidOperationRequest(): NextResponse {
+  return NextResponse.json(
+    {
+      type: 'about:blank',
+      title: 'Request validation failed',
+      status: 422,
+      code: 'VALIDATION_FAILED',
+      detail: 'The operation workstation request is invalid.',
+    },
+    { status: 422 },
+  );
+}

@@ -112,6 +112,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/business/operation-contexts': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Liste les contextes tenant et magasin accessibles au Staff connecté
+     * @description Projection étroite dérivée de l'identité Staff authentifiée. Seuls les tenants, StaffMemberships et magasins actifs réellement accessibles sont retournés; la sélection côté navigateur ne confère aucun droit.
+     */
+    get: operations['listBusinessOperationContexts'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/business/programs': {
     parameters: {
       query?: never;
@@ -1055,6 +1075,26 @@ export interface components {
       updatedAt: string;
       /** Format: email */
       verifiedEmail: string | null;
+    };
+    BusinessOperationContext: {
+      /** @enum {string} */
+      role: 'OWNER' | 'MANAGER' | 'CASHIER' | 'MARKETING' | 'ANALYST';
+      /** Format: uuid */
+      staffMembershipId: string;
+      stores: {
+        canEarn: boolean;
+        canFulfill: boolean;
+        canResolveQr: boolean;
+        /** Format: uuid */
+        storeId: string;
+        storeName: string;
+      }[];
+      /** Format: uuid */
+      tenantId: string;
+      tenantName: string;
+    };
+    BusinessOperationContextList: {
+      contexts: components['schemas']['BusinessOperationContext'][];
     };
     BusinessQrResolution:
       | {
@@ -2331,6 +2371,28 @@ export interface operations {
           'application/problem+json': components['schemas']['Problem'];
         };
       };
+      503: components['responses']['IdentityProviderProblem'];
+    };
+  };
+  listBusinessOperationContexts: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Contextes opérationnels actifs et capacités dérivées des permissions existantes */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['BusinessOperationContextList'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
       503: components['responses']['IdentityProviderProblem'];
     };
   };

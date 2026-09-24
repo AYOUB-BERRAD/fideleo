@@ -1,6 +1,13 @@
 import React from 'react';
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import QRCode from 'react-native-qrcode-svg';
+
+vi.mock('react-native-qrcode-svg', () => ({
+  default: function MockQrCode() {
+    return null;
+  },
+}));
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -1154,6 +1161,8 @@ describe('C10 mounted customer lifecycle', () => {
     await vi.waitFor(() =>
       expect(contains(renderer, '0123456789abcdefghijklmnopqrstuv')).toBe(true),
     );
+    expect(renderer.root.findByType(QRCode).props.value).toBe('0123456789abcdefghijklmnopqrstuv');
+    expect(renderer.root.findByProps({ testID: 'customer-secure-qr' })).toBeDefined();
     expect(contains(renderer, 'Alternative accessible')).toBe(true);
     expect(harness.api.issueQrToken).toHaveBeenCalledTimes(2);
   });

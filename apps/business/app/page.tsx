@@ -13,8 +13,8 @@ export default async function Page() {
       <h1>Fideleo Business</h1>
       <p>Session Staff AuthKit active pour {user.firstName ?? user.email}.</p>
       <p>
+        <Link href="/operations">Ouvrir le poste d’opérations magasin</Link>
         <Link href="/rewards">Administrer le catalogue de récompenses</Link>
-        <Link href="/fulfillment">Valider un avantage en magasin</Link>
       </p>
       <form action={logout}>
         <button type="submit">Se déconnecter</button>

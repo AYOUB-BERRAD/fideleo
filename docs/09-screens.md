@@ -29,6 +29,12 @@ Ce catalogue définit les écrans et leurs comportements ; il ne prétend pas li
 | B03 | Business | Scanner un client | Caméra, saisie de code sécurisé, profil minimum, action visite/reward | Permission caméra refusée ; QR expiré ; client non adhérent | Loyalty |
 | B04 | Business | Enregistrer une activité | Visite/points calculés, preview règle, confirmer | Doublon ; plafond ; dette ; permission absente | Loyalty |
 | B05 | Business | Remettre une reward | Scanner le code réservé, vérifier magasin et confirmer remise | Expirée ; déjà utilisée ; confirmation concurrente | Rewards |
+
+FID-40 relie B01, B03, B04 et B05 dans `/operations`. Le tenant et le magasin sélectionnés sont
+affichés en permanence, persistés comme préférence puis revalidés côté serveur. B03/B05 proposent
+une caméra déclenchée explicitement et une saisie de code toujours disponible ; B04 n'expose que la
+visite Staff et affiche le gain/solde retourné par le serveur. Une révocation retire les actions à la
+prochaine revalidation sans rechargement manuel.
 | B06 | Business | Clients | Liste paginée, recherche bornée, segments et filtres | Aucun résultat ; recherche hors scope impossible | Memberships |
 | B07 | Business | Customer 360 | Historique tenant, niveaux, consentements, risque, interactions et notes | Churn UNKNOWN ; champs masqués selon rôle | Insights |
 | B08 | Business | Ajustement fidélité | Sélection écriture, motif, quantité compensatoire et preview | Montant supérieur source ; besoin rôle manager | Loyalty |

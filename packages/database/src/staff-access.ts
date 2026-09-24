@@ -6,6 +6,9 @@ import {
   type StaffAccessRepository,
   type StaffMembership,
   type StaffMembershipStatus,
+  type StaffOperationContext,
+  type StaffOperationContextRepository,
+  type StaffOperationStore,
   type StaffRole,
   type StaffTenantOnboardingRepository,
   type StaffTenantOnboardingTransaction,
@@ -172,6 +175,49 @@ export class PostgresStaffAccessRepository implements StaffAccessRepository {
         storeIds: row.store_ids,
       };
     });
+  }
+}
+
+interface StaffOperationContextRow {
+  tenant_id: string;
+  tenant_name: string;
+  staff_membership_id: string;
+  role: StaffRole;
+  store_id: string;
+  store_name: string;
+}
+
+export class PostgresStaffOperationContextRepository implements StaffOperationContextRepository {
+  constructor(private readonly pool: Pool) {}
+
+  async listOperationContexts(
+    identity: ExternalStaffIdentity,
+  ): Promise<readonly StaffOperationContext[]> {
+    const result = await this.pool.query<StaffOperationContextRow>(
+      `SELECT tenant_id, tenant_name, staff_membership_id, role, store_id, store_name
+       FROM fideleo_list_staff_operation_contexts($1, $2)`,
+      [identity.provider, identity.subject],
+    );
+    const contexts = new Map<
+      string,
+      Omit<StaffOperationContext, 'stores'> & { stores: StaffOperationStore[] }
+    >();
+    for (const row of result.rows) {
+      const current = contexts.get(row.tenant_id);
+      const store = { id: row.store_id, name: row.store_name };
+      if (current) {
+        current.stores.push(store);
+      } else {
+        contexts.set(row.tenant_id, {
+          tenantId: row.tenant_id,
+          tenantName: row.tenant_name,
+          staffMembershipId: row.staff_membership_id,
+          role: row.role,
+          stores: [store],
+        });
+      }
+    }
+    return [...contexts.values()];
   }
 }
 

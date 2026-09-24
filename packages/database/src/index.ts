@@ -10,6 +10,7 @@ export { PostgresTenantRepository } from './tenants';
 export { PostgresStoreRepository } from './stores';
 export {
   PostgresStaffAccessRepository,
+  PostgresStaffOperationContextRepository,
   PostgresStaffTenantOnboardingRepository,
 } from './staff-access';
 export { PostgresCustomerRepository } from './customers';
