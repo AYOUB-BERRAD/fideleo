@@ -17,8 +17,8 @@ L’API et le worker sont deux processus du même produit et du même code de do
 | packages/contracts | OpenAPI et schémas des événements versionnés | Convention initiale |
 | packages/config | Validation typée des variables de processus | Socle L0 |
 | packages/api-client | Client généré depuis OpenAPI, sans logique serveur | Emplacement prévu |
-| packages/design-tokens | Couleurs, espacements, typo ; web/native partagent des tokens | À détailler |
-| packages/ui-web / ui-native | Composants adaptés aux plateformes | À construire |
+| packages/design-tokens | Couleurs, espacements, typo ; web/native partagent des tokens | Socle FID-18 livré |
+| packages/ui-web / ui-native | Composants adaptés aux plateformes | Primitives FID-18 livrées |
 
 ## Frontières de modules
 Identity possède Customer et authentifiants ; Tenancy possède Tenant/Store/Staff ; Memberships possède l’adhésion et les consentements ; Loyalty possède programmes, activités, comptes et ledger ; Rewards possède catalogue et redemption ; Engagement possède tiers/challenges/streaks ; Campaigns possède segments et automations ; Integrations possède POS et webhooks ; Insights possède projections/score ; Copilot possède sessions, brouillons et validation ; Audit possède les traces d’actions.
