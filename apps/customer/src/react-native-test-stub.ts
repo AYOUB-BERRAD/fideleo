@@ -9,6 +9,8 @@ function primitive(name: string) {
 }
 
 export const Button = primitive('Button');
+export const ActivityIndicator = primitive('ActivityIndicator');
+export const Pressable = primitive('Pressable');
 export const Text = primitive('Text');
 export const TextInput = primitive('TextInput');
 export const View = primitive('View');
