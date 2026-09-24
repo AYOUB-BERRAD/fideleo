@@ -138,6 +138,24 @@ describe('Customer marketing consent API', () => {
     await ownerPool.end();
   });
 
+  it('serves the current consent policy from the domain without a client-owned version', async () => {
+    const response = await server.inject({
+      method: 'GET',
+      url: '/v1/me/consent-policies',
+      headers: auth('customer-x'),
+    });
+    expect(response.statusCode, response.body).toBe(200);
+    expect(response.json()).toEqual({
+      items: [
+        {
+          channel: 'EMAIL',
+          version: 'email-marketing-v1',
+          text: 'J’accepte de recevoir par e-mail les communications marketing de ce commerçant.',
+        },
+      ],
+    });
+  });
+
   it('allows Membership join and ACTIVE listing despite explicit marketing denial', async () => {
     const joined = await server.inject({
       method: 'POST',

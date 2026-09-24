@@ -570,6 +570,27 @@
         }
       }
     },
+    "/me/consent-policies": {
+      "get": {
+        "operationId": "listMyConsentPolicies",
+        "summary": "Liste les textes de consentement marketing actuellement présentables",
+        "description": "Projection Customer-safe sans décision personnelle. La version et le texte sont fournis par le domaine afin que le client ne les code pas en dur.",
+        "security": [{ "workOsBearer": [] }],
+        "x-fideleo-audience": "customer",
+        "responses": {
+          "200": {
+            "description": "Policies actuellement supportées",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ConsentPolicyList" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "503": { "$ref": "#/components/responses/IdentityProviderProblem" }
+        }
+      }
+    },
     "/me/memberships/{membershipId}/consents": {
       "get": {
         "operationId": "listMyCurrentConsents",
@@ -2720,6 +2741,27 @@
       },
       "ConsentChannel": { "type": "string", "enum": ["EMAIL"] },
       "ConsentDecision": { "type": "string", "enum": ["GRANTED", "DENIED"] },
+      "ConsentPolicy": {
+        "type": "object",
+        "required": ["channel", "version", "text"],
+        "properties": {
+          "channel": { "$ref": "#/components/schemas/ConsentChannel" },
+          "version": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "text": { "type": "string", "minLength": 1, "maxLength": 10000 }
+        },
+        "additionalProperties": false
+      },
+      "ConsentPolicyList": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/ConsentPolicy" }
+          }
+        },
+        "additionalProperties": false
+      },
       "RecordConsentDecisionRequest": {
         "type": "object",
         "required": ["decision", "policyVersion"],

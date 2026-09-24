@@ -31,6 +31,7 @@ import {
 } from './memberships.controller';
 import {
   ConsentDependencies,
+  CustomerConsentPoliciesController,
   CustomerConsentsController,
   type ConsentOperations,
 } from './consents.controller';
@@ -137,6 +138,7 @@ export class AppModule {
         CustomerMerchantsController,
         CustomerLoyaltyController,
         BusinessMembershipsController,
+        CustomerConsentPoliciesController,
         CustomerConsentsController,
         CustomerQrTokensController,
         CustomerDataRightsController,

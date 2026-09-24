@@ -6,7 +6,11 @@ export type CustomerRequestKind =
   | 'benefits'
   | 'redemptions'
   | 'loyalty'
-  | 'mutation';
+  | 'mutation'
+  | 'profile'
+  | 'consents'
+  | 'data-rights'
+  | 'deeplink';
 
 export interface CustomerRequestToken {
   customerId: string | null;
@@ -14,6 +18,11 @@ export interface CustomerRequestToken {
   membershipGeneration: number;
   membershipId: string;
   requestId: number;
+  sessionGeneration: number;
+}
+
+export interface CustomerSessionToken {
+  customerId: string | null;
   sessionGeneration: number;
 }
 
@@ -48,6 +57,19 @@ export class CustomerRequestContext {
       requestId: this.requestId,
       sessionGeneration: this.sessionGeneration,
     };
+  }
+
+  snapshotSession(): CustomerSessionToken {
+    return {
+      customerId: this.customerId,
+      sessionGeneration: this.sessionGeneration,
+    };
+  }
+
+  isSameSession(context: CustomerSessionToken): boolean {
+    return (
+      context.customerId === this.customerId && context.sessionGeneration === this.sessionGeneration
+    );
   }
 
   isCurrent(context: CustomerRequestToken): boolean {

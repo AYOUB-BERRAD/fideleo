@@ -11,6 +11,7 @@ Pagination curseur stable (created_at,id), limite par défaut 25 et maximale 100
 | Client | GET /v1/me ; PATCH /v1/me | Profil et préférences autorisées |
 | Client | GET /v1/me/memberships | Fidélités du Customer connecté |
 | Client | GET /v1/me/merchants | Projection minimale des enseignes rejoignables |
+| Client | GET /v1/me/consent-policies | Policies marketing courantes présentables, sans décision Customer |
 | Client | POST /v1/me/exports ; GET /v1/me/exports/{exportId} | Grant dix minutes puis export authentifié |
 | Client | POST /v1/me/closure | Fermeture Customer idempotente sans effacement |
 | Client | POST /v1/me/erasure | Désidentification PII journalisée et idempotente |
@@ -46,6 +47,9 @@ Le `PUT` de consentement accepte uniquement `decision` (`GRANTED`/`DENIED`) et l
 `policyVersion` présentée; `source`, texte exact et `recordedAt` sont dérivés côté serveur. Le GET
 retourne uniquement l'état courant (`channel`, décision, version et date), pas l'historique juridique.
 Le refus marketing n'altère jamais le lifecycle Membership ni les notifications transactionnelles.
+FID-41 expose la version et le texte courants via `/v1/me/consent-policies`; le client ne les code
+pas en dur. Cette lecture ne contient aucune décision personnelle et n'étend pas le périmètre
+Campaigns.
 
 `GET /v1/me/merchants` est une projection Customer-only paginée et recherchable par nom. Elle ne
 retourne que les tenants actifs ayant un programme et une version publiés, leur nom, l'unité du

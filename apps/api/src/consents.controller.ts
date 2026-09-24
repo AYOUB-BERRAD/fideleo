@@ -3,12 +3,14 @@ import { parseApiEnvironment } from '@fideleo/config';
 import {
   consentChannelSchema,
   parseRecordConsentDecisionRequest,
+  type ConsentPolicyListResponse,
   type CurrentConsentListResponse,
   type CurrentConsentResponse,
 } from '@fideleo/contracts';
 import { PostgresConsentRepository } from '@fideleo/database';
 import {
   ConsentError,
+  currentConsentPolicies,
   type ConsentChannel,
   type ConsentDecision,
   type Customer,
@@ -99,6 +101,15 @@ function mapConsentError(error: unknown, currentRequestId: string): never {
     error.message,
     currentRequestId,
   );
+}
+
+@Controller('me/consent-policies')
+@RequireSessionAudience('customer')
+export class CustomerConsentPoliciesController {
+  @Get()
+  list(): ConsentPolicyListResponse {
+    return { items: currentConsentPolicies() };
+  }
 }
 
 @Controller('me/memberships/:membershipId/consents')

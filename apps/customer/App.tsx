@@ -11,10 +11,15 @@ import {
   TextField,
 } from '@fideleo/ui-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Button, FlatList, Text, View } from 'react-native';
+import { Button, FlatList, Linking, Text, View } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
 import {
   GeneratedCustomerApi,
+  CustomerApiError,
+  type ConsentPolicyList,
+  type CurrentConsentList,
+  type CustomerDataExport,
+  type CustomerExportGrant,
   type CustomerMerchantList,
   type CustomerLoyalty,
   type CustomerQrToken,
@@ -24,6 +29,18 @@ import {
   type CustomerSession,
   type MembershipList,
 } from './src/api';
+import { parseFideleoDeepLink, type FideleoDeepLink } from './src/deep-links';
+import {
+  customerDirection,
+  formatCustomerDate,
+  normalizeCustomerLocale,
+  translate,
+} from './src/i18n';
+import {
+  readNotificationPermission,
+  requestNotificationPermission,
+  type CustomerNotificationPermission,
+} from './src/notification-permissions';
 import {
   historySourceLabel,
   loyaltyUnitLabel,
@@ -42,6 +59,7 @@ import { CustomerSessionManager } from './src/session-manager';
 import {
   CustomerRequestContext,
   type CustomerRequestKind,
+  type CustomerSessionToken,
   type CustomerRequestToken,
 } from './src/customer-request-context';
 import { mergeRewardGrantPage, rewardGrantValidityLabel } from './src/reward-grants-view';
@@ -65,6 +83,11 @@ type LoyaltyFreshness = {
   status: 'CURRENT' | 'REFRESH_REQUIRED';
 };
 
+type PendingDeepLink = {
+  customerId: string | null;
+  destination: FideleoDeepLink;
+};
+
 function conditionsLabel(conditions: CustomerRewardList['items'][number]['conditions']): string {
   return conditions.kind === 'ALWAYS' ? 'toujours' : conditions.summary;
 }
@@ -74,6 +97,11 @@ function redemptionState(item: CustomerRedemptionList['items'][number]) {
 }
 
 function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
+  const locale = useMemo(
+    () => normalizeCustomerLocale(Intl.DateTimeFormat().resolvedOptions().locale),
+    [],
+  );
+  const direction = customerDirection(locale);
   const [session, setSession] = useState<CustomerSession | null>(null);
   const [email, setEmail] = useState('');
   const [message, setMessage] = useState('Chargement de la session…');
@@ -94,6 +122,19 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
   const [redemptions, setRedemptions] = useState<CustomerRedemptionList | null>(null);
   const [loyalty, setLoyalty] = useState<CustomerLoyalty | null>(null);
   const [loyaltyFreshness, setLoyaltyFreshness] = useState<LoyaltyFreshness | null>(null);
+  const [consentPolicies, setConsentPolicies] = useState<ConsentPolicyList | null>(null);
+  const [currentConsents, setCurrentConsents] = useState<CurrentConsentList | null>(null);
+  const [profileMembershipId, setProfileMembershipId] = useState('');
+  const [exportGrant, setExportGrant] = useState<CustomerExportGrant | null>(null);
+  const [customerExport, setCustomerExport] = useState<CustomerDataExport | null>(null);
+  const [lifecycleConfirmation, setLifecycleConfirmation] = useState<'CLOSURE' | 'ERASURE' | null>(
+    null,
+  );
+  const [lifecyclePending, setLifecyclePending] = useState<'CLOSURE' | 'ERASURE' | null>(null);
+  const [notificationPermission, setNotificationPermission] =
+    useState<CustomerNotificationPermission>('UNDETERMINED');
+  const [pendingDeepLink, setPendingDeepLink] = useState<PendingDeepLink | null>(null);
+  const [deepLinkMessage, setDeepLinkMessage] = useState('');
   const [contentMode, setContentMode] = useState<'catalogue' | 'benefits' | 'redemptions' | null>(
     null,
   );
@@ -104,6 +145,12 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
   const [loading, setLoading] = useState<CustomerRequestKind | null>(null);
   const handledResult = useRef<AuthSession.AuthSessionResult | null>(null);
   const loadedCustomer = useRef<string | null>(null);
+  const activeCustomerId = useRef<string | null>(null);
+  const dataRightsInFlight = useRef<string | null>(null);
+  const lifecycleInFlight = useRef<{
+    kind: 'CLOSURE' | 'ERASURE';
+    session: CustomerSessionToken;
+  } | null>(null);
   const identityRequest = useRef(0);
   const customerContext = useRef(new CustomerRequestContext());
   const redirectUri = useMemo(() => createCustomerRedirectUri(AuthSession.makeRedirectUri), []);
@@ -144,6 +191,16 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
     setRedemptions(null);
     setLoyalty(null);
     setLoyaltyFreshness(null);
+    setConsentPolicies(null);
+    setCurrentConsents(null);
+    setProfileMembershipId('');
+    setExportGrant(null);
+    setCustomerExport(null);
+    setLifecycleConfirmation(null);
+    setLifecyclePending(null);
+    lifecycleInFlight.current = null;
+    setNotificationPermission('UNDETERMINED');
+    setDeepLinkMessage('');
     setPendingIntent(null);
     setContentMode(null);
     setSelectedGrant(null);
@@ -152,8 +209,13 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
 
   const replaceSession = useCallback(
     (nextSession: CustomerSession | null, nextMessage: string) => {
+      const nextCustomerId = nextSession?.customer.id ?? null;
+      if (activeCustomerId.current && activeCustomerId.current !== nextCustomerId) {
+        setPendingDeepLink(null);
+      }
+      activeCustomerId.current = nextCustomerId;
       identityRequest.current += 1;
-      customerContext.current.changeCustomer(nextSession?.customer.id ?? null);
+      customerContext.current.changeCustomer(nextCustomerId);
       resetBusinessState();
       setSession(nextSession);
       setMessage(nextMessage);
@@ -172,6 +234,25 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
       if (identityRequest.current === requestId) identityRequest.current += 1;
     };
   }, [replaceSession, sessions]);
+
+  useEffect(() => {
+    let active = true;
+    const accept = (url: string) => {
+      if (!active) return;
+      setPendingDeepLink({
+        customerId: activeCustomerId.current,
+        destination: parseFideleoDeepLink(url),
+      });
+    };
+    void Linking.getInitialURL().then((url) => {
+      if (url) accept(url);
+    });
+    const subscription = Linking.addEventListener('url', ({ url }) => accept(url));
+    return () => {
+      active = false;
+      subscription.remove();
+    };
+  }, []);
 
   useEffect(() => {
     if (!result || handledResult.current === result) return;
@@ -375,6 +456,219 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
   const openQr = () => {
     setScreen('qr');
     if (!qrTokenIsUsable(qrToken, Date.now())) void issueQrToken();
+  };
+
+  const openProfile = () => {
+    setScreen('profile');
+    setCurrentConsents(null);
+    setProfileMembershipId('');
+    setLifecycleConfirmation(null);
+  };
+
+  const openMembershipConsents = async (membershipId: string) => {
+    customerContext.current.selectMembership(membershipId);
+    setSelectedMembership(membershipId);
+    setProfileMembershipId(membershipId);
+    setCurrentConsents(null);
+    setScreen('profile-consents');
+    const requestToken = startRequest('consents');
+    try {
+      const accessToken = await sessions.accessToken();
+      if (!accessToken) {
+        replaceSession(null, 'Votre session a expiré. Reconnectez-vous.');
+        return;
+      }
+      if (!customerContext.current.isCurrent(requestToken)) return;
+      const [policies, consents] = await Promise.all([
+        api.consentPolicies(accessToken),
+        api.consents(accessToken, membershipId),
+      ]);
+      if (!customerContext.current.isCurrent(requestToken)) return;
+      setConsentPolicies(policies);
+      setCurrentConsents(consents);
+      setMessage('Préférences de cette enseigne à jour.');
+    } catch {
+      if (customerContext.current.isCurrent(requestToken)) {
+        setMessage('Préférences indisponibles ou accès refusé. Réessayez.');
+      }
+    } finally {
+      if (customerContext.current.isCurrent(requestToken)) setLoading(null);
+    }
+  };
+
+  const recordEmailConsent = async (decision: 'GRANTED' | 'DENIED') => {
+    if (!profileMembershipId) return;
+    const policy = consentPolicies?.items.find((item) => item.channel === 'EMAIL');
+    if (!policy) {
+      setMessage('Le texte de consentement doit être rechargé avant votre choix.');
+      return;
+    }
+    const requestToken = startRequest('consents');
+    try {
+      const accessToken = await sessions.accessToken();
+      if (!accessToken) {
+        replaceSession(null, 'Votre session a expiré. Reconnectez-vous.');
+        return;
+      }
+      if (!customerContext.current.isCurrent(requestToken)) return;
+      const recorded = await api.recordConsent(
+        accessToken,
+        profileMembershipId,
+        decision,
+        policy.version,
+      );
+      if (!customerContext.current.isCurrent(requestToken)) return;
+      setCurrentConsents({
+        items: [
+          ...(currentConsents?.items.filter((item) => item.channel !== recorded.channel) ?? []),
+          recorded,
+        ],
+      });
+      setMessage(
+        decision === 'DENIED'
+          ? 'Communications marketing désactivées par le serveur.'
+          : 'Communications marketing activées par le serveur.',
+      );
+    } catch (error) {
+      if (!customerContext.current.isCurrent(requestToken)) return;
+      if (error instanceof CustomerApiError && error.code === 'CONSENT_POLICY_VERSION_MISMATCH') {
+        try {
+          const accessToken = await sessions.accessToken();
+          if (!accessToken || !customerContext.current.isCurrent(requestToken)) return;
+          const [policies, consents] = await Promise.all([
+            api.consentPolicies(accessToken),
+            api.consents(accessToken, profileMembershipId),
+          ]);
+          if (!customerContext.current.isCurrent(requestToken)) return;
+          setConsentPolicies(policies);
+          setCurrentConsents(consents);
+          setMessage('Le texte a changé. Relisez-le puis confirmez explicitement votre choix.');
+        } catch {
+          if (customerContext.current.isCurrent(requestToken)) {
+            setMessage('Le nouveau texte est indisponible. Réessayez.');
+          }
+        }
+      } else {
+        setMessage('Votre choix n’a pas été modifié. Vérifiez le réseau puis réessayez.');
+      }
+    } finally {
+      if (customerContext.current.isCurrent(requestToken)) setLoading(null);
+    }
+  };
+
+  const requestDataExport = async () => {
+    const operation = `${session?.customer.id ?? 'none'}:EXPORT`;
+    if (dataRightsInFlight.current === operation) return;
+    dataRightsInFlight.current = operation;
+    const requestToken = startRequest('data-rights');
+    try {
+      const accessToken = await sessions.accessToken();
+      if (!accessToken) {
+        replaceSession(null, 'Votre session a expiré. Reconnectez-vous.');
+        return;
+      }
+      if (!customerContext.current.isCurrent(requestToken)) return;
+      const grant = await api.requestExport(accessToken);
+      if (!customerContext.current.isCurrent(requestToken)) return;
+      setExportGrant(grant);
+      const exported = await api.downloadExport(accessToken, grant.exportId);
+      if (!customerContext.current.isCurrent(requestToken)) return;
+      setCustomerExport(exported);
+      setMessage('Votre export authentifié est prêt sur cet appareil.');
+    } catch {
+      if (customerContext.current.isCurrent(requestToken)) {
+        setMessage('L’export est indisponible ou a expiré. Réessayez.');
+      }
+    } finally {
+      if (dataRightsInFlight.current === operation) dataRightsInFlight.current = null;
+      if (customerContext.current.isCurrent(requestToken)) setLoading(null);
+    }
+  };
+
+  const reconcileLifecycleFailure = async (sessionToken: CustomerSessionToken) => {
+    const reconciliation = await sessions.reconcileAfterUncertainLifecycle();
+    if (!customerContext.current.isSameSession(sessionToken)) return;
+    if (reconciliation.status === 'INACTIVE') {
+      replaceSession(null, 'Le compte ou la session n’est plus actif.');
+      await authorizations.clear().catch(() => undefined);
+      return;
+    }
+    if (reconciliation.status === 'ACTIVE') setSession(reconciliation.session);
+    setMessage(
+      reconciliation.status === 'ACTIVE'
+        ? 'Résultat incertain. La session reste active ; vous pouvez réessayer.'
+        : 'Résultat incertain. Impossible de vérifier l’état du compte pour le moment. Reconnectez le réseau puis réessayez.',
+    );
+  };
+
+  const submitLifecycle = async (kind: 'CLOSURE' | 'ERASURE') => {
+    if (!session || lifecycleInFlight.current) return;
+    const operation = {
+      kind,
+      session: customerContext.current.snapshotSession(),
+    };
+    lifecycleInFlight.current = operation;
+    setLifecyclePending(kind);
+    try {
+      const accessToken = await sessions.accessToken();
+      if (!customerContext.current.isSameSession(operation.session)) return;
+      if (!accessToken) {
+        replaceSession(null, 'Votre session a expiré. Reconnectez-vous.');
+        return;
+      }
+      if (kind === 'CLOSURE') await api.closeAccount(accessToken);
+      else await api.eraseAccount(accessToken);
+      if (!customerContext.current.isSameSession(operation.session)) return;
+      replaceSession(null, kind === 'CLOSURE' ? 'Compte fermé.' : 'Données personnelles effacées.');
+      await sessions.logout().catch(() => undefined);
+      await authorizations.clear().catch(() => undefined);
+    } catch {
+      if (customerContext.current.isSameSession(operation.session)) {
+        await reconcileLifecycleFailure(operation.session);
+      }
+    } finally {
+      if (lifecycleInFlight.current === operation) {
+        lifecycleInFlight.current = null;
+        setLifecyclePending(null);
+      }
+    }
+  };
+
+  const openNotifications = async () => {
+    setScreen('notifications');
+    const requestToken = startRequest('profile');
+    try {
+      const permission = await readNotificationPermission();
+      if (!customerContext.current.isCurrent(requestToken)) return;
+      setNotificationPermission(permission);
+      setMessage('Permission de cet appareil vérifiée.');
+    } catch {
+      if (customerContext.current.isCurrent(requestToken)) {
+        setMessage('Impossible de lire la permission de cet appareil.');
+      }
+    } finally {
+      if (customerContext.current.isCurrent(requestToken)) setLoading(null);
+    }
+  };
+
+  const askNotificationPermission = async () => {
+    const requestToken = startRequest('profile');
+    try {
+      const permission = await requestNotificationPermission();
+      if (!customerContext.current.isCurrent(requestToken)) return;
+      setNotificationPermission(permission);
+      setMessage(
+        permission === 'DENIED'
+          ? 'Permission refusée. Vous pouvez la modifier dans les réglages du système.'
+          : 'Permission de notification mise à jour.',
+      );
+    } catch {
+      if (customerContext.current.isCurrent(requestToken)) {
+        setMessage('La demande de permission a échoué. Réessayez.');
+      }
+    } finally {
+      if (customerContext.current.isCurrent(requestToken)) setLoading(null);
+    }
   };
 
   const recoverMemberships = async (
@@ -742,6 +1036,68 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
     }
   };
 
+  useEffect(() => {
+    if (!session || !pendingDeepLink) return;
+    if (pendingDeepLink.customerId && pendingDeepLink.customerId !== session.customer.id) {
+      setPendingDeepLink(null);
+      return;
+    }
+    const destination = pendingDeepLink.destination;
+    setPendingDeepLink(null);
+    if (destination.kind === 'INVALID') {
+      setDeepLinkMessage(translate(locale, 'unavailableContent'));
+      setScreen('home');
+      return;
+    }
+    if (destination.kind === 'HOME') {
+      setDeepLinkMessage('');
+      setScreen('home');
+      return;
+    }
+    if (destination.kind === 'PROFILE') {
+      setDeepLinkMessage('');
+      openProfile();
+      return;
+    }
+    if (destination.kind === 'NOTIFICATIONS') {
+      setDeepLinkMessage('');
+      void openNotifications();
+      return;
+    }
+    customerContext.current.selectMembership(destination.membershipId);
+    setSelectedMembership(destination.membershipId);
+    setLoyalty(null);
+    setLoyaltyFreshness(null);
+    const requestToken = startRequest('deeplink');
+    void (async () => {
+      try {
+        const accessToken = await sessions.accessToken();
+        if (!accessToken) {
+          replaceSession(null, 'Votre session a expiré. Reconnectez-vous.');
+          return;
+        }
+        if (!customerContext.current.isCurrent(requestToken)) return;
+        const authoritative = await api.loyalty(accessToken, destination.membershipId);
+        if (!customerContext.current.isCurrent(requestToken)) return;
+        setLoyalty(authoritative);
+        setDeepLinkMessage('');
+        markLoyaltyFreshness(requestToken, 'CURRENT');
+        setScreen('loyalty');
+        setMessage('Contenu autorisé chargé depuis le serveur.');
+      } catch {
+        if (!customerContext.current.isCurrent(requestToken)) return;
+        customerContext.current.selectMembership('');
+        setSelectedMembership('');
+        setLoyalty(null);
+        setLoyaltyFreshness(null);
+        setScreen('home');
+        setDeepLinkMessage(translate(locale, 'forbiddenContent'));
+      } finally {
+        if (customerContext.current.isCurrent(requestToken)) setLoading(null);
+      }
+    })();
+  }, [pendingDeepLink, session]);
+
   const content = useMemo<CustomerContent[]>(() => {
     if (contentMode === 'catalogue') {
       return (catalogue?.items ?? []).map((item) => ({ kind: 'reward' as const, item }));
@@ -776,6 +1132,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
                 Bonjour
               </Text>
               <Text style={{ color: colors.textSecondary }}>{session.customer.verifiedEmail}</Text>
+              {deepLinkMessage ? <Feedback tone="warning">{deepLinkMessage}</Feedback> : null}
               <Feedback tone="information">{message}</Feedback>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
                 <DesignButton label="Mon QR" onPress={openQr} />
@@ -786,6 +1143,12 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
                     setScreen('discover');
                     if (!discoveryResults) void loadMerchants();
                   }}
+                />
+                <DesignButton label="Profil" variant="secondary" onPress={openProfile} />
+                <DesignButton
+                  label="Notifications"
+                  variant="secondary"
+                  onPress={() => void openNotifications()}
                 />
               </View>
               <Text
@@ -875,6 +1238,320 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
             </View>
           }
         />
+      </View>
+    );
+  }
+
+  if (session && screen === 'profile') {
+    return (
+      <View style={{ backgroundColor: colors.background, flex: 1, direction }}>
+        <FlatList<MembershipList['items'][number]>
+          accessibilityLabel={translate(locale, 'profileTitle')}
+          contentContainerStyle={{ gap: spacing.md, padding: spacing.xl }}
+          data={memberships}
+          keyExtractor={(membership) => membership.membershipId}
+          ListHeaderComponent={
+            <View style={{ gap: spacing.md }}>
+              <Text accessibilityRole="header" style={{ fontSize: typography.size.heading }}>
+                {translate(locale, 'profileTitle')}
+              </Text>
+              <Card elevated>
+                <View style={{ gap: spacing.sm }}>
+                  <Text accessibilityRole="header">Compte Customer</Text>
+                  <Text>{session.customer.verifiedEmail}</Text>
+                  <Text>Adresse e-mail vérifiée</Text>
+                  <Text>
+                    État du compte : {session.customer.status === 'ACTIVE' ? 'Actif' : 'Fermé'}
+                  </Text>
+                  <Text>
+                    Session active
+                    {session.authenticatedAt
+                      ? ` depuis ${formatCustomerDate(session.authenticatedAt, locale)}`
+                      : ''}
+                  </Text>
+                </View>
+              </Card>
+              <DesignButton
+                label={translate(locale, 'notificationsTitle')}
+                variant="secondary"
+                onPress={() => void openNotifications()}
+              />
+              <Text accessibilityRole="header" style={{ fontSize: typography.size.headingSmall }}>
+                Préférences par enseigne
+              </Text>
+              <Text>
+                Chaque choix marketing est indépendant de votre adhésion et des permissions de cet
+                appareil.
+              </Text>
+            </View>
+          }
+          ListEmptyComponent={
+            loading === 'memberships' ? (
+              <LoadingState title="Chargement des enseignes" />
+            ) : (
+              <EmptyState
+                title="Aucune enseigne"
+                description="Rejoignez une enseigne avant de gérer ses préférences marketing."
+              />
+            )
+          }
+          renderItem={({ item: membership, index }) => {
+            const merchantName =
+              merchantForTenant(membership.tenantId)?.name ?? `Enseigne ${index + 1}`;
+            return (
+              <Card>
+                <View style={{ gap: spacing.sm }}>
+                  <Text accessibilityRole="header">{merchantName}</Text>
+                  <Text>
+                    Adhésion :{' '}
+                    {membership.status === 'ACTIVE'
+                      ? 'Active'
+                      : membership.status === 'SUSPENDED'
+                        ? 'Suspendue'
+                        : 'Fermée'}
+                  </Text>
+                  <DesignButton
+                    label={`Gérer les préférences de ${merchantName}`}
+                    accessibilityHint="Charge les consentements de cette enseigne uniquement"
+                    onPress={() => void openMembershipConsents(membership.membershipId)}
+                  />
+                </View>
+              </Card>
+            );
+          }}
+          ListFooterComponent={
+            <View style={{ gap: spacing.md, paddingTop: spacing.md }}>
+              {membershipPage?.nextCursor ? (
+                <DesignButton
+                  label="Afficher plus d’enseignes"
+                  loading={loading === 'memberships'}
+                  onPress={() => void loadMemberships(membershipPage.nextCursor ?? undefined)}
+                />
+              ) : null}
+              <Card elevated>
+                <View style={{ gap: spacing.sm }}>
+                  <Text accessibilityRole="header">Mes données</Text>
+                  <Text>
+                    L’export reste authentifié et n’ouvre aucun lien externe contenant votre
+                    session.
+                  </Text>
+                  <DesignButton
+                    label="Demander mon export"
+                    loading={loading === 'data-rights'}
+                    onPress={() => void requestDataExport()}
+                  />
+                  {exportGrant ? (
+                    <Text>
+                      Export valable jusqu’au {formatCustomerDate(exportGrant.expiresAt, locale)}
+                    </Text>
+                  ) : null}
+                  {customerExport ? (
+                    <Feedback tone="success">
+                      Export généré le {formatCustomerDate(customerExport.exportedAt, locale)} ·{' '}
+                      {customerExport.memberships.length} adhésion(s).
+                    </Feedback>
+                  ) : null}
+                </View>
+              </Card>
+              <Card>
+                <View style={{ gap: spacing.sm }}>
+                  <Text accessibilityRole="header">Fermer mon compte</Text>
+                  <Text>
+                    Les relations historiques nécessaires à l’intégrité ne sont pas supprimées.
+                  </Text>
+                  {lifecycleConfirmation === 'CLOSURE' ? (
+                    <>
+                      <Feedback tone="warning">
+                        Confirmez la fermeture. Aucun succès ne sera affiché avant la réponse
+                        serveur.
+                      </Feedback>
+                      <DesignButton
+                        label="Confirmer la fermeture du compte"
+                        accessibilityHint="Ferme le compte et supprime les credentials locaux après confirmation serveur"
+                        variant="danger"
+                        disabled={lifecyclePending !== null && lifecyclePending !== 'CLOSURE'}
+                        loading={lifecyclePending === 'CLOSURE'}
+                        onPress={() => void submitLifecycle('CLOSURE')}
+                      />
+                    </>
+                  ) : (
+                    <DesignButton
+                      label="Préparer la fermeture"
+                      variant="secondary"
+                      disabled={lifecyclePending !== null}
+                      onPress={() => setLifecycleConfirmation('CLOSURE')}
+                    />
+                  )}
+                </View>
+              </Card>
+              <Card>
+                <View style={{ gap: spacing.sm }}>
+                  <Text accessibilityRole="header">Effacer mes données personnelles</Text>
+                  <Text>Cette désidentification est irréversible.</Text>
+                  {lifecycleConfirmation === 'ERASURE' ? (
+                    <>
+                      <Feedback tone="error">
+                        Confirmation forte requise. Cette action ne peut pas être lancée par un deep
+                        link.
+                      </Feedback>
+                      <DesignButton
+                        label="Confirmer l’effacement irréversible"
+                        accessibilityHint="Désidentifie les données personnelles après confirmation serveur"
+                        variant="danger"
+                        disabled={lifecyclePending !== null && lifecyclePending !== 'ERASURE'}
+                        loading={lifecyclePending === 'ERASURE'}
+                        onPress={() => void submitLifecycle('ERASURE')}
+                      />
+                    </>
+                  ) : (
+                    <DesignButton
+                      label="Préparer l’effacement"
+                      variant="danger"
+                      disabled={lifecyclePending !== null}
+                      onPress={() => setLifecycleConfirmation('ERASURE')}
+                    />
+                  )}
+                </View>
+              </Card>
+              <Feedback tone={message.includes('incertain') ? 'warning' : 'information'}>
+                {message}
+              </Feedback>
+              <DesignButton
+                label="Retour à l’accueil"
+                variant="secondary"
+                onPress={() => setScreen('home')}
+              />
+              <DesignButton
+                label="Se déconnecter"
+                variant="secondary"
+                onPress={() => void signOut()}
+              />
+            </View>
+          }
+        />
+      </View>
+    );
+  }
+
+  if (session && screen === 'profile-consents') {
+    const membership = memberships.find((item) => item.membershipId === profileMembershipId);
+    const merchantName = membership
+      ? (merchantForTenant(membership.tenantId)?.name ?? 'Cette enseigne')
+      : 'Cette enseigne';
+    const policy = consentPolicies?.items.find((item) => item.channel === 'EMAIL');
+    const consent = currentConsents?.items.find((item) => item.channel === 'EMAIL');
+    return (
+      <View
+        accessibilityLabel={`Préférences marketing ${merchantName}`}
+        style={{
+          backgroundColor: colors.background,
+          direction,
+          flex: 1,
+          gap: spacing.md,
+          padding: spacing.xl,
+        }}
+      >
+        <Text accessibilityRole="header" style={{ fontSize: typography.size.heading }}>
+          {merchantName}
+        </Text>
+        {loading === 'consents' && !currentConsents ? (
+          <LoadingState title="Chargement des préférences" />
+        ) : policy && currentConsents ? (
+          <Card elevated>
+            <View style={{ gap: spacing.md }}>
+              <Text accessibilityRole="header">{translate(locale, 'marketingEmail')}</Text>
+              <Text>{policy.text}</Text>
+              <Text accessibilityRole="text">
+                État serveur :{' '}
+                {consent?.decision === 'GRANTED'
+                  ? translate(locale, 'enabled')
+                  : translate(locale, 'disabled')}
+              </Text>
+              {consent ? (
+                <Text>
+                  Décision enregistrée le {formatCustomerDate(consent.recordedAt, locale)}
+                </Text>
+              ) : (
+                <Text>Aucune autorisation marketing enregistrée.</Text>
+              )}
+              <DesignButton
+                label="Activer les e-mails marketing"
+                accessibilityLabel="Activer les communications marketing par e-mail"
+                accessibilityHint="Enregistre votre choix auprès de cette enseigne"
+                disabled={consent?.decision === 'GRANTED'}
+                loading={loading === 'consents'}
+                onPress={() => void recordEmailConsent('GRANTED')}
+              />
+              <DesignButton
+                label="Désactiver les e-mails marketing"
+                accessibilityLabel="Désactiver les communications marketing par e-mail"
+                accessibilityHint="Retire votre consentement marketing sans fermer votre fidélité"
+                variant="secondary"
+                disabled={consent?.decision === 'DENIED'}
+                loading={loading === 'consents'}
+                onPress={() => void recordEmailConsent('DENIED')}
+              />
+            </View>
+          </Card>
+        ) : (
+          <ErrorState
+            title="Préférences indisponibles"
+            description={message}
+            action={
+              <DesignButton
+                label={translate(locale, 'refresh')}
+                onPress={() => void openMembershipConsents(profileMembershipId)}
+              />
+            }
+          />
+        )}
+        <Feedback tone={message.includes('changé') ? 'warning' : 'information'}>{message}</Feedback>
+        <DesignButton label="Retour au profil" variant="secondary" onPress={openProfile} />
+      </View>
+    );
+  }
+
+  if (session && screen === 'notifications') {
+    const permissionMessage =
+      notificationPermission === 'GRANTED'
+        ? translate(locale, 'permissionGranted')
+        : notificationPermission === 'DENIED'
+          ? translate(locale, 'permissionDenied')
+          : translate(locale, 'permissionUndetermined');
+    return (
+      <View
+        style={{
+          backgroundColor: colors.background,
+          direction,
+          flex: 1,
+          gap: spacing.md,
+          padding: spacing.xl,
+        }}
+      >
+        <Text accessibilityRole="header" style={{ fontSize: typography.size.heading }}>
+          {translate(locale, 'notificationsTitle')}
+        </Text>
+        <Feedback tone={notificationPermission === 'DENIED' ? 'warning' : 'information'}>
+          {permissionMessage}
+        </Feedback>
+        <Text>
+          Cette permission locale est indépendante de vos consentements marketing par enseigne.
+        </Text>
+        {notificationPermission === 'UNDETERMINED' ? (
+          <DesignButton
+            label="Autoriser les notifications"
+            accessibilityHint="Ouvre la demande de permission du système"
+            loading={loading === 'profile'}
+            onPress={() => void askNotificationPermission()}
+          />
+        ) : notificationPermission === 'DENIED' ? (
+          <Text>Réactivez cette permission dans les réglages du système si vous le souhaitez.</Text>
+        ) : null}
+        <EmptyState
+          title={translate(locale, 'noNotifications')}
+          description="Aucune campagne ni notification marketing n’est activée dans cette version."
+        />
+        <DesignButton label="Retour au profil" variant="secondary" onPress={openProfile} />
       </View>
     );
   }
