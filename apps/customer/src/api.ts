@@ -7,6 +7,8 @@ import {
 export type CustomerAuthentication = components['schemas']['CustomerAuthentication'];
 export type CustomerSession = components['schemas']['CustomerSession'];
 export type MembershipList = components['schemas']['MembershipList'];
+export type CustomerMerchantList = components['schemas']['CustomerMerchantList'];
+export type CustomerQrToken = components['schemas']['CustomerQrToken'];
 export type CustomerRewardList = components['schemas']['CustomerRewardList'];
 export type CustomerRewardGrantList = components['schemas']['CustomerRewardGrantList'];
 export type CustomerRedemption = components['schemas']['CustomerRedemption'];
@@ -69,11 +71,40 @@ export class GeneratedCustomerApi implements CustomerApi {
     successful(data, error, 'Customer recovery request');
   }
 
-  async memberships(accessToken: string): Promise<MembershipList> {
+  async memberships(accessToken: string, cursor?: string): Promise<MembershipList> {
     const { data, error } = await this.client.GET('/me/memberships', {
+      params: { query: cursor ? { cursor } : {} },
       headers: { authorization: `Bearer ${accessToken}` },
     });
     return successful(data, error, 'Customer memberships');
+  }
+
+  async merchants(
+    accessToken: string,
+    query: string,
+    cursor?: string,
+  ): Promise<CustomerMerchantList> {
+    const { data, error } = await this.client.GET('/me/merchants', {
+      params: { query: { query, ...(cursor ? { cursor } : {}) } },
+      headers: { authorization: `Bearer ${accessToken}` },
+    });
+    return successful(data, error, 'Customer merchant discovery');
+  }
+
+  async join(accessToken: string, tenantId: string) {
+    const { data, error } = await this.client.POST('/tenants/{tenantId}/memberships', {
+      params: { path: { tenantId } },
+      body: {},
+      headers: { authorization: `Bearer ${accessToken}` },
+    });
+    return successful(data, error, 'Customer membership join');
+  }
+
+  async issueQrToken(accessToken: string): Promise<CustomerQrToken> {
+    const { data, error } = await this.client.POST('/me/qr-tokens', {
+      headers: { authorization: `Bearer ${accessToken}` },
+    });
+    return successful(data, error, 'Customer QR token');
   }
 
   async rewards(accessToken: string, membershipId: string): Promise<CustomerRewardList> {

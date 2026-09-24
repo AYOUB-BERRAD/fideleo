@@ -27,6 +27,8 @@ import {
   parseUpdateRewardStockRequest,
   parseUpdateRewardVersionRequest,
   customerRewardGrantListResponseSchema,
+  customerMerchantListResponseSchema,
+  parseCustomerMerchantDirectoryQuery,
 } from './index';
 
 const envelope = {
@@ -684,6 +686,56 @@ describe('Customer QR contracts', () => {
         businessQrResolutionResponseSchema.parse({ ...required, ...forbidden }),
       ).toThrow();
     }
+  });
+});
+
+describe('Customer merchant directory contracts', () => {
+  it('bounds search/pagination and exposes only the narrow Customer projection', () => {
+    expect(parseCustomerMerchantDirectoryQuery({ query: ' Café ', limit: '20' })).toEqual({
+      query: 'Café',
+      limit: 20,
+    });
+    expect(() => parseCustomerMerchantDirectoryQuery({ query: 'x'.repeat(121) })).toThrow();
+    expect(
+      customerMerchantListResponseSchema.parse({
+        items: [
+          {
+            tenantId: '7755b135-2f6a-448d-a1d9-dff079678913',
+            name: 'Maison Délice',
+            programId: '5f6a3fc7-1ac3-4b2b-a8ca-3114378f48c8',
+            programName: 'Mes points',
+            unit: 'POINTS',
+            stores: [
+              {
+                storeId: '1d84350f-8923-43c7-a05a-fc74ef579ac9',
+                name: 'Centre',
+              },
+            ],
+            membershipId: null,
+            membershipStatus: null,
+          },
+        ],
+        nextCursor: null,
+      }),
+    ).toMatchObject({ items: [{ name: 'Maison Délice' }] });
+    expect(() =>
+      customerMerchantListResponseSchema.parse({
+        items: [
+          {
+            tenantId: '7755b135-2f6a-448d-a1d9-dff079678913',
+            name: 'Maison Délice',
+            programId: '5f6a3fc7-1ac3-4b2b-a8ca-3114378f48c8',
+            programName: 'Mes points',
+            unit: 'POINTS',
+            stores: [],
+            membershipId: null,
+            membershipStatus: null,
+            brandConfiguration: { primaryColor: '#123ABC' },
+          },
+        ],
+        nextCursor: null,
+      }),
+    ).toThrow();
   });
 });
 

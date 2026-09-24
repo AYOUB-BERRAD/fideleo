@@ -9,6 +9,8 @@
   },
   "dependencies": {
     "@fideleo/api-client": "workspace:*",
+    "@fideleo/design-tokens": "workspace:*",
+    "@fideleo/ui-native": "workspace:*",
     "expo": "57.0.22",
     "expo-auth-session": "~57.0.12",
     "expo-secure-store": "~57.0.4",

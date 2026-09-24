@@ -63,7 +63,10 @@ describe('FID-37 single-use grant migration upgrade from 0021', () => {
   it('adds the durable grant-consumption guard exactly once', async () => {
     const first = await runMigrations(ownerPool, migrationsDirectory);
     expect(first).toEqual({
-      applied: ['0022_fid_37_single_use_reward_grants.sql'],
+      applied: [
+        '0022_fid_37_single_use_reward_grants.sql',
+        '0023_fid_38_customer_merchant_directory.sql',
+      ],
       pending: [],
     });
     expect(await runMigrations(ownerPool, migrationsDirectory)).toEqual({

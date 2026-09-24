@@ -5,6 +5,7 @@ export * from './customer-identity';
 export * from './customer-data-rights';
 export * from './customer-qr';
 export * from './memberships';
+export * from './customer-merchants';
 export * from './consents';
 export * from './programs';
 export * from './loyalty-ledger';

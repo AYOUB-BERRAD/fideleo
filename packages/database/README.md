@@ -283,3 +283,13 @@ seule transaction. Le nonce ne dispense jamais du contexte tenant, du scope maga
 `status IN ('RESERVED','FULFILLED')`. L'historique Redemption devient la projection durable de
 consommation : `CANCELLED`/`EXPIRED` libèrent le slot, `FULFILLED` le conserve définitivement. Le
 garde SQL et la projection Customer `consumed` relisent la même vérité PostgreSQL.
+
+## FID-38 — découverte Customer minimale
+
+`0023_fid_38_customer_merchant_directory.sql` n'ajoute aucune table. Elle expose au rôle
+`fideleo_app` une unique fonction `SECURITY DEFINER`, sans droit `PUBLIC`, qui projette les tenants
+actifs disposant d'un programme actif et publié, leurs magasins actifs et l'éventuelle Membership
+du Customer courant. La fonction exige le contexte Customer exact et l'absence de contexte tenant,
+borne recherche et pagination, et n'expose ni configuration de marque, ni données Staff, ni données
+d'un autre Customer. Cette lecture sert uniquement C04/C05 ; elle ne constitue pas l'annuaire ou la
+carte enrichis de FID-73.

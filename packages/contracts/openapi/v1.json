@@ -503,6 +503,52 @@
         }
       }
     },
+    "/me/merchants": {
+      "get": {
+        "operationId": "listCustomerMerchants",
+        "summary": "Liste les enseignes actives et publiées que le Customer peut rejoindre",
+        "description": "Projection Customer-safe minimale pour C04. Elle exclut brand_config, données Staff, géolocalisation, ranking et données d'autres Customers.",
+        "security": [{ "workOsBearer": [] }],
+        "x-fideleo-audience": "customer",
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": { "type": "string", "minLength": 1, "maxLength": 1024 }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": { "type": "integer", "minimum": 1, "maximum": 50, "default": 20 }
+          },
+          {
+            "name": "query",
+            "in": "query",
+            "schema": { "type": "string", "maxLength": 120, "default": "" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Page d'enseignes actives ayant un programme publié, avec leurs seuls magasins actifs",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CustomerMerchantList" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "409": { "$ref": "#/components/responses/CustomerClosedProblem" },
+          "422": {
+            "description": "Recherche, curseur ou limite invalide",
+            "x-fideleo-error-codes": ["MEMBERSHIP_INVALID", "VALIDATION_FAILED"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "503": { "$ref": "#/components/responses/IdentityProviderProblem" }
+        }
+      }
+    },
     "/me/memberships/{membershipId}/consents": {
       "get": {
         "operationId": "listMyCurrentConsents",
@@ -2656,6 +2702,57 @@
         "required": ["items", "nextCursor"],
         "properties": {
           "items": { "type": "array", "items": { "$ref": "#/components/schemas/Membership" } },
+          "nextCursor": { "type": ["string", "null"] }
+        },
+        "additionalProperties": false
+      },
+      "CustomerMerchantStore": {
+        "type": "object",
+        "required": ["storeId", "name"],
+        "properties": {
+          "storeId": { "type": "string", "format": "uuid" },
+          "name": { "type": "string", "minLength": 1, "maxLength": 120 }
+        },
+        "additionalProperties": false
+      },
+      "CustomerMerchant": {
+        "type": "object",
+        "required": [
+          "tenantId",
+          "name",
+          "programId",
+          "programName",
+          "unit",
+          "stores",
+          "membershipId",
+          "membershipStatus"
+        ],
+        "properties": {
+          "tenantId": { "type": "string", "format": "uuid" },
+          "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "programId": { "type": "string", "format": "uuid" },
+          "programName": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "unit": { "$ref": "#/components/schemas/ProgramMode" },
+          "stores": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/CustomerMerchantStore" }
+          },
+          "membershipId": { "type": ["string", "null"], "format": "uuid" },
+          "membershipStatus": {
+            "type": ["string", "null"],
+            "enum": ["ACTIVE", "SUSPENDED", "CLOSED", null]
+          }
+        },
+        "additionalProperties": false
+      },
+      "CustomerMerchantList": {
+        "type": "object",
+        "required": ["items", "nextCursor"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/CustomerMerchant" }
+          },
           "nextCursor": { "type": ["string", "null"] }
         },
         "additionalProperties": false

@@ -128,6 +128,7 @@ describe('FID-35 migration upgrade from FID-34', () => {
         '0020_fid_36_review_fixes.sql',
         '0021_fid_37_store_fulfillment.sql',
         '0022_fid_37_single_use_reward_grants.sql',
+        '0023_fid_38_customer_merchant_directory.sql',
       ],
       pending: [],
     });

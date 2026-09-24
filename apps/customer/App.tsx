@@ -1,15 +1,33 @@
 import * as AuthSession from 'expo-auth-session';
 import * as WebBrowser from 'expo-web-browser';
+import { colors, spacing, typography } from '@fideleo/design-tokens';
+import {
+  Button as DesignButton,
+  Card,
+  EmptyState,
+  ErrorState,
+  Feedback,
+  LoadingState,
+  TextField,
+} from '@fideleo/ui-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Button, FlatList, Text, TextInput, View } from 'react-native';
+import { Button, FlatList, Text, View } from 'react-native';
 import {
   GeneratedCustomerApi,
+  type CustomerMerchantList,
+  type CustomerQrToken,
   type CustomerRewardGrantList,
   type CustomerRewardList,
   type CustomerRedemptionList,
   type CustomerSession,
   type MembershipList,
 } from './src/api';
+import {
+  mergeMembershipPage,
+  mergeMerchantPage,
+  qrTokenIsUsable,
+  type CustomerScreen,
+} from './src/customer-home-view';
 import { readCustomerAuthConfig, type CustomerAuthConfig } from './src/config';
 import { createCustomerRedirectUri, validateAuthorizationCallback } from './src/oauth';
 import { CustomerSessionManager } from './src/session-manager';
@@ -45,7 +63,16 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
   const [session, setSession] = useState<CustomerSession | null>(null);
   const [email, setEmail] = useState('');
   const [message, setMessage] = useState('Chargement de la session…');
-  const [memberships, setMemberships] = useState<MembershipList['items']>([]);
+  const [membershipPage, setMembershipPage] = useState<MembershipList | null>(null);
+  const memberships = membershipPage?.items ?? [];
+  const [merchants, setMerchants] = useState<CustomerMerchantList | null>(null);
+  const [merchantQuery, setMerchantQuery] = useState('');
+  const [selectedMerchant, setSelectedMerchant] = useState<
+    CustomerMerchantList['items'][number] | null
+  >(null);
+  const [qrToken, setQrToken] = useState<CustomerQrToken | null>(null);
+  const [clock, setClock] = useState(() => Date.now());
+  const [screen, setScreen] = useState<CustomerScreen>('home');
   const [selectedMembership, setSelectedMembership] = useState('');
   const [catalogue, setCatalogue] = useState<CustomerRewardList | null>(null);
   const [benefits, setBenefits] = useState<CustomerRewardGrantList | null>(null);
@@ -59,6 +86,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
   const [pendingIntent, setPendingIntent] = useState<PendingRedemptionIntent | null>(null);
   const [loading, setLoading] = useState<CustomerRequestKind | null>(null);
   const handledResult = useRef<AuthSession.AuthSessionResult | null>(null);
+  const loadedCustomer = useRef<string | null>(null);
   const identityRequest = useRef(0);
   const customerContext = useRef(new CustomerRequestContext());
   const redirectUri = useMemo(() => createCustomerRedirectUri(AuthSession.makeRedirectUri), []);
@@ -85,7 +113,13 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
   );
 
   const resetBusinessState = useCallback(() => {
-    setMemberships([]);
+    setMembershipPage(null);
+    setMerchants(null);
+    setMerchantQuery('');
+    setSelectedMerchant(null);
+    setQrToken(null);
+    setScreen('home');
+    loadedCustomer.current = null;
     setSelectedMembership('');
     setCatalogue(null);
     setBenefits(null);
@@ -187,25 +221,171 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
     }
   };
 
-  const startRequest = (kind: CustomerRequestKind): CustomerRequestToken => {
+  const startRequest = useCallback((kind: CustomerRequestKind): CustomerRequestToken => {
     const context = customerContext.current.start(kind);
     setLoading(kind);
     return context;
-  };
+  }, []);
 
-  const loadMemberships = async () => {
-    const requestToken = startRequest('memberships');
+  const loadMemberships = useCallback(
+    async (cursor?: string) => {
+      const requestToken = startRequest('memberships');
+      try {
+        const accessToken = await sessions.accessToken();
+        if (!accessToken) {
+          replaceSession(null, 'Votre session a expiré. Reconnectez-vous.');
+          return;
+        }
+        if (!customerContext.current.isCurrent(requestToken)) return;
+        const page = await api.memberships(accessToken, cursor);
+        if (!customerContext.current.isCurrent(requestToken)) return;
+        setMembershipPage((current) => mergeMembershipPage(current, page, Boolean(cursor)));
+        if (!cursor) {
+          const directory = await api.merchants(accessToken, '');
+          if (!customerContext.current.isCurrent(requestToken)) return;
+          setMerchants(directory);
+        }
+        setMessage(
+          page.items.length === 0 && !cursor
+            ? "Vous n'avez encore aucune fidélité."
+            : 'Vos fidélités sont à jour.',
+        );
+      } catch {
+        if (!customerContext.current.isCurrent(requestToken)) return;
+        setMessage('Impossible de charger vos fidélités. Réessayez.');
+      } finally {
+        if (customerContext.current.isCurrent(requestToken)) setLoading(null);
+      }
+    },
+    [api, replaceSession, sessions, startRequest],
+  );
+
+  useEffect(() => {
+    if (!session || loadedCustomer.current === session.customer.id) return;
+    loadedCustomer.current = session.customer.id;
+    void loadMemberships();
+  }, [loadMemberships, session]);
+
+  useEffect(() => {
+    if (screen !== 'qr' || !qrToken) return;
+    setClock(Date.now());
+    const interval = setInterval(() => setClock(Date.now()), 1_000);
+    return () => clearInterval(interval);
+  }, [qrToken, screen]);
+
+  const loadMerchants = async (cursor?: string) => {
+    const requestToken = startRequest('merchants');
     try {
       const accessToken = await sessions.accessToken();
-      if (!accessToken) throw new Error('session unavailable');
+      if (!accessToken) {
+        replaceSession(null, 'Votre session a expiré. Reconnectez-vous.');
+        return;
+      }
       if (!customerContext.current.isCurrent(requestToken)) return;
-      const page = await api.memberships(accessToken);
+      const page = await api.merchants(accessToken, merchantQuery, cursor);
       if (!customerContext.current.isCurrent(requestToken)) return;
-      setMemberships(page.items);
-      setMessage(page.items.length === 0 ? 'Aucune adhésion active.' : 'Choisissez une adhésion.');
+      setMerchants((current) => mergeMerchantPage(current, page, Boolean(cursor)));
+      setMessage(
+        page.items.length === 0 && !cursor ? 'Aucune enseigne trouvée.' : 'Enseignes à jour.',
+      );
+    } catch {
+      if (customerContext.current.isCurrent(requestToken)) {
+        setMessage('La découverte est indisponible. Réessayez.');
+      }
+    } finally {
+      if (customerContext.current.isCurrent(requestToken)) setLoading(null);
+    }
+  };
+
+  const issueQrToken = async () => {
+    const requestToken = startRequest('qr');
+    try {
+      const accessToken = await sessions.accessToken();
+      if (!accessToken) {
+        replaceSession(null, 'Votre session a expiré. Reconnectez-vous.');
+        return;
+      }
+      if (!customerContext.current.isCurrent(requestToken)) return;
+      const issued = await api.issueQrToken(accessToken);
+      if (!customerContext.current.isCurrent(requestToken)) return;
+      setQrToken(issued);
+      setClock(Date.now());
+      setMessage('Votre code sécurisé est prêt.');
     } catch {
       if (!customerContext.current.isCurrent(requestToken)) return;
-      setMessage('Impossible de charger vos adhésions. Réessayez.');
+      setQrToken(null);
+      setMessage('Impossible de renouveler le code sécurisé. Réessayez en ligne.');
+    } finally {
+      if (customerContext.current.isCurrent(requestToken)) setLoading(null);
+    }
+  };
+
+  const openQr = () => {
+    setScreen('qr');
+    if (!qrTokenIsUsable(qrToken, Date.now())) void issueQrToken();
+  };
+
+  const recoverMemberships = async (accessToken: string, tenantId: string) => {
+    const pages: MembershipList['items'] = [];
+    let cursor: string | undefined;
+    for (let pageIndex = 0; pageIndex < 20; pageIndex += 1) {
+      const page = await api.memberships(accessToken, cursor);
+      pages.push(
+        ...page.items.filter(
+          (item) => !pages.some((known) => known.membershipId === item.membershipId),
+        ),
+      );
+      if (pages.some((item) => item.tenantId === tenantId) || !page.nextCursor) {
+        return { items: pages, nextCursor: page.nextCursor };
+      }
+      cursor = page.nextCursor;
+    }
+    return { items: pages, nextCursor: cursor ?? null };
+  };
+
+  const joinSelectedMerchant = async () => {
+    if (!selectedMerchant) return;
+    const merchant = selectedMerchant;
+    const requestToken = startRequest('mutation');
+    try {
+      const accessToken = await sessions.accessToken();
+      if (!accessToken) {
+        replaceSession(null, 'Votre session a expiré. Reconnectez-vous.');
+        return;
+      }
+      if (!customerContext.current.isCurrent(requestToken)) return;
+      try {
+        await api.join(accessToken, merchant.tenantId);
+      } catch {
+        // A lost response can follow a committed join. Read the authoritative Memberships before
+        // deciding whether the operation failed; PostgreSQL uniqueness also makes a retry safe.
+      }
+      const refreshed = await recoverMemberships(accessToken, merchant.tenantId);
+      if (!customerContext.current.isCurrent(requestToken)) return;
+      const joined = refreshed.items.find((item) => item.tenantId === merchant.tenantId);
+      if (!joined) throw new Error('membership unavailable');
+      setMembershipPage(refreshed);
+      setMerchants((current) =>
+        current
+          ? {
+              ...current,
+              items: current.items.map((item) =>
+                item.tenantId === merchant.tenantId
+                  ? { ...item, membershipId: joined.membershipId, membershipStatus: joined.status }
+                  : item,
+              ),
+            }
+          : current,
+      );
+      setScreen('home');
+      setSelectedMerchant(null);
+      setMessage(`Votre fidélité ${merchant.name} est active.`);
+    } catch {
+      if (customerContext.current.isCurrent(requestToken)) {
+        setMessage(
+          "Le résultat de l'adhésion reste incertain. Réessayez : aucune double adhésion ne sera créée.",
+        );
+      }
     } finally {
       if (customerContext.current.isCurrent(requestToken)) setLoading(null);
     }
@@ -219,7 +399,10 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
     setContentMode('catalogue');
     try {
       const accessToken = await sessions.accessToken();
-      if (!accessToken) throw new Error('session unavailable');
+      if (!accessToken) {
+        replaceSession(null, 'Votre session a expiré. Reconnectez-vous.');
+        return;
+      }
       if (!customerContext.current.isCurrent(requestToken)) return;
       const page = await api.rewards(accessToken, membershipId);
       if (!customerContext.current.isCurrent(requestToken)) return;
@@ -240,7 +423,10 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
     setContentMode('benefits');
     try {
       const accessToken = await sessions.accessToken();
-      if (!accessToken) throw new Error('session unavailable');
+      if (!accessToken) {
+        replaceSession(null, 'Votre session a expiré. Reconnectez-vous.');
+        return;
+      }
       if (!customerContext.current.isCurrent(requestToken)) return;
       const page = await api.rewardGrants(accessToken, membershipId, cursor);
       if (!customerContext.current.isCurrent(requestToken)) return;
@@ -261,7 +447,11 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
     setContentMode('redemptions');
     try {
       const accessToken = await sessions.accessToken();
-      if (!accessToken || !customerContext.current.isCurrent(requestToken)) return;
+      if (!accessToken) {
+        replaceSession(null, 'Votre session a expiré. Reconnectez-vous.');
+        return;
+      }
+      if (!customerContext.current.isCurrent(requestToken)) return;
       const page = await api.redemptions(accessToken, membershipId, cursor);
       if (!customerContext.current.isCurrent(requestToken)) return;
       const recovered = pendingIntent
@@ -335,7 +525,11 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
         setPendingIntent(intention);
       }
       const accessToken = await sessions.accessToken();
-      if (!accessToken || !customerContext.current.isCurrent(requestToken)) return;
+      if (!accessToken) {
+        replaceSession(null, 'Votre session a expiré. Reconnectez-vous.');
+        return;
+      }
+      if (!customerContext.current.isCurrent(requestToken)) return;
       const reserved = await api.reserve(
         accessToken,
         membershipId,
@@ -379,7 +573,11 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
     const requestToken = startRequest('mutation');
     try {
       const accessToken = await sessions.accessToken();
-      if (!accessToken || !customerContext.current.isCurrent(requestToken)) return;
+      if (!accessToken) {
+        replaceSession(null, 'Votre session a expiré. Reconnectez-vous.');
+        return;
+      }
+      if (!customerContext.current.isCurrent(requestToken)) return;
       await api.cancelRedemption(accessToken, membershipId, redemptionId, `cancel-${redemptionId}`);
       if (!customerContext.current.isCurrent(requestToken)) return;
       setMessage('Réservation annulée.');
@@ -402,6 +600,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
     setContentMode(null);
     setSelectedGrant(null);
     setLoading(null);
+    setScreen('loyalty');
     setMessage('Adhésion sélectionnée.');
     if (!session) return;
     const requestToken = startRequest('mutation');
@@ -430,6 +629,351 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
     return [];
   }, [benefits, catalogue, contentMode, redemptions]);
 
+  const merchantForTenant = (tenantId: string) =>
+    merchants?.items.find((merchant) => merchant.tenantId === tenantId);
+
+  if (session && screen === 'home') {
+    return (
+      <View style={{ backgroundColor: colors.background, flex: 1 }}>
+        <FlatList<MembershipList['items'][number]>
+          testID="customer-home-memberships"
+          accessibilityLabel="Mes fidélités"
+          contentContainerStyle={{ gap: spacing.md, padding: spacing.xl }}
+          data={memberships}
+          keyExtractor={(membership) => membership.membershipId}
+          ListHeaderComponent={
+            <View style={{ gap: spacing.md }}>
+              <Text
+                accessibilityRole="header"
+                style={{ color: colors.textPrimary, fontSize: typography.size.heading }}
+              >
+                Bonjour
+              </Text>
+              <Text style={{ color: colors.textSecondary }}>{session.customer.verifiedEmail}</Text>
+              <Feedback tone="information">{message}</Feedback>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+                <DesignButton label="Mon QR" onPress={openQr} />
+                <DesignButton
+                  label="Découvrir des enseignes"
+                  variant="secondary"
+                  onPress={() => {
+                    setScreen('discover');
+                    if (!merchants) void loadMerchants();
+                  }}
+                />
+              </View>
+              <Text
+                accessibilityRole="header"
+                style={{ color: colors.textPrimary, fontSize: typography.size.headingSmall }}
+              >
+                Mes fidélités
+              </Text>
+            </View>
+          }
+          ListEmptyComponent={
+            loading === 'memberships' ? (
+              <LoadingState title="Chargement de vos fidélités" />
+            ) : message.startsWith('Impossible') ? (
+              <ErrorState
+                title="Vos fidélités sont indisponibles"
+                description="Vérifiez votre connexion puis réessayez."
+                action={<DesignButton label="Réessayer" onPress={() => void loadMemberships()} />}
+              />
+            ) : (
+              <EmptyState
+                title="Aucune fidélité pour le moment"
+                description="Découvrez une enseigne et rejoignez son programme quand vous le souhaitez."
+                action={
+                  <View style={{ gap: spacing.sm }}>
+                    <DesignButton
+                      label="Découvrir des enseignes"
+                      onPress={() => {
+                        setScreen('discover');
+                        if (!merchants) void loadMerchants();
+                      }}
+                    />
+                    <DesignButton label="Afficher mon QR" variant="secondary" onPress={openQr} />
+                  </View>
+                }
+              />
+            )
+          }
+          renderItem={({ item: membership, index }) => {
+            const merchant = merchantForTenant(membership.tenantId);
+            const merchantName = merchant?.name ?? `Enseigne ${index + 1}`;
+            return (
+              <Card elevated>
+                <View style={{ gap: spacing.sm }}>
+                  <Text
+                    accessibilityRole="header"
+                    style={{ color: colors.textPrimary, fontSize: typography.size.headingSmall }}
+                  >
+                    {merchantName}
+                  </Text>
+                  <Text style={{ color: colors.textSecondary }}>
+                    {membership.status === 'ACTIVE'
+                      ? (merchant?.programName ?? 'Programme de fidélité actif')
+                      : membership.status === 'SUSPENDED'
+                        ? 'Fidélité suspendue'
+                        : 'Fidélité fermée'}
+                  </Text>
+                  <DesignButton
+                    testID={`membership-${membership.membershipId}`}
+                    label={`Ouvrir ${merchantName}`}
+                    disabled={membership.status !== 'ACTIVE'}
+                    onPress={() => void selectMembership(membership.membershipId)}
+                  />
+                </View>
+              </Card>
+            );
+          }}
+          ListFooterComponent={
+            <View style={{ gap: spacing.sm, paddingTop: spacing.md }}>
+              {membershipPage?.nextCursor ? (
+                <DesignButton
+                  label="Afficher plus de fidélités"
+                  loading={loading === 'memberships'}
+                  onPress={() => void loadMemberships(membershipPage.nextCursor ?? undefined)}
+                />
+              ) : null}
+              <DesignButton
+                label="Actualiser mes fidélités"
+                variant="secondary"
+                loading={loading === 'memberships'}
+                onPress={() => void loadMemberships()}
+              />
+              <DesignButton
+                label="Se déconnecter"
+                variant="secondary"
+                onPress={() => void signOut()}
+              />
+            </View>
+          }
+        />
+      </View>
+    );
+  }
+
+  if (session && screen === 'qr') {
+    const usable = qrTokenIsUsable(qrToken, clock);
+    return (
+      <View
+        style={{
+          backgroundColor: colors.background,
+          flex: 1,
+          gap: spacing.lg,
+          justifyContent: 'center',
+          padding: spacing.xl,
+        }}
+      >
+        <Text
+          accessibilityRole="header"
+          style={{ color: colors.textPrimary, fontSize: typography.size.heading }}
+        >
+          Mon QR sécurisé
+        </Text>
+        {loading === 'qr' ? (
+          <LoadingState title="Création du code sécurisé" />
+        ) : usable && qrToken ? (
+          <Card elevated>
+            <View style={{ gap: spacing.md }}>
+              <Text>Présentez ce code au personnel du magasin.</Text>
+              <Text accessibilityLabel={`Code sécurisé ${qrToken.token}`} selectable>
+                {qrToken.token}
+              </Text>
+              <Text>Valable jusqu’au {new Date(qrToken.expiresAt).toLocaleTimeString()}.</Text>
+              <Text>Alternative accessible : le code peut être sélectionné et copié.</Text>
+            </View>
+          </Card>
+        ) : qrToken ? (
+          <ErrorState
+            title="Code expiré"
+            description="Ce code n’est plus présenté comme utilisable. Renouvelez-le en ligne."
+            action={<DesignButton label="Renouveler le code" onPress={() => void issueQrToken()} />}
+          />
+        ) : (
+          <ErrorState
+            title="Code indisponible"
+            description={message}
+            action={<DesignButton label="Réessayer" onPress={() => void issueQrToken()} />}
+          />
+        )}
+        {usable ? (
+          <DesignButton
+            label="Renouveler le code"
+            variant="secondary"
+            onPress={() => void issueQrToken()}
+          />
+        ) : null}
+        <DesignButton
+          label="Retour à l’accueil"
+          variant="secondary"
+          onPress={() => setScreen('home')}
+        />
+      </View>
+    );
+  }
+
+  if (session && screen === 'discover') {
+    return (
+      <View style={{ backgroundColor: colors.background, flex: 1 }}>
+        <FlatList<CustomerMerchantList['items'][number]>
+          testID="customer-merchant-directory"
+          accessibilityLabel="Découvrir une enseigne"
+          contentContainerStyle={{ gap: spacing.md, padding: spacing.xl }}
+          data={merchants?.items ?? []}
+          keyExtractor={(merchant) => merchant.tenantId}
+          ListHeaderComponent={
+            <View style={{ gap: spacing.md }}>
+              <Text
+                accessibilityRole="header"
+                style={{ color: colors.textPrimary, fontSize: typography.size.heading }}
+              >
+                Découvrir une enseigne
+              </Text>
+              <TextField
+                label="Rechercher par nom"
+                value={merchantQuery}
+                onChangeText={setMerchantQuery}
+                returnKeyType="search"
+                onSubmitEditing={() => {
+                  setMerchants(null);
+                  void loadMerchants();
+                }}
+              />
+              <DesignButton
+                label="Rechercher"
+                loading={loading === 'merchants'}
+                onPress={() => {
+                  setMerchants(null);
+                  void loadMerchants();
+                }}
+              />
+            </View>
+          }
+          ListEmptyComponent={
+            loading === 'merchants' ? (
+              <LoadingState title="Recherche des enseignes" />
+            ) : message.startsWith('La découverte') ? (
+              <ErrorState
+                title="Recherche indisponible"
+                description="Vérifiez votre connexion puis réessayez."
+                action={<DesignButton label="Réessayer" onPress={() => void loadMerchants()} />}
+              />
+            ) : (
+              <EmptyState title="Aucune enseigne trouvée" description="Modifiez votre recherche." />
+            )
+          }
+          renderItem={({ item: merchant }) => (
+            <Card elevated>
+              <View style={{ gap: spacing.sm }}>
+                <Text accessibilityRole="header" style={{ fontSize: typography.size.headingSmall }}>
+                  {merchant.name}
+                </Text>
+                <Text>
+                  {merchant.programName} · {merchant.unit === 'POINTS' ? 'Points' : 'Visites'}
+                </Text>
+                <Text>
+                  {merchant.stores.length === 0
+                    ? 'Aucun magasin actif affiché'
+                    : merchant.stores.map((store) => store.name).join(' · ')}
+                </Text>
+                <DesignButton
+                  label={
+                    merchant.membershipStatus === 'ACTIVE'
+                      ? 'Déjà membre'
+                      : merchant.membershipStatus === 'SUSPENDED'
+                        ? 'Adhésion suspendue'
+                        : merchant.membershipStatus === 'CLOSED'
+                          ? `Réactiver ${merchant.name}`
+                          : `Rejoindre ${merchant.name}`
+                  }
+                  disabled={
+                    merchant.membershipStatus === 'ACTIVE' ||
+                    merchant.membershipStatus === 'SUSPENDED'
+                  }
+                  onPress={() => {
+                    setSelectedMerchant(merchant);
+                    setScreen('join');
+                  }}
+                />
+              </View>
+            </Card>
+          )}
+          ListFooterComponent={
+            <View style={{ gap: spacing.sm, paddingTop: spacing.md }}>
+              {merchants?.nextCursor ? (
+                <DesignButton
+                  label="Afficher plus d’enseignes"
+                  loading={loading === 'merchants'}
+                  onPress={() => void loadMerchants(merchants.nextCursor ?? undefined)}
+                />
+              ) : null}
+              <DesignButton
+                label="Retour à l’accueil"
+                variant="secondary"
+                onPress={() => setScreen('home')}
+              />
+            </View>
+          }
+        />
+      </View>
+    );
+  }
+
+  if (session && screen === 'join' && selectedMerchant) {
+    return (
+      <View
+        style={{
+          backgroundColor: colors.background,
+          flex: 1,
+          gap: spacing.lg,
+          padding: spacing.xl,
+        }}
+      >
+        <Text
+          accessibilityRole="header"
+          style={{ color: colors.textPrimary, fontSize: typography.size.heading }}
+        >
+          Rejoindre {selectedMerchant.name}
+        </Text>
+        <Card elevated>
+          <View style={{ gap: spacing.sm }}>
+            <Text>{selectedMerchant.programName}</Text>
+            <Text>
+              Unité du programme : {selectedMerchant.unit === 'POINTS' ? 'points' : 'visites'}.
+            </Text>
+            <Text>
+              Magasins actifs :{' '}
+              {selectedMerchant.stores.length > 0
+                ? selectedMerchant.stores.map((store) => store.name).join(' · ')
+                : 'aucun magasin affiché'}
+            </Text>
+            <Text>
+              L’adhésion n’accorde aucun consentement marketing. Ces choix restent séparés dans vos
+              préférences.
+            </Text>
+          </View>
+        </Card>
+        {message.includes('incertain') ? <Feedback tone="warning">{message}</Feedback> : null}
+        <DesignButton
+          label={
+            selectedMerchant.membershipStatus === 'CLOSED'
+              ? 'Réactiver ma fidélité'
+              : 'Confirmer mon adhésion'
+          }
+          loading={loading === 'mutation'}
+          onPress={() => void joinSelectedMerchant()}
+        />
+        <DesignButton
+          label="Retour à la découverte"
+          variant="secondary"
+          onPress={() => setScreen('discover')}
+        />
+      </View>
+    );
+  }
+
   return (
     <View style={{ flex: 1 }}>
       {session ? (
@@ -451,18 +995,20 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
             <View style={{ gap: 12 }}>
               <Text accessibilityRole="header">Fideleo</Text>
               <Text>{session.customer.verifiedEmail}</Text>
-              <Button
-                title={loading === 'memberships' ? 'Chargement…' : 'Charger mes adhésions'}
-                disabled={loading !== null}
-                onPress={() => void loadMemberships()}
-              />
-              {memberships.map((membership) => (
-                <Button
-                  key={membership.membershipId}
-                  title={`Catalogue ${membership.tenantId}`}
-                  onPress={() => selectMembership(membership.membershipId)}
-                />
-              ))}
+              <Button title="Retour à l’accueil" onPress={() => setScreen('home')} />
+              {memberships.map((membership, index) => {
+                const merchantName =
+                  merchantForTenant(membership.tenantId)?.name ?? `Enseigne ${index + 1}`;
+                return (
+                  <DesignButton
+                    key={membership.membershipId}
+                    testID={`membership-${membership.membershipId}`}
+                    label={`Ouvrir ${merchantName}`}
+                    disabled={membership.status !== 'ACTIVE'}
+                    onPress={() => void selectMembership(membership.membershipId)}
+                  />
+                );
+              })}
               {selectedMembership ? (
                 <>
                   <Button
@@ -695,24 +1241,52 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
           }
         />
       ) : (
-        <View style={{ flex: 1, justifyContent: 'center', gap: 12, padding: 24 }}>
-          <Text accessibilityRole="header">Fideleo</Text>
-          <Button
-            title="Se connecter avec AuthKit"
+        <View
+          style={{
+            backgroundColor: colors.background,
+            flex: 1,
+            justifyContent: 'center',
+            gap: spacing.md,
+            padding: spacing.xl,
+          }}
+        >
+          <Text
+            accessibilityRole="header"
+            style={{ color: colors.textPrimary, fontSize: typography.size.display }}
+          >
+            Bienvenue chez Fideleo
+          </Text>
+          <Text style={{ color: colors.textSecondary }}>
+            Retrouvez toutes vos fidélités sans mélanger les enseignes.
+          </Text>
+          <DesignButton
+            label="Se connecter avec AuthKit"
             disabled={!request}
             onPress={() => void signIn()}
           />
-          <TextInput
-            accessibilityLabel="Adresse email de récupération"
+          <TextField
+            label="Adresse email de récupération"
             autoCapitalize="none"
             keyboardType="email-address"
             onChangeText={setEmail}
             placeholder="email@example.com"
             value={email}
           />
-          <Button title="Récupérer mon compte" disabled={!email} onPress={() => void recover()} />
-          <Text>{message}</Text>
-          <Text>Retour d’authentification : {redirectUri}</Text>
+          <DesignButton
+            label="Récupérer mon compte"
+            variant="secondary"
+            disabled={!email}
+            onPress={() => void recover()}
+          />
+          <Feedback
+            tone={
+              message.includes('refusée') || message.includes('Impossible')
+                ? 'error'
+                : 'information'
+            }
+          >
+            {message}
+          </Feedback>
         </View>
       )}
     </View>
@@ -729,9 +1303,11 @@ export default function App() {
     return <ConfiguredCustomerApp config={config} />;
   } catch {
     return (
-      <View style={{ flex: 1, justifyContent: 'center', padding: 24 }}>
-        <Text accessibilityRole="header">Fideleo</Text>
-        <Text>La configuration publique Customer AuthKit est requise.</Text>
+      <View style={{ flex: 1, justifyContent: 'center', padding: spacing.xl }}>
+        <ErrorState
+          title="Application indisponible"
+          description="La configuration publique Customer AuthKit est requise."
+        />
       </View>
     );
   }
