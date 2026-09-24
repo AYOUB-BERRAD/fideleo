@@ -462,6 +462,113 @@ describe('C10 mounted customer lifecycle', () => {
     expect(containsText(renderer.root, 'Solde serveur : 70 points')).toBe(false);
   });
 
+  it('hides a stale position after fulfillment until the Loyalty refresh succeeds', async () => {
+    harness.api.loyalty
+      .mockResolvedValueOnce({
+        ...loyaltyResponse(membershipA.membershipId, '100'),
+        available: '70',
+        activeHolds: '30',
+      })
+      .mockRejectedValueOnce(new Error('loyalty network unavailable'))
+      .mockResolvedValueOnce(loyaltyResponse(membershipA.membershipId, '85'));
+    harness.api.redemptions.mockResolvedValue({
+      items: [reservedResponse({ status: 'FULFILLED', redemptionState: 'FULFILLED' })],
+      nextCursor: null,
+    });
+    const renderer = await mount();
+    await loadMemberships(renderer);
+    await select(renderer, membershipA);
+
+    await press(renderer.root, 'Mes réservations');
+    expect(containsText(renderer.root, 'État serveur : FULFILLED')).toBe(true);
+    expect(containsText(renderer.root, 'Réservation à jour. Position fidélité à actualiser.')).toBe(
+      true,
+    );
+    await press(renderer.root, 'Retour à ma fidélité');
+    expect(containsText(renderer.root, 'Solde serveur : 100 points')).toBe(false);
+    expect(
+      containsText(
+        renderer.root,
+        'Votre réservation est à jour, mais votre position fidélité doit être actualisée.',
+      ),
+    ).toBe(true);
+
+    await press(renderer.root, 'Actualiser depuis le serveur');
+    expect(containsText(renderer.root, 'Solde serveur : 85 points')).toBe(true);
+    expect(containsText(renderer.root, 'Solde serveur : 70 points')).toBe(false);
+    expect(contains(renderer, 'position fidélité doit être actualisée')).toBe(false);
+  });
+
+  it('does not present pre-reservation availability after the Loyalty refresh fails', async () => {
+    const item = {
+      ...reward('Café avec hold', '30000000-0000-4000-8000-000000000001'),
+      stores: [
+        {
+          storeId: '40000000-0000-4000-8000-000000000001',
+          storeName: 'Centre',
+          mode: 'BOUNDED' as const,
+          remainingQuantity: '1',
+          reservedQuantity: '0',
+          availableQuantity: '1',
+          exhausted: false,
+        },
+      ],
+    };
+    harness.api.rewards.mockResolvedValue({ items: [item], nextCursor: null });
+    harness.api.loyalty
+      .mockResolvedValueOnce(loyaltyResponse(membershipA.membershipId, '100'))
+      .mockRejectedValueOnce(new Error('loyalty network unavailable'))
+      .mockResolvedValueOnce({
+        ...loyaltyResponse(membershipA.membershipId, '100'),
+        available: '70',
+        activeHolds: '30',
+      });
+    const renderer = await mount();
+    await loadMemberships(renderer);
+    await select(renderer, membershipA);
+    await press(renderer.root, 'Afficher les récompenses');
+    await press(renderer.root, 'Réserver chez Centre');
+    await press(renderer.root, 'Retour à ma fidélité');
+
+    expect(containsText(renderer.root, 'Disponible : 100 points')).toBe(false);
+    expect(contains(renderer, 'position fidélité doit être actualisée')).toBe(true);
+    await press(renderer.root, 'Actualiser depuis le serveur');
+    expect(containsText(renderer.root, 'Solde serveur : 100 points')).toBe(true);
+    expect(containsText(renderer.root, 'Disponible : 70 points')).toBe(true);
+    expect(containsText(renderer.root, 'Réservé : 30 points')).toBe(true);
+  });
+
+  it('keeps Loyalty freshness scoped to the current Customer and Membership', async () => {
+    const lateA = deferred<ReturnType<typeof loyaltyResponse>>();
+    harness.api.loyalty
+      .mockResolvedValueOnce(loyaltyResponse(membershipA.membershipId, '100'))
+      .mockRejectedValueOnce(new Error('loyalty network unavailable'))
+      .mockReturnValueOnce(lateA.promise)
+      .mockResolvedValueOnce(loyaltyResponse(membershipB.membershipId, '222'));
+    harness.api.redemptions.mockResolvedValue({
+      items: [reservedResponse({ status: 'FULFILLED', redemptionState: 'FULFILLED' })],
+      nextCursor: null,
+    });
+    const renderer = await mount();
+    await loadMemberships(renderer);
+    await select(renderer, membershipA);
+    await press(renderer.root, 'Mes réservations');
+    await press(renderer.root, 'Retour à ma fidélité');
+    expect(contains(renderer, 'position fidélité doit être actualisée')).toBe(true);
+
+    await startPress(renderer.root, 'Actualiser depuis le serveur');
+    await press(renderer.root, 'Retour à l’accueil');
+    await select(renderer, membershipB);
+    await vi.waitFor(() =>
+      expect(containsText(renderer.root, 'Solde serveur : 222 points')).toBe(true),
+    );
+    await act(async () => lateA.resolve(loyaltyResponse(membershipA.membershipId, '111')));
+
+    expect(containsText(renderer.root, 'Solde serveur : 222 points')).toBe(true);
+    expect(containsText(renderer.root, 'Solde serveur : 111 points')).toBe(false);
+    expect(contains(renderer, 'position fidélité doit être actualisée')).toBe(false);
+  });
+
   it('ignores a late C06 response after switching from Membership A to B', async () => {
     const oldA = deferred<ReturnType<typeof loyaltyResponse>>();
     harness.api.loyalty

@@ -26,19 +26,22 @@ C06 affiche programme/unité, solde, disponible, dette et holds sans conversion 
 liste paginée et dédupliquée. Les générations de `CustomerRequestContext` rejettent les réponses
 d'une ancienne Membership. C09 relit aussi la position Loyalty : après fulfillment, aucun calcul
 `ancienSolde - coût` ne fait foi. Une réponse réseau perdue conserve l'intention durable et reste
-incertaine sans afficher de succès fictif.
+incertaine sans afficher de succès fictif. La fraîcheur de la position est rattachée au Customer et
+à la Membership : après une mutation Redemption, un échec de relecture masque les anciens chiffres
+jusqu'à une nouvelle réponse Loyalty acceptée dans ce même contexte.
 
 ## Validation
 
 - Contrats et présentation : bigint, provenance fermée, pagination, déduplication et libellés.
 - Composant monté : C06 dette/position, C07 compensation/pagination, relecture serveur après
-  fulfillment et non-régressions C08-C10/session/intention.
+  fulfillment, fraîcheur après fulfillment/réservation et isolation A/B, plus non-régressions
+  C08-C10/session/intention.
 - API/PostgreSQL réel : Activity +10, RETURN -3 relié, crédit bigint, hold actif, position canonique,
   pagination et isolation Customer A/B.
 - Migration : base temporaire de `0001→0023`, upgrade `0023→0024`, second passage `applied=[]`,
   statut `pending=[]`, privilèges minimaux et conservation des données.
 - `pnpm install --frozen-lockfile` : réussi avec pnpm 10.34.5.
-- `pnpm check` : réussi sur une base PostgreSQL temporaire neuve, 101 fichiers / 629 tests ; secret
+- `pnpm check` : réussi sur une base PostgreSQL temporaire neuve, 101 fichiers / 632 tests ; secret
   scan, frontières, OpenAPI, lint, typecheck et format sont verts.
 - `pnpm build` : réussi, 12 tâches sur 12.
 - Migration : `0001→0024` applique 24 migrations, second passage `applied=[]`, statut `pending=[]` ;
