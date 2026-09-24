@@ -15,9 +15,18 @@ const membershipId = '30000000-0000-4000-8000-000000000001';
 declare global {
   interface Window {
     operationKeys?: string[];
+    activityInputs?: Array<{
+      tenantId: string;
+      storeId: string;
+      membershipId: string;
+      operationKey: string;
+      occurredAt: string;
+    }>;
     resolvedToken?: string;
     operationAccess?: 'ACTIVE' | 'REVOKED' | 'OTHER_STORE';
     cameraStops?: number;
+    cameraStartResolvers?: Array<() => void>;
+    cameraSessionStops?: number[];
   }
 }
 
@@ -120,11 +129,13 @@ export function CameraSuccessStory() {
 export function ActivityRetryStory() {
   let calls = 0;
   window.operationKeys = [];
+  window.activityInputs = [];
   return (
     <OperationsConsole
       transport={transport({
         recordVisit: async (input) => {
           window.operationKeys!.push(input.operationKey);
+          window.activityInputs!.push({ ...input });
           calls += 1;
           if (calls === 1) throw new Error('response lost');
           return {
@@ -138,8 +149,29 @@ export function ActivityRetryStory() {
         },
       })}
       revalidationMs={0}
+      now={() => Date.parse('2026-09-24T14:15:16.123Z')}
     />
   );
+}
+
+export function CameraDoubleStartStory() {
+  window.cameraStartResolvers = [];
+  window.cameraSessionStops = [];
+  let sequence = 0;
+  const camera = (): CameraSession => {
+    const index = sequence++;
+    window.cameraSessionStops![index] = 0;
+    return {
+      start: async () =>
+        new Promise<void>((resolve) => {
+          window.cameraStartResolvers!.push(resolve);
+        }),
+      stop() {
+        window.cameraSessionStops![index] = (window.cameraSessionStops![index] ?? 0) + 1;
+      },
+    };
+  };
+  return <OperationsConsole transport={transport()} cameraFactory={camera} revalidationMs={0} />;
 }
 
 export function FulfillmentRetryStory() {

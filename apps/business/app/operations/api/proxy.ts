@@ -37,6 +37,20 @@ export function uuidString(body: Record<string, unknown>, key: string): string |
     : null;
 }
 
+export function opaqueOperationKey(body: Record<string, unknown>): string | null {
+  const value = requiredString(body, 'operationKey');
+  return value && value.length <= 120 && value.trim() === value && !/\p{Cc}/u.test(value)
+    ? value
+    : null;
+}
+
+export function isoInstantString(body: Record<string, unknown>, key: string): string | null {
+  const value = requiredString(body, key);
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/u.test(value)) return null;
+  const timestamp = Date.parse(value);
+  return Number.isFinite(timestamp) && new Date(timestamp).toISOString() === value ? value : null;
+}
+
 export function invalidOperationRequest(): NextResponse {
   return NextResponse.json(
     {

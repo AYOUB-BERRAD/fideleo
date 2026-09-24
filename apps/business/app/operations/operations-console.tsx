@@ -45,6 +45,11 @@ export interface ActivityResult {
   occurredAt: string;
 }
 
+export interface ActivityIntent {
+  operationKey: string;
+  occurredAt: string;
+}
+
 export interface FulfillmentResult {
   redemptionId: string;
   redemptionState?: string;
@@ -59,6 +64,7 @@ export interface OperationsTransport {
     storeId: string;
     membershipId: string;
     operationKey: string;
+    occurredAt: string;
   }): Promise<ActivityResult>;
   fulfill(input: {
     tenantId: string;
@@ -131,8 +137,16 @@ export const browserOperationsTransport: OperationsTransport = {
 
 export function createBrowserCameraSession(): CameraSession {
   let stream: MediaStream | null = null;
+  let attachedVideo: HTMLVideoElement | null = null;
   let frame: number | null = null;
   let stopped = false;
+
+  const stopStream = (target: MediaStream) => {
+    for (const track of target.getTracks()) track.stop();
+    if (attachedVideo?.srcObject === target) attachedVideo.srcObject = null;
+    if (stream === target) stream = null;
+  };
+
   return {
     async start(video, onCode) {
       const detectorConstructor = (
@@ -144,14 +158,27 @@ export function createBrowserCameraSession(): CameraSession {
         throw new Error('CAMERA_UNSUPPORTED');
       }
       stopped = false;
-      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
-      video.srcObject = stream;
+      const acquired = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'environment' },
+      });
+      if (stopped) {
+        stopStream(acquired);
+        return;
+      }
+      stream = acquired;
+      attachedVideo = video;
+      video.srcObject = acquired;
       await video.play();
+      if (stopped) {
+        if (stream === acquired) stopStream(acquired);
+        return;
+      }
       const detector = new detectorConstructor({ formats: ['qr_code'] });
       const scan = async () => {
         if (stopped) return;
         try {
           const [result] = await detector.detect(video);
+          if (stopped) return;
           if (result?.rawValue) {
             onCode(result.rawValue);
             return;
@@ -159,6 +186,7 @@ export function createBrowserCameraSession(): CameraSession {
         } catch {
           // A transient frame decode error is not a permission or transport failure.
         }
+        if (stopped) return;
         frame = requestAnimationFrame(() => void scan());
       };
       frame = requestAnimationFrame(() => void scan());
@@ -167,8 +195,8 @@ export function createBrowserCameraSession(): CameraSession {
       stopped = true;
       if (frame !== null) cancelAnimationFrame(frame);
       frame = null;
-      for (const track of stream?.getTracks() ?? []) track.stop();
-      stream = null;
+      if (stream) stopStream(stream);
+      attachedVideo = null;
     },
   };
 }
@@ -203,14 +231,20 @@ function CameraCapture({
     setCameraMessage('');
     try {
       await next.start(video.current, (code) => {
+        if (session.current !== next) return;
         next.stop();
         session.current = null;
         setCameraState('IDLE');
         onCode(code);
       });
+      if (session.current !== next) {
+        next.stop();
+        return;
+      }
       setCameraState('ACTIVE');
     } catch (error) {
       next.stop();
+      if (session.current !== next) return;
       session.current = null;
       setCameraState('ERROR');
       setCameraMessage(
@@ -252,6 +286,10 @@ function operationId(): string {
   return globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
 }
 
+function createActivityIntent(now: () => number): ActivityIntent {
+  return { operationKey: operationId(), occurredAt: new Date(now()).toISOString() };
+}
+
 function roleLabel(role: OperationContext['role']): string {
   return {
     OWNER: 'Propriétaire',
@@ -266,7 +304,7 @@ export function OperationsConsole({
   transport = browserOperationsTransport,
   cameraFactory = createBrowserCameraSession,
   revalidationMs = 30_000,
-  now = () => Date.now(),
+  now = Date.now,
 }: {
   transport?: OperationsTransport;
   cameraFactory?: () => CameraSession;
@@ -287,7 +325,7 @@ export function OperationsConsole({
   const [fulfillmentPending, setFulfillmentPending] = useState(false);
   const [fulfillmentMessage, setFulfillmentMessage] = useState('');
   const requestGeneration = useRef(0);
-  const activityKey = useRef(operationId());
+  const activityIntent = useRef<ActivityIntent | null>(null);
   const fulfillmentKey = useRef(operationId());
   const activityInFlight = useRef(false);
   const fulfillmentInFlight = useRef(false);
@@ -304,6 +342,7 @@ export function OperationsConsole({
     setQrMessage('');
     setActivityMessage('');
     setActivityResult(null);
+    activityIntent.current = null;
     setFulfillmentMessage('');
     if (next) localStorage.setItem(preferenceKey, JSON.stringify(next));
     else localStorage.removeItem(preferenceKey);
@@ -390,6 +429,7 @@ export function OperationsConsole({
     setQrPending(true);
     setQrMessage('');
     setQrResolution(null);
+    activityIntent.current = null;
     try {
       const result = await transport.resolveQr({ ...selection, token: code });
       setQrResolution(result);
@@ -401,7 +441,7 @@ export function OperationsConsole({
             : 'Client identifié, mais la fidélité ne permet pas un gain.',
       );
       setQrCode('');
-      activityKey.current = operationId();
+      activityIntent.current = createActivityIntent(now);
     } catch (error) {
       setQrMessage(
         error instanceof OperationApiError && error.code === 'QR_TOKEN_INVALID'
@@ -427,16 +467,18 @@ export function OperationsConsole({
     activityInFlight.current = true;
     setActivityPending(true);
     setActivityMessage('');
+    const intent = activityIntent.current ?? createActivityIntent(now);
+    activityIntent.current = intent;
     try {
       const result = await transport.recordVisit({
         ...selection,
         membershipId: qrResolution.membershipId,
-        operationKey: activityKey.current,
+        ...intent,
       });
       setActivityResult(result);
       setActivityMessage('Visite enregistrée depuis la réponse serveur.');
       setQrResolution(null);
-      activityKey.current = operationId();
+      activityIntent.current = createActivityIntent(now);
     } catch (error) {
       setActivityMessage('Résultat incertain. Réessayez avec la même opération.');
       if (error instanceof OperationApiError && error.status === 403) void loadContexts();

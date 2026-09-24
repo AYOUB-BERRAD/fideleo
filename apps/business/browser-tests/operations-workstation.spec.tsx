@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/experimental-ct-react';
 import {
   ActivityRetryStory,
   CameraDeniedStory,
+  CameraDoubleStartStory,
   CameraSuccessStory,
   FulfillmentRetryStory,
   InvalidQrStory,
@@ -74,6 +75,32 @@ test('double click records one visit and a lost response retries the same durabl
   const keys = await page.evaluate(() => window.operationKeys!);
   expect(keys).toHaveLength(2);
   expect(keys[1]).toBe(keys[0]);
+  const inputs = await page.evaluate(() => window.activityInputs!);
+  expect(inputs).toHaveLength(2);
+  expect(inputs[1]).toEqual(inputs[0]);
+  expect(inputs[0]).toMatchObject({
+    tenantId: '10000000-0000-4000-8000-000000000001',
+    storeId: '20000000-0000-4000-8000-000000000001',
+    membershipId: '30000000-0000-4000-8000-000000000001',
+    occurredAt: '2026-09-24T14:15:16.123Z',
+  });
+});
+
+test('a superseded camera start cannot overwrite the current session', async ({ mount, page }) => {
+  const component = await mount(<CameraDoubleStartStory />);
+  const start = component.getByRole('button', { name: 'Scanner le QR client' });
+  await start.click();
+  await start.click();
+  await page.waitForFunction(() => window.cameraStartResolvers?.length === 2);
+
+  await page.evaluate(() => window.cameraStartResolvers?.[1]?.());
+  await expect(component.getByRole('button', { name: 'Arrêter la caméra' })).toBeVisible();
+  await page.evaluate(() => window.cameraStartResolvers?.[0]?.());
+  await expect(component.getByRole('button', { name: 'Arrêter la caméra' })).toBeVisible();
+
+  const stops = await page.evaluate(() => window.cameraSessionStops!);
+  expect(stops[0]).toBeGreaterThanOrEqual(1);
+  expect(stops[1]).toBe(0);
 });
 
 test('fulfillment keeps its operation key after an uncertain response and confirms only server truth', async ({

@@ -335,6 +335,42 @@ describe('Activity earnings API', () => {
     expect(second.json()).toEqual(first.json());
   });
 
+  it('replays a lost Staff visit response when operation key and occurredAt stay unchanged', async () => {
+    const operationKey = randomUUID();
+    const occurredAt = '2026-09-16T10:45:00.123Z';
+    const sourceRef = `staff-operation:${operationKey}`;
+    const payload = staffPayload({ sourceRef, occurredAt });
+    const request = () =>
+      server.inject({
+        method: 'POST',
+        url: '/v1/business/activities',
+        headers: headers('CASHIER', operationKey),
+        payload,
+      });
+
+    const committed = await request();
+    expect(committed.statusCode, committed.body).toBe(201);
+
+    // The first response is deliberately treated as lost. The browser retries the same intent.
+    const replay = await request();
+    expect(replay.statusCode, replay.body).toBe(201);
+    expect(replay.json()).toEqual(committed.json());
+    expect(replay.json()).not.toMatchObject({ code: 'IDEMPOTENCY_KEY_REUSED' });
+
+    const counts = await ownerPool.query<{ activities: string; credits: string }>(
+      `SELECT
+       count(DISTINCT activity.id)::text activities,
+       count(DISTINCT entry.id)::text credits
+       FROM activity
+       LEFT JOIN ledger_entry entry
+         ON entry.tenant_id=activity.tenant_id
+        AND entry.source_key='activity:' || activity.id::text
+       WHERE activity.tenant_id=$1 AND activity.source='STAFF' AND activity.source_ref=$2`,
+      [tenantA, sourceRef],
+    );
+    expect(counts.rows).toEqual([{ activities: '1', credits: '1' }]);
+  });
+
   it('turns a real concurrent double submit into one Activity and one ledger CREDIT', async () => {
     const key = randomUUID();
     const sourceRef = `${prefix}:fid40-double-click`;
