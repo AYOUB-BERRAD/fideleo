@@ -7,6 +7,9 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 const harness = vi.hoisted(() => ({
   api: {
     memberships: vi.fn(),
+    merchants: vi.fn(),
+    join: vi.fn(),
+    issueQrToken: vi.fn(),
     recover: vi.fn(),
     rewardGrants: vi.fn(),
     rewards: vi.fn(),
@@ -117,6 +120,19 @@ function membership(membershipId: string) {
   };
 }
 
+function merchant(name: string, member: ReturnType<typeof membership>) {
+  return {
+    tenantId: member.tenantId,
+    name,
+    programId: member.membershipId.replace(/.$/u, '3'),
+    programName: `Programme ${name}`,
+    unit: 'POINTS' as const,
+    stores: [],
+    membershipId: member.membershipId,
+    membershipStatus: member.status,
+  };
+}
+
 function grant(name: string, grantId: string) {
   return {
     conditions: { kind: 'TERMS' as const, summary: `Condition longue ${name}` },
@@ -187,7 +203,11 @@ function deferred<T>() {
 }
 
 function button(root: ReactTestInstance, title: string) {
-  return root.findAll((node) => String(node.type) === 'Button' && node.props.title === title)[0]!;
+  return root.findAll(
+    (node) =>
+      (String(node.type) === 'Button' && node.props.title === title) ||
+      (String(node.type) === 'Pressable' && node.props.accessibilityLabel === title),
+  )[0]!;
 }
 
 function press(root: ReactTestInstance, title: string) {
@@ -228,11 +248,24 @@ async function mount() {
 }
 
 async function loadMemberships(renderer: ReactTestRenderer) {
-  await press(renderer.root, 'Charger mes adhésions');
+  await vi.waitFor(() =>
+    expect(
+      renderer.root.findAll(
+        (node) =>
+          String(node.type) === 'Pressable' &&
+          node.props.testID === `membership-${membershipA.membershipId}`,
+      ),
+    ).toHaveLength(1),
+  );
 }
 
 async function select(renderer: ReactTestRenderer, target: ReturnType<typeof membership>) {
-  await press(renderer.root, `Catalogue ${target.tenantId}`);
+  const control = renderer.root.find(
+    (node) =>
+      String(node.type) === 'Pressable' &&
+      node.props.testID === `membership-${target.membershipId}`,
+  );
+  await act(async () => control.props.onPress());
 }
 
 describe('C10 mounted customer lifecycle', () => {
@@ -254,6 +287,15 @@ describe('C10 mounted customer lifecycle', () => {
     harness.api.memberships.mockResolvedValue({
       items: [membershipA, membershipB],
       nextCursor: null,
+    });
+    harness.api.merchants.mockResolvedValue({
+      items: [merchant('Enseigne A', membershipA), merchant('Enseigne B', membershipB)],
+      nextCursor: null,
+    });
+    harness.api.join.mockResolvedValue(membershipA);
+    harness.api.issueQrToken.mockResolvedValue({
+      token: ['0123456789', 'abcdefghijklmnopqrstuv'].join(''),
+      expiresAt: '2099-09-20T10:01:00.000Z',
     });
     harness.api.rewards.mockResolvedValue({ items: [], nextCursor: null });
     harness.api.redemptions.mockResolvedValue({ items: [], nextCursor: null });
@@ -280,6 +322,8 @@ describe('C10 mounted customer lifecycle', () => {
     expect(contains(renderer, 'Droit Customer A')).toBe(false);
     expect(contains(renderer, 'Se connecter avec AuthKit')).toBe(true);
 
+    harness.api.memberships.mockResolvedValue({ items: [], nextCursor: null });
+    harness.api.merchants.mockResolvedValue({ items: [], nextCursor: null });
     await act(async () => logout.reject(new Error('network unavailable')));
     harness.sessions.completeAuthorization.mockResolvedValue(customerB);
     harness.authResult = { type: 'success' };
@@ -555,7 +599,6 @@ describe('C10 mounted customer lifecycle', () => {
     const oldMemberships = deferred<{ items: (typeof membershipA)[]; nextCursor: null }>();
     harness.api.memberships.mockReturnValueOnce(oldMemberships.promise);
     const renderer = await mount();
-    await startPress(renderer.root, 'Charger mes adhésions');
     await press(renderer.root, 'Se déconnecter');
     await act(async () => oldMemberships.resolve({ items: [membershipA], nextCursor: null }));
     expect(contains(renderer, membershipA.tenantId)).toBe(false);
@@ -667,6 +710,218 @@ describe('C10 mounted customer lifecycle', () => {
       15,
     );
     expect(contains(renderer, 'Dernier droit')).toBe(true);
+  });
+
+  it('renders a useful C02 empty state and opens C04 for a new Customer', async () => {
+    harness.api.memberships.mockResolvedValue({ items: [], nextCursor: null });
+    harness.api.merchants.mockResolvedValue({ items: [], nextCursor: null });
+    const renderer = await mount();
+
+    await vi.waitFor(() => expect(contains(renderer, 'Aucune fidélité pour le moment')).toBe(true));
+    expect(button(renderer.root, 'Découvrir des enseignes')).toBeDefined();
+    expect(button(renderer.root, 'Afficher mon QR')).toBeDefined();
+
+    await press(renderer.root, 'Découvrir des enseignes');
+    expect(contains(renderer, 'Découvrir une enseigne')).toBe(true);
+    expect(button(renderer.root, 'Retour à l’accueil')).toBeDefined();
+  });
+
+  it('merges a second Membership page without duplicate cards', async () => {
+    harness.api.memberships
+      .mockResolvedValueOnce({ items: [membershipA], nextCursor: 'memberships-next' })
+      .mockResolvedValueOnce({ items: [membershipA, membershipB], nextCursor: null });
+    const renderer = await mount();
+    await loadMemberships(renderer);
+
+    await press(renderer.root, 'Afficher plus de fidélités');
+    expect(
+      renderer.root.findAll(
+        (node) =>
+          String(node.type) === 'Pressable' &&
+          typeof node.props.testID === 'string' &&
+          node.props.testID.startsWith('membership-'),
+      ),
+    ).toHaveLength(2);
+  });
+
+  it('resolves the real merchant name for a Membership beyond the first directory page', async () => {
+    harness.api.memberships.mockResolvedValue({ items: [membershipB], nextCursor: null });
+    const firstDirectoryPage = Array.from({ length: 20 }, (_, index) => {
+      const item = membership(`60000000-0000-4000-8000-${String(2_000 + index).padStart(12, '0')}`);
+      return merchant(`Enseigne page 1 n°${index + 1}`, item);
+    });
+    harness.api.merchants
+      .mockResolvedValueOnce({
+        items: firstDirectoryPage,
+        nextCursor: 'merchant-next',
+      })
+      .mockResolvedValueOnce({
+        items: [merchant('Enseigne B', membershipB)],
+        nextCursor: null,
+      });
+
+    const renderer = await mount();
+    await vi.waitFor(() => expect(button(renderer.root, 'Ouvrir Enseigne B')).toBeDefined());
+    expect(harness.api.merchants).toHaveBeenNthCalledWith(2, 'access-token', '', 'merchant-next');
+  });
+
+  it('reloads Home after navigation invalidates the initial Membership request', async () => {
+    const initialMemberships = deferred<{
+      items: ReturnType<typeof membership>[];
+      nextCursor: null;
+    }>();
+    harness.api.memberships
+      .mockReturnValueOnce(initialMemberships.promise)
+      .mockResolvedValueOnce({ items: [membershipA], nextCursor: null });
+    const renderer = await mount();
+    await vi.waitFor(() => expect(harness.api.memberships).toHaveBeenCalledTimes(1));
+
+    await press(renderer.root, 'Mon QR');
+    await vi.waitFor(() => expect(contains(renderer, 'Mon QR sécurisé')).toBe(true));
+    await act(async () => initialMemberships.resolve({ items: [membershipA], nextCursor: null }));
+    await press(renderer.root, 'Retour à l’accueil');
+
+    await vi.waitFor(() => expect(harness.api.memberships).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => expect(button(renderer.root, 'Ouvrir Enseigne A')).toBeDefined());
+  });
+
+  it('keeps Home merchant names independent from a filtered Discovery search', async () => {
+    harness.api.merchants
+      .mockResolvedValueOnce({
+        items: [merchant('Alpha', membershipA), merchant('Beta', membershipB)],
+        nextCursor: null,
+      })
+      .mockResolvedValueOnce({
+        items: [merchant('Alpha', membershipA), merchant('Beta', membershipB)],
+        nextCursor: null,
+      })
+      .mockResolvedValueOnce({ items: [merchant('Beta', membershipB)], nextCursor: null });
+    const renderer = await mount();
+    await vi.waitFor(() => expect(button(renderer.root, 'Ouvrir Alpha')).toBeDefined());
+    expect(button(renderer.root, 'Ouvrir Beta')).toBeDefined();
+
+    await press(renderer.root, 'Découvrir des enseignes');
+    const search = renderer.root.find((node) => String(node.type) === 'TextInput');
+    await act(async () => search.props.onChangeText('Beta'));
+    await press(renderer.root, 'Rechercher');
+    await vi.waitFor(() => expect(containsText(renderer.root, 'Beta')).toBe(true));
+    await press(renderer.root, 'Retour à l’accueil');
+
+    expect(button(renderer.root, 'Ouvrir Alpha')).toBeDefined();
+    expect(button(renderer.root, 'Ouvrir Beta')).toBeDefined();
+  });
+
+  it('recovers a committed join after a lost response and displays one Membership', async () => {
+    const discoverable = {
+      ...merchant('Maison Café', membershipA),
+      membershipId: null,
+      membershipStatus: null,
+    };
+    harness.api.memberships
+      .mockResolvedValueOnce({ items: [], nextCursor: null })
+      .mockResolvedValueOnce({ items: [membershipA], nextCursor: null });
+    harness.api.merchants.mockResolvedValue({ items: [discoverable], nextCursor: null });
+    harness.api.join.mockRejectedValueOnce(new Error('response lost after commit'));
+    const renderer = await mount();
+    await vi.waitFor(() => expect(contains(renderer, 'Aucune fidélité pour le moment')).toBe(true));
+
+    await press(renderer.root, 'Découvrir des enseignes');
+    await press(renderer.root, 'Rejoindre Maison Café');
+    expect(contains(renderer, 'aucun consentement marketing')).toBe(true);
+    await press(renderer.root, 'Confirmer mon adhésion');
+
+    await vi.waitFor(() =>
+      expect(contains(renderer, 'Votre fidélité Maison Café est active.')).toBe(true),
+    );
+    expect(harness.api.join).toHaveBeenCalledTimes(1);
+    expect(
+      renderer.root.findAll(
+        (node) =>
+          String(node.type) === 'Pressable' &&
+          node.props.testID === `membership-${membershipA.membershipId}`,
+      ),
+    ).toHaveLength(1);
+  });
+
+  it('recovers a committed join from beyond the former twentieth-page limit', async () => {
+    const discoverable = {
+      ...merchant('Maison Lointaine', membershipA),
+      membershipId: null,
+      membershipStatus: null,
+    };
+    let membershipRequest = 0;
+    harness.api.memberships.mockImplementation(() => {
+      membershipRequest += 1;
+      if (membershipRequest === 1) return Promise.resolve({ items: [], nextCursor: null });
+      const recoveryPage = membershipRequest - 1;
+      if (recoveryPage <= 20) {
+        const item = membership(
+          `70000000-0000-4000-8000-${String(1_000 + recoveryPage).padStart(12, '0')}`,
+        );
+        return Promise.resolve({ items: [item], nextCursor: `recovery-${recoveryPage}` });
+      }
+      return Promise.resolve({ items: [membershipA], nextCursor: null });
+    });
+    harness.api.merchants.mockResolvedValue({ items: [discoverable], nextCursor: null });
+    harness.api.join.mockRejectedValueOnce(new Error('response lost after commit'));
+    const renderer = await mount();
+    await vi.waitFor(() => expect(contains(renderer, 'Aucune fidélité pour le moment')).toBe(true));
+
+    await press(renderer.root, 'Découvrir des enseignes');
+    await press(renderer.root, 'Rejoindre Maison Lointaine');
+    await press(renderer.root, 'Confirmer mon adhésion');
+
+    await vi.waitFor(() =>
+      expect(contains(renderer, 'Votre fidélité Maison Lointaine est active.')).toBe(true),
+    );
+    expect(harness.api.memberships).toHaveBeenCalledTimes(22);
+    expect(button(renderer.root, 'Ouvrir Maison Lointaine')).toBeDefined();
+  });
+
+  it('shows QR expiry, never presents an expired token as valid, and renews online', async () => {
+    harness.api.issueQrToken
+      .mockResolvedValueOnce({
+        token: ['expired-code', '-fixture-value'].join(''),
+        expiresAt: '2020-09-20T10:01:00.000Z',
+      })
+      .mockResolvedValueOnce({
+        token: ['0123456789', 'abcdefghijklmnopqrstuv'].join(''),
+        expiresAt: '2099-09-20T10:01:00.000Z',
+      });
+    const renderer = await mount();
+    await loadMemberships(renderer);
+    await press(renderer.root, 'Mon QR');
+    await vi.waitFor(() => expect(contains(renderer, 'Code expiré')).toBe(true));
+    expect(contains(renderer, 'expiredtoken00000000000000000000')).toBe(false);
+
+    await press(renderer.root, 'Renouveler le code');
+    await vi.waitFor(() =>
+      expect(contains(renderer, '0123456789abcdefghijklmnopqrstuv')).toBe(true),
+    );
+    expect(contains(renderer, 'Alternative accessible')).toBe(true);
+    expect(harness.api.issueQrToken).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the QR error recoverable when the network is unavailable', async () => {
+    harness.api.issueQrToken.mockRejectedValueOnce(new Error('offline'));
+    const renderer = await mount();
+    await loadMemberships(renderer);
+    await press(renderer.root, 'Mon QR');
+
+    await vi.waitFor(() => expect(contains(renderer, 'Code indisponible')).toBe(true));
+    expect(contains(renderer, 'Impossible de renouveler')).toBe(true);
+    expect(button(renderer.root, 'Réessayer')).toBeDefined();
+  });
+
+  it('returns from an expired Customer session to C01 without retaining business state', async () => {
+    const renderer = await mount();
+    await loadMemberships(renderer);
+    harness.sessions.accessToken.mockResolvedValue(null);
+
+    await press(renderer.root, 'Mon QR');
+    await vi.waitFor(() => expect(contains(renderer, 'Se connecter avec AuthKit')).toBe(true));
+    expect(contains(renderer, 'Votre session a expiré')).toBe(true);
+    expect(contains(renderer, 'Enseigne A')).toBe(false);
   });
 });
 

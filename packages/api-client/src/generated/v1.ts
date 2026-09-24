@@ -685,6 +685,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/me/merchants': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Liste les enseignes actives et publiées que le Customer peut rejoindre
+     * @description Projection Customer-safe minimale pour C04. Elle exclut brand_config, données Staff, géolocalisation, ranking et données d'autres Customers.
+     */
+    get: operations['listCustomerMerchants'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/me/qr-tokens': {
     parameters: {
       query?: never;
@@ -1228,6 +1248,29 @@ export interface components {
     CustomerLifecycle: {
       /** @constant */
       status: 'CLOSED';
+    };
+    CustomerMerchant: {
+      /** Format: uuid */
+      membershipId: string | null;
+      /** @enum {string|null} */
+      membershipStatus: 'ACTIVE' | 'SUSPENDED' | 'CLOSED' | null;
+      name: string;
+      /** Format: uuid */
+      programId: string;
+      programName: string;
+      stores: components['schemas']['CustomerMerchantStore'][];
+      /** Format: uuid */
+      tenantId: string;
+      unit: components['schemas']['ProgramMode'];
+    };
+    CustomerMerchantList: {
+      items: components['schemas']['CustomerMerchant'][];
+      nextCursor: string | null;
+    };
+    CustomerMerchantStore: {
+      name: string;
+      /** Format: uuid */
+      storeId: string;
     };
     CustomerQrToken: {
       /** Format: date-time */
@@ -3453,6 +3496,42 @@ export interface operations {
       404: components['responses']['RewardNotFoundProblem'];
       409: components['responses']['CustomerClosedProblem'];
       422: components['responses']['RewardValidationProblem'];
+      503: components['responses']['IdentityProviderProblem'];
+    };
+  };
+  listCustomerMerchants: {
+    parameters: {
+      query?: {
+        cursor?: string;
+        limit?: number;
+        query?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Page d'enseignes actives ayant un programme publié, avec leurs seuls magasins actifs */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CustomerMerchantList'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      409: components['responses']['CustomerClosedProblem'];
+      /** @description Recherche, curseur ou limite invalide */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
       503: components['responses']['IdentityProviderProblem'];
     };
   };

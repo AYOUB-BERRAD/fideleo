@@ -1,5 +1,7 @@
 export type CustomerRequestKind =
   | 'memberships'
+  | 'merchants'
+  | 'qr'
   | 'catalogue'
   | 'benefits'
   | 'redemptions'

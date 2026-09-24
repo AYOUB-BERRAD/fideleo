@@ -20,6 +20,7 @@ export {
 } from './customer-data-rights';
 export { PostgresCustomerQrRepository } from './customer-qr';
 export { PostgresMembershipRepository } from './memberships';
+export { PostgresCustomerMerchantDirectoryRepository } from './customer-merchants';
 export { PostgresConsentRepository } from './consents';
 export { PostgresProgramRepository } from './programs';
 export {

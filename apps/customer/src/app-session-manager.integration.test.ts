@@ -9,6 +9,9 @@ const harness = vi.hoisted(() => ({
     current: vi.fn(),
     exchange: vi.fn(),
     memberships: vi.fn(),
+    merchants: vi.fn(),
+    join: vi.fn(),
+    issueQrToken: vi.fn(),
     recover: vi.fn(),
     refresh: vi.fn(),
     revoke: vi.fn(),
@@ -127,7 +130,11 @@ function deferred<T>() {
 }
 
 function button(root: ReactTestInstance, title: string) {
-  return root.findAll((node) => String(node.type) === 'Button' && node.props.title === title)[0]!;
+  return root.findAll(
+    (node) =>
+      (String(node.type) === 'Button' && node.props.title === title) ||
+      (String(node.type) === 'Pressable' && node.props.accessibilityLabel === title),
+  )[0]!;
 }
 
 function press(root: ReactTestInstance, title: string) {
@@ -158,6 +165,7 @@ describe('mounted Customer app with the real session manager', () => {
     harness.api.revoke.mockResolvedValue(undefined);
     harness.api.recover.mockResolvedValue(undefined);
     harness.api.memberships.mockResolvedValue({ items: [], nextCursor: null });
+    harness.api.merchants.mockResolvedValue({ items: [], nextCursor: null });
     harness.authorizations.clear.mockResolvedValue(undefined);
     harness.authorizations.load.mockResolvedValue({
       codeVerifier: 'b'.repeat(43),
@@ -179,7 +187,7 @@ describe('mounted Customer app with the real session manager', () => {
     expect(contains(renderer, 'a@example.test')).toBe(true);
 
     harness.storage.value = { ...expiredSessionA };
-    await startPress(renderer.root, 'Charger mes adhésions');
+    await startPress(renderer.root, 'Actualiser mes fidélités');
     await vi.waitFor(() =>
       expect(harness.api.refresh).toHaveBeenCalledWith({ refreshToken: 'refresh-a' }),
     );
@@ -197,8 +205,9 @@ describe('mounted Customer app with the real session manager', () => {
     expect(harness.storage.value).toEqual(sessionB);
     expect(contains(renderer, 'a@example.test')).toBe(false);
 
-    await press(renderer.root, 'Charger mes adhésions');
-    expect(harness.api.memberships).toHaveBeenLastCalledWith('access-b');
+    await vi.waitFor(() =>
+      expect(harness.api.memberships).toHaveBeenLastCalledWith('access-b', undefined),
+    );
     expect(contains(renderer, 'a@example.test')).toBe(false);
   });
 });

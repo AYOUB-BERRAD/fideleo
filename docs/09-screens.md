@@ -72,3 +72,9 @@ FID-35 branche C10 sur `GET /me/memberships/{membershipId}/reward-grants`. Pour 
 sélectionné, l'écran affiche le contenu historique, coût/unité, conditions, attribution, échéance et
 validité serveur, avec états chargement, vide, erreur/retry et page suivante. Il précise qu'un droit
 valide ne garantit ni le stock ni une réservation future et n'affiche aucun bouton de réservation.
+
+FID-38 branche C01–C05 sur la session Customer existante, `GET /me/memberships`, le QR serveur,
+la projection minimale `GET /me/merchants` et l'adhésion existante. L'accueil charge les fidélités,
+gère l'état vide, la pagination et le changement d'enseigne sans réutiliser les réponses tardives.
+C04 reste une recherche nominale bornée, sans carte, géolocalisation, ranking ni anticipation de
+FID-73. C05 sépare explicitement l'adhésion de tout consentement marketing.

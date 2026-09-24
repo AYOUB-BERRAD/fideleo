@@ -1,0 +1,104 @@
+import { randomUUID } from 'node:crypto';
+import { copyFile, mkdtemp, readdir, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { Pool } from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { closePoolsAndDropTestDatabase } from './migration-test-teardown';
+import { runMigrations } from './migrations';
+
+const ownerUrl =
+  process.env.DATABASE_MIGRATION_URL ??
+  'postgresql://fideleo_owner:local_owner_only@localhost:5432/fideleo';
+const databaseName = `fideleo_fid38_upgrade_${randomUUID().replaceAll('-', '')}`;
+
+function inDatabase(connectionString: string, database: string): string {
+  const url = new URL(connectionString);
+  url.pathname = `/${database}`;
+  return url.toString();
+}
+
+describe('FID-38 Customer merchant directory migration upgrade from 0022', () => {
+  const adminPool = new Pool({ connectionString: inDatabase(ownerUrl, 'fideleo') });
+  let ownerPool: Pool;
+  let previousDirectory: string;
+  const migrationsDirectory = path.resolve('packages/database/migrations');
+
+  beforeAll(async () => {
+    await adminPool.query(`CREATE DATABASE ${databaseName}`);
+    ownerPool = new Pool({ connectionString: inDatabase(ownerUrl, databaseName) });
+    previousDirectory = await mkdtemp(path.join(tmpdir(), 'fideleo-fid38-pre-'));
+    const filenames = (await readdir(migrationsDirectory)).filter(
+      (filename) => filename.endsWith('.sql') && filename < '0023_',
+    );
+    await Promise.all(
+      filenames.map((filename) =>
+        copyFile(path.join(migrationsDirectory, filename), path.join(previousDirectory, filename)),
+      ),
+    );
+    const migrated = await runMigrations(ownerPool, previousDirectory);
+    expect(migrated.applied.at(-1)).toBe('0022_fid_37_single_use_reward_grants.sql');
+  }, 30_000);
+
+  afterAll(async () => {
+    const errors: unknown[] = [];
+    try {
+      await closePoolsAndDropTestDatabase(adminPool, databaseName, ownerPool ? [ownerPool] : []);
+    } catch (error) {
+      errors.push(error);
+    }
+    try {
+      await adminPool.end();
+    } catch (error) {
+      errors.push(error);
+    }
+    try {
+      if (previousDirectory) await rm(previousDirectory, { recursive: true, force: true });
+    } catch (error) {
+      errors.push(error);
+    }
+    if (errors.length) throw new AggregateError(errors, 'FID-38 migration teardown failed.');
+  });
+
+  it('preserves existing data and adds the narrow projection exactly once', async () => {
+    const tenantId = randomUUID();
+    await ownerPool.query(
+      `INSERT INTO tenant(id,name,slug,status,locale,brand_config,created_at,updated_at,suspended_at)
+       VALUES($1,'FID-38 existing tenant',$2,'ACTIVE','fr-FR',$3,clock_timestamp(),clock_timestamp(),NULL)`,
+      [tenantId, `fid38-upgrade-${tenantId.slice(0, 8)}`, { primaryColor: '#123ABC' }],
+    );
+
+    expect(await runMigrations(ownerPool, migrationsDirectory)).toEqual({
+      applied: ['0023_fid_38_customer_merchant_directory.sql'],
+      pending: [],
+    });
+    expect(await runMigrations(ownerPool, migrationsDirectory)).toEqual({
+      applied: [],
+      pending: [],
+    });
+    expect(await runMigrations(ownerPool, migrationsDirectory, false)).toEqual({
+      applied: [],
+      pending: [],
+    });
+
+    const proof = await ownerPool.query<{
+      existing_tenants: string;
+      function_name: string;
+      public_execute: boolean;
+      runtime_execute: boolean;
+    }>(
+      `SELECT
+       (SELECT count(*) FROM tenant WHERE id=$1)::text existing_tenants,
+       to_regprocedure('fideleo_list_customer_merchants(uuid,integer,text,uuid,text)')::text function_name,
+       has_function_privilege('public', 'fideleo_list_customer_merchants(uuid,integer,text,uuid,text)', 'EXECUTE') public_execute,
+       has_function_privilege('fideleo_app', 'fideleo_list_customer_merchants(uuid,integer,text,uuid,text)', 'EXECUTE') runtime_execute`,
+      [tenantId],
+    );
+    expect(proof.rows[0]).toEqual({
+      existing_tenants: '1',
+      function_name: 'fideleo_list_customer_merchants(uuid,integer,text,uuid,text)',
+      public_execute: false,
+      runtime_execute: true,
+    });
+  }, 30_000);
+});

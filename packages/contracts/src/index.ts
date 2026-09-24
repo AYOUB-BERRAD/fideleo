@@ -285,6 +285,45 @@ export function parseMembershipListQuery(value: unknown): MembershipListQuery {
   return membershipListQuerySchema.parse(value);
 }
 
+export const customerMerchantDirectoryQuerySchema = z
+  .object({
+    cursor: z.string().min(1).max(1024).optional(),
+    limit: z.coerce.number().int().min(1).max(50).default(20),
+    query: z.string().trim().max(120).default(''),
+  })
+  .strict();
+
+export type CustomerMerchantDirectoryQuery = z.infer<typeof customerMerchantDirectoryQuerySchema>;
+
+export function parseCustomerMerchantDirectoryQuery(
+  value: unknown,
+): CustomerMerchantDirectoryQuery {
+  return customerMerchantDirectoryQuerySchema.parse(value);
+}
+
+export const customerMerchantResponseSchema = z
+  .object({
+    tenantId: z.string().uuid(),
+    name: z.string().min(1).max(120),
+    programId: z.string().uuid(),
+    programName: z.string().min(1).max(120),
+    unit: z.enum(['POINTS', 'VISITS']),
+    stores: z.array(
+      z.object({ storeId: z.string().uuid(), name: z.string().min(1).max(120) }).strict(),
+    ),
+    membershipId: z.string().uuid().nullable(),
+    membershipStatus: z.enum(['ACTIVE', 'SUSPENDED', 'CLOSED']).nullable(),
+  })
+  .strict();
+
+export type CustomerMerchantResponse = z.infer<typeof customerMerchantResponseSchema>;
+
+export const customerMerchantListResponseSchema = z
+  .object({ items: z.array(customerMerchantResponseSchema), nextCursor: z.string().nullable() })
+  .strict();
+
+export type CustomerMerchantListResponse = z.infer<typeof customerMerchantListResponseSchema>;
+
 export const businessMembershipProfileSchema = membershipResponseSchema
   .extend({ verifiedEmail: z.string().email().nullable() })
   .strict();
