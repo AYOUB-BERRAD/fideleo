@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "eventId": "sim-event-sale-bigint-001",
+  "type": "SaleObserved",
+  "externalStoreRef": "sim-store-002",
+  "occurredAt": "2026-09-24T12:00:00Z",
+  "payload": {
+    "saleRef": "sim-sale-bigint-001",
+    "amountMinor": "9007199254740993",
+    "currency": "EUR"
+  }
+}

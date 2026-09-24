@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "eventId": "sim-event-return-001",
+  "type": "SaleReversed",
+  "externalStoreRef": "sim-store-001",
+  "occurredAt": "2026-09-24T11:00:00Z",
+  "payload": {
+    "reversalRef": "sim-return-001",
+    "originalSaleRef": "sim-sale-001",
+    "externalMemberRef": "sim-member-001",
+    "reversedMinor": "12500",
+    "currency": "MAD"
+  }
+}

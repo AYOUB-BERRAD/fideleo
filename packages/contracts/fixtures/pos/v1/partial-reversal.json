@@ -1,0 +1,27 @@
+[
+  {
+    "schemaVersion": 1,
+    "eventId": "sim-event-sale-partial-001",
+    "type": "SaleObserved",
+    "externalStoreRef": "sim-store-001",
+    "occurredAt": "2026-09-24T13:00:00Z",
+    "payload": {
+      "saleRef": "sim-sale-partial-001",
+      "amountMinor": "10000",
+      "currency": "EUR"
+    }
+  },
+  {
+    "schemaVersion": 1,
+    "eventId": "sim-event-return-partial-001",
+    "type": "SaleReversed",
+    "externalStoreRef": "sim-store-001",
+    "occurredAt": "2026-09-24T13:30:00Z",
+    "payload": {
+      "reversalRef": "sim-return-partial-001",
+      "originalSaleRef": "sim-sale-partial-001",
+      "reversedMinor": "2500",
+      "currency": "EUR"
+    }
+  }
+]

@@ -98,5 +98,11 @@ exploitation séparément de la sauvegarde restaurable, puis rejoué après rest
 les commandes d'export/replay, pas une plateforme de backup ni un stockage objet. Les futurs ledgers
 porteront l'identifiant opaque sans PII; aucun ledger n'existe encore.
 
+FID-55 ne crée aucune surface réseau ni authentification machine : son simulateur appelle seulement
+le port contractuel en mémoire avec des références fictives et sans PII. Signature sur octets bruts,
+secret rotatif, limites de taille, inbox et déduplication durable restent obligatoires avant toute
+exposition webhook dans FID-56. Une référence membre externe ne suffit jamais à autoriser ou lier
+une Membership; cette vérification appartient au mapping FID-57.
+
 
 Source Confluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3342338
