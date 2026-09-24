@@ -293,3 +293,15 @@ du Customer courant. La fonction exige le contexte Customer exact et l'absence d
 borne recherche et pagination, et n'expose ni configuration de marque, ni données Staff, ni données
 d'un autre Customer. Cette lecture sert uniquement C04/C05 ; elle ne constitue pas l'annuaire ou la
 carte enrichis de FID-73.
+
+## FID-56 — réception POS durable
+
+`0026_fid_56_pos_webhook_inbox.sql` ajoute les connexions POS sans secret en clair, l'inbox validée,
+les preuves append-only de hash conflictuel et le quota technique par connexion. Les tables ont RLS
+activée et forcée et aucun CRUD runtime; `fideleo_app` appelle seulement trois fonctions étroites
+pour résoudre une connexion active, consommer le quota et recevoir atomiquement un événement.
+
+L'identité durable est `(tenant, connection, eventId)`. Un même SHA-256 des octets bruts relit la
+même inbox; un autre hash verrouille la ligne, conserve une preuve unique et rend la quarantaine
+irréversible. Cette inbox entrante est distincte de l'outbox FID-31 et ne crée aucune Activity avant
+le traitement FID-57.

@@ -46,6 +46,37 @@ describe('OpenAPI error contract', () => {
     );
   });
 
+  it('documents POS ingress as signature-authenticated machine transport with durable outcomes', async () => {
+    const document = await openApiDocument();
+    const operation = object(
+      object(object(document.paths)['/integrations/pos/{connectionId}/events']).post,
+    );
+    expect(operation.operationId).toBe('receivePosEvent');
+    expect(operation.security).toEqual([{ posWebhookTimestamp: [], posWebhookSignature: [] }]);
+    expect(operation['x-fideleo-audience']).toBe('machine-pos');
+    const securitySchemes = object(object(document.components).securitySchemes);
+    expect(object(securitySchemes.posWebhookTimestamp)).toMatchObject({
+      type: 'apiKey',
+      in: 'header',
+      name: 'X-Fideleo-POS-Timestamp',
+    });
+    expect(object(securitySchemes.posWebhookSignature)).toMatchObject({
+      type: 'apiKey',
+      in: 'header',
+      name: 'X-Fideleo-POS-Signature',
+    });
+    expect(JSON.stringify(operation.parameters)).toContain('PosSignature');
+    expect(JSON.stringify(operation.parameters)).toContain('PosTimestamp');
+    const responses = object(operation.responses);
+    expect(JSON.stringify(responses['202'])).toContain('PosWebhookAccepted');
+    expect(resolveLocalRef(document, responses['401'])['x-fideleo-error-codes']).toEqual([
+      'POS_WEBHOOK_UNAUTHORIZED',
+    ]);
+    expect(resolveLocalRef(document, responses['429'])['x-fideleo-error-codes']).toEqual([
+      'POS_WEBHOOK_RATE_LIMITED',
+    ]);
+  });
+
   it('matches the shared machine-readable code and status registry', async () => {
     const document = await openApiDocument();
     const components = object(document.components);

@@ -17,3 +17,4 @@ export * from './rewards';
 export * from './reward-grants';
 export * from './redemptions';
 export * from './pos';
+export * from './pos-webhook';

@@ -503,6 +503,15 @@ export function validateOpenApiDocument(document) {
         }
         continue;
       }
+      const posMachineSecurity = value.security?.some(
+        (entry) =>
+          Object.hasOwn(entry, 'posWebhookTimestamp') &&
+          Object.hasOwn(entry, 'posWebhookSignature') &&
+          Object.keys(entry).length === 2,
+      );
+      if (value['x-fideleo-audience'] === 'machine-pos' && posMachineSecurity) {
+        continue;
+      }
       if (!value.security?.some((entry) => Object.hasOwn(entry, 'workOsBearer'))) {
         throw new Error(
           `Route ${method.toUpperCase()} ${path} is neither explicitly public nor WorkOS protected.`,

@@ -88,6 +88,11 @@ import {
   BusinessOperationContextDependencies,
   BusinessOperationContextsController,
 } from './business-operation-contexts.controller';
+import {
+  PosWebhookDependencies,
+  PosWebhooksController,
+  type PosWebhookOperations,
+} from './pos-webhooks.controller';
 
 @Controller('health')
 @PublicRoute()
@@ -125,6 +130,7 @@ export class AppModule {
       redemptionOperations?: RedemptionOperations;
       customerMerchantOperations?: CustomerMerchantOperations;
       customerLoyaltyOperations?: CustomerLoyaltyOperations;
+      posWebhookOperations?: PosWebhookOperations;
     } = {},
   ): DynamicModule {
     return {
@@ -154,6 +160,7 @@ export class AppModule {
         CustomerRewardGrantsController,
         CustomerRedemptionsController,
         StaffRedemptionsController,
+        PosWebhooksController,
       ],
       providers: [
         TenantDependencies,
@@ -207,6 +214,9 @@ export class AppModule {
               useValue: options.customerDataRightsOperations,
             }
           : CustomerDataRightsDependencies,
+        options.posWebhookOperations
+          ? { provide: PosWebhookDependencies, useValue: options.posWebhookOperations }
+          : PosWebhookDependencies,
         AuthenticationGuard,
         { provide: APP_GUARD, useExisting: AuthenticationGuard },
       ],

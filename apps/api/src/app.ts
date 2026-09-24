@@ -13,6 +13,7 @@ import type { RedemptionOperations } from './redemptions.controller';
 import type { CustomerMerchantOperations } from './customer-merchants.controller';
 import type { CustomerLoyaltyOperations } from './customer-loyalty.controller';
 import { ProblemExceptionFilter } from './problem';
+import type { PosWebhookOperations } from './pos-webhooks.controller';
 
 export async function createApiApplication(
   options: {
@@ -26,12 +27,32 @@ export async function createApiApplication(
     redemptionOperations?: RedemptionOperations;
     customerMerchantOperations?: CustomerMerchantOperations;
     customerLoyaltyOperations?: CustomerLoyaltyOperations;
+    posWebhookOperations?: PosWebhookOperations;
   } = {},
 ): Promise<NestFastifyApplication> {
+  const adapter = new FastifyAdapter();
   const app = await NestFactory.create<NestFastifyApplication>(
     AppModule.register(options),
-    new FastifyAdapter(),
-    { logger: false },
+    adapter,
+    { abortOnError: false, logger: false, rawBody: true },
+  );
+  const fastify = adapter.getInstance();
+  const defaultJsonParser = fastify.getDefaultJsonParser('error', 'error');
+  fastify.removeContentTypeParser('application/json');
+  app.useBodyParser(
+    'application/json',
+    { bodyLimit: fastify.initialConfig.bodyLimit },
+    (request, body, done) => {
+      if (/^\/v1\/integrations\/pos\/[^/]+\/events(?:\?|$)/u.test(request.url)) {
+        done(null, body);
+        return;
+      }
+      defaultJsonParser(
+        request as Parameters<typeof defaultJsonParser>[0],
+        body.toString('utf8'),
+        done,
+      );
+    },
   );
   app.setGlobalPrefix('v1');
   app.useGlobalFilters(new ProblemExceptionFilter());

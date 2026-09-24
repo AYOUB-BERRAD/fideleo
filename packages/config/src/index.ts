@@ -28,6 +28,9 @@ const workerEnvironmentSchema = commonEnvironmentSchema.extend({
 const apiEnvironmentSchema = commonEnvironmentSchema.extend({
   PORT: z.coerce.number().int().min(1).max(65_535).default(3001),
   HEALTHCHECK_TIMEOUT_MS: z.coerce.number().int().min(100).max(10_000).default(1_500),
+  POS_WEBHOOK_TIMESTAMP_TOLERANCE_SECONDS: z.coerce.number().int().min(30).max(900).default(300),
+  POS_WEBHOOK_BODY_LIMIT_BYTES: z.coerce.number().int().min(1_024).max(262_144).default(65_536),
+  POS_WEBHOOK_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).max(10_000).default(120),
 });
 
 const migrationEnvironmentSchema = z.object({

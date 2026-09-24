@@ -313,6 +313,7 @@ describe('FID-33 migration backfill from FID-32 data', () => {
         '0023_fid_38_customer_merchant_directory.sql',
         '0024_fid_39_customer_loyalty_history.sql',
         '0025_fid_40_business_operation_context.sql',
+        '0026_fid_56_pos_webhook_inbox.sql',
       ],
       pending: [],
     });

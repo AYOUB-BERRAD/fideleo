@@ -143,13 +143,20 @@ Staff/store et session respectifs.
 Webhook signé sur les octets bruts, timestamp et tolérance bornée, secret rotatif, limitation de taille. Enregistrement durable inbox avant accusé, statut reçu/traité/rejeté, retries et rapprochement. Aucun appel fournisseur sous verrou de ledger.
 Les événements sortants ont une clé stable, schéma versionné et retries bornés. Un consommateur ne déduit pas l’ordre global des horodatages. Toute rupture de contrat utilise une nouvelle version et un plan de coexistence.
 
-FID-55 définit le contrat entrant POS V1 hors OpenAPI, car aucune route HTTP n'est encore livrée.
+FID-55 définit le contrat entrant POS V1, désormais réutilisé par la route FID-56.
 L'enveloppe stricte est `{schemaVersion:1,eventId,type,externalStoreRef,occurredAt,payload}` et
 `type` vaut exactement `SaleObserved`, `VisitObserved` ou `SaleReversed`. Les références sont
 externes et opaques; les montants observés sont des chaînes décimales bigint positives avec devise
 ISO-4217. Le parser public est `parsePosEventV1`. Ce contrat n'est ni le registre des domain events,
-ni une API d'encaissement. FID-56 ajoutera transport signé, inbox et déduplication; FID-57 fera le
-mapping tenant/store/member et le rapprochement; FID-58 qualifiera un fournisseur réel.
+ni une API d'encaissement.
+
+`POST /v1/integrations/pos/{connectionId}/events` exige `application/json`,
+`X-Fideleo-POS-Timestamp` et `X-Fideleo-POS-Signature: v1=<hex HMAC-SHA256>`. La signature porte sur
+le timestamp, un point ASCII et les octets bruts; le hash de déduplication est séparément
+`sha256(rawBody)`. La limite est 64 KiB et la fenêtre inclusive ±300 secondes par défaut. Le tenant
+vient uniquement de la connexion ACTIVE. `202` signifie message durablement `RECEIVED`, reconnu
+`DUPLICATE` ou mis `QUARANTINED`; il ne signifie ni Activity, points, mapping ou retour appliqué.
+FID-57 fera ce traitement; FID-58 qualifiera un fournisseur réel.
 
 
 Source Confluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3244051

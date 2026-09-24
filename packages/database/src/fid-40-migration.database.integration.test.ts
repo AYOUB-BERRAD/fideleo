@@ -68,7 +68,7 @@ describe('FID-40 Business operation context migration upgrade from 0024', () => 
       [tenantId, `fid40-upgrade-${tenantId.slice(0, 8)}`, { primaryColor: '#123ABC' }],
     );
     expect(await runMigrations(ownerPool, migrationsDirectory)).toEqual({
-      applied: ['0025_fid_40_business_operation_context.sql'],
+      applied: ['0025_fid_40_business_operation_context.sql', '0026_fid_56_pos_webhook_inbox.sql'],
       pending: [],
     });
     expect(await runMigrations(ownerPool, migrationsDirectory)).toEqual({

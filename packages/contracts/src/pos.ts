@@ -80,6 +80,15 @@ export type VisitObservedV1 = z.infer<typeof visitObservedV1Schema>;
 export type SaleReversedV1 = z.infer<typeof saleReversedV1Schema>;
 export type PosEventV1 = z.infer<typeof posEventV1Schema>;
 
+export const posWebhookAcceptedResponseSchema = z
+  .object({
+    inboxId: z.string().uuid(),
+    status: z.enum(['RECEIVED', 'DUPLICATE', 'QUARANTINED']),
+  })
+  .strict();
+
+export type PosWebhookAcceptedResponse = z.infer<typeof posWebhookAcceptedResponseSchema>;
+
 export function parsePosEventV1(value: unknown): PosEventV1 {
   return posEventV1Schema.parse(value);
 }
