@@ -299,6 +299,7 @@ export function OperationsConsole({
   const choose = useCallback((next: { tenantId: string; storeId: string } | null) => {
     contextInvalidated.current = false;
     setSelection(next);
+    setContextMessage('');
     setQrResolution(null);
     setQrMessage('');
     setActivityMessage('');
@@ -315,7 +316,7 @@ export function OperationsConsole({
       const response = await transport.contexts();
       if (requestGeneration.current !== generation) return;
       setContexts(response.contexts);
-      setContextMessage('');
+      if (!contextInvalidated.current) setContextMessage('');
       setSelection((current) => {
         let candidate = current;
         if (!candidate) {
