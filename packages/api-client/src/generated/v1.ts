@@ -465,6 +465,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/integrations/pos/{connectionId}/events': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Authentifie et persiste durablement une observation POS provider-neutral
+     * @description La signature HMAC-SHA256 v1 porte sur ASCII(timestamp) + '.' + les octets bruts du corps. HTTP 202 confirme uniquement une réception durable, un duplicata reconnu ou une quarantaine; aucun effet Loyalty n'est exécuté par cette route.
+     */
+    post: operations['receivePosEvent'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/me/closure': {
     parameters: {
       query?: never;
@@ -1013,6 +1033,11 @@ export interface components {
       | 'PROGRAM_VERSION_PRECONDITION_FAILED'
       | 'PROGRAM_VERSION_REQUIRED'
       | 'PROGRAM_VERSION_NOT_AVAILABLE'
+      | 'POS_EVENT_INVALID'
+      | 'POS_WEBHOOK_CONFIGURATION_UNAVAILABLE'
+      | 'POS_WEBHOOK_PAYLOAD_TOO_LARGE'
+      | 'POS_WEBHOOK_RATE_LIMITED'
+      | 'POS_WEBHOOK_UNAUTHORIZED'
       | 'QR_SCOPE_INVALID'
       | 'QR_STATE_INVALID'
       | 'QR_TOKEN_INVALID'
@@ -1707,6 +1732,181 @@ export interface components {
       closesAt: string;
       opensAt: string;
     };
+    /**
+     * @description Code ISO-4217 canonique en majuscules
+     * @enum {string}
+     */
+    PosCurrency:
+      | 'AED'
+      | 'AFN'
+      | 'ALL'
+      | 'AMD'
+      | 'ANG'
+      | 'AOA'
+      | 'ARS'
+      | 'AUD'
+      | 'AWG'
+      | 'AZN'
+      | 'BAM'
+      | 'BBD'
+      | 'BDT'
+      | 'BGN'
+      | 'BHD'
+      | 'BIF'
+      | 'BMD'
+      | 'BND'
+      | 'BOB'
+      | 'BRL'
+      | 'BSD'
+      | 'BTN'
+      | 'BWP'
+      | 'BYN'
+      | 'BZD'
+      | 'CAD'
+      | 'CDF'
+      | 'CHF'
+      | 'CLP'
+      | 'CNY'
+      | 'COP'
+      | 'CRC'
+      | 'CUC'
+      | 'CUP'
+      | 'CVE'
+      | 'CZK'
+      | 'DJF'
+      | 'DKK'
+      | 'DOP'
+      | 'DZD'
+      | 'EGP'
+      | 'ERN'
+      | 'ETB'
+      | 'EUR'
+      | 'FJD'
+      | 'FKP'
+      | 'GBP'
+      | 'GEL'
+      | 'GHS'
+      | 'GIP'
+      | 'GMD'
+      | 'GNF'
+      | 'GTQ'
+      | 'GYD'
+      | 'HKD'
+      | 'HNL'
+      | 'HRK'
+      | 'HTG'
+      | 'HUF'
+      | 'IDR'
+      | 'ILS'
+      | 'INR'
+      | 'IQD'
+      | 'IRR'
+      | 'ISK'
+      | 'JMD'
+      | 'JOD'
+      | 'JPY'
+      | 'KES'
+      | 'KGS'
+      | 'KHR'
+      | 'KMF'
+      | 'KPW'
+      | 'KRW'
+      | 'KWD'
+      | 'KYD'
+      | 'KZT'
+      | 'LAK'
+      | 'LBP'
+      | 'LKR'
+      | 'LRD'
+      | 'LSL'
+      | 'LYD'
+      | 'MAD'
+      | 'MDL'
+      | 'MGA'
+      | 'MKD'
+      | 'MMK'
+      | 'MNT'
+      | 'MOP'
+      | 'MRU'
+      | 'MUR'
+      | 'MVR'
+      | 'MWK'
+      | 'MXN'
+      | 'MYR'
+      | 'MZN'
+      | 'NAD'
+      | 'NGN'
+      | 'NIO'
+      | 'NOK'
+      | 'NPR'
+      | 'NZD'
+      | 'OMR'
+      | 'PAB'
+      | 'PEN'
+      | 'PGK'
+      | 'PHP'
+      | 'PKR'
+      | 'PLN'
+      | 'PYG'
+      | 'QAR'
+      | 'RON'
+      | 'RSD'
+      | 'RUB'
+      | 'RWF'
+      | 'SAR'
+      | 'SBD'
+      | 'SCR'
+      | 'SDG'
+      | 'SEK'
+      | 'SGD'
+      | 'SHP'
+      | 'SLE'
+      | 'SLL'
+      | 'SOS'
+      | 'SRD'
+      | 'SSP'
+      | 'STN'
+      | 'SVC'
+      | 'SYP'
+      | 'SZL'
+      | 'THB'
+      | 'TJS'
+      | 'TMT'
+      | 'TND'
+      | 'TOP'
+      | 'TRY'
+      | 'TTD'
+      | 'TWD'
+      | 'TZS'
+      | 'UAH'
+      | 'UGX'
+      | 'USD'
+      | 'UYU'
+      | 'UZS'
+      | 'VES'
+      | 'VND'
+      | 'VUV'
+      | 'WST'
+      | 'XAF'
+      | 'XCD'
+      | 'XCG'
+      | 'XDR'
+      | 'XOF'
+      | 'XPF'
+      | 'XSU'
+      | 'YER'
+      | 'ZAR'
+      | 'ZMW'
+      | 'ZWG'
+      | 'ZWL';
+    PosEventV1:
+      | components['schemas']['PosSaleObservedV1']
+      | components['schemas']['PosVisitObservedV1']
+      | components['schemas']['PosSaleReversedV1'];
+    /** @description Référence source opaque sans espace externe ni caractère de contrôle */
+    PosExternalReference: string;
+    /** @description Entier PostgreSQL bigint strictement positif, sérialisé sans perte */
+    PosPositiveBigint: string;
     PosPurchaseActivityRequest: components['schemas']['ActivityCommon'] & {
       /** @description Code ISO-4217 reconnu, normalisé en majuscules */
       currency: string;
@@ -1722,6 +1922,62 @@ export interface components {
        * @enum {string}
        */
       source: 'POS';
+    };
+    PosSaleObservedPayloadV1: {
+      amountMinor: components['schemas']['PosPositiveBigint'];
+      currency: components['schemas']['PosCurrency'];
+      externalMemberRef?: components['schemas']['PosExternalReference'];
+      saleRef: components['schemas']['PosExternalReference'];
+    };
+    PosSaleObservedV1: {
+      eventId: components['schemas']['PosExternalReference'];
+      externalStoreRef: components['schemas']['PosExternalReference'];
+      /** Format: date-time */
+      occurredAt: string;
+      payload: components['schemas']['PosSaleObservedPayloadV1'];
+      /** @constant */
+      schemaVersion: 1;
+      /** @constant */
+      type: 'SaleObserved';
+    };
+    PosSaleReversedPayloadV1: {
+      currency: components['schemas']['PosCurrency'];
+      externalMemberRef?: components['schemas']['PosExternalReference'];
+      originalSaleRef: components['schemas']['PosExternalReference'];
+      reversalRef: components['schemas']['PosExternalReference'];
+      reversedMinor: components['schemas']['PosPositiveBigint'];
+    };
+    PosSaleReversedV1: {
+      eventId: components['schemas']['PosExternalReference'];
+      externalStoreRef: components['schemas']['PosExternalReference'];
+      /** Format: date-time */
+      occurredAt: string;
+      payload: components['schemas']['PosSaleReversedPayloadV1'];
+      /** @constant */
+      schemaVersion: 1;
+      /** @constant */
+      type: 'SaleReversed';
+    };
+    PosVisitObservedPayloadV1: {
+      externalMemberRef?: components['schemas']['PosExternalReference'];
+      visitRef: components['schemas']['PosExternalReference'];
+    };
+    PosVisitObservedV1: {
+      eventId: components['schemas']['PosExternalReference'];
+      externalStoreRef: components['schemas']['PosExternalReference'];
+      /** Format: date-time */
+      occurredAt: string;
+      payload: components['schemas']['PosVisitObservedPayloadV1'];
+      /** @constant */
+      schemaVersion: 1;
+      /** @constant */
+      type: 'VisitObserved';
+    };
+    PosWebhookAccepted: {
+      /** Format: uuid */
+      inboxId: string;
+      /** @enum {unknown} */
+      status: 'RECEIVED' | 'DUPLICATE' | 'QUARANTINED';
     };
     Problem: {
       code: components['schemas']['ApiErrorCode'];
@@ -2138,6 +2394,12 @@ export interface components {
     /** @description Clé opaque de retry HTTP; distincte de l'identité durable source/sourceRef */
     IdempotencyKey: string;
     MembershipId: string;
+    /** @description Connexion Fideleo opaque; le tenant est dérivé côté serveur */
+    PosConnectionId: string;
+    /** @description v1=<HMAC-SHA256 hex lowercase> calculé sur timestamp.rawBody */
+    PosSignature: string;
+    /** @description Unix seconds inclus dans le message signé; tolérance V1 par défaut ±300 secondes */
+    PosTimestamp: string;
     ProgramId: string;
     ProgramVersionId: string;
     /** @description Précondition optimiste: "published-N", N étant program_version.version actuellement publié; utiliser "published-0" avant la première publication */
@@ -3154,6 +3416,84 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['ReadinessError'];
+        };
+      };
+    };
+  };
+  receivePosEvent: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description v1=<HMAC-SHA256 hex lowercase> calculé sur timestamp.rawBody */
+        'X-Fideleo-POS-Signature': components['parameters']['PosSignature'];
+        /** @description Unix seconds inclus dans le message signé; tolérance V1 par défaut ±300 secondes */
+        'X-Fideleo-POS-Timestamp': components['parameters']['PosTimestamp'];
+      };
+      path: {
+        /** @description Connexion Fideleo opaque; le tenant est dérivé côté serveur */
+        connectionId: components['parameters']['PosConnectionId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PosEventV1'];
+      };
+    };
+    responses: {
+      /** @description Message authentifié durablement reçu, reconnu comme duplicata ou mis en quarantaine */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PosWebhookAccepted'];
+        };
+      };
+      /** @description Connexion ou authentification machine refusée sans détail d'énumération */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Corps supérieur à la limite POS configurée */
+      413: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description JSON, content type ou contrat POS V1 invalide après authentification */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Quota technique par connexion dépassé; Retry-After est exprimé en secondes */
+      429: {
+        headers: {
+          'Retry-After'?: number;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Référence secrète valide mais matériel serveur indisponible ou invalide */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
         };
       };
     };

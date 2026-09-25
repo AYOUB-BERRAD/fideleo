@@ -7,9 +7,11 @@ erDiagram
   pos_connection {
     uuid id PK
     uuid tenant_id FK
-    text provider
+    text provider_key
     text name
-    text secret_ref
+    text primary_secret_ref
+    text secondary_secret_ref "nullable"
+    timestamptz secondary_secret_valid_until "nullable"
     text status
   }
   pos_store_mapping {
@@ -33,10 +35,26 @@ erDiagram
     text external_event_id
     text event_type
     text payload_hash
-    text payload_ref "nullable"
+    jsonb event_payload
     timestamptz received_at
     text status
-    uuid activity_id FK "nullable"
+    timestamptz quarantined_at "nullable"
+    text quarantine_reason "nullable"
+  }
+  pos_inbox_conflict {
+    uuid id PK
+    uuid tenant_id FK
+    uuid inbox_id FK
+    text conflicting_payload_hash
+    timestamptz observed_at
+    text reason
+  }
+  pos_ingress_rate_bucket {
+    uuid tenant_id PK,FK
+    uuid connection_id PK,FK
+    timestamptz window_start PK
+    int window_seconds PK
+    int request_count
   }
   reconciliation_case {
     uuid id PK
@@ -57,7 +75,8 @@ erDiagram
   membership ||--o{ pos_member_mapping : "membership_id"
   tenant ||--o{ pos_inbox : "tenant_id"
   pos_connection ||--o{ pos_inbox : "connection_id"
-  activity |o--o{ pos_inbox : "activity_id"
+  pos_inbox ||--o{ pos_inbox_conflict : "inbox_id"
+  pos_connection ||--o{ pos_ingress_rate_bucket : "connection_id"
   tenant ||--o{ reconciliation_case : "tenant_id"
   pos_inbox |o--o{ reconciliation_case : "inbox_id"
   redemption |o--o{ reconciliation_case : "redemption_id"
@@ -72,12 +91,14 @@ erDiagram
 |---|---|---|---|
 | id | uuid | Non | PK |
 | tenant_id | uuid | Non | tenant |
-| provider | text | Non | — |
+| provider_key | text | Non | — |
 | name | text | Non | — |
-| secret_ref | text | Non | — |
+| primary_secret_ref | text | Non | — |
+| secondary_secret_ref | text | Oui | — |
+| secondary_secret_valid_until | timestamptz | Oui | — |
 | status | text | Non | — |
 
-Unicité : tenant_id,provider,name. Secrets en coffre ; aucune valeur secrète persistée ici.
+Unicité : tenant_id,provider_key,name. Secrets en coffre ; aucune valeur secrète persistée ici.
 
 ### pos_store_mapping
 
@@ -113,12 +134,19 @@ Unicité : tenant_id,connection_id,external_customer_id. Liaison validée, jamai
 | external_event_id | text | Non | — |
 | event_type | text | Non | — |
 | payload_hash | text | Non | — |
-| payload_ref | text | Oui | — |
+| event_payload | jsonb | Non | — |
 | received_at | timestamptz | Non | — |
 | status | text | Non | — |
-| activity_id | uuid | Oui | activity |
+| quarantined_at | timestamptz | Oui | — |
+| quarantine_reason | text | Oui | — |
 
 Unicité : tenant_id,connection_id,external_event_id. Même ID/corps différent en quarantaine ; source reste unique après purge brute.
+
+`event_payload` est le contrat FID-55 validé et normalisé. Le hash porte sur les octets bruts; le
+raw body, les headers et le HMAC ne sont pas stockés. `pos_inbox_conflict` conserve chaque hash
+conflictuel distinct sans écraser la preuve canonique. `pos_ingress_rate_bucket` protège le débit
+technique multi-instance; ses fenêtres terminées sont supprimées opportunément pour la connexion
+courante lors de la consommation suivante. Aucun de ces objets ne crée une Activity avant FID-57.
 
 ### reconciliation_case
 

@@ -8,7 +8,35 @@ const validEnvironment = {
 
 describe('parseApiEnvironment', () => {
   it('coerces bounded numeric values', () => {
-    expect(parseApiEnvironment({ ...validEnvironment, PORT: '3100' }).PORT).toBe(3100);
+    expect(
+      parseApiEnvironment({
+        ...validEnvironment,
+        PORT: '3100',
+        POS_WEBHOOK_TIMESTAMP_TOLERANCE_SECONDS: '300',
+        POS_WEBHOOK_BODY_LIMIT_BYTES: '65536',
+        POS_WEBHOOK_RATE_LIMIT_PER_MINUTE: '120',
+      }),
+    ).toMatchObject({
+      PORT: 3100,
+      POS_WEBHOOK_TIMESTAMP_TOLERANCE_SECONDS: 300,
+      POS_WEBHOOK_BODY_LIMIT_BYTES: 65_536,
+      POS_WEBHOOK_RATE_LIMIT_PER_MINUTE: 120,
+    });
+  });
+
+  it('bounds POS ingress replay, payload and quota settings', () => {
+    expect(() =>
+      parseApiEnvironment({
+        ...validEnvironment,
+        POS_WEBHOOK_TIMESTAMP_TOLERANCE_SECONDS: '901',
+      }),
+    ).toThrow();
+    expect(() =>
+      parseApiEnvironment({ ...validEnvironment, POS_WEBHOOK_BODY_LIMIT_BYTES: '999' }),
+    ).toThrow();
+    expect(() =>
+      parseApiEnvironment({ ...validEnvironment, POS_WEBHOOK_RATE_LIMIT_PER_MINUTE: '0' }),
+    ).toThrow();
   });
 
   it('rejects unsupported connection protocols', () => {

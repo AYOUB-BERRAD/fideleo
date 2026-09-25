@@ -212,3 +212,17 @@ dernier verrou. Pour un coût positif, les allocations de la hold sont copiées 
 n'est effectué. Pour un stock borné, réservé et restant diminuent ensemble; en illimité, seul le
 réservé diminue. Le coût nul ne crée ni hold ni DEBIT. Audit et `redemption.fulfilled` v1 committent
 avec l'état, le ledger et le stock.
+
+## FID-56 — Inbox POS authentifiée
+
+`pos_connection` rattache une connexion opaque à un tenant et ne conserve que des références de
+secrets primaire/secondaire avec une échéance de rotation. `pos_inbox` conserve l'événement POS V1
+validé, le SHA-256 des octets bruts signés et l'état `RECEIVED|QUARANTINED`. L'unicité durable est
+`(tenant_id, connection_id, external_event_id)`.
+
+Un hash différent pour la même identité n'écrase ni l'événement canonique ni une preuve antérieure :
+`pos_inbox_conflict` est append-only et unique par inbox/hash conflictuel. Le raw body, la signature
+et les secrets ne sont pas persistés. `pos_ingress_rate_bucket` porte uniquement le quota technique
+concurrent-safe par connexion et fenêtre; il n'est pas une source métier. La consommation du quota
+purge opportunément les fenêtres définitivement terminées pour la seule connexion courante, sans
+accorder de `DELETE` de table au rôle runtime.

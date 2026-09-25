@@ -104,5 +104,19 @@ secret rotatif, limites de taille, inbox et déduplication durable restent oblig
 exposition webhook dans FID-56. Une référence membre externe ne suffit jamais à autoriser ou lier
 une Membership; cette vérification appartient au mapping FID-57.
 
+FID-56 expose la seule route POS machine V1 avec un HMAC-SHA256 provider-neutral. Le message signé
+est `ASCII(unixSeconds) + "." + rawBody`; le digest hex est comparé constant-time et le timestamp
+doit rester dans une fenêtre inclusive de ±300 secondes par défaut. `@PublicRoute` exempte seulement
+le bearer WorkOS : la signature reste obligatoire. Connexion inconnue/suspendue, tenant suspendu ou
+HMAC invalide partagent `POS_WEBHOOK_UNAUTHORIZED`, sans inbox ni détail d'énumération.
+
+PostgreSQL ne stocke que des références de secrets; le resolver serveur exige du base64 canonique
+décodant 32 à 128 octets. Le secret secondaire est accepté seulement avant
+`secondary_secret_valid_until`. La limite porte sur la longueur réelle du raw body (64 KiB par
+défaut) et le quota PostgreSQL (120/minute/connexion par défaut) est consommé après authentification.
+La fonction `SECURITY DEFINER` du quota élimine alors uniquement les buckets terminés du
+tenant/connexion courant; le rôle applicatif ne reçoit aucun droit `DELETE` direct.
+Ni raw body, ni HMAC, ni secret/ref secrète ne figurent dans les réponses ou logs.
+
 
 Source Confluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3342338

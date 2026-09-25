@@ -3,12 +3,15 @@ import { iso4217CurrencySchema, postgresPositiveBigintSchema } from './scalars';
 
 export const posEventTypesV1 = ['SaleObserved', 'VisitObserved', 'SaleReversed'] as const;
 
+export const posExternalReferencePattern =
+  '^(?!\\s)(?![\\s\\S]*\\s$)(?![\\s\\S]*[\\u0000-\\u001F\\u007F-\\u009F])[\\s\\S]+$';
+
 export const posExternalReferenceSchema = z
   .string()
   .min(1)
   .max(200)
-  .refine(
-    (value) => value.trim() === value && !/\p{Cc}/u.test(value),
+  .regex(
+    new RegExp(posExternalReferencePattern, 'u'),
     'External references must not have outer whitespace or control characters.',
   );
 
@@ -79,6 +82,15 @@ export type SaleObservedV1 = z.infer<typeof saleObservedV1Schema>;
 export type VisitObservedV1 = z.infer<typeof visitObservedV1Schema>;
 export type SaleReversedV1 = z.infer<typeof saleReversedV1Schema>;
 export type PosEventV1 = z.infer<typeof posEventV1Schema>;
+
+export const posWebhookAcceptedResponseSchema = z
+  .object({
+    inboxId: z.string().uuid(),
+    status: z.enum(['RECEIVED', 'DUPLICATE', 'QUARANTINED']),
+  })
+  .strict();
+
+export type PosWebhookAcceptedResponse = z.infer<typeof posWebhookAcceptedResponseSchema>;
 
 export function parsePosEventV1(value: unknown): PosEventV1 {
   return posEventV1Schema.parse(value);

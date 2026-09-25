@@ -2073,6 +2073,79 @@
           "503": { "$ref": "#/components/responses/IdentityProviderProblem" }
         }
       }
+    },
+    "/integrations/pos/{connectionId}/events": {
+      "post": {
+        "operationId": "receivePosEvent",
+        "summary": "Authentifie et persiste durablement une observation POS provider-neutral",
+        "description": "La signature HMAC-SHA256 v1 porte sur ASCII(timestamp) + '.' + les octets bruts du corps. HTTP 202 confirme uniquement une réception durable, un duplicata reconnu ou une quarantaine; aucun effet Loyalty n'est exécuté par cette route.",
+        "security": [
+          {
+            "posWebhookTimestamp": [],
+            "posWebhookSignature": []
+          }
+        ],
+        "x-fideleo-audience": "machine-pos",
+        "parameters": [
+          { "$ref": "#/components/parameters/PosConnectionId" },
+          { "$ref": "#/components/parameters/PosTimestamp" },
+          { "$ref": "#/components/parameters/PosSignature" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/PosEventV1" } }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Message authentifié durablement reçu, reconnu comme duplicata ou mis en quarantaine",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PosWebhookAccepted" }
+              }
+            }
+          },
+          "401": {
+            "description": "Connexion ou authentification machine refusée sans détail d'énumération",
+            "x-fideleo-error-codes": ["POS_WEBHOOK_UNAUTHORIZED"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "413": {
+            "description": "Corps supérieur à la limite POS configurée",
+            "x-fideleo-error-codes": ["POS_WEBHOOK_PAYLOAD_TOO_LARGE"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "422": {
+            "description": "JSON, content type ou contrat POS V1 invalide après authentification",
+            "x-fideleo-error-codes": ["POS_EVENT_INVALID"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "429": {
+            "description": "Quota technique par connexion dépassé; Retry-After est exprimé en secondes",
+            "headers": {
+              "Retry-After": { "schema": { "type": "integer", "minimum": 1 } }
+            },
+            "x-fideleo-error-codes": ["POS_WEBHOOK_RATE_LIMITED"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "503": {
+            "description": "Référence secrète valide mais matériel serveur indisponible ou invalide",
+            "x-fideleo-error-codes": ["POS_WEBHOOK_CONFIGURATION_UNAVAILABLE"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2082,6 +2155,18 @@
         "scheme": "bearer",
         "bearerFormat": "JWT",
         "description": "Jeton d'accès WorkOS AuthKit; rôles et scopes métier sont relus dans PostgreSQL"
+      },
+      "posWebhookTimestamp": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Fideleo-POS-Timestamp",
+        "description": "Secondes Unix incluses dans le message HMAC signé"
+      },
+      "posWebhookSignature": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Fideleo-POS-Signature",
+        "description": "Signature machine HMAC-SHA256 provider-neutral au format v1=<hex>"
       }
     },
     "headers": {
@@ -2368,6 +2453,27 @@
         "in": "path",
         "required": true,
         "schema": { "type": "string", "format": "uuid" }
+      },
+      "PosConnectionId": {
+        "name": "connectionId",
+        "in": "path",
+        "required": true,
+        "description": "Connexion Fideleo opaque; le tenant est dérivé côté serveur",
+        "schema": { "type": "string", "format": "uuid" }
+      },
+      "PosTimestamp": {
+        "name": "X-Fideleo-POS-Timestamp",
+        "in": "header",
+        "required": true,
+        "description": "Unix seconds inclus dans le message signé; tolérance V1 par défaut ±300 secondes",
+        "schema": { "type": "string", "pattern": "^(0|[1-9][0-9]{0,15})$" }
+      },
+      "PosSignature": {
+        "name": "X-Fideleo-POS-Signature",
+        "in": "header",
+        "required": true,
+        "description": "v1=<HMAC-SHA256 hex lowercase> calculé sur timestamp.rawBody",
+        "schema": { "type": "string", "pattern": "^v1=[0-9a-f]{64}$" }
       }
     },
     "schemas": {
@@ -3827,6 +3933,294 @@
         },
         "additionalProperties": false
       },
+      "PosExternalReference": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200,
+        "pattern": "^(?!\\s)(?![\\s\\S]*\\s$)(?![\\s\\S]*[\\u0000-\\u001F\\u007F-\\u009F])[\\s\\S]+$",
+        "description": "Référence source opaque sans espace externe ni caractère de contrôle"
+      },
+      "PosPositiveBigint": {
+        "type": "string",
+        "pattern": "^(?:[1-9][0-9]{0,17}|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6]|9223372036854775807)$",
+        "description": "Entier PostgreSQL bigint strictement positif, sérialisé sans perte"
+      },
+      "PosCurrency": {
+        "type": "string",
+        "enum": [
+          "AED",
+          "AFN",
+          "ALL",
+          "AMD",
+          "ANG",
+          "AOA",
+          "ARS",
+          "AUD",
+          "AWG",
+          "AZN",
+          "BAM",
+          "BBD",
+          "BDT",
+          "BGN",
+          "BHD",
+          "BIF",
+          "BMD",
+          "BND",
+          "BOB",
+          "BRL",
+          "BSD",
+          "BTN",
+          "BWP",
+          "BYN",
+          "BZD",
+          "CAD",
+          "CDF",
+          "CHF",
+          "CLP",
+          "CNY",
+          "COP",
+          "CRC",
+          "CUC",
+          "CUP",
+          "CVE",
+          "CZK",
+          "DJF",
+          "DKK",
+          "DOP",
+          "DZD",
+          "EGP",
+          "ERN",
+          "ETB",
+          "EUR",
+          "FJD",
+          "FKP",
+          "GBP",
+          "GEL",
+          "GHS",
+          "GIP",
+          "GMD",
+          "GNF",
+          "GTQ",
+          "GYD",
+          "HKD",
+          "HNL",
+          "HRK",
+          "HTG",
+          "HUF",
+          "IDR",
+          "ILS",
+          "INR",
+          "IQD",
+          "IRR",
+          "ISK",
+          "JMD",
+          "JOD",
+          "JPY",
+          "KES",
+          "KGS",
+          "KHR",
+          "KMF",
+          "KPW",
+          "KRW",
+          "KWD",
+          "KYD",
+          "KZT",
+          "LAK",
+          "LBP",
+          "LKR",
+          "LRD",
+          "LSL",
+          "LYD",
+          "MAD",
+          "MDL",
+          "MGA",
+          "MKD",
+          "MMK",
+          "MNT",
+          "MOP",
+          "MRU",
+          "MUR",
+          "MVR",
+          "MWK",
+          "MXN",
+          "MYR",
+          "MZN",
+          "NAD",
+          "NGN",
+          "NIO",
+          "NOK",
+          "NPR",
+          "NZD",
+          "OMR",
+          "PAB",
+          "PEN",
+          "PGK",
+          "PHP",
+          "PKR",
+          "PLN",
+          "PYG",
+          "QAR",
+          "RON",
+          "RSD",
+          "RUB",
+          "RWF",
+          "SAR",
+          "SBD",
+          "SCR",
+          "SDG",
+          "SEK",
+          "SGD",
+          "SHP",
+          "SLE",
+          "SLL",
+          "SOS",
+          "SRD",
+          "SSP",
+          "STN",
+          "SVC",
+          "SYP",
+          "SZL",
+          "THB",
+          "TJS",
+          "TMT",
+          "TND",
+          "TOP",
+          "TRY",
+          "TTD",
+          "TWD",
+          "TZS",
+          "UAH",
+          "UGX",
+          "USD",
+          "UYU",
+          "UZS",
+          "VES",
+          "VND",
+          "VUV",
+          "WST",
+          "XAF",
+          "XCD",
+          "XCG",
+          "XDR",
+          "XOF",
+          "XPF",
+          "XSU",
+          "YER",
+          "ZAR",
+          "ZMW",
+          "ZWG",
+          "ZWL"
+        ],
+        "description": "Code ISO-4217 canonique en majuscules"
+      },
+      "PosSaleObservedPayloadV1": {
+        "type": "object",
+        "required": ["saleRef", "amountMinor", "currency"],
+        "properties": {
+          "saleRef": { "$ref": "#/components/schemas/PosExternalReference" },
+          "externalMemberRef": { "$ref": "#/components/schemas/PosExternalReference" },
+          "amountMinor": { "$ref": "#/components/schemas/PosPositiveBigint" },
+          "currency": { "$ref": "#/components/schemas/PosCurrency" }
+        },
+        "additionalProperties": false
+      },
+      "PosVisitObservedPayloadV1": {
+        "type": "object",
+        "required": ["visitRef"],
+        "properties": {
+          "visitRef": { "$ref": "#/components/schemas/PosExternalReference" },
+          "externalMemberRef": { "$ref": "#/components/schemas/PosExternalReference" }
+        },
+        "additionalProperties": false
+      },
+      "PosSaleReversedPayloadV1": {
+        "type": "object",
+        "required": ["reversalRef", "originalSaleRef", "reversedMinor", "currency"],
+        "properties": {
+          "reversalRef": { "$ref": "#/components/schemas/PosExternalReference" },
+          "originalSaleRef": { "$ref": "#/components/schemas/PosExternalReference" },
+          "externalMemberRef": { "$ref": "#/components/schemas/PosExternalReference" },
+          "reversedMinor": { "$ref": "#/components/schemas/PosPositiveBigint" },
+          "currency": { "$ref": "#/components/schemas/PosCurrency" }
+        },
+        "additionalProperties": false
+      },
+      "PosSaleObservedV1": {
+        "type": "object",
+        "required": [
+          "schemaVersion",
+          "eventId",
+          "type",
+          "externalStoreRef",
+          "occurredAt",
+          "payload"
+        ],
+        "properties": {
+          "schemaVersion": { "const": 1 },
+          "eventId": { "$ref": "#/components/schemas/PosExternalReference" },
+          "type": { "const": "SaleObserved" },
+          "externalStoreRef": { "$ref": "#/components/schemas/PosExternalReference" },
+          "occurredAt": { "type": "string", "format": "date-time" },
+          "payload": { "$ref": "#/components/schemas/PosSaleObservedPayloadV1" }
+        },
+        "additionalProperties": false
+      },
+      "PosVisitObservedV1": {
+        "type": "object",
+        "required": [
+          "schemaVersion",
+          "eventId",
+          "type",
+          "externalStoreRef",
+          "occurredAt",
+          "payload"
+        ],
+        "properties": {
+          "schemaVersion": { "const": 1 },
+          "eventId": { "$ref": "#/components/schemas/PosExternalReference" },
+          "type": { "const": "VisitObserved" },
+          "externalStoreRef": { "$ref": "#/components/schemas/PosExternalReference" },
+          "occurredAt": { "type": "string", "format": "date-time" },
+          "payload": { "$ref": "#/components/schemas/PosVisitObservedPayloadV1" }
+        },
+        "additionalProperties": false
+      },
+      "PosSaleReversedV1": {
+        "type": "object",
+        "required": [
+          "schemaVersion",
+          "eventId",
+          "type",
+          "externalStoreRef",
+          "occurredAt",
+          "payload"
+        ],
+        "properties": {
+          "schemaVersion": { "const": 1 },
+          "eventId": { "$ref": "#/components/schemas/PosExternalReference" },
+          "type": { "const": "SaleReversed" },
+          "externalStoreRef": { "$ref": "#/components/schemas/PosExternalReference" },
+          "occurredAt": { "type": "string", "format": "date-time" },
+          "payload": { "$ref": "#/components/schemas/PosSaleReversedPayloadV1" }
+        },
+        "additionalProperties": false
+      },
+      "PosEventV1": {
+        "oneOf": [
+          { "$ref": "#/components/schemas/PosSaleObservedV1" },
+          { "$ref": "#/components/schemas/PosVisitObservedV1" },
+          { "$ref": "#/components/schemas/PosSaleReversedV1" }
+        ]
+      },
+      "PosWebhookAccepted": {
+        "type": "object",
+        "required": ["inboxId", "status"],
+        "properties": {
+          "inboxId": { "type": "string", "format": "uuid" },
+          "status": { "enum": ["RECEIVED", "DUPLICATE", "QUARANTINED"] }
+        },
+        "additionalProperties": false
+      },
       "CustomerRedemption": {
         "type": "object",
         "required": [
@@ -3939,6 +4333,11 @@
           "PROGRAM_VERSION_PRECONDITION_FAILED",
           "PROGRAM_VERSION_REQUIRED",
           "PROGRAM_VERSION_NOT_AVAILABLE",
+          "POS_EVENT_INVALID",
+          "POS_WEBHOOK_CONFIGURATION_UNAVAILABLE",
+          "POS_WEBHOOK_PAYLOAD_TOO_LARGE",
+          "POS_WEBHOOK_RATE_LIMITED",
+          "POS_WEBHOOK_UNAUTHORIZED",
           "QR_SCOPE_INVALID",
           "QR_STATE_INVALID",
           "QR_TOKEN_INVALID",
@@ -4036,6 +4435,11 @@
           "PROGRAM_VERSION_PRECONDITION_FAILED": [412],
           "PROGRAM_VERSION_REQUIRED": [428],
           "PROGRAM_VERSION_NOT_AVAILABLE": [409],
+          "POS_EVENT_INVALID": [422],
+          "POS_WEBHOOK_CONFIGURATION_UNAVAILABLE": [503],
+          "POS_WEBHOOK_PAYLOAD_TOO_LARGE": [413],
+          "POS_WEBHOOK_RATE_LIMITED": [429],
+          "POS_WEBHOOK_UNAUTHORIZED": [401],
           "QR_SCOPE_INVALID": [403],
           "QR_STATE_INVALID": [409],
           "QR_TOKEN_INVALID": [409],

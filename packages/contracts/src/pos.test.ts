@@ -1,7 +1,13 @@
 import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
 import { domainEventRegistry } from './index';
-import { parsePosEventV1, posEventTypesV1, type PosEventV1, saleObservedV1Schema } from './pos';
+import {
+  parsePosEventV1,
+  posEventTypesV1,
+  posWebhookAcceptedResponseSchema,
+  type PosEventV1,
+  saleObservedV1Schema,
+} from './pos';
 
 async function fixture(name: string): Promise<unknown> {
   return JSON.parse(
@@ -16,6 +22,23 @@ function collectKeys(value: unknown): string[] {
 }
 
 describe('POS inbound contract V1', () => {
+  it('accepts only the three durable ingress outcomes', () => {
+    for (const status of ['RECEIVED', 'DUPLICATE', 'QUARANTINED']) {
+      expect(
+        posWebhookAcceptedResponseSchema.parse({
+          inboxId: '00000000-0000-4000-8000-000000000056',
+          status,
+        }),
+      ).toMatchObject({ status });
+    }
+    expect(() =>
+      posWebhookAcceptedResponseSchema.parse({
+        inboxId: '00000000-0000-4000-8000-000000000056',
+        status: 'PROCESSED',
+      }),
+    ).toThrow();
+  });
+
   it('parses the three exact observation types and rejects unknown operations', async () => {
     const events = await Promise.all(
       ['sale', 'visit', 'sale-reversed'].map(async (name) => parsePosEventV1(await fixture(name))),
