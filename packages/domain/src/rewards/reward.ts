@@ -90,6 +90,7 @@ export interface RewardPage<T> {
 }
 
 export type RewardErrorCode =
+  | 'ONBOARDING_PUBLICATION_IN_PROGRESS'
   | 'REWARD_ARCHIVED'
   | 'REWARD_CONDITIONS_INVALID'
   | 'REWARD_COST_INVALID'

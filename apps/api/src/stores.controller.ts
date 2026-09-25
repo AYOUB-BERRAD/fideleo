@@ -99,6 +99,15 @@ function mapStoreError(error: unknown, currentRequestId: string): never {
     throw problem(status, error.code, 'Tenant operation rejected', error.message, currentRequestId);
   }
   if (!(error instanceof StoreError)) throw error;
+  if (error.code === 'ONBOARDING_PUBLICATION_IN_PROGRESS') {
+    throw problem(
+      409,
+      error.code,
+      'Onboarding publication in progress',
+      error.message,
+      currentRequestId,
+    );
+  }
   if (error.code === 'STORE_NOT_FOUND' || error.code === 'STORE_TENANT_MISMATCH') {
     throw problem(
       404,

@@ -214,6 +214,7 @@ function mapRewardError(error: unknown): never {
     P3408: ['REWARD_VERSION_PROTECTED', 'Reward history is protected.'],
     P3409: ['REWARD_STOCK_INVALID', 'Reward stock input is invalid.'],
     P7406: ['REWARD_INVALID', 'The reserved onboarding reward conflicts with existing data.'],
+    P7408: ['ONBOARDING_PUBLICATION_IN_PROGRESS', 'Onboarding publication is in progress.'],
   };
   const mapped = mappings[postgresCode(error) ?? ''];
   if (mapped) throw new RewardError(mapped[0], mapped[1]);

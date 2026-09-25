@@ -168,6 +168,15 @@ function draftValidationProblem(error: unknown, body: unknown, currentRequestId:
 
 function mapProgramError(error: unknown, currentRequestId: string): never {
   if (!(error instanceof ProgramError)) throw error;
+  if (error.code === 'ONBOARDING_PUBLICATION_IN_PROGRESS') {
+    throw problem(
+      409,
+      error.code,
+      'Onboarding publication in progress',
+      error.message,
+      currentRequestId,
+    );
+  }
   if (error.code === 'PROGRAM_NOT_FOUND' || error.code === 'PROGRAM_VERSION_NOT_FOUND') {
     throw problem(
       404,

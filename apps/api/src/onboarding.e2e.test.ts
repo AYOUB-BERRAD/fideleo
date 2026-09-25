@@ -490,6 +490,283 @@ describe('FID-74 merchant onboarding API', () => {
     });
   }, 30_000);
 
+  it('blocks direct Program, rules, Reward, stock and Store mutations while publication is reserved', async () => {
+    const protectedTenantId = await createTenant('resource-freeze');
+    const prepared = await prepareOnboarding(protectedTenantId, 'resource-freeze');
+    const repository = new PostgresMerchantOnboardingRepository(owner);
+    const before = await repository.get(protectedTenantId, prepared.id);
+    if (
+      !before?.programId ||
+      !before.programVersionId ||
+      !before.rewardId ||
+      !before.rewardVersionId ||
+      !before.storeId
+    )
+      throw new Error('Prepared onboarding resources are missing.');
+    const versions = await owner.query<{
+      reward_revision: string;
+      stock_revision: string;
+      store_version: string;
+    }>(
+      `SELECT version.revision::text reward_revision,
+        stock.revision::text stock_revision, store.version::text store_version
+       FROM reward_version version
+       JOIN reward_store_stock stock ON stock.tenant_id=version.tenant_id
+         AND stock.reward_id=version.reward_id AND stock.store_id=$3
+       JOIN store ON store.tenant_id=version.tenant_id AND store.id=stock.store_id
+       WHERE version.tenant_id=$1 AND version.id=$2`,
+      [protectedTenantId, before.rewardVersionId, before.storeId],
+    );
+    const durable = versions.rows[0]!;
+    const reserved = await repository.reservePublication({
+      tenantId: protectedTenantId,
+      onboardingId: prepared.id,
+      expectedVersion: before.version,
+      snapshotHash: merchantOnboardingPublicationSnapshotHash(before),
+      actorRef: 'staff:resource-freeze',
+      requestId: randomUUID(),
+      now: new Date(),
+    });
+    const scopedHeaders = { ...headers, 'x-tenant-id': protectedTenantId };
+    const attempts = await Promise.all([
+      server.inject({
+        method: 'PATCH',
+        url: `/v1/business/programs/${before.programId}/versions/${before.programVersionId}`,
+        headers: scopedHeaders,
+        payload: { timezone: 'UTC' },
+      }),
+      server.inject({
+        method: 'PUT',
+        url: `/v1/business/programs/${before.programId}/versions/${before.programVersionId}/rules`,
+        headers: scopedHeaders,
+        payload: {
+          rules: [
+            {
+              priority: 1,
+              trigger: 'QUALIFYING_ACTIVITY',
+              config: { type: 'FIXED_POINTS', units: 99 },
+            },
+          ],
+        },
+      }),
+      server.inject({
+        method: 'PATCH',
+        url: `/v1/business/rewards/${before.rewardId}/versions/${before.rewardVersionId}`,
+        headers: {
+          ...scopedHeaders,
+          'if-match': `"version-${durable.reward_revision}"`,
+          'idempotency-key': 'fid74-frozen-reward-update',
+        },
+        payload: { description: 'Mutation interdite pendant publication.' },
+      }),
+      server.inject({
+        method: 'PUT',
+        url: `/v1/business/rewards/${before.rewardId}/stores/${before.storeId}/stock`,
+        headers: {
+          ...scopedHeaders,
+          'if-match': `"stock-${durable.stock_revision}"`,
+          'idempotency-key': 'fid74-frozen-stock-update',
+        },
+        payload: { mode: 'BOUNDED', remainingQuantity: '19', reason: 'Mutation interdite' },
+      }),
+      server.inject({
+        method: 'PATCH',
+        url: `/v1/tenants/${protectedTenantId}/stores/${before.storeId}`,
+        headers: { ...headers, 'if-match': `"${durable.store_version}"` },
+        payload: { status: 'SUSPENDED' },
+      }),
+    ]);
+    for (const attempt of attempts) {
+      expect(attempt.statusCode, attempt.body).toBe(409);
+      expect(attempt.json()).toMatchObject({ code: 'ONBOARDING_PUBLICATION_IN_PROGRESS' });
+    }
+
+    const unchanged = await owner.query<{
+      timezone: string;
+      units: string;
+      description: string;
+      remaining: string;
+      store_status: string;
+    }>(
+      `SELECT program.timezone, rule.config->>'units' units, version.description,
+        stock.remaining_quantity::text remaining, store.status store_status
+       FROM program_version program
+       JOIN earning_rule rule ON rule.tenant_id=program.tenant_id
+         AND rule.program_version_id=program.id
+       JOIN reward_version version ON version.tenant_id=program.tenant_id AND version.id=$3
+       JOIN reward_store_stock stock ON stock.tenant_id=program.tenant_id
+         AND stock.reward_id=$4 AND stock.store_id=$5
+       JOIN store ON store.tenant_id=program.tenant_id AND store.id=$5
+       WHERE program.tenant_id=$1 AND program.id=$2`,
+      [
+        protectedTenantId,
+        before.programVersionId,
+        before.rewardVersionId,
+        before.rewardId,
+        before.storeId,
+      ],
+    );
+    expect(unchanged.rows[0]).toEqual({
+      timezone: prepared.draft.program!.timezone,
+      units: String(prepared.draft.program!.pointsPerActivity),
+      description: prepared.draft.reward!.description,
+      remaining:
+        prepared.draft.reward!.stock.mode === 'BOUNDED'
+          ? prepared.draft.reward.stock.quantity
+          : null,
+      store_status: 'ACTIVE',
+    });
+
+    const completed = await server.inject({
+      method: 'POST',
+      url: `/v1/business/onboarding/${prepared.id}/publication`,
+      headers: { ...scopedHeaders, 'if-match': `"${reserved.version}"` },
+      payload: { confirmed: true },
+    });
+    expect(completed.statusCode, completed.body).toBe(201);
+    expect(completed.json()).toMatchObject({ publicationStep: 'COMPLETED' });
+  }, 30_000);
+
+  it('serializes direct Program and rule updates against publication reservation', async () => {
+    for (const mutation of ['PROGRAM', 'RULES'] as const) {
+      const raceTenantId = await createTenant(`resource-race-${mutation.toLowerCase()}`);
+      const prepared = await prepareOnboarding(
+        raceTenantId,
+        `resource-race-${mutation.toLowerCase()}`,
+      );
+      const current = await new PostgresMerchantOnboardingRepository(owner).get(
+        raceTenantId,
+        prepared.id,
+      );
+      if (!current?.programId || !current.programVersionId)
+        throw new Error('Prepared Program resource is missing.');
+      const scopedHeaders = { ...headers, 'x-tenant-id': raceTenantId };
+      const mutationRequest =
+        mutation === 'PROGRAM'
+          ? server.inject({
+              method: 'PATCH',
+              url: `/v1/business/programs/${current.programId}/versions/${current.programVersionId}`,
+              headers: scopedHeaders,
+              payload: { timezone: 'UTC' },
+            })
+          : server.inject({
+              method: 'PUT',
+              url: `/v1/business/programs/${current.programId}/versions/${current.programVersionId}/rules`,
+              headers: scopedHeaders,
+              payload: {
+                rules: [
+                  {
+                    priority: 1,
+                    trigger: 'QUALIFYING_ACTIVITY',
+                    config: { type: 'FIXED_POINTS', units: 77 },
+                  },
+                ],
+              },
+            });
+      const [changed, published] = await Promise.all([
+        mutationRequest,
+        server.inject({
+          method: 'POST',
+          url: `/v1/business/onboarding/${prepared.id}/publication`,
+          headers: { ...scopedHeaders, 'if-match': prepared.etag },
+          payload: { confirmed: true },
+        }),
+      ]);
+      expect(changed.statusCode).toBeOneOf([200, 409]);
+      expect(published.statusCode).toBeOneOf([201, 412]);
+      expect(
+        [changed.statusCode, published.statusCode].filter((status) => status < 300),
+      ).toHaveLength(1);
+      const proof = await owner.query<{ onboarding_status: string; published: number }>(
+        `SELECT onboarding.status onboarding_status,
+          (SELECT count(*)::int FROM program_version version
+           WHERE version.tenant_id=$1 AND version.status='PUBLISHED') published
+         FROM merchant_onboarding onboarding WHERE onboarding.tenant_id=$1 AND onboarding.id=$2`,
+        [raceTenantId, prepared.id],
+      );
+      if (published.statusCode === 201) {
+        expect(changed.json()).toMatchObject({ code: 'ONBOARDING_PUBLICATION_IN_PROGRESS' });
+        expect(proof.rows[0]).toEqual({ onboarding_status: 'COMPLETED', published: 1 });
+      } else {
+        expect(proof.rows[0]).toEqual({ onboarding_status: 'DRAFT', published: 0 });
+      }
+    }
+  }, 60_000);
+
+  it('blocks concurrent Reward and stock updates while the frozen saga publishes', async () => {
+    const raceTenantId = await createTenant('reward-publish-race');
+    const prepared = await prepareOnboarding(raceTenantId, 'reward-publish-race');
+    const repository = new PostgresMerchantOnboardingRepository(owner);
+    const current = await repository.get(raceTenantId, prepared.id);
+    if (!current?.rewardId || !current.rewardVersionId || !current.storeId)
+      throw new Error('Prepared Reward resource is missing.');
+    const revisions = await owner.query<{ reward: string; stock: string }>(
+      `SELECT version.revision::text reward, stock.revision::text stock
+       FROM reward_version version JOIN reward_store_stock stock
+         ON stock.tenant_id=version.tenant_id AND stock.reward_id=version.reward_id
+       WHERE version.tenant_id=$1 AND version.id=$2 AND stock.store_id=$3`,
+      [raceTenantId, current.rewardVersionId, current.storeId],
+    );
+    const reserved = await repository.reservePublication({
+      tenantId: raceTenantId,
+      onboardingId: prepared.id,
+      expectedVersion: current.version,
+      snapshotHash: merchantOnboardingPublicationSnapshotHash(current),
+      actorRef: 'staff:reward-publish-race',
+      requestId: randomUUID(),
+      now: new Date(),
+    });
+    const scopedHeaders = { ...headers, 'x-tenant-id': raceTenantId };
+    const [published, rewardChanged, stockChanged] = await Promise.all([
+      server.inject({
+        method: 'POST',
+        url: `/v1/business/onboarding/${prepared.id}/publication`,
+        headers: { ...scopedHeaders, 'if-match': `"${reserved.version}"` },
+        payload: { confirmed: true },
+      }),
+      server.inject({
+        method: 'PATCH',
+        url: `/v1/business/rewards/${current.rewardId}/versions/${current.rewardVersionId}`,
+        headers: {
+          ...scopedHeaders,
+          'if-match': `"version-${revisions.rows[0]!.reward}"`,
+          'idempotency-key': 'fid74-reward-publication-race',
+        },
+        payload: { description: 'Concurrent divergent reward.' },
+      }),
+      server.inject({
+        method: 'PUT',
+        url: `/v1/business/rewards/${current.rewardId}/stores/${current.storeId}/stock`,
+        headers: {
+          ...scopedHeaders,
+          'if-match': `"stock-${revisions.rows[0]!.stock}"`,
+          'idempotency-key': 'fid74-stock-publication-race',
+        },
+        payload: { mode: 'BOUNDED', remainingQuantity: '18', reason: 'Concurrent divergence' },
+      }),
+    ]);
+    expect(published.statusCode, published.body).toBe(201);
+    for (const refused of [rewardChanged, stockChanged]) {
+      expect(refused.statusCode, refused.body).toBe(409);
+      expect(refused.json()).toMatchObject({ code: 'ONBOARDING_PUBLICATION_IN_PROGRESS' });
+    }
+    const proof = await owner.query<{ description: string; remaining: string; published: string }>(
+      `SELECT version.description, stock.remaining_quantity::text remaining, version.status published
+       FROM reward_version version JOIN reward_store_stock stock
+         ON stock.tenant_id=version.tenant_id AND stock.reward_id=version.reward_id
+       WHERE version.tenant_id=$1 AND version.id=$2 AND stock.store_id=$3`,
+      [raceTenantId, current.rewardVersionId, current.storeId],
+    );
+    expect(proof.rows[0]).toEqual({
+      description: prepared.draft.reward!.description,
+      remaining:
+        prepared.draft.reward!.stock.mode === 'BOUNDED'
+          ? prepared.draft.reward.stock.quantity
+          : null,
+      published: 'PUBLISHED',
+    });
+  }, 30_000);
+
   it('serializes PATCH against publication reservation without completing a stale draft', async () => {
     const raceTenantId = await createTenant('race');
     const prepared = await prepareOnboarding(raceTenantId, 'race');

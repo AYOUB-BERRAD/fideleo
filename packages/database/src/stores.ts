@@ -56,6 +56,12 @@ function isStoreCodeConflict(error: unknown): boolean {
   );
 }
 
+function postgresErrorCode(error: unknown): string | undefined {
+  return typeof error === 'object' && error !== null && 'code' in error
+    ? String(error.code)
+    : undefined;
+}
+
 class PostgresStoreTransaction implements StoreTransaction {
   constructor(private readonly client: PoolClient) {}
 
@@ -113,26 +119,37 @@ class PostgresStoreTransaction implements StoreTransaction {
   }
 
   async updateStore(store: Store, expectedVersion: bigint): Promise<void> {
-    const result = await this.client.query(
-      `UPDATE store
+    let rowCount: number | null;
+    try {
+      const result = await this.client.query(
+        `UPDATE store
        SET name = $3, timezone = $4, status = $5, hours = $6, brand_config = $7,
            version = $8, updated_at = $9, suspended_at = $10
        WHERE tenant_id = $1 AND id = $2 AND version = $11`,
-      [
-        store.tenantId,
-        store.id,
-        store.name,
-        store.timezone,
-        store.status,
-        store.hours,
-        store.brandOverride,
-        store.version.toString(),
-        store.updatedAt,
-        store.suspendedAt,
-        expectedVersion.toString(),
-      ],
-    );
-    if (result.rowCount !== 1) {
+        [
+          store.tenantId,
+          store.id,
+          store.name,
+          store.timezone,
+          store.status,
+          store.hours,
+          store.brandOverride,
+          store.version.toString(),
+          store.updatedAt,
+          store.suspendedAt,
+          expectedVersion.toString(),
+        ],
+      );
+      rowCount = result.rowCount;
+    } catch (error) {
+      if (postgresErrorCode(error) === 'P7408')
+        throw new StoreError(
+          'ONBOARDING_PUBLICATION_IN_PROGRESS',
+          'Onboarding publication is in progress.',
+        );
+      throw error;
+    }
+    if (rowCount !== 1) {
       throw new StoreError('STORE_VERSION_CONFLICT', 'Store version does not match If-Match.');
     }
   }

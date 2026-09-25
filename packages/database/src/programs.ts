@@ -238,48 +238,70 @@ class PostgresProgramTransaction implements ProgramTransaction {
   }
 
   async updateDraft(version: ProgramVersion): Promise<void> {
-    const result = await this.client.query(
-      `UPDATE program_version
+    let rowCount: number | null;
+    try {
+      const result = await this.client.query(
+        `UPDATE program_version
        SET mode = $3, timezone = $4, effective_from = $5,
            expires_after_days = $6, updated_at = $7
        WHERE tenant_id = $1 AND id = $2 AND status = 'DRAFT'`,
-      [
-        version.tenantId,
-        version.id,
-        version.mode,
-        version.timezone,
-        version.effectiveFrom,
-        version.expiresAfterDays,
-        version.updatedAt,
-      ],
-    );
-    if (result.rowCount !== 1)
+        [
+          version.tenantId,
+          version.id,
+          version.mode,
+          version.timezone,
+          version.effectiveFrom,
+          version.expiresAfterDays,
+          version.updatedAt,
+        ],
+      );
+      rowCount = result.rowCount;
+    } catch (error) {
+      if (postgresErrorCode(error) === 'P7408')
+        throw new ProgramError(
+          'ONBOARDING_PUBLICATION_IN_PROGRESS',
+          'Onboarding publication is in progress.',
+        );
+      throw error;
+    }
+    if (rowCount !== 1)
       throw new ProgramError('PROGRAM_VERSION_NOT_DRAFT', 'Only a DRAFT can be modified.');
   }
 
   async replaceRules(version: ProgramVersion, rules: readonly EarningRule[]): Promise<void> {
-    const current = await this.findVersion(version.programId, version.id);
-    if (!current)
-      throw new ProgramError('PROGRAM_VERSION_NOT_FOUND', 'Program version was not found.');
-    if (current.status !== 'DRAFT')
-      throw new ProgramError('PROGRAM_VERSION_NOT_DRAFT', 'Only a DRAFT can be modified.');
-    await this.client.query('DELETE FROM earning_rule WHERE program_version_id = $1', [version.id]);
-    for (const rule of rules) {
-      await this.client.query(
-        `INSERT INTO earning_rule (
+    try {
+      const current = await this.findVersion(version.programId, version.id);
+      if (!current)
+        throw new ProgramError('PROGRAM_VERSION_NOT_FOUND', 'Program version was not found.');
+      if (current.status !== 'DRAFT')
+        throw new ProgramError('PROGRAM_VERSION_NOT_DRAFT', 'Only a DRAFT can be modified.');
+      await this.client.query('DELETE FROM earning_rule WHERE program_version_id = $1', [
+        version.id,
+      ]);
+      for (const rule of rules) {
+        await this.client.query(
+          `INSERT INTO earning_rule (
            id, tenant_id, program_version_id, priority, trigger, config, created_at, updated_at
          ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-        [
-          rule.id,
-          rule.tenantId,
-          rule.programVersionId,
-          rule.priority,
-          rule.trigger,
-          rule.config,
-          rule.createdAt,
-          rule.updatedAt,
-        ],
-      );
+          [
+            rule.id,
+            rule.tenantId,
+            rule.programVersionId,
+            rule.priority,
+            rule.trigger,
+            rule.config,
+            rule.createdAt,
+            rule.updatedAt,
+          ],
+        );
+      }
+    } catch (error) {
+      if (postgresErrorCode(error) === 'P7408')
+        throw new ProgramError(
+          'ONBOARDING_PUBLICATION_IN_PROGRESS',
+          'Onboarding publication is in progress.',
+        );
+      throw error;
     }
   }
 

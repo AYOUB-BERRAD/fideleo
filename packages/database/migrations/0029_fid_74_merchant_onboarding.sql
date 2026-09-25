@@ -62,6 +62,167 @@ CREATE POLICY merchant_onboarding_tenant_policy ON merchant_onboarding
   USING (tenant_id = fideleo_current_tenant_id())
   WITH CHECK (tenant_id = fideleo_current_tenant_id());
 
+-- Every ordinary Business mutation of a resource used by an onboarding publication
+-- takes the same transaction-scoped lock as publication reservation. This closes the
+-- gap between the last readiness read and the irreversible Program/Reward publishes.
+CREATE FUNCTION fideleo_assert_onboarding_resource_mutable(
+  input_tenant_id uuid,
+  input_resource_kind text,
+  input_resource_id uuid,
+  input_related_resource_id uuid DEFAULT NULL
+)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog
+AS $$
+BEGIN
+  IF (session_user='fideleo_app' AND input_tenant_id IS DISTINCT FROM public.fideleo_current_tenant_id())
+    OR input_resource_id IS NULL
+    OR input_resource_kind NOT IN ('PROGRAM_VERSION','REWARD_VERSION','REWARD_STOCK','STORE')
+    OR (input_resource_kind = 'REWARD_STOCK' AND input_related_resource_id IS NULL)
+  THEN
+    RAISE EXCEPTION 'Onboarding resource guard input is invalid.' USING ERRCODE='P7401';
+  END IF;
+
+  PERFORM pg_advisory_xact_lock(hashtextextended(
+    jsonb_build_array(input_tenant_id,input_resource_kind,input_resource_id,input_related_resource_id)::text,
+    0
+  ));
+
+  IF EXISTS (
+    SELECT 1
+    FROM public.merchant_onboarding onboarding
+    WHERE onboarding.tenant_id=input_tenant_id
+      AND onboarding.publication_step<>'NONE'
+      AND onboarding.status<>'COMPLETED'
+      AND CASE input_resource_kind
+        WHEN 'PROGRAM_VERSION' THEN onboarding.program_version_id=input_resource_id
+        WHEN 'REWARD_VERSION' THEN onboarding.reward_version_id=input_resource_id
+        WHEN 'REWARD_STOCK' THEN onboarding.reward_id=input_resource_id
+          AND onboarding.store_id=input_related_resource_id
+        WHEN 'STORE' THEN onboarding.store_id=input_resource_id
+        ELSE false
+      END
+  ) THEN
+    RAISE EXCEPTION 'Onboarding publication is in progress.' USING ERRCODE='P7408';
+  END IF;
+END;
+$$;
+
+CREATE FUNCTION fideleo_onboarding_program_version_freeze_guard()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog
+AS $$
+BEGIN
+  -- Publishing the exact frozen DRAFT is the saga's intended irreversible step.
+  IF TG_OP='UPDATE' AND OLD.status='DRAFT' AND NEW.status='PUBLISHED'
+    AND NEW.mode IS NOT DISTINCT FROM OLD.mode
+    AND NEW.timezone IS NOT DISTINCT FROM OLD.timezone
+    AND NEW.effective_from IS NOT DISTINCT FROM OLD.effective_from
+    AND NEW.expires_after_days IS NOT DISTINCT FROM OLD.expires_after_days
+  THEN RETURN NEW; END IF;
+  PERFORM public.fideleo_assert_onboarding_resource_mutable(
+    COALESCE(NEW.tenant_id,OLD.tenant_id),'PROGRAM_VERSION',COALESCE(NEW.id,OLD.id),NULL);
+  RETURN CASE WHEN TG_OP='DELETE' THEN OLD ELSE NEW END;
+END;
+$$;
+
+CREATE TRIGGER onboarding_program_version_freeze_guard
+BEFORE UPDATE OR DELETE ON program_version
+FOR EACH ROW EXECUTE FUNCTION fideleo_onboarding_program_version_freeze_guard();
+
+CREATE FUNCTION fideleo_onboarding_program_rule_freeze_guard()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog
+AS $$
+BEGIN
+  PERFORM public.fideleo_assert_onboarding_resource_mutable(
+    COALESCE(NEW.tenant_id,OLD.tenant_id),'PROGRAM_VERSION',
+    COALESCE(NEW.program_version_id,OLD.program_version_id),NULL);
+  RETURN CASE WHEN TG_OP='DELETE' THEN OLD ELSE NEW END;
+END;
+$$;
+
+CREATE TRIGGER onboarding_program_rule_freeze_guard
+BEFORE INSERT OR UPDATE OR DELETE ON earning_rule
+FOR EACH ROW EXECUTE FUNCTION fideleo_onboarding_program_rule_freeze_guard();
+
+CREATE FUNCTION fideleo_onboarding_store_freeze_guard()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog
+AS $$
+BEGIN
+  PERFORM public.fideleo_assert_onboarding_resource_mutable(
+    COALESCE(NEW.tenant_id,OLD.tenant_id),'STORE',COALESCE(NEW.id,OLD.id),NULL);
+  RETURN CASE WHEN TG_OP='DELETE' THEN OLD ELSE NEW END;
+END;
+$$;
+
+CREATE TRIGGER onboarding_store_freeze_guard
+BEFORE UPDATE OR DELETE ON store
+FOR EACH ROW EXECUTE FUNCTION fideleo_onboarding_store_freeze_guard();
+
+-- Keep the FID-34 implementations intact behind narrow guarded wrappers. The
+-- unguarded implementations are no longer executable by the runtime role.
+ALTER FUNCTION fideleo_update_reward_draft(
+  uuid,uuid,uuid,bigint,text,bigint,jsonb,text,uuid,timestamptz
+) RENAME TO fideleo_update_reward_draft_without_onboarding_guard;
+REVOKE ALL ON FUNCTION fideleo_update_reward_draft_without_onboarding_guard(
+  uuid,uuid,uuid,bigint,text,bigint,jsonb,text,uuid,timestamptz
+) FROM PUBLIC, fideleo_app;
+
+CREATE FUNCTION fideleo_update_reward_draft(
+  input_tenant_id uuid, input_reward_id uuid, input_version_id uuid,
+  input_expected_revision bigint, input_description text, input_cost_units bigint,
+  input_conditions jsonb, input_actor_ref text, input_request_id uuid, input_now timestamptz
+)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog
+AS $$
+BEGIN
+  PERFORM public.fideleo_assert_onboarding_resource_mutable(
+    input_tenant_id,'REWARD_VERSION',input_version_id,NULL);
+  PERFORM public.fideleo_update_reward_draft_without_onboarding_guard(
+    input_tenant_id,input_reward_id,input_version_id,input_expected_revision,
+    input_description,input_cost_units,input_conditions,input_actor_ref,input_request_id,input_now);
+END;
+$$;
+
+ALTER FUNCTION fideleo_update_reward_stock(
+  uuid,uuid,uuid,uuid,bigint,text,bigint,text,uuid,text,timestamptz
+) RENAME TO fideleo_update_reward_stock_without_onboarding_guard;
+REVOKE ALL ON FUNCTION fideleo_update_reward_stock_without_onboarding_guard(
+  uuid,uuid,uuid,uuid,bigint,text,bigint,text,uuid,text,timestamptz
+) FROM PUBLIC, fideleo_app;
+
+CREATE FUNCTION fideleo_update_reward_stock(
+  input_tenant_id uuid, input_stock_id uuid, input_reward_id uuid, input_store_id uuid,
+  input_expected_revision bigint, input_mode text, input_remaining_quantity bigint,
+  input_actor_ref text, input_request_id uuid, input_reason text, input_now timestamptz
+)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog
+AS $$
+BEGIN
+  PERFORM public.fideleo_assert_onboarding_resource_mutable(
+    input_tenant_id,'REWARD_STOCK',input_reward_id,input_store_id);
+  PERFORM public.fideleo_update_reward_stock_without_onboarding_guard(
+    input_tenant_id,input_stock_id,input_reward_id,input_store_id,input_expected_revision,
+    input_mode,input_remaining_quantity,input_actor_ref,input_request_id,input_reason,input_now);
+END;
+$$;
+
 CREATE FUNCTION fideleo_get_or_create_merchant_onboarding(
   input_tenant_id uuid,
   input_onboarding_id uuid,
@@ -241,7 +402,7 @@ BEGIN
   THEN RAISE EXCEPTION 'Onboarding publication reservation is invalid.' USING ERRCODE='P7401'; END IF;
 
   SELECT * INTO current FROM public.merchant_onboarding
-  WHERE tenant_id=input_tenant_id AND id=input_onboarding_id FOR UPDATE;
+  WHERE tenant_id=input_tenant_id AND id=input_onboarding_id;
   IF NOT FOUND THEN RAISE EXCEPTION 'Onboarding not found.' USING ERRCODE='P7404'; END IF;
   IF current.status='COMPLETED' THEN RAISE EXCEPTION 'Onboarding is completed.' USING ERRCODE='P7403'; END IF;
   IF current.version<>input_expected_version
@@ -251,6 +412,80 @@ BEGIN
   IF current.store_id IS NULL OR current.program_id IS NULL OR current.program_version_id IS NULL
     OR current.reward_id IS NULL OR current.reward_version_id IS NULL
   THEN RAISE EXCEPTION 'Onboarding resources are incomplete.' USING ERRCODE='P7406'; END IF;
+
+  -- Lock in the same order as ordinary resource mutations, then re-lock and re-read
+  -- the onboarding. A mutation that won first is observed below; one that lost waits
+  -- and then sees PUBLICATION_RESERVED through the guard.
+  PERFORM public.fideleo_assert_onboarding_resource_mutable(
+    input_tenant_id,'PROGRAM_VERSION',current.program_version_id,NULL);
+  PERFORM public.fideleo_assert_onboarding_resource_mutable(
+    input_tenant_id,'REWARD_VERSION',current.reward_version_id,NULL);
+  PERFORM public.fideleo_assert_onboarding_resource_mutable(
+    input_tenant_id,'REWARD_STOCK',current.reward_id,current.store_id);
+  PERFORM public.fideleo_assert_onboarding_resource_mutable(
+    input_tenant_id,'STORE',current.store_id,NULL);
+
+  SELECT * INTO current FROM public.merchant_onboarding
+  WHERE tenant_id=input_tenant_id AND id=input_onboarding_id FOR UPDATE;
+  IF current.version<>input_expected_version
+  THEN RAISE EXCEPTION 'Onboarding version conflict.' USING ERRCODE='P7402'; END IF;
+  IF current.publication_step<>'NONE'
+  THEN RAISE EXCEPTION 'Onboarding publication is in progress.' USING ERRCODE='P7408'; END IF;
+
+  -- Revalidate the real resources while all mutation locks are held. This makes the
+  -- update-wins side of a reserve/update race fail before any irreversible publish.
+  IF NOT EXISTS (
+    SELECT 1 FROM public.store store
+    WHERE store.tenant_id=input_tenant_id AND store.id=current.store_id AND store.status='ACTIVE'
+  ) OR NOT EXISTS (
+    SELECT 1
+    FROM public.loyalty_program program
+    JOIN public.program_version version
+      ON version.tenant_id=program.tenant_id AND version.program_id=program.id
+    WHERE program.tenant_id=input_tenant_id AND program.id=current.program_id
+      AND program.status='ACTIVE' AND version.id=current.program_version_id
+      AND version.status IN ('DRAFT','PUBLISHED')
+      AND version.mode=current.draft_payload #>> '{program,mode}'
+      AND version.timezone=current.draft_payload #>> '{program,timezone}'
+      AND (
+        SELECT count(*)=1 AND bool_and(
+          rule.priority=1 AND rule.trigger='QUALIFYING_ACTIVITY'
+          AND rule.config=CASE current.draft_payload #>> '{program,mode}'
+            WHEN 'POINTS' THEN jsonb_build_object(
+              'type','FIXED_POINTS',
+              'units',(current.draft_payload #>> '{program,pointsPerActivity}')::integer
+            )
+            ELSE jsonb_build_object('type','FIXED_VISIT')
+          END
+        )
+        FROM public.earning_rule rule
+        WHERE rule.tenant_id=input_tenant_id AND rule.program_version_id=version.id
+      )
+  ) OR NOT EXISTS (
+    SELECT 1
+    FROM public.reward reward
+    JOIN public.reward_version version
+      ON version.tenant_id=reward.tenant_id AND version.reward_id=reward.id
+    JOIN public.reward_store_stock stock
+      ON stock.tenant_id=reward.tenant_id AND stock.reward_id=reward.id
+      AND stock.store_id=current.store_id
+    WHERE reward.tenant_id=input_tenant_id AND reward.id=current.reward_id
+      AND reward.program_id=current.program_id AND reward.status='ACTIVE'
+      AND reward.name=current.draft_payload #>> '{reward,name}'
+      AND version.id=current.reward_version_id AND version.status IN ('DRAFT','PUBLISHED')
+      AND version.unit=current.draft_payload #>> '{program,mode}'
+      AND version.description=current.draft_payload #>> '{reward,description}'
+      AND version.cost_units=(current.draft_payload #>> '{reward,costUnits}')::bigint
+      AND version.conditions=current.draft_payload #> '{reward,conditions}'
+      AND stock.mode=current.draft_payload #>> '{reward,stock,mode}'
+      AND stock.remaining_quantity IS NOT DISTINCT FROM CASE
+        WHEN current.draft_payload #>> '{reward,stock,mode}'='BOUNDED'
+        THEN (current.draft_payload #>> '{reward,stock,quantity}')::bigint
+        ELSE NULL
+      END
+  ) THEN
+    RAISE EXCEPTION 'Onboarding resources differ from the draft.' USING ERRCODE='P7407';
+  END IF;
 
   UPDATE public.merchant_onboarding SET publication_step='PUBLICATION_RESERVED', status='READY',
     publication_snapshot_hash=input_snapshot_hash, current_step='REVIEW', version=version+1,
@@ -389,7 +624,13 @@ ALTER TABLE audit_event ADD CONSTRAINT audit_event_resource_type_check CHECK(res
   'pos-store-mapping','pos-member-mapping','merchant-onboarding'));
 
 REVOKE ALL ON merchant_onboarding FROM PUBLIC, fideleo_app, fideleo_worker;
-REVOKE ALL ON FUNCTION fideleo_get_or_create_merchant_onboarding(uuid,uuid,text,uuid,timestamptz),
+REVOKE ALL ON FUNCTION fideleo_assert_onboarding_resource_mutable(uuid,text,uuid,uuid),
+  fideleo_onboarding_program_version_freeze_guard(),
+  fideleo_onboarding_program_rule_freeze_guard(),
+  fideleo_onboarding_store_freeze_guard(),
+  fideleo_update_reward_draft(uuid,uuid,uuid,bigint,text,bigint,jsonb,text,uuid,timestamptz),
+  fideleo_update_reward_stock(uuid,uuid,uuid,uuid,bigint,text,bigint,text,uuid,text,timestamptz),
+  fideleo_get_or_create_merchant_onboarding(uuid,uuid,text,uuid,timestamptz),
   fideleo_get_merchant_onboarding(uuid,uuid),
   fideleo_update_merchant_onboarding(uuid,uuid,bigint,text,jsonb,text,timestamptz),
   fideleo_link_merchant_onboarding_resource(uuid,uuid,bigint,text,uuid,uuid,uuid,uuid,uuid,text,uuid,timestamptz),
@@ -397,7 +638,10 @@ REVOKE ALL ON FUNCTION fideleo_get_or_create_merchant_onboarding(uuid,uuid,text,
   fideleo_advance_merchant_onboarding_publication(uuid,uuid,bigint,text,text,text,uuid,timestamptz)
   ,fideleo_create_onboarding_reward(uuid,uuid,uuid,uuid,uuid,text,text,text,bigint,jsonb,text,uuid,timestamptz)
   FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION fideleo_get_or_create_merchant_onboarding(uuid,uuid,text,uuid,timestamptz),
+GRANT EXECUTE ON FUNCTION fideleo_assert_onboarding_resource_mutable(uuid,text,uuid,uuid),
+  fideleo_update_reward_draft(uuid,uuid,uuid,bigint,text,bigint,jsonb,text,uuid,timestamptz),
+  fideleo_update_reward_stock(uuid,uuid,uuid,uuid,bigint,text,bigint,text,uuid,text,timestamptz),
+  fideleo_get_or_create_merchant_onboarding(uuid,uuid,text,uuid,timestamptz),
   fideleo_get_merchant_onboarding(uuid,uuid),
   fideleo_update_merchant_onboarding(uuid,uuid,bigint,text,jsonb,text,timestamptz),
   fideleo_link_merchant_onboarding_resource(uuid,uuid,bigint,text,uuid,uuid,uuid,uuid,uuid,text,uuid,timestamptz),

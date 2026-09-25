@@ -56,6 +56,11 @@ describe('FID-74 merchant onboarding migration', () => {
     const tenantId = randomUUID();
     const onboardingId = randomUUID();
     const requestId = randomUUID();
+    const storeId = randomUUID();
+    const programId = randomUUID();
+    const programVersionId = randomUUID();
+    const rewardId = randomUUID();
+    const rewardVersionId = randomUUID();
     await upgradePool.query(
       `INSERT INTO tenant(id,name,slug,status,locale,brand_config,created_at,updated_at)
        VALUES($1,'Onboarding tenant',$2,'ACTIVE','fr-FR',$3,now(),now())`,
@@ -98,6 +103,19 @@ describe('FID-74 merchant onboarding migration', () => {
           sunday: [],
         },
       },
+      program: {
+        mode: 'POINTS',
+        timezone: 'Africa/Nouakchott',
+        pointsPerActivity: 12,
+      },
+      reward: {
+        name: 'Café migration',
+        description: 'Un café de test.',
+        costUnits: '100',
+        conditions: { kind: 'ALWAYS' },
+        stock: { mode: 'BOUNDED', quantity: '20' },
+      },
+      teamDeferred: true,
     };
     const saved = await upgradePool.query(
       `SELECT * FROM fideleo_update_merchant_onboarding($1,$2,1,'STORE',$3,$4,now())`,
@@ -124,18 +142,49 @@ describe('FID-74 merchant onboarding migration', () => {
     await upgradePool.query('BEGIN');
     await upgradePool.query("SELECT set_config('app.tenant_id',$1,true)", [tenantId]);
     await upgradePool.query(
+      `INSERT INTO store(id,tenant_id,name,code,timezone,status,hours,brand_config,version,
+         created_at,updated_at,suspended_at)
+       VALUES($1,$2,'Centre','centre','Africa/Nouakchott','ACTIVE',$3,NULL,1,now(),now(),NULL)`,
+      [storeId, tenantId, draft.store.hours],
+    );
+    await upgradePool.query(
+      `INSERT INTO loyalty_program(id,tenant_id,name,status,created_at,updated_at)
+       VALUES($1,$2,'Programme','ACTIVE',now(),now())`,
+      [programId, tenantId],
+    );
+    await upgradePool.query(
+      `INSERT INTO program_version(id,tenant_id,program_id,version,mode,status,timezone,effective_from,
+         expires_after_days,created_at,updated_at,published_at,retired_at)
+       VALUES($1,$2,$3,1,'POINTS','DRAFT','Africa/Nouakchott',now(),NULL,now(),now(),NULL,NULL)`,
+      [programVersionId, tenantId, programId],
+    );
+    await upgradePool.query(
+      `INSERT INTO earning_rule(id,tenant_id,program_version_id,priority,trigger,config,created_at,updated_at)
+       VALUES($1,$2,$3,1,'QUALIFYING_ACTIVITY',$4,now(),now())`,
+      [randomUUID(), tenantId, programVersionId, { type: 'FIXED_POINTS', units: 12 }],
+    );
+    await upgradePool.query(
+      `INSERT INTO reward(id,tenant_id,program_id,name,status,revision,created_at,updated_at)
+       VALUES($1,$2,$3,'Café migration','ACTIVE',1,now(),now())`,
+      [rewardId, tenantId, programId],
+    );
+    await upgradePool.query(
+      `INSERT INTO reward_version(id,tenant_id,reward_id,version,unit,status,description,cost_units,
+         conditions,revision,valid_from,valid_to,created_at,updated_at,published_at,retired_at)
+       VALUES($1,$2,$3,1,'POINTS','DRAFT','Un café de test.',100,$4,1,now(),NULL,now(),now(),NULL,NULL)`,
+      [rewardVersionId, tenantId, rewardId, { kind: 'ALWAYS' }],
+    );
+    await upgradePool.query(
+      `INSERT INTO reward_store_stock(id,tenant_id,reward_id,store_id,mode,remaining_quantity,
+         reserved_quantity,revision,created_at,updated_at)
+       VALUES($1,$2,$3,$4,'BOUNDED',20,0,1,now(),now())`,
+      [randomUUID(), tenantId, rewardId, storeId],
+    );
+    await upgradePool.query(
       `UPDATE merchant_onboarding
        SET store_id=$2,program_id=$3,program_version_id=$4,reward_id=$5,reward_version_id=$6
        WHERE tenant_id=$1 AND id=$7`,
-      [
-        tenantId,
-        randomUUID(),
-        randomUUID(),
-        randomUUID(),
-        randomUUID(),
-        randomUUID(),
-        onboardingId,
-      ],
+      [tenantId, storeId, programId, programVersionId, rewardId, rewardVersionId, onboardingId],
     );
     const reserved = await upgradePool.query(
       `SELECT * FROM fideleo_reserve_merchant_onboarding_publication(
