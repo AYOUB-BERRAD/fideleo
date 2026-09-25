@@ -14,10 +14,12 @@
 ## Concurrence et publication
 
 `merchant_onboarding.version` est exposée par `ETag` et exigée par `If-Match`. Un seul draft actif
-existe par tenant. Les IDs préalloués et persistés rendent les créations rejouables après une perte
-de réponse. La publication explicite utilise les checkpoints `NONE`, `PROGRAM_PUBLISHED`,
-`REWARD_PUBLISHED`, `COMPLETED`, relit les vraies versions et reprend après un crash entre Program
-et Reward. Aucun changement d'étape ne publie.
+existe par tenant. Les IDs préalloués et persistés, notamment Reward/RewardVersion avant création,
+rendent les créations rejouables entre Owners après une perte de réponse. La publication réserve
+atomiquement la version et un hash SHA-256 canonique du draft/IDs avant tout effet irréversible.
+Les checkpoints `NONE`, `PUBLICATION_RESERVED`, `PROGRAM_PUBLISHED`, `REWARD_PUBLISHED`,
+`COMPLETED` figent toute mutation puis permettent la reprise après crash par n'importe quel Owner.
+Aucun changement d'étape ne publie.
 
 ## Sécurité et instrumentation
 
@@ -29,11 +31,11 @@ non terminés par étape, sans inventer une règle d'abandon.
 ## Validation
 
 - Contrats stricts, migration fresh/upgrade/rerun et privilèges/RLS.
-- API/PostgreSQL : reprise multi-appareil, conflits 412, matérialisation/replay, POINTS, VISITS,
-  preview réel, readiness, publication explicite, reprise partielle et concurrence x20,
-  isolation tenant, second Owner, non-Owner et Owner révoqué.
+- API/PostgreSQL : reprise multi-appareil, conflit PATCH/publication, freeze/hash, création Reward
+  cross-Owner sans orphan, POINTS, VISITS, preview réel, readiness, reprises après réservation,
+  Program et Reward publiés, concurrence x20, isolation tenant, non-Owner et Owner révoqué.
 - Browser : nominal mobile, confirmation, clavier, reprise serveur et conservation des saisies.
-- `pnpm check` : 123 fichiers, 792 tests passés; contrats OpenAPI et client généré reproductibles.
+- `pnpm check` : 123 fichiers, 796 tests passés; contrats OpenAPI et client généré reproductibles.
 - `pnpm build` : 12 tâches réussies; route `/onboarding` incluse dans le build Next.js.
 - Playwright Component Business : 17 tests passés, dont 3 parcours FID-74.
 

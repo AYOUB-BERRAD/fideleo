@@ -244,9 +244,11 @@ contient aucun email et les lectures excluent secrets et payload brut.
 - `POST /{id}/store|program|reward` matérialise ou relit les vraies ressources correspondantes ;
 - `GET /{id}/preview` appelle le preview Program réel ;
 - `GET /{id}/readiness` retourne la checklist serveur fermée ;
-- `POST /{id}/publication` exige `confirmed=true` et publie via checkpoints Program puis Reward.
+- `POST /{id}/publication` exige `confirmed=true`, réserve et fige atomiquement le draft, puis
+  publie via checkpoints Program et Reward.
 
 Toutes les routes sont Staff/OWNER, tenant-scoped. Les réponses d'onboarding portent un `ETag`
 quoté; une version concurrente produit `ONBOARDING_VERSION_CONFLICT`. Aucun changement d'étape ne
-publie implicitement. La publication partielle est relue depuis les ressources réelles avant de
-reprendre.
+publie implicitement. Dès `PUBLICATION_RESERVED`, PATCH et matérialisation de ressources répondent
+`ONBOARDING_PUBLICATION_IN_PROGRESS`. Le hash du snapshot et les IDs exacts sont revalidés contre
+les ressources réelles à chaque reprise, y compris par un autre Owner.

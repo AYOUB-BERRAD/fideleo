@@ -1,12 +1,17 @@
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
-import { runMigrations } from '@fideleo/database';
+import {
+  PostgresMerchantOnboardingRepository,
+  PostgresRewardCatalogGateway,
+  runMigrations,
+} from '@fideleo/database';
 import type { FastifyInstance } from 'fastify';
 import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { FakeCustomerSessions } from '../test/fake-customer-sessions';
 import { FakeSessionAuthenticator } from '../test/fake-session-authenticator';
 import { createApiApplication } from './app';
+import { merchantOnboardingPublicationSnapshotHash } from './onboarding.controller';
 
 const ownerUrl =
   process.env.DATABASE_MIGRATION_URL ??
@@ -28,6 +33,28 @@ const hours = {
   saturday: [],
   sunday: [],
 };
+const pointsDraft = (suffix: string) => ({
+  brand: { primaryColor: '#5B4BDB' },
+  store: {
+    name: `Centre ${suffix}`,
+    code: `centre-${suffix}`.toLowerCase(),
+    timezone: 'Africa/Nouakchott',
+    hours,
+  },
+  program: {
+    mode: 'POINTS' as const,
+    timezone: 'Africa/Nouakchott',
+    pointsPerActivity: 12,
+  },
+  reward: {
+    name: `Café ${suffix}`,
+    description: 'Un café offert au premier magasin.',
+    costUnits: '100',
+    conditions: { kind: 'ALWAYS' as const },
+    stock: { mode: 'BOUNDED' as const, quantity: '20' },
+  },
+  teamDeferred: true,
+});
 
 describe('FID-74 merchant onboarding API', () => {
   const admin = new Pool({ connectionString: inDatabase(ownerUrl, 'fideleo') });
@@ -41,6 +68,73 @@ describe('FID-74 merchant onboarding API', () => {
   let incompleteTenantId = '';
   let onboardingId = '';
   let etag = '';
+
+  const createTenant = async (suffix: string, requestHeaders = headers) => {
+    const result = await server.inject({
+      method: 'POST',
+      url: '/v1/tenants',
+      headers: requestHeaders,
+      payload: {
+        name: `Maison ${suffix}`,
+        slug: `fid74-${suffix}-${database.slice(-8)}`,
+        locale: 'fr-FR',
+        brandConfiguration: { primaryColor: '#123ABC' },
+      },
+    });
+    expect(result.statusCode).toBe(201);
+    return result.json<{ id: string }>().id;
+  };
+
+  const addOwner = async (targetTenantId: string, token: string, label: string) => {
+    const staffUserId = randomUUID();
+    const subject = `${label}-${database}`;
+    sessions.register(token, subject, label);
+    await owner.query(
+      `INSERT INTO staff_user(id,provider,subject,display_name,status,created_at,updated_at)
+       VALUES($1,'workos',$2,$3,'ACTIVE',now(),now())`,
+      [staffUserId, subject, label],
+    );
+    await owner.query(
+      `INSERT INTO staff_membership(id,tenant_id,staff_user_id,role,status,all_stores,created_at,updated_at)
+       VALUES($1,$2,$3,'OWNER','ACTIVE',true,now(),now())`,
+      [randomUUID(), targetTenantId, staffUserId],
+    );
+  };
+
+  const prepareOnboarding = async (
+    targetTenantId: string,
+    suffix: string,
+    through: 'PROGRAM' | 'REWARD' = 'REWARD',
+  ) => {
+    const scopedHeaders = { ...headers, 'x-tenant-id': targetTenantId };
+    const started = await server.inject({
+      method: 'POST',
+      url: '/v1/business/onboarding',
+      headers: scopedHeaders,
+      payload: {},
+    });
+    const id = started.json<{ id: string }>().id;
+    const draft = pointsDraft(suffix);
+    const saved = await server.inject({
+      method: 'PATCH',
+      url: `/v1/business/onboarding/${id}`,
+      headers: { ...scopedHeaders, 'if-match': started.headers.etag! },
+      payload: { currentStep: 'REVIEW', draft },
+    });
+    expect(saved.statusCode, saved.body).toBe(200);
+    let current = saved;
+    const kinds = through === 'PROGRAM' ? ['store', 'program'] : ['store', 'program', 'reward'];
+    for (const kind of kinds) {
+      current = await server.inject({
+        method: 'POST',
+        url: `/v1/business/onboarding/${id}/${kind}`,
+        headers: { ...scopedHeaders, 'if-match': current.headers.etag! },
+        payload: {},
+      });
+      expect(current.statusCode, `${kind}: ${current.body}`).toBe(201);
+    }
+    return { id, draft, response: current, etag: current.headers.etag! };
+  };
 
   beforeAll(async () => {
     await admin.query(`CREATE DATABASE ${database}`);
@@ -57,21 +151,6 @@ describe('FID-74 merchant onboarding API', () => {
     server = application.getHttpAdapter().getInstance() as FastifyInstance;
     await server.ready();
     closeApplication = () => application.close();
-    const createTenant = async (suffix: string) => {
-      const result = await server.inject({
-        method: 'POST',
-        url: '/v1/tenants',
-        headers,
-        payload: {
-          name: `Maison ${suffix}`,
-          slug: `fid74-${suffix}-${database.slice(-8)}`,
-          locale: 'fr-FR',
-          brandConfiguration: { primaryColor: '#123ABC' },
-        },
-      });
-      expect(result.statusCode).toBe(201);
-      return result.json<{ id: string }>().id;
-    };
     tenantId = await createTenant('a');
     otherTenantId = await createTenant('b');
     incompleteTenantId = await createTenant('c');
@@ -355,6 +434,315 @@ describe('FID-74 merchant onboarding API', () => {
     );
     expect(publishedCounts.rows[0]).toEqual({ programs: 1, rewards: 1 });
   }, 30_000);
+
+  it('freezes the draft at reservation and lets another Owner resume after a reservation crash', async () => {
+    const freezeTenantId = await createTenant('freeze');
+    await addOwner(freezeTenantId, 'onboarding-freeze-owner-b', 'Freeze Owner B');
+    const prepared = await prepareOnboarding(freezeTenantId, 'freeze');
+    const repository = new PostgresMerchantOnboardingRepository(owner);
+    const before = await repository.get(freezeTenantId, prepared.id);
+    expect(before).not.toBeNull();
+    const reserved = await repository.reservePublication({
+      tenantId: freezeTenantId,
+      onboardingId: prepared.id,
+      expectedVersion: before!.version,
+      snapshotHash: merchantOnboardingPublicationSnapshotHash(before!),
+      actorRef: 'staff:freeze-owner-a',
+      requestId: randomUUID(),
+      now: new Date(),
+    });
+    expect(reserved).toMatchObject({
+      publicationStep: 'PUBLICATION_RESERVED',
+      status: 'READY',
+      publicationSnapshotHash: merchantOnboardingPublicationSnapshotHash(before!),
+    });
+
+    const changedDraft = structuredClone(prepared.draft);
+    changedDraft.reward.description = 'Tentative de modification après réservation.';
+    const refusedPatch = await server.inject({
+      method: 'PATCH',
+      url: `/v1/business/onboarding/${prepared.id}`,
+      headers: {
+        ...headers,
+        'x-tenant-id': freezeTenantId,
+        'if-match': `"${reserved.version}"`,
+      },
+      payload: { currentStep: 'REVIEW', draft: changedDraft },
+    });
+    expect(refusedPatch.statusCode).toBe(409);
+    expect(refusedPatch.json()).toMatchObject({ code: 'ONBOARDING_PUBLICATION_IN_PROGRESS' });
+
+    const resumedBySecondOwner = await server.inject({
+      method: 'POST',
+      url: `/v1/business/onboarding/${prepared.id}/publication`,
+      headers: {
+        authorization: 'Bearer onboarding-freeze-owner-b',
+        'x-tenant-id': freezeTenantId,
+        'if-match': prepared.etag,
+      },
+      payload: { confirmed: true },
+    });
+    expect(resumedBySecondOwner.statusCode, resumedBySecondOwner.body).toBe(201);
+    expect(resumedBySecondOwner.json()).toMatchObject({
+      status: 'COMPLETED',
+      publicationStep: 'COMPLETED',
+      draft: prepared.draft,
+    });
+  }, 30_000);
+
+  it('serializes PATCH against publication reservation without completing a stale draft', async () => {
+    const raceTenantId = await createTenant('race');
+    const prepared = await prepareOnboarding(raceTenantId, 'race');
+    const changedDraft = structuredClone(prepared.draft);
+    changedDraft.reward.description = 'Version concurrente du brouillon.';
+    const [patched, published] = await Promise.all([
+      server.inject({
+        method: 'PATCH',
+        url: `/v1/business/onboarding/${prepared.id}`,
+        headers: { ...headers, 'x-tenant-id': raceTenantId, 'if-match': prepared.etag },
+        payload: { currentStep: 'REVIEW', draft: changedDraft },
+      }),
+      server.inject({
+        method: 'POST',
+        url: `/v1/business/onboarding/${prepared.id}/publication`,
+        headers: { ...headers, 'x-tenant-id': raceTenantId, 'if-match': prepared.etag },
+        payload: { confirmed: true },
+      }),
+    ]);
+    expect(
+      [patched.statusCode, published.statusCode].filter((status) => status < 300),
+    ).toHaveLength(1);
+    expect(patched.statusCode).toBeOneOf([200, 409, 412]);
+    expect(published.statusCode).toBeOneOf([201, 412]);
+    const durable = await new PostgresMerchantOnboardingRepository(owner).get(
+      raceTenantId,
+      prepared.id,
+    );
+    expect(durable).not.toBeNull();
+    if (durable!.status === 'COMPLETED') {
+      expect(durable!.draft).toEqual(prepared.draft);
+      expect(durable!.publicationSnapshotHash).toBe(
+        merchantOnboardingPublicationSnapshotHash(durable!),
+      );
+    } else {
+      expect(durable!.draft).toEqual(changedDraft);
+      const publishedResources = await owner.query(
+        `SELECT
+          (SELECT count(*)::int FROM program_version WHERE tenant_id=$1 AND status='PUBLISHED') programs,
+          (SELECT count(*)::int FROM reward_version WHERE tenant_id=$1 AND status='PUBLISHED') rewards`,
+        [raceTenantId],
+      );
+      expect(publishedResources.rows[0]).toEqual({ programs: 0, rewards: 0 });
+    }
+  }, 30_000);
+
+  it('replays a preallocated Reward across Owners after a crash and under concurrency', async () => {
+    const rewardTenantId = await createTenant('reward-replay');
+    await addOwner(rewardTenantId, 'onboarding-reward-owner-b', 'Reward Owner B');
+    const prepared = await prepareOnboarding(rewardTenantId, 'reward-replay', 'PROGRAM');
+    for (const kind of ['store', 'program'] as const) {
+      const replay = await server.inject({
+        method: 'POST',
+        url: `/v1/business/onboarding/${prepared.id}/${kind}`,
+        headers: {
+          authorization: 'Bearer onboarding-reward-owner-b',
+          'x-tenant-id': rewardTenantId,
+          'if-match': '"1"',
+        },
+        payload: {},
+      });
+      expect(replay.statusCode, `${kind} cross-owner replay: ${replay.body}`).toBe(201);
+    }
+    const repository = new PostgresMerchantOnboardingRepository(owner);
+    const before = await repository.get(rewardTenantId, prepared.id);
+    expect(before?.programId).toBeTruthy();
+    const rewardId = randomUUID();
+    const rewardVersionId = randomUUID();
+    const reserved = await repository.linkResources({
+      tenantId: rewardTenantId,
+      onboardingId: prepared.id,
+      expectedVersion: before!.version,
+      kind: 'REWARD',
+      rewardId,
+      rewardVersionId,
+      actorRef: 'staff:reward-owner-a',
+      requestId: randomUUID(),
+      now: new Date(),
+    });
+    await new PostgresRewardCatalogGateway(owner).createOnboarding({
+      tenantId: rewardTenantId,
+      rewardId,
+      rewardVersionId,
+      programId: reserved.programId!,
+      programVersionId: reserved.programVersionId!,
+      name: prepared.draft.reward!.name,
+      unit: prepared.draft.program!.mode,
+      description: prepared.draft.reward!.description,
+      costUnits: BigInt(prepared.draft.reward!.costUnits),
+      conditions: prepared.draft.reward!.conditions,
+      idempotencyKey: `onboarding:${prepared.id}:reward-create`,
+      actorRef: 'staff:reward-owner-a',
+      requestId: randomUUID(),
+    });
+
+    const resumed = await server.inject({
+      method: 'POST',
+      url: `/v1/business/onboarding/${prepared.id}/reward`,
+      headers: {
+        authorization: 'Bearer onboarding-reward-owner-b',
+        'x-tenant-id': rewardTenantId,
+        'if-match': `"${reserved.version}"`,
+      },
+      payload: {},
+    });
+    expect(resumed.statusCode, resumed.body).toBe(201);
+    expect(resumed.json()).toMatchObject({
+      resources: { rewardId, rewardVersionId },
+    });
+    const replayCounts = await owner.query(
+      `SELECT
+        (SELECT count(*)::int FROM reward WHERE tenant_id=$1) rewards,
+        (SELECT count(*)::int FROM reward_version WHERE tenant_id=$1) versions,
+        (SELECT count(*)::int FROM audit_event WHERE tenant_id=$1 AND action='reward.created') audits,
+        (SELECT count(*)::int FROM outbox_event WHERE tenant_id=$1 AND event_type='reward.changed') events`,
+      [rewardTenantId],
+    );
+    expect(replayCounts.rows[0]).toEqual({ rewards: 1, versions: 1, audits: 1, events: 1 });
+
+    const concurrentTenantId = await createTenant('reward-concurrent');
+    await addOwner(
+      concurrentTenantId,
+      'onboarding-reward-concurrent-b',
+      'Concurrent Reward Owner B',
+    );
+    const concurrentPrepared = await prepareOnboarding(
+      concurrentTenantId,
+      'reward-concurrent',
+      'PROGRAM',
+    );
+    const attempts = await Promise.all(
+      Array.from({ length: 20 }, (_, index) =>
+        server.inject({
+          method: 'POST',
+          url: `/v1/business/onboarding/${concurrentPrepared.id}/reward`,
+          headers: {
+            authorization:
+              index % 2 === 0 ? headers.authorization : 'Bearer onboarding-reward-concurrent-b',
+            'x-tenant-id': concurrentTenantId,
+            'if-match': concurrentPrepared.etag,
+          },
+          payload: {},
+        }),
+      ),
+    );
+    expect(attempts.every((attempt) => attempt.statusCode < 500)).toBe(true);
+    expect(attempts.some((attempt) => attempt.statusCode === 201)).toBe(true);
+    const concurrentCounts = await owner.query(
+      `SELECT
+        (SELECT count(*)::int FROM reward WHERE tenant_id=$1) rewards,
+        (SELECT count(*)::int FROM reward_version WHERE tenant_id=$1) versions,
+        (SELECT count(*)::int FROM audit_event WHERE tenant_id=$1 AND action='reward.created') audits`,
+      [concurrentTenantId],
+    );
+    expect(concurrentCounts.rows[0]).toEqual({ rewards: 1, versions: 1, audits: 1 });
+  }, 60_000);
+
+  it('resumes after Program and Reward publication commits before their checkpoints', async () => {
+    const repository = new PostgresMerchantOnboardingRepository(owner);
+
+    const programCrashTenantId = await createTenant('program-crash');
+    const programCrash = await prepareOnboarding(programCrashTenantId, 'program-crash');
+    const programBefore = await repository.get(programCrashTenantId, programCrash.id);
+    const programReserved = await repository.reservePublication({
+      tenantId: programCrashTenantId,
+      onboardingId: programCrash.id,
+      expectedVersion: programBefore!.version,
+      snapshotHash: merchantOnboardingPublicationSnapshotHash(programBefore!),
+      actorRef: 'staff:program-crash',
+      requestId: randomUUID(),
+      now: new Date(),
+    });
+    const programPublished = await server.inject({
+      method: 'POST',
+      url: `/v1/business/programs/${programReserved.programId}/versions/${programReserved.programVersionId}/publication`,
+      headers: {
+        ...headers,
+        'x-tenant-id': programCrashTenantId,
+        'if-match': '"published-0"',
+      },
+    });
+    expect(programPublished.statusCode, programPublished.body).toBe(200);
+    const resumedAfterProgram = await server.inject({
+      method: 'POST',
+      url: `/v1/business/onboarding/${programCrash.id}/publication`,
+      headers: { ...headers, 'x-tenant-id': programCrashTenantId, 'if-match': programCrash.etag },
+      payload: { confirmed: true },
+    });
+    expect(resumedAfterProgram.statusCode, resumedAfterProgram.body).toBe(201);
+    expect(resumedAfterProgram.json()).toMatchObject({ status: 'COMPLETED' });
+
+    const rewardCrashTenantId = await createTenant('reward-crash');
+    const rewardCrash = await prepareOnboarding(rewardCrashTenantId, 'reward-crash');
+    const rewardBefore = await repository.get(rewardCrashTenantId, rewardCrash.id);
+    let rewardReserved = await repository.reservePublication({
+      tenantId: rewardCrashTenantId,
+      onboardingId: rewardCrash.id,
+      expectedVersion: rewardBefore!.version,
+      snapshotHash: merchantOnboardingPublicationSnapshotHash(rewardBefore!),
+      actorRef: 'staff:reward-crash',
+      requestId: randomUUID(),
+      now: new Date(),
+    });
+    const committedProgram = await server.inject({
+      method: 'POST',
+      url: `/v1/business/programs/${rewardReserved.programId}/versions/${rewardReserved.programVersionId}/publication`,
+      headers: {
+        ...headers,
+        'x-tenant-id': rewardCrashTenantId,
+        'if-match': '"published-0"',
+      },
+    });
+    expect(committedProgram.statusCode, committedProgram.body).toBe(200);
+    rewardReserved = await repository.advancePublication({
+      tenantId: rewardCrashTenantId,
+      onboardingId: rewardCrash.id,
+      expectedVersion: rewardReserved.version,
+      from: 'PUBLICATION_RESERVED',
+      to: 'PROGRAM_PUBLISHED',
+      actorRef: 'staff:reward-crash',
+      requestId: randomUUID(),
+      now: new Date(),
+    });
+    const committedReward = await server.inject({
+      method: 'POST',
+      url: `/v1/business/rewards/${rewardReserved.rewardId}/versions/${rewardReserved.rewardVersionId}/publication`,
+      headers: {
+        ...headers,
+        'x-tenant-id': rewardCrashTenantId,
+        'if-match': '"published-0"',
+        'idempotency-key': 'fid74-reward-crash-publication',
+      },
+    });
+    expect(committedReward.statusCode, committedReward.body).toBe(201);
+    const resumedAfterReward = await server.inject({
+      method: 'POST',
+      url: `/v1/business/onboarding/${rewardCrash.id}/publication`,
+      headers: { ...headers, 'x-tenant-id': rewardCrashTenantId, 'if-match': rewardCrash.etag },
+      payload: { confirmed: true },
+    });
+    expect(resumedAfterReward.statusCode, resumedAfterReward.body).toBe(201);
+    expect(resumedAfterReward.json()).toMatchObject({
+      status: 'COMPLETED',
+      publicationStep: 'COMPLETED',
+    });
+    const publishedCounts = await owner.query(
+      `SELECT
+        (SELECT count(*)::int FROM program_version WHERE tenant_id=$1 AND status='PUBLISHED') programs,
+        (SELECT count(*)::int FROM reward_version WHERE tenant_id=$1 AND status='PUBLISHED') rewards`,
+      [rewardCrashTenantId],
+    );
+    expect(publishedCounts.rows[0]).toEqual({ programs: 1, rewards: 1 });
+  }, 60_000);
 
   it('refuses publication when the server checklist is incomplete', async () => {
     const started = await server.inject({

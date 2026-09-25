@@ -2657,7 +2657,11 @@
       },
       "OnboardingResourceConflictProblem": {
         "description": "Ressource d’onboarding incompatible ou onboarding déjà terminé",
-        "x-fideleo-error-codes": ["ONBOARDING_RESOURCE_CONFLICT", "ONBOARDING_ALREADY_COMPLETED"],
+        "x-fideleo-error-codes": [
+          "ONBOARDING_RESOURCE_CONFLICT",
+          "ONBOARDING_PUBLICATION_IN_PROGRESS",
+          "ONBOARDING_ALREADY_COMPLETED"
+        ],
         "content": {
           "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
         }
@@ -5032,7 +5036,13 @@
           },
           "publicationStep": {
             "type": "string",
-            "enum": ["NONE", "PROGRAM_PUBLISHED", "REWARD_PUBLISHED", "COMPLETED"]
+            "enum": [
+              "NONE",
+              "PUBLICATION_RESERVED",
+              "PROGRAM_PUBLISHED",
+              "REWARD_PUBLISHED",
+              "COMPLETED"
+            ]
           },
           "version": { "type": "string", "pattern": "^[1-9][0-9]*$" },
           "draft": { "$ref": "#/components/schemas/MerchantOnboardingDraft" },
@@ -5115,6 +5125,7 @@
           "ONBOARDING_ALREADY_COMPLETED",
           "ONBOARDING_NOT_FOUND",
           "ONBOARDING_NOT_READY",
+          "ONBOARDING_PUBLICATION_IN_PROGRESS",
           "ONBOARDING_PUBLICATION_CONFLICT",
           "ONBOARDING_RESOURCE_CONFLICT",
           "ONBOARDING_VERSION_CONFLICT",
@@ -5226,6 +5237,7 @@
           "ONBOARDING_ALREADY_COMPLETED": [409],
           "ONBOARDING_NOT_FOUND": [404],
           "ONBOARDING_NOT_READY": [409],
+          "ONBOARDING_PUBLICATION_IN_PROGRESS": [409],
           "ONBOARDING_PUBLICATION_CONFLICT": [412],
           "ONBOARDING_RESOURCE_CONFLICT": [409],
           "ONBOARDING_VERSION_CONFLICT": [412],

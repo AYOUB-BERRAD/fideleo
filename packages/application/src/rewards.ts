@@ -2,6 +2,7 @@ import {
   RewardError,
   type ArchiveRewardCommand,
   type CreateRewardCommand,
+  type CreateOnboardingRewardCommand,
   type CreateRewardDraftCommand,
   type CustomerRewardCatalogItem,
   type PublishRewardDraftCommand,
@@ -19,6 +20,14 @@ export class CreateRewardCatalogItem {
 
   execute(command: CreateRewardCommand) {
     return this.gateway.create(command);
+  }
+}
+
+export class CreateOnboardingRewardCatalogItem {
+  constructor(private readonly gateway: RewardCatalogGateway) {}
+
+  execute(command: CreateOnboardingRewardCommand) {
+    return this.gateway.createOnboarding(command);
   }
 }
 

@@ -6,6 +6,7 @@ export type MerchantOnboardingStep = 'BRAND' | 'STORE' | 'PROGRAM' | 'REWARD' | 
 export type MerchantOnboardingStatus = 'DRAFT' | 'READY' | 'COMPLETED';
 export type MerchantOnboardingPublicationStep =
   | 'NONE'
+  | 'PUBLICATION_RESERVED'
   | 'PROGRAM_PUBLISHED'
   | 'REWARD_PUBLISHED'
   | 'COMPLETED';
@@ -17,6 +18,7 @@ export interface MerchantOnboarding {
   status: MerchantOnboardingStatus;
   currentStep: MerchantOnboardingStep;
   publicationStep: MerchantOnboardingPublicationStep;
+  publicationSnapshotHash: string | null;
   version: bigint;
   draft: MerchantOnboardingDraft;
   storeId: string | null;
@@ -62,6 +64,15 @@ export interface MerchantOnboardingRepository {
     requestId: string;
     now: Date;
   }): Promise<MerchantOnboarding>;
+  reservePublication(input: {
+    tenantId: string;
+    onboardingId: string;
+    expectedVersion: bigint;
+    snapshotHash: string;
+    actorRef: string;
+    requestId: string;
+    now: Date;
+  }): Promise<MerchantOnboarding>;
   advancePublication(input: {
     tenantId: string;
     onboardingId: string;
@@ -81,6 +92,7 @@ export class MerchantOnboardingError extends Error {
       | 'ONBOARDING_VERSION_CONFLICT'
       | 'ONBOARDING_ALREADY_COMPLETED'
       | 'ONBOARDING_NOT_READY'
+      | 'ONBOARDING_PUBLICATION_IN_PROGRESS'
       | 'ONBOARDING_RESOURCE_CONFLICT'
       | 'ONBOARDING_PUBLICATION_CONFLICT',
     message: string,
@@ -96,6 +108,7 @@ interface OnboardingRow {
   status: MerchantOnboardingStatus;
   current_step: MerchantOnboardingStep;
   publication_step: MerchantOnboardingPublicationStep;
+  publication_snapshot_hash: string | null;
   version: string;
   draft_payload: unknown;
   store_id: string | null;
@@ -115,6 +128,7 @@ function onboarding(row: OnboardingRow): MerchantOnboarding {
     status: row.status,
     currentStep: row.current_step,
     publicationStep: row.publication_step,
+    publicationSnapshotHash: row.publication_snapshot_hash,
     version: BigInt(row.version),
     draft: merchantOnboardingDraftSchema.parse(row.draft_payload) as MerchantOnboardingDraft,
     storeId: row.store_id,
@@ -149,6 +163,11 @@ function mapDatabaseError(error: unknown): never {
     throw new MerchantOnboardingError(
       'ONBOARDING_PUBLICATION_CONFLICT',
       'Onboarding publication conflict.',
+    );
+  if (code === 'P7408')
+    throw new MerchantOnboardingError(
+      'ONBOARDING_PUBLICATION_IN_PROGRESS',
+      'Onboarding publication is in progress.',
     );
   throw error;
 }
@@ -223,6 +242,22 @@ export class PostgresMerchantOnboardingRepository implements MerchantOnboardingR
         input.programVersionId ?? null,
         input.rewardId ?? null,
         input.rewardVersionId ?? null,
+        input.actorRef,
+        input.requestId,
+        input.now,
+      ],
+    );
+  }
+
+  reservePublication(input: Parameters<MerchantOnboardingRepository['reservePublication']>[0]) {
+    return this.one(
+      input.tenantId,
+      'SELECT * FROM fideleo_reserve_merchant_onboarding_publication($1,$2,$3,$4,$5,$6,$7)',
+      [
+        input.tenantId,
+        input.onboardingId,
+        input.expectedVersion.toString(),
+        input.snapshotHash,
         input.actorRef,
         input.requestId,
         input.now,

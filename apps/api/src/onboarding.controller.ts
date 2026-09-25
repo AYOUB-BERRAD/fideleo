@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { parseApiEnvironment } from '@fideleo/config';
 import {
   parsePublishMerchantOnboardingRequest,
@@ -81,6 +81,44 @@ function scope(tenantId: string | undefined, onboardingId: string | undefined, r
     );
   }
   return tenantId;
+}
+
+export function merchantOnboardingPublicationSnapshotHash(value: MerchantOnboarding): string {
+  const program = value.draft.program;
+  const reward = value.draft.reward;
+  if (
+    !value.storeId ||
+    !value.programId ||
+    !value.programVersionId ||
+    !value.rewardId ||
+    !value.rewardVersionId ||
+    !program ||
+    !reward
+  )
+    throw new MerchantOnboardingError(
+      'ONBOARDING_RESOURCE_CONFLICT',
+      'Onboarding resources are incomplete.',
+    );
+  const canonical = {
+    storeId: value.storeId,
+    programId: value.programId,
+    programVersionId: value.programVersionId,
+    rewardId: value.rewardId,
+    rewardVersionId: value.rewardVersionId,
+    program: {
+      mode: program.mode,
+      timezone: program.timezone,
+      ...(program.mode === 'POINTS' ? { pointsPerActivity: program.pointsPerActivity } : {}),
+    },
+    reward: {
+      name: reward.name,
+      description: reward.description,
+      costUnits: reward.costUnits,
+      conditions: reward.conditions,
+      stock: reward.stock,
+    },
+  };
+  return createHash('sha256').update(JSON.stringify(canonical), 'utf8').digest('hex');
 }
 
 function mapError(error: unknown, currentRequestId: string): never {
@@ -321,72 +359,93 @@ export class OnboardingDependencies implements OnModuleDestroy {
       !onboarding.storeId
     )
       throw new RewardError('REWARD_INVALID', 'Program, store and reward drafts are required.');
-    const base = {
-      tenantId: onboarding.tenantId,
-      actorRef,
-      requestId: currentRequestId,
-      programId: onboarding.programId,
-      programVersionId: onboarding.programVersionId,
-      name: draft.name,
-      unit: program.mode,
-      description: draft.description,
-      costUnits: BigInt(draft.costUnits),
-      conditions: draft.conditions,
-    } as const;
     let current = onboarding;
-    let snapshot;
     if (!current.rewardId || !current.rewardVersionId) {
-      snapshot = (
-        await this.rewards.create({
-          ...base,
-          idempotencyKey: `onboarding:${current.id}:reward-create`,
-        })
-      ).result;
-      const rewardVersion = snapshot.versions.find((item) => item.status === 'DRAFT');
-      if (!rewardVersion)
-        throw new RewardError('REWARD_VERSION_NOT_FOUND', 'Reward draft was not found.');
-      current = await this.repository.linkResources({
+      try {
+        current = await this.repository.linkResources({
+          tenantId: current.tenantId,
+          onboardingId: current.id,
+          expectedVersion,
+          kind: 'REWARD',
+          rewardId: randomUUID(),
+          rewardVersionId: randomUUID(),
+          actorRef,
+          requestId: currentRequestId,
+          now: new Date(),
+        });
+      } catch (error) {
+        if (
+          !(error instanceof MerchantOnboardingError) ||
+          error.code !== 'ONBOARDING_RESOURCE_CONFLICT'
+        )
+          throw error;
+        const reserved = await this.repository.get(current.tenantId, current.id);
+        if (
+          !reserved?.rewardId ||
+          !reserved.rewardVersionId ||
+          reserved.publicationStep !== 'NONE' ||
+          reserved.version !== expectedVersion + 1n ||
+          reserved.storeId !== current.storeId ||
+          reserved.programId !== current.programId ||
+          reserved.programVersionId !== current.programVersionId ||
+          JSON.stringify(reserved.draft) !== JSON.stringify(current.draft)
+        )
+          throw error;
+        current = reserved;
+      }
+    }
+    const rewardId = current.rewardId;
+    const rewardVersionId = current.rewardVersionId;
+    if (!rewardId || !rewardVersionId)
+      throw new MerchantOnboardingError(
+        'ONBOARDING_RESOURCE_CONFLICT',
+        'Reward identifiers were not reserved.',
+      );
+    let snapshot = (
+      await this.rewards.createOnboarding({
         tenantId: current.tenantId,
-        onboardingId: current.id,
-        expectedVersion,
-        kind: 'REWARD',
-        rewardId: snapshot.reward.id,
-        rewardVersionId: rewardVersion.id,
         actorRef,
         requestId: currentRequestId,
-        now: new Date(),
-      });
-    } else {
-      snapshot = await this.rewards.getBusiness(current.tenantId, current.rewardId);
-      if (snapshot.reward.name !== draft.name)
-        throw new MerchantOnboardingError(
-          'ONBOARDING_RESOURCE_CONFLICT',
-          'The durable reward name cannot be changed after creation.',
-        );
-      const rewardVersion = snapshot.versions.find((item) => item.id === current.rewardVersionId);
-      if (!rewardVersion)
-        throw new RewardError('REWARD_VERSION_NOT_FOUND', 'Reward draft was not found.');
-      if (
-        rewardVersion.status === 'DRAFT' &&
-        (rewardVersion.description !== draft.description ||
-          rewardVersion.costUnits !== BigInt(draft.costUnits) ||
-          JSON.stringify(rewardVersion.conditions) !== JSON.stringify(draft.conditions))
-      ) {
-        snapshot = (
-          await this.rewards.updateDraft({
-            tenantId: current.tenantId,
-            rewardId: current.rewardId,
-            versionId: rewardVersion.id,
-            expectedRevision: rewardVersion.revision,
-            idempotencyKey: `onboarding:${current.id}:reward-update:${rewardVersion.revision}`,
-            actorRef,
-            requestId: currentRequestId,
-            description: draft.description,
-            costUnits: BigInt(draft.costUnits),
-            conditions: draft.conditions,
-          })
-        ).result;
-      }
+        idempotencyKey: `onboarding:${current.id}:reward-create`,
+        rewardId,
+        rewardVersionId,
+        programId: current.programId!,
+        programVersionId: current.programVersionId!,
+        name: draft.name,
+        unit: program.mode,
+        description: draft.description,
+        costUnits: BigInt(draft.costUnits),
+        conditions: draft.conditions,
+      })
+    ).result;
+    if (snapshot.reward.name !== draft.name)
+      throw new MerchantOnboardingError(
+        'ONBOARDING_RESOURCE_CONFLICT',
+        'The durable reward name cannot be changed after creation.',
+      );
+    const rewardVersion = snapshot.versions.find((item) => item.id === rewardVersionId);
+    if (!rewardVersion)
+      throw new RewardError('REWARD_VERSION_NOT_FOUND', 'Reward draft was not found.');
+    if (
+      rewardVersion.status === 'DRAFT' &&
+      (rewardVersion.description !== draft.description ||
+        rewardVersion.costUnits !== BigInt(draft.costUnits) ||
+        JSON.stringify(rewardVersion.conditions) !== JSON.stringify(draft.conditions))
+    ) {
+      snapshot = (
+        await this.rewards.updateDraft({
+          tenantId: current.tenantId,
+          rewardId,
+          versionId: rewardVersion.id,
+          expectedRevision: rewardVersion.revision,
+          idempotencyKey: `onboarding:${current.id}:reward-update:${rewardVersion.revision}`,
+          actorRef,
+          requestId: currentRequestId,
+          description: draft.description,
+          costUnits: BigInt(draft.costUnits),
+          conditions: draft.conditions,
+        })
+      ).result;
     }
     const storeId = current.storeId;
     if (!storeId) throw new RewardError('REWARD_INVALID', 'Onboarding store is missing.');
@@ -395,7 +454,7 @@ export class OnboardingDependencies implements OnModuleDestroy {
     if (!stock || stock.mode !== draft.stock.mode || stock.remainingQuantity !== desiredQuantity) {
       await this.rewards.updateStock({
         tenantId: current.tenantId,
-        rewardId: current.rewardId!,
+        rewardId,
         storeId,
         expectedRevision: stock?.revision ?? 0n,
         idempotencyKey: `onboarding:${current.id}:reward-stock:${stock?.revision ?? 0n}`,
@@ -520,6 +579,72 @@ export class OnboardingDependencies implements OnModuleDestroy {
     return { ready: checks.every((check) => check.status === 'PASS'), checks };
   }
 
+  private async assertFrozenResources(value: MerchantOnboarding): Promise<void> {
+    if (
+      !value.publicationSnapshotHash ||
+      value.publicationSnapshotHash !== merchantOnboardingPublicationSnapshotHash(value) ||
+      !value.programId ||
+      !value.programVersionId ||
+      !value.rewardId ||
+      !value.rewardVersionId ||
+      !value.storeId ||
+      !value.draft.program ||
+      !value.draft.reward
+    )
+      throw new MerchantOnboardingError(
+        'ONBOARDING_PUBLICATION_CONFLICT',
+        'The frozen onboarding snapshot is inconsistent.',
+      );
+
+    const program = await this.programs.getVersion.execute(
+      value.tenantId,
+      value.programId,
+      value.programVersionId,
+    );
+    const expectedRule =
+      value.draft.program.mode === 'POINTS'
+        ? { type: 'FIXED_POINTS', units: value.draft.program.pointsPerActivity! }
+        : { type: 'FIXED_VISIT' };
+    if (
+      !['DRAFT', 'PUBLISHED'].includes(program.version.status) ||
+      program.version.mode !== value.draft.program.mode ||
+      program.version.timezone !== value.draft.program.timezone ||
+      program.rules.length !== 1 ||
+      program.rules[0]?.priority !== 1 ||
+      program.rules[0]?.trigger !== 'QUALIFYING_ACTIVITY' ||
+      JSON.stringify(program.rules[0]?.config) !== JSON.stringify(expectedRule)
+    )
+      throw new MerchantOnboardingError(
+        'ONBOARDING_PUBLICATION_CONFLICT',
+        'The program no longer matches the frozen onboarding snapshot.',
+      );
+
+    const reward = await this.rewards.getBusiness(value.tenantId, value.rewardId);
+    const target = reward.versions.find((item) => item.id === value.rewardVersionId);
+    const stock = reward.stocks.find((item) => item.storeId === value.storeId);
+    const expectedQuantity =
+      value.draft.reward.stock.mode === 'BOUNDED'
+        ? BigInt(value.draft.reward.stock.quantity)
+        : null;
+    if (
+      reward.reward.programId !== value.programId ||
+      reward.reward.name !== value.draft.reward.name ||
+      !target ||
+      !['DRAFT', 'PUBLISHED'].includes(target.status) ||
+      target.unit !== value.draft.program.mode ||
+      target.description !== value.draft.reward.description ||
+      target.costUnits !== BigInt(value.draft.reward.costUnits) ||
+      JSON.stringify(target.conditions) !== JSON.stringify(value.draft.reward.conditions) ||
+      !stock ||
+      stock.mode !== value.draft.reward.stock.mode ||
+      stock.remainingQuantity !== expectedQuantity
+    )
+      throw new MerchantOnboardingError(
+        'ONBOARDING_PUBLICATION_CONFLICT',
+        'The reward no longer matches the frozen onboarding snapshot.',
+      );
+  }
+
   async publish(
     onboarding: MerchantOnboarding,
     expectedVersion: bigint,
@@ -527,30 +652,51 @@ export class OnboardingDependencies implements OnModuleDestroy {
     currentRequestId: string,
   ): Promise<MerchantOnboarding> {
     if (onboarding.status === 'COMPLETED') return onboarding;
-    if (onboarding.version !== expectedVersion)
-      throw new MerchantOnboardingError(
-        'ONBOARDING_VERSION_CONFLICT',
-        'Onboarding version conflict.',
-      );
-    const readiness = await this.readiness(onboarding);
-    if (!readiness.ready)
-      throw new MerchantOnboardingError('ONBOARDING_NOT_READY', 'Onboarding is not ready.');
+    let current = onboarding;
+    if (current.publicationStep === 'NONE') {
+      if (current.version !== expectedVersion)
+        throw new MerchantOnboardingError(
+          'ONBOARDING_VERSION_CONFLICT',
+          'Onboarding version conflict.',
+        );
+      const preliminaryReadiness = await this.readiness(current);
+      if (!preliminaryReadiness.ready)
+        throw new MerchantOnboardingError('ONBOARDING_NOT_READY', 'Onboarding is not ready.');
+      current = await this.repository.reservePublication({
+        tenantId: current.tenantId,
+        onboardingId: current.id,
+        expectedVersion,
+        snapshotHash: merchantOnboardingPublicationSnapshotHash(current),
+        actorRef,
+        requestId: currentRequestId,
+        now: new Date(),
+      });
+    }
+
     if (
-      !onboarding.programId ||
-      !onboarding.programVersionId ||
-      !onboarding.rewardId ||
-      !onboarding.rewardVersionId
+      !current.programId ||
+      !current.programVersionId ||
+      !current.rewardId ||
+      !current.rewardVersionId
     )
       throw new MerchantOnboardingError(
         'ONBOARDING_PUBLICATION_CONFLICT',
         'Onboarding resources are incomplete.',
       );
-    const programId = onboarding.programId;
-    const programVersionId = onboarding.programVersionId;
-    const rewardId = onboarding.rewardId;
-    const rewardVersionId = onboarding.rewardVersionId;
-    let current = onboarding;
-    if (current.publicationStep === 'NONE') {
+    const programId = current.programId;
+    const programVersionId = current.programVersionId;
+    const rewardId = current.rewardId;
+    const rewardVersionId = current.rewardVersionId;
+
+    await this.assertFrozenResources(current);
+    const readiness = await this.readiness(current);
+    if (!readiness.ready)
+      throw new MerchantOnboardingError(
+        'ONBOARDING_PUBLICATION_CONFLICT',
+        'Frozen onboarding resources are no longer ready.',
+      );
+
+    if (current.publicationStep === 'PUBLICATION_RESERVED') {
       const versions = await this.programs.listVersions.execute(current.tenantId, programId);
       const target = versions.find((item) => item.version.id === programVersionId);
       if (!target)
@@ -576,7 +722,7 @@ export class OnboardingDependencies implements OnModuleDestroy {
         tenantId: current.tenantId,
         onboardingId: current.id,
         expectedVersion: current.version,
-        from: 'NONE',
+        from: 'PUBLICATION_RESERVED',
         to: 'PROGRAM_PUBLISHED',
         actorRef,
         requestId: currentRequestId,
@@ -584,6 +730,7 @@ export class OnboardingDependencies implements OnModuleDestroy {
       });
     }
     if (current.publicationStep === 'PROGRAM_PUBLISHED') {
+      await this.assertFrozenResources(current);
       const snapshot = await this.rewards.getBusiness(current.tenantId, rewardId);
       const target = snapshot.versions.find((item) => item.id === rewardVersionId);
       if (!target)
@@ -619,6 +766,7 @@ export class OnboardingDependencies implements OnModuleDestroy {
       });
     }
     if (current.publicationStep === 'REWARD_PUBLISHED') {
+      await this.assertFrozenResources(current);
       current = await this.repository.advancePublication({
         tenantId: current.tenantId,
         onboardingId: current.id,
@@ -765,6 +913,11 @@ export class MerchantOnboardingController {
       const current = await this.dependencies.repository.get(tenantId, onboardingId);
       if (!current)
         throw new MerchantOnboardingError('ONBOARDING_NOT_FOUND', 'Onboarding was not found.');
+      if (current.publicationStep !== 'NONE')
+        throw new MerchantOnboardingError(
+          'ONBOARDING_PUBLICATION_IN_PROGRESS',
+          'Onboarding resources are frozen while publication is in progress.',
+        );
       const value =
         kind === 'STORE'
           ? await this.dependencies.ensureStore(

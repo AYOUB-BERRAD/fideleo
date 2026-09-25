@@ -238,8 +238,11 @@ tables sont tenant-owned avec RLS forcée et FK composites.
 `merchant_onboarding` est un orchestrateur tenant-owned : son JSON strict conserve seulement les
 saisies du wizard et ses colonnes lient les vrais Store, Program/ProgramVersion et
 Reward/RewardVersion. Un index partiel garantit un seul onboarding non terminé par tenant. La
-version bigint protège les sauvegardes multi-appareil; les checkpoints `NONE`,
-`PROGRAM_PUBLISHED`, `REWARD_PUBLISHED`, `COMPLETED` rendent la publication reprenable sans dupliquer
-les ressources métier. `started_at`, `current_step`, `updated_at` et `completed_at` permettent de
+version bigint protège les sauvegardes multi-appareil. La transition atomique vers
+`PUBLICATION_RESERVED` fige le draft et conserve son empreinte canonique SHA-256 avant toute
+publication; les checkpoints `PROGRAM_PUBLISHED`, `REWARD_PUBLISHED`, `COMPLETED` rendent ensuite
+la saga reprenable sans dupliquer les ressources métier. Les UUID Reward/RewardVersion sont
+réservés dans l'onboarding avant leur création afin qu'un autre Owner rejoue les mêmes identités.
+`started_at`, `current_step`, `updated_at` et `completed_at` permettent de
 mesurer la durée d'activation et les sorties par étape sans timeout ni qualification automatique
 d'abandon. RLS est activée et forcée; le runtime n'a aucun CRUD direct.

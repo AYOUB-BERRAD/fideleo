@@ -121,6 +121,41 @@ describe('FID-74 merchant onboarding migration', () => {
     ).rejects.toMatchObject({ code: 'P7402' });
     await upgradePool.query('ROLLBACK');
 
+    await upgradePool.query('BEGIN');
+    await upgradePool.query("SELECT set_config('app.tenant_id',$1,true)", [tenantId]);
+    await upgradePool.query(
+      `UPDATE merchant_onboarding
+       SET store_id=$2,program_id=$3,program_version_id=$4,reward_id=$5,reward_version_id=$6
+       WHERE tenant_id=$1 AND id=$7`,
+      [
+        tenantId,
+        randomUUID(),
+        randomUUID(),
+        randomUUID(),
+        randomUUID(),
+        randomUUID(),
+        onboardingId,
+      ],
+    );
+    const reserved = await upgradePool.query(
+      `SELECT * FROM fideleo_reserve_merchant_onboarding_publication(
+        $1,$2,2,$3,$4,$5,now())`,
+      [tenantId, onboardingId, 'a'.repeat(64), 'staff:test-owner', randomUUID()],
+    );
+    expect(reserved.rows[0]).toMatchObject({
+      version: '3',
+      status: 'READY',
+      publication_step: 'PUBLICATION_RESERVED',
+      publication_snapshot_hash: 'a'.repeat(64),
+    });
+    await expect(
+      upgradePool.query(
+        `SELECT * FROM fideleo_update_merchant_onboarding($1,$2,3,'PROGRAM',$3,$4,now())`,
+        [tenantId, onboardingId, draft, 'staff:other-device'],
+      ),
+    ).rejects.toMatchObject({ code: 'P7408' });
+    await upgradePool.query('ROLLBACK');
+
     expect(await runMigrations(upgradePool, migrationsDirectory)).toEqual({
       applied: [],
       pending: [],
@@ -136,12 +171,14 @@ describe('FID-74 merchant onboarding migration', () => {
       has_table_privilege('fideleo_app','merchant_onboarding','INSERT') app_insert,
       has_table_privilege('fideleo_app','merchant_onboarding','UPDATE') app_update,
       has_function_privilege('fideleo_app','fideleo_get_or_create_merchant_onboarding(uuid,uuid,text,uuid,timestamptz)','EXECUTE') app_start,
+      has_function_privilege('fideleo_app','fideleo_reserve_merchant_onboarding_publication(uuid,uuid,bigint,text,text,uuid,timestamptz)','EXECUTE') app_reserve,
       has_function_privilege('public','fideleo_update_merchant_onboarding(uuid,uuid,bigint,text,jsonb,text,timestamptz)','EXECUTE') public_update`);
     expect(proof.rows[0]).toEqual({
       forced: true,
       app_insert: false,
       app_update: false,
       app_start: true,
+      app_reserve: true,
       public_update: false,
     });
     expect(await runMigrations(freshPool, migrationsDirectory)).toEqual({

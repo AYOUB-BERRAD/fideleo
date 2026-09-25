@@ -331,6 +331,11 @@ export interface CreateRewardCommand {
   conditions: RewardConditions;
 }
 
+export interface CreateOnboardingRewardCommand extends CreateRewardCommand {
+  rewardId: string;
+  rewardVersionId: string;
+}
+
 export interface CreateRewardDraftCommand {
   tenantId: string;
   rewardId: string;
@@ -390,6 +395,9 @@ export interface ArchiveRewardCommand {
 
 export interface RewardCatalogGateway {
   create(command: CreateRewardCommand): Promise<{ replayed: boolean; result: RewardSnapshot }>;
+  createOnboarding(
+    command: CreateOnboardingRewardCommand,
+  ): Promise<{ replayed: boolean; result: RewardSnapshot }>;
   createDraft(
     command: CreateRewardDraftCommand,
   ): Promise<{ replayed: boolean; result: RewardSnapshot }>;

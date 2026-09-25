@@ -1232,6 +1232,7 @@ export interface components {
       | 'ONBOARDING_ALREADY_COMPLETED'
       | 'ONBOARDING_NOT_FOUND'
       | 'ONBOARDING_NOT_READY'
+      | 'ONBOARDING_PUBLICATION_IN_PROGRESS'
       | 'ONBOARDING_PUBLICATION_CONFLICT'
       | 'ONBOARDING_RESOURCE_CONFLICT'
       | 'ONBOARDING_VERSION_CONFLICT'
@@ -2011,7 +2012,12 @@ export interface components {
       /** Format: uuid */
       id: string;
       /** @enum {string} */
-      publicationStep: 'NONE' | 'PROGRAM_PUBLISHED' | 'REWARD_PUBLISHED' | 'COMPLETED';
+      publicationStep:
+        | 'NONE'
+        | 'PUBLICATION_RESERVED'
+        | 'PROGRAM_PUBLISHED'
+        | 'REWARD_PUBLISHED'
+        | 'COMPLETED';
       resources: components['schemas']['MerchantOnboardingResources'];
       /** Format: date-time */
       startedAt: string;
