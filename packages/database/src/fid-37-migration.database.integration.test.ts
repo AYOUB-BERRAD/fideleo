@@ -69,6 +69,7 @@ describe('FID-37 migration upgrade from 0020', () => {
         '0024_fid_39_customer_loyalty_history.sql',
         '0025_fid_40_business_operation_context.sql',
         '0026_fid_56_pos_webhook_inbox.sql',
+        '0027_fid_56_pos_rate_bucket_cleanup.sql',
       ],
       pending: [],
     });

@@ -264,6 +264,74 @@ describe('PostgreSQL POS webhook inbox', () => {
     ).resolves.toEqual({ outcome: 'RATE_LIMITED', retryAfterSeconds: 50 });
   });
 
+  it('removes only finished buckets for the current tenant and connection at the exact boundary', async () => {
+    await ownerPool.query('DELETE FROM pos_ingress_rate_bucket WHERE tenant_id=ANY($1::uuid[])', [
+      [tenantA, tenantB],
+    ]);
+    await ownerPool.query(
+      `INSERT INTO pos_ingress_rate_bucket (
+         tenant_id,connection_id,window_start,window_seconds,request_count
+       ) VALUES
+         ($1,$2,'2026-09-24T12:19:00Z',60,1),
+         ($1,$2,'2026-09-24T12:19:30Z',60,1),
+         ($3,$4,'2026-09-24T12:19:00Z',60,1)`,
+      [tenantA, connectionA, tenantB, connectionB],
+    );
+
+    await expect(
+      repository.consume({
+        tenantId: tenantA,
+        connectionId: connectionA,
+        receivedAt: new Date('2026-09-24T12:20:05Z'),
+        windowSeconds: 60,
+        requestLimit: 2,
+      }),
+    ).resolves.toEqual({ outcome: 'ALLOWED' });
+
+    const buckets = await ownerPool.query<{
+      tenant_id: string;
+      window_start: Date;
+      window_seconds: number;
+    }>(
+      `SELECT tenant_id,window_start,window_seconds
+       FROM pos_ingress_rate_bucket
+       WHERE tenant_id=ANY($1::uuid[])
+       ORDER BY (tenant_id=$2) DESC,window_start`,
+      [[tenantA, tenantB], tenantA],
+    );
+    expect(
+      buckets.rows.map((bucket) => [
+        bucket.tenant_id,
+        bucket.window_start.toISOString(),
+        bucket.window_seconds,
+      ]),
+    ).toEqual([
+      [tenantA, '2026-09-24T12:19:30.000Z', 60],
+      [tenantA, '2026-09-24T12:20:00.000Z', 60],
+      [tenantB, '2026-09-24T12:19:00.000Z', 60],
+    ]);
+  });
+
+  it('keeps repeated quota windows bounded to windows that can still be active', async () => {
+    await ownerPool.query('DELETE FROM pos_ingress_rate_bucket WHERE tenant_id=$1', [tenantA]);
+    for (let minute = 0; minute < 25; minute += 1) {
+      await repository.consume({
+        tenantId: tenantA,
+        connectionId: connectionA,
+        receivedAt: new Date(Date.UTC(2026, 8, 25, 10, minute, 5)),
+        windowSeconds: 60,
+        requestLimit: 2,
+      });
+    }
+    const count = await ownerPool.query<{ count: string }>(
+      `SELECT count(*)::text count
+       FROM pos_ingress_rate_bucket
+       WHERE tenant_id=$1 AND connection_id=$2`,
+      [tenantA, connectionA],
+    );
+    expect(count.rows[0]?.count).toBe('1');
+  });
+
   it('derives tenant ownership from the connection and rejects cross-tenant writes', async () => {
     const foreign = await repository.receive({
       tenantId: tenantA,

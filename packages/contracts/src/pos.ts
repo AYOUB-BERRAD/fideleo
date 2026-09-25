@@ -3,12 +3,15 @@ import { iso4217CurrencySchema, postgresPositiveBigintSchema } from './scalars';
 
 export const posEventTypesV1 = ['SaleObserved', 'VisitObserved', 'SaleReversed'] as const;
 
+export const posExternalReferencePattern =
+  '^(?!\\s)(?![\\s\\S]*\\s$)(?![\\s\\S]*[\\u0000-\\u001F\\u007F-\\u009F])[\\s\\S]+$';
+
 export const posExternalReferenceSchema = z
   .string()
   .min(1)
   .max(200)
-  .refine(
-    (value) => value.trim() === value && !/\p{Cc}/u.test(value),
+  .regex(
+    new RegExp(posExternalReferencePattern, 'u'),
     'External references must not have outer whitespace or control characters.',
   );
 

@@ -34,7 +34,7 @@ describe('FID-56 POS webhook inbox migration', () => {
     freshPool = new Pool({ connectionString: inDatabase(ownerUrl, freshDatabase) });
     previousDirectory = await mkdtemp(path.join(tmpdir(), 'fideleo-fid56-pre-'));
     const filenames = (await readdir(migrationsDirectory)).filter(
-      (filename) => filename.endsWith('.sql') && filename < '0026_',
+      (filename) => filename.endsWith('.sql') && filename < '0027_',
     );
     await Promise.all(
       filenames.map((filename) =>
@@ -42,7 +42,7 @@ describe('FID-56 POS webhook inbox migration', () => {
       ),
     );
     const migrated = await runMigrations(upgradePool, previousDirectory);
-    expect(migrated.applied.at(-1)).toBe('0025_fid_40_business_operation_context.sql');
+    expect(migrated.applied.at(-1)).toBe('0026_fid_56_pos_webhook_inbox.sql');
   }, 60_000);
 
   afterAll(async () => {
@@ -70,7 +70,7 @@ describe('FID-56 POS webhook inbox migration', () => {
     if (errors.length) throw new AggregateError(errors, 'FID-56 migration teardown failed.');
   });
 
-  it('upgrades 0025 to 0026, preserves data and reruns with no pending migration', async () => {
+  it('upgrades 0026 to 0027, preserves data and reruns with no pending migration', async () => {
     const tenantId = randomUUID();
     await upgradePool.query(
       `INSERT INTO tenant(id,name,slug,status,locale,brand_config,created_at,updated_at,suspended_at)
@@ -78,7 +78,7 @@ describe('FID-56 POS webhook inbox migration', () => {
       [tenantId, `fid56-upgrade-${tenantId.slice(0, 8)}`, { primaryColor: '#123ABC' }],
     );
     expect(await runMigrations(upgradePool, migrationsDirectory)).toEqual({
-      applied: ['0026_fid_56_pos_webhook_inbox.sql'],
+      applied: ['0027_fid_56_pos_rate_bucket_cleanup.sql'],
       pending: [],
     });
     expect(await runMigrations(upgradePool, migrationsDirectory)).toEqual({
@@ -95,8 +95,11 @@ describe('FID-56 POS webhook inbox migration', () => {
       resolve_function: string;
       public_execute: boolean;
       app_execute: boolean;
+      quota_public_execute: boolean;
+      quota_app_execute: boolean;
       app_table_select: boolean;
       app_table_insert: boolean;
+      app_bucket_delete: boolean;
       rls_forced: boolean;
     }>(
       `SELECT
@@ -105,8 +108,11 @@ describe('FID-56 POS webhook inbox migration', () => {
        to_regprocedure('fideleo_resolve_active_pos_connection(uuid)')::text resolve_function,
        has_function_privilege('public','fideleo_receive_pos_event(uuid,uuid,uuid,uuid,text,text,text,jsonb,timestamptz)','EXECUTE') public_execute,
        has_function_privilege('fideleo_app','fideleo_receive_pos_event(uuid,uuid,uuid,uuid,text,text,text,jsonb,timestamptz)','EXECUTE') app_execute,
+       has_function_privilege('public','fideleo_consume_pos_ingress_quota(uuid,uuid,timestamptz,integer,integer)','EXECUTE') quota_public_execute,
+       has_function_privilege('fideleo_app','fideleo_consume_pos_ingress_quota(uuid,uuid,timestamptz,integer,integer)','EXECUTE') quota_app_execute,
        has_table_privilege('fideleo_app','pos_inbox','SELECT') app_table_select,
        has_table_privilege('fideleo_app','pos_inbox','INSERT') app_table_insert,
+       has_table_privilege('fideleo_app','pos_ingress_rate_bucket','DELETE') app_bucket_delete,
        (SELECT relforcerowsecurity FROM pg_class WHERE oid='pos_inbox'::regclass) rls_forced`,
       [tenantId],
     );
@@ -116,16 +122,19 @@ describe('FID-56 POS webhook inbox migration', () => {
       resolve_function: 'fideleo_resolve_active_pos_connection(uuid)',
       public_execute: false,
       app_execute: true,
+      quota_public_execute: false,
+      quota_app_execute: true,
       app_table_select: false,
       app_table_insert: false,
+      app_bucket_delete: false,
       rls_forced: true,
     });
   }, 60_000);
 
-  it('migrates a fresh database from 0001 through 0026 and reruns cleanly', async () => {
+  it('migrates a fresh database from 0001 through 0027 and reruns cleanly', async () => {
     const result = await runMigrations(freshPool, migrationsDirectory);
     expect(result.applied.at(0)).toBe('0001_l0_baseline.sql');
-    expect(result.applied.at(-1)).toBe('0026_fid_56_pos_webhook_inbox.sql');
+    expect(result.applied.at(-1)).toBe('0027_fid_56_pos_rate_bucket_cleanup.sql');
     expect(result.pending).toEqual([]);
     expect(await runMigrations(freshPool, migrationsDirectory)).toEqual({
       applied: [],

@@ -145,7 +145,8 @@ Unicité : tenant_id,connection_id,external_event_id. Même ID/corps différent 
 `event_payload` est le contrat FID-55 validé et normalisé. Le hash porte sur les octets bruts; le
 raw body, les headers et le HMAC ne sont pas stockés. `pos_inbox_conflict` conserve chaque hash
 conflictuel distinct sans écraser la preuve canonique. `pos_ingress_rate_bucket` protège le débit
-technique multi-instance; aucun de ces objets ne crée une Activity avant FID-57.
+technique multi-instance; ses fenêtres terminées sont supprimées opportunément pour la connexion
+courante lors de la consommation suivante. Aucun de ces objets ne crée une Activity avant FID-57.
 
 ### reconciliation_case
 

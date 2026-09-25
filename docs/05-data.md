@@ -223,4 +223,6 @@ validé, le SHA-256 des octets bruts signés et l'état `RECEIVED|QUARANTINED`. 
 Un hash différent pour la même identité n'écrase ni l'événement canonique ni une preuve antérieure :
 `pos_inbox_conflict` est append-only et unique par inbox/hash conflictuel. Le raw body, la signature
 et les secrets ne sont pas persistés. `pos_ingress_rate_bucket` porte uniquement le quota technique
-concurrent-safe par connexion et fenêtre; il n'est pas une source métier.
+concurrent-safe par connexion et fenêtre; il n'est pas une source métier. La consommation du quota
+purge opportunément les fenêtres définitivement terminées pour la seule connexion courante, sans
+accorder de `DELETE` de table au rôle runtime.

@@ -1732,12 +1732,181 @@ export interface components {
       closesAt: string;
       opensAt: string;
     };
+    /**
+     * @description Code ISO-4217 canonique en majuscules
+     * @enum {string}
+     */
+    PosCurrency:
+      | 'AED'
+      | 'AFN'
+      | 'ALL'
+      | 'AMD'
+      | 'ANG'
+      | 'AOA'
+      | 'ARS'
+      | 'AUD'
+      | 'AWG'
+      | 'AZN'
+      | 'BAM'
+      | 'BBD'
+      | 'BDT'
+      | 'BGN'
+      | 'BHD'
+      | 'BIF'
+      | 'BMD'
+      | 'BND'
+      | 'BOB'
+      | 'BRL'
+      | 'BSD'
+      | 'BTN'
+      | 'BWP'
+      | 'BYN'
+      | 'BZD'
+      | 'CAD'
+      | 'CDF'
+      | 'CHF'
+      | 'CLP'
+      | 'CNY'
+      | 'COP'
+      | 'CRC'
+      | 'CUC'
+      | 'CUP'
+      | 'CVE'
+      | 'CZK'
+      | 'DJF'
+      | 'DKK'
+      | 'DOP'
+      | 'DZD'
+      | 'EGP'
+      | 'ERN'
+      | 'ETB'
+      | 'EUR'
+      | 'FJD'
+      | 'FKP'
+      | 'GBP'
+      | 'GEL'
+      | 'GHS'
+      | 'GIP'
+      | 'GMD'
+      | 'GNF'
+      | 'GTQ'
+      | 'GYD'
+      | 'HKD'
+      | 'HNL'
+      | 'HRK'
+      | 'HTG'
+      | 'HUF'
+      | 'IDR'
+      | 'ILS'
+      | 'INR'
+      | 'IQD'
+      | 'IRR'
+      | 'ISK'
+      | 'JMD'
+      | 'JOD'
+      | 'JPY'
+      | 'KES'
+      | 'KGS'
+      | 'KHR'
+      | 'KMF'
+      | 'KPW'
+      | 'KRW'
+      | 'KWD'
+      | 'KYD'
+      | 'KZT'
+      | 'LAK'
+      | 'LBP'
+      | 'LKR'
+      | 'LRD'
+      | 'LSL'
+      | 'LYD'
+      | 'MAD'
+      | 'MDL'
+      | 'MGA'
+      | 'MKD'
+      | 'MMK'
+      | 'MNT'
+      | 'MOP'
+      | 'MRU'
+      | 'MUR'
+      | 'MVR'
+      | 'MWK'
+      | 'MXN'
+      | 'MYR'
+      | 'MZN'
+      | 'NAD'
+      | 'NGN'
+      | 'NIO'
+      | 'NOK'
+      | 'NPR'
+      | 'NZD'
+      | 'OMR'
+      | 'PAB'
+      | 'PEN'
+      | 'PGK'
+      | 'PHP'
+      | 'PKR'
+      | 'PLN'
+      | 'PYG'
+      | 'QAR'
+      | 'RON'
+      | 'RSD'
+      | 'RUB'
+      | 'RWF'
+      | 'SAR'
+      | 'SBD'
+      | 'SCR'
+      | 'SDG'
+      | 'SEK'
+      | 'SGD'
+      | 'SHP'
+      | 'SLE'
+      | 'SLL'
+      | 'SOS'
+      | 'SRD'
+      | 'SSP'
+      | 'STN'
+      | 'SVC'
+      | 'SYP'
+      | 'SZL'
+      | 'THB'
+      | 'TJS'
+      | 'TMT'
+      | 'TND'
+      | 'TOP'
+      | 'TRY'
+      | 'TTD'
+      | 'TWD'
+      | 'TZS'
+      | 'UAH'
+      | 'UGX'
+      | 'USD'
+      | 'UYU'
+      | 'UZS'
+      | 'VES'
+      | 'VND'
+      | 'VUV'
+      | 'WST'
+      | 'XAF'
+      | 'XCD'
+      | 'XCG'
+      | 'XDR'
+      | 'XOF'
+      | 'XPF'
+      | 'XSU'
+      | 'YER'
+      | 'ZAR'
+      | 'ZMW'
+      | 'ZWG'
+      | 'ZWL';
     PosEventV1:
       | components['schemas']['PosSaleObservedV1']
       | components['schemas']['PosVisitObservedV1']
       | components['schemas']['PosSaleReversedV1'];
     /** @description Référence source opaque sans espace externe ni caractère de contrôle */
     PosExternalReference: string;
+    /** @description Entier PostgreSQL bigint strictement positif, sérialisé sans perte */
+    PosPositiveBigint: string;
     PosPurchaseActivityRequest: components['schemas']['ActivityCommon'] & {
       /** @description Code ISO-4217 reconnu, normalisé en majuscules */
       currency: string;
@@ -1755,8 +1924,8 @@ export interface components {
       source: 'POS';
     };
     PosSaleObservedPayloadV1: {
-      amountMinor: string;
-      currency: string;
+      amountMinor: components['schemas']['PosPositiveBigint'];
+      currency: components['schemas']['PosCurrency'];
       externalMemberRef?: components['schemas']['PosExternalReference'];
       saleRef: components['schemas']['PosExternalReference'];
     };
@@ -1772,11 +1941,11 @@ export interface components {
       type: 'SaleObserved';
     };
     PosSaleReversedPayloadV1: {
-      currency: string;
+      currency: components['schemas']['PosCurrency'];
       externalMemberRef?: components['schemas']['PosExternalReference'];
       originalSaleRef: components['schemas']['PosExternalReference'];
       reversalRef: components['schemas']['PosExternalReference'];
-      reversedMinor: string;
+      reversedMinor: components['schemas']['PosPositiveBigint'];
     };
     PosSaleReversedV1: {
       eventId: components['schemas']['PosExternalReference'];

@@ -147,8 +147,10 @@ FID-55 définit le contrat entrant POS V1, désormais réutilisé par la route F
 L'enveloppe stricte est `{schemaVersion:1,eventId,type,externalStoreRef,occurredAt,payload}` et
 `type` vaut exactement `SaleObserved`, `VisitObserved` ou `SaleReversed`. Les références sont
 externes et opaques; les montants observés sont des chaînes décimales bigint positives avec devise
-ISO-4217. Le parser public est `parsePosEventV1`. Ce contrat n'est ni le registre des domain events,
-ni une API d'encaissement.
+ISO-4217. L'OpenAPI borne ces montants à `9223372036854775807`, publie la liste canonique des
+devises et refuse les espaces externes/caractères de contrôle des références comme le parseur
+public `parsePosEventV1`. Ce contrat n'est ni le registre des domain events, ni une API
+d'encaissement.
 
 `POST /v1/integrations/pos/{connectionId}/events` exige `application/json`,
 `X-Fideleo-POS-Timestamp` et `X-Fideleo-POS-Signature: v1=<hex HMAC-SHA256>`. La signature porte sur

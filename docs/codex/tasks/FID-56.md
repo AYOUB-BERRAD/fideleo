@@ -8,7 +8,8 @@
   Membership.
 - Connexions tenant-owned, références de secrets primaire/secondaire, inbox durable, preuves de
   conflits et quota PostgreSQL par connexion.
-- Migration unique `0026_fid_56_pos_webhook_inbox.sql`; aucun Redis, worker ou fournisseur réel.
+- Migration initiale `0026_fid_56_pos_webhook_inbox.sql`, complétée sans réécriture par
+  `0027_fid_56_pos_rate_bucket_cleanup.sql`; aucun Redis, worker ou fournisseur réel.
 
 ## Protocole et invariants
 
@@ -20,7 +21,12 @@
 - Les références PostgreSQL désignent des variables serveur dont la valeur est du base64 canonique,
   décodé en 32 à 128 octets. Aucun secret, HMAC ou raw body n'est persisté ou journalisé.
 - Limite V1 : 64 KiB sur `rawBody.length`, plafond serveur borné; quota par défaut 120 requêtes par
-  minute et connexion, consommé seulement après authentification valide.
+  minute et connexion, consommé seulement après authentification valide. À chaque consommation,
+  la fonction privilégiée supprime uniquement les fenêtres terminées de la connexion courante;
+  aucune permission `DELETE` directe n'est accordée au runtime.
+- Le contrat OpenAPI partage avec le parseur les contraintes POS : bigint positif borné à
+  `9223372036854775807`, liste canonique ISO-4217 et références 1..200 sans espace externe ni
+  caractère de contrôle.
 - `payload_hash = sha256(rawBody)` alors que `event_payload` contient la représentation validée et
   normalisée FID-55. `HTTP 202` n'est renvoyé qu'après commit.
 - Même connexion/eventId/hash : même inbox et `DUPLICATE`. Hash différent : inbox canonique
@@ -37,11 +43,12 @@
 
 ## Validation
 
-- 60 tests ciblés application, contrats, API et PostgreSQL : HMAC, raw bytes, timestamp, rotation,
-  taille, contrat, quota, duplicate/conflit concurrent, rollback, RLS/tenant et absence d'Activity.
-- `pnpm check` : 116 fichiers et 755 tests passés sur une base dédiée vierge; lint, typecheck,
-  architecture, secrets, contrats et format passés. `pnpm build` : 12 tâches passées.
-- Migration : fresh 0001→0026, upgrade 0025→0026 et rerun/status `applied=[]`, `pending=[]`.
+- 72 tests ciblés application, contrats, API et PostgreSQL : HMAC, raw bytes, timestamp, rotation,
+  taille, contrat, quota, nettoyage borné, duplicate/conflit concurrent, rollback, RLS/tenant et
+  absence d'Activity.
+- `pnpm check` : 116 fichiers et 758 tests passés sur une base dédiée fraîche; secrets,
+  architecture, OpenAPI/client, lint, typecheck et format passés. `pnpm build` : 12 tâches passées.
+- Migration : fresh 0001→0027, upgrade 0026→0027 et rerun/status `applied=[]`, `pending=[]`.
 - OpenAPI contrôlé et client généré deux fois à l'identique; la route expose deux schémas machine
   requis ensemble (`X-Fideleo-POS-Timestamp` et `X-Fideleo-POS-Signature`).
 

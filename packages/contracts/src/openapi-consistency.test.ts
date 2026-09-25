@@ -1,5 +1,10 @@
 import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
+import {
+  iso4217CurrencyCodes,
+  posExternalReferencePattern,
+  postgresPositiveBigintPattern,
+} from './index';
 import { apiErrorCodeValues, apiErrorStatuses } from './index';
 
 type OpenApiNode = Record<string, unknown>;
@@ -75,6 +80,45 @@ describe('OpenAPI error contract', () => {
     expect(resolveLocalRef(document, responses['429'])['x-fideleo-error-codes']).toEqual([
       'POS_WEBHOOK_RATE_LIMITED',
     ]);
+  });
+
+  it('matches POS bigint, currency and opaque-reference input constraints at the OpenAPI boundary', async () => {
+    const document = await openApiDocument();
+    const schemas = object(object(document.components).schemas);
+    const bigint = object(schemas.PosPositiveBigint);
+    expect(bigint.pattern).toBe(postgresPositiveBigintPattern);
+    const bigintPattern = new RegExp(String(bigint.pattern), 'u');
+    expect(bigintPattern.test('9223372036854775807')).toBe(true);
+    expect(bigintPattern.test('9223372036854775808')).toBe(false);
+    expect(bigintPattern.test('9007199254740993')).toBe(true);
+    for (const invalid of ['0', '-1', '1.5', '9999999999999999999']) {
+      expect(bigintPattern.test(invalid)).toBe(false);
+    }
+
+    const currency = object(schemas.PosCurrency);
+    expect(currency.enum).toEqual(iso4217CurrencyCodes);
+    expect(currency.enum).toContain('MAD');
+    expect(currency.enum).not.toContain('ZZZ');
+
+    const reference = object(schemas.PosExternalReference);
+    expect(reference.pattern).toBe(posExternalReferencePattern);
+    const referencePattern = new RegExp(String(reference.pattern), 'u');
+    expect(referencePattern.test('sale-1')).toBe(true);
+    expect(referencePattern.test(' sale-1 ')).toBe(false);
+    expect(referencePattern.test('line\nbreak')).toBe(false);
+
+    const sale = object(schemas.PosSaleObservedPayloadV1);
+    const saleProperties = object(sale.properties);
+    expect(saleProperties.amountMinor).toEqual({
+      $ref: '#/components/schemas/PosPositiveBigint',
+    });
+    expect(saleProperties.currency).toEqual({ $ref: '#/components/schemas/PosCurrency' });
+    const reversal = object(schemas.PosSaleReversedPayloadV1);
+    const reversalProperties = object(reversal.properties);
+    expect(reversalProperties.reversedMinor).toEqual({
+      $ref: '#/components/schemas/PosPositiveBigint',
+    });
+    expect(reversalProperties.currency).toEqual({ $ref: '#/components/schemas/PosCurrency' });
   });
 
   it('matches the shared machine-readable code and status registry', async () => {

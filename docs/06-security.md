@@ -114,6 +114,8 @@ PostgreSQL ne stocke que des références de secrets; le resolver serveur exige 
 décodant 32 à 128 octets. Le secret secondaire est accepté seulement avant
 `secondary_secret_valid_until`. La limite porte sur la longueur réelle du raw body (64 KiB par
 défaut) et le quota PostgreSQL (120/minute/connexion par défaut) est consommé après authentification.
+La fonction `SECURITY DEFINER` du quota élimine alors uniquement les buckets terminés du
+tenant/connexion courant; le rôle applicatif ne reçoit aucun droit `DELETE` direct.
 Ni raw body, ni HMAC, ni secret/ref secrète ne figurent dans les réponses ou logs.
 
 
