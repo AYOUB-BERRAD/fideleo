@@ -118,5 +118,10 @@ La fonction `SECURITY DEFINER` du quota élimine alors uniquement les buckets te
 tenant/connexion courant; le rôle applicatif ne reçoit aucun droit `DELETE` direct.
 Ni raw body, ni HMAC, ni secret/ref secrète ne figurent dans les réponses ou logs.
 
+Le worker FID-57 réclame les inbox via une fonction bornée réservée à `fideleo_worker`, sans
+`SELECT` global brut, puis produit les effets via le pool runtime et le contexte tenant. B22 exige
+`tenant.manage` et une session active sur mutation. Aucun contrat de mapping n'accepte email,
+téléphone, nom ou Customer global, et aucune projection ne retourne de référence secrète POS.
+
 
 Source Confluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3342338

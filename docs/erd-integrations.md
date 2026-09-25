@@ -163,5 +163,17 @@ courante lors de la consommation suivante. Aucun de ces objets ne crée une Acti
 
 Unicité : PK ; autres index dans migration détaillée. Cas POS/stock/retour ambigus ; résolution auditée et idempotente.
 
+FID-57 implémente la structure suivante :
+
+```text
+pos_connection 1──* pos_store_mapping *──1 store
+       │         └─* pos_member_mapping *──1 membership
+       └──* pos_inbox 1──* pos_reconciliation_case
+                    └──0..1 pos_sale_activity_link *──1 activity 1──* activity_reversal
+```
+
+`pos_inbox` est réclamée par lease et conserve les résultats Activity/Adjustment. Un remap ne
+réécrit jamais ces liens historiques.
+
 
 Source Confluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407939

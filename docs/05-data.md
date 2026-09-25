@@ -226,3 +226,9 @@ et les secrets ne sont pas persistés. `pos_ingress_rate_bucket` porte uniquemen
 concurrent-safe par connexion et fenêtre; il n'est pas une source métier. La consommation du quota
 purge opportunément les fenêtres définitivement terminées pour la seule connexion courante, sans
 accorder de `DELETE` de table au rôle runtime.
+
+FID-57 ajoute `pos_store_mapping`, `pos_member_mapping`, `pos_sale_activity_link` et
+`pos_reconciliation_case`. `pos_inbox` porte disponibilité, compteur de tentatives, lease tokenisée
+et liens résultat Activity/Adjustment. Son lifecycle est `RECEIVED`, `PROCESSING`,
+`WAITING_MAPPING`, `WAITING_RECONCILIATION`, `PROCESSED` ou `QUARANTINED`. Toutes les nouvelles
+tables sont tenant-owned avec RLS forcée et FK composites.

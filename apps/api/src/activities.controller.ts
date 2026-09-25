@@ -143,8 +143,11 @@ export class ActivitiesController {
         kind: payload.kind,
         sourceRef: payload.sourceRef,
         occurredAt: new Date(payload.occurredAt),
-        observedMinor: payload.source === 'POS' ? BigInt(payload.observedMinor) : null,
-        currency: payload.source === 'POS' ? payload.currency : null,
+        observedMinor:
+          payload.source === 'POS' && payload.kind === 'PURCHASE'
+            ? BigInt(payload.observedMinor)
+            : null,
+        currency: payload.source === 'POS' && payload.kind === 'PURCHASE' ? payload.currency : null,
       });
       return result.result;
     } catch (error) {

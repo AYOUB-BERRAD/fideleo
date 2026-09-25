@@ -70,7 +70,7 @@ describe('FID-56 POS webhook inbox migration', () => {
     if (errors.length) throw new AggregateError(errors, 'FID-56 migration teardown failed.');
   });
 
-  it('upgrades 0026 to 0027, preserves data and reruns with no pending migration', async () => {
+  it('upgrades 0026 through current migrations, preserves data and reruns with no pending migration', async () => {
     const tenantId = randomUUID();
     await upgradePool.query(
       `INSERT INTO tenant(id,name,slug,status,locale,brand_config,created_at,updated_at,suspended_at)
@@ -78,7 +78,10 @@ describe('FID-56 POS webhook inbox migration', () => {
       [tenantId, `fid56-upgrade-${tenantId.slice(0, 8)}`, { primaryColor: '#123ABC' }],
     );
     expect(await runMigrations(upgradePool, migrationsDirectory)).toEqual({
-      applied: ['0027_fid_56_pos_rate_bucket_cleanup.sql'],
+      applied: [
+        '0027_fid_56_pos_rate_bucket_cleanup.sql',
+        '0028_fid_57_pos_mapping_reconciliation.sql',
+      ],
       pending: [],
     });
     expect(await runMigrations(upgradePool, migrationsDirectory)).toEqual({
@@ -131,10 +134,10 @@ describe('FID-56 POS webhook inbox migration', () => {
     });
   }, 60_000);
 
-  it('migrates a fresh database from 0001 through 0027 and reruns cleanly', async () => {
+  it('migrates a fresh database from 0001 through current migrations and reruns cleanly', async () => {
     const result = await runMigrations(freshPool, migrationsDirectory);
     expect(result.applied.at(0)).toBe('0001_l0_baseline.sql');
-    expect(result.applied.at(-1)).toBe('0027_fid_56_pos_rate_bucket_cleanup.sql');
+    expect(result.applied.at(-1)).toBe('0028_fid_57_pos_mapping_reconciliation.sql');
     expect(result.pending).toEqual([]);
     expect(await runMigrations(freshPool, migrationsDirectory)).toEqual({
       applied: [],
