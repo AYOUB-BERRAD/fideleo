@@ -132,6 +132,77 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/business/pos/connections': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Liste les connexions POS administrables du tenant */
+    get: operations['listBusinessPosConnections'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/business/pos/connections/{connectionId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Lit mappings et diagnostics POS minimaux */
+    get: operations['getBusinessPosConnection'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/business/pos/member-mappings': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Crée ou remappe explicitement une référence membre POS
+     * @description Aucun email, téléphone, nom ou Customer global n'est accepté comme clé de liaison.
+     */
+    put: operations['upsertBusinessPosMemberMapping'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/business/pos/store-mappings': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Crée ou remappe explicitement une référence Store POS */
+    put: operations['upsertBusinessPosStoreMapping'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/business/programs': {
     parameters: {
       query?: never;
@@ -1034,6 +1105,8 @@ export interface components {
       | 'PROGRAM_VERSION_REQUIRED'
       | 'PROGRAM_VERSION_NOT_AVAILABLE'
       | 'POS_EVENT_INVALID'
+      | 'POS_MAPPING_NOT_FOUND'
+      | 'POS_MAPPING_VERSION_CONFLICT'
       | 'POS_WEBHOOK_CONFIGURATION_UNAVAILABLE'
       | 'POS_WEBHOOK_PAYLOAD_TOO_LARGE'
       | 'POS_WEBHOOK_RATE_LIMITED'
@@ -1140,6 +1213,63 @@ export interface components {
     };
     BusinessOperationContextList: {
       contexts: components['schemas']['BusinessOperationContext'][];
+    };
+    BusinessPosConnection: {
+      /** Format: uuid */
+      connectionId: string;
+      memberMappingCount: string;
+      name: string;
+      pendingCount: string;
+      providerKey: string;
+      rotationActive: boolean;
+      secretConfigured: boolean;
+      /** @enum {unknown} */
+      status: 'ACTIVE' | 'SUSPENDED';
+      storeMappingCount: string;
+    };
+    BusinessPosConnectionDetail: {
+      diagnostics: components['schemas']['BusinessPosDiagnostic'][];
+      mappings: components['schemas']['BusinessPosMapping'][];
+    };
+    BusinessPosConnectionList: {
+      items: components['schemas']['BusinessPosConnection'][];
+    };
+    BusinessPosDiagnostic: {
+      /** @enum {unknown} */
+      eventType: 'SaleObserved' | 'VisitObserved' | 'SaleReversed';
+      externalEventId: components['schemas']['PosExternalReference'];
+      externalMemberRef: components['schemas']['PosExternalReference'] | null;
+      externalStoreRef: components['schemas']['PosExternalReference'];
+      /** Format: uuid */
+      inboxId: string;
+      /** Format: date-time */
+      processedAt: string | null;
+      reason: string | null;
+      /** Format: date-time */
+      receivedAt: string;
+      /** @enum {unknown} */
+      status:
+        | 'RECEIVED'
+        | 'PROCESSING'
+        | 'WAITING_MAPPING'
+        | 'WAITING_RECONCILIATION'
+        | 'PROCESSED'
+        | 'QUARANTINED';
+    };
+    BusinessPosMapping: {
+      externalRef: components['schemas']['PosExternalReference'];
+      /** @enum {unknown} */
+      kind: 'STORE' | 'MEMBER';
+      /** Format: uuid */
+      mappingId: string;
+      /** Format: uuid */
+      targetId: string;
+      targetName: string;
+      /** @enum {unknown} */
+      targetStatus: 'ACTIVE' | 'SUSPENDED' | 'CLOSED';
+      /** Format: date-time */
+      updatedAt: string;
+      version: string;
     };
     BusinessQrResolution:
       | {
@@ -1905,6 +2035,13 @@ export interface components {
       | components['schemas']['PosSaleReversedV1'];
     /** @description Référence source opaque sans espace externe ni caractère de contrôle */
     PosExternalReference: string;
+    PosMappingResult: {
+      /** Format: uuid */
+      mappingId: string;
+      /** @enum {unknown} */
+      outcome: 'CREATED' | 'UPDATED' | 'REPLAY';
+      version: string;
+    };
     /** @description Entier PostgreSQL bigint strictement positif, sérialisé sans perte */
     PosPositiveBigint: string;
     PosPurchaseActivityRequest: components['schemas']['ActivityCommon'] & {
@@ -1915,12 +2052,6 @@ export interface components {
       /** @description Unités mineures strictement positives, bornées au bigint PostgreSQL; jamais un number JSON */
       observedMinor: string;
       /** @constant */
-      source: 'POS';
-    } & {
-      /**
-       * @description discriminator enum property added by openapi-typescript
-       * @enum {string}
-       */
       source: 'POS';
     };
     PosSaleObservedPayloadV1: {
@@ -1957,6 +2088,12 @@ export interface components {
       schemaVersion: 1;
       /** @constant */
       type: 'SaleReversed';
+    };
+    PosVisitActivityRequest: components['schemas']['ActivityCommon'] & {
+      /** @constant */
+      kind: 'VISIT';
+      /** @constant */
+      source: 'POS';
     };
     PosVisitObservedPayloadV1: {
       externalMemberRef?: components['schemas']['PosExternalReference'];
@@ -2056,7 +2193,8 @@ export interface components {
     };
     RecordActivityRequest:
       | components['schemas']['StaffVisitActivityRequest']
-      | components['schemas']['PosPurchaseActivityRequest'];
+      | components['schemas']['PosPurchaseActivityRequest']
+      | components['schemas']['PosVisitActivityRequest'];
     RecordConsentDecisionRequest: {
       decision: components['schemas']['ConsentDecision'];
       policyVersion: string;
@@ -2125,12 +2263,6 @@ export interface components {
       /** @constant */
       kind: 'VISIT';
       /** @constant */
-      source: 'STAFF';
-    } & {
-      /**
-       * @description discriminator enum property added by openapi-typescript
-       * @enum {string}
-       */
       source: 'STAFF';
     };
     Store: {
@@ -2204,6 +2336,24 @@ export interface components {
       /** @enum {unknown} */
       status?: 'ACTIVE' | 'SUSPENDED';
       timezone?: string;
+    };
+    UpsertPosMemberMappingRequest: {
+      /** Format: uuid */
+      connectionId: string;
+      externalMemberRef: components['schemas']['PosExternalReference'];
+      /** Format: uuid */
+      membershipId: string;
+      /** Format: uuid */
+      tenantId: string;
+    };
+    UpsertPosStoreMappingRequest: {
+      /** Format: uuid */
+      connectionId: string;
+      externalStoreRef: components['schemas']['PosExternalReference'];
+      /** Format: uuid */
+      storeId: string;
+      /** Format: uuid */
+      tenantId: string;
     };
     WeeklyHours: {
       friday: components['schemas']['DailyHours'];
@@ -2684,6 +2834,166 @@ export interface operations {
       };
       401: components['responses']['AuthenticationProblem'];
       503: components['responses']['IdentityProviderProblem'];
+    };
+  };
+  listBusinessPosConnections: {
+    parameters: {
+      query: {
+        tenantId: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Projection sans référence de secret */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['BusinessPosConnectionList'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['AuthorizationProblem'];
+    };
+  };
+  getBusinessPosConnection: {
+    parameters: {
+      query: {
+        tenantId: string;
+      };
+      header?: never;
+      path: {
+        connectionId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Mappings et diagnostics bornés */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['BusinessPosConnectionDetail'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['AuthorizationProblem'];
+    };
+  };
+  upsertBusinessPosMemberMapping: {
+    parameters: {
+      query?: never;
+      header?: {
+        'If-Match'?: string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UpsertPosMemberMappingRequest'];
+      };
+    };
+    responses: {
+      /** @description Mapping durable versionné */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PosMappingResult'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['AuthorizationProblem'];
+      /** @description Connexion ou cible absente */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Version de mapping obsolète */
+      412: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Payload strict invalide */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  upsertBusinessPosStoreMapping: {
+    parameters: {
+      query?: never;
+      header?: {
+        'If-Match'?: string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UpsertPosStoreMappingRequest'];
+      };
+    };
+    responses: {
+      /** @description Mapping durable versionné */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PosMappingResult'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['AuthorizationProblem'];
+      /** @description Connexion ou cible absente */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Version de mapping obsolète */
+      412: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Payload strict invalide */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
     };
   };
   getActiveLoyaltyProgram: {

@@ -2074,6 +2074,179 @@
         }
       }
     },
+    "/business/pos/connections": {
+      "get": {
+        "operationId": "listBusinessPosConnections",
+        "summary": "Liste les connexions POS administrables du tenant",
+        "security": [{ "workOsBearer": [] }],
+        "x-fideleo-audience": "staff",
+        "parameters": [
+          {
+            "name": "tenantId",
+            "in": "query",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Projection sans référence de secret",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/BusinessPosConnectionList" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "403": { "$ref": "#/components/responses/AuthorizationProblem" }
+        }
+      }
+    },
+    "/business/pos/connections/{connectionId}": {
+      "get": {
+        "operationId": "getBusinessPosConnection",
+        "summary": "Lit mappings et diagnostics POS minimaux",
+        "security": [{ "workOsBearer": [] }],
+        "x-fideleo-audience": "staff",
+        "parameters": [
+          {
+            "name": "connectionId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "tenantId",
+            "in": "query",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Mappings et diagnostics bornés",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/BusinessPosConnectionDetail" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "403": { "$ref": "#/components/responses/AuthorizationProblem" }
+        }
+      }
+    },
+    "/business/pos/store-mappings": {
+      "put": {
+        "operationId": "upsertBusinessPosStoreMapping",
+        "summary": "Crée ou remappe explicitement une référence Store POS",
+        "security": [{ "workOsBearer": [] }],
+        "x-fideleo-audience": "staff",
+        "parameters": [
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": { "type": "string", "pattern": "^\"[1-9][0-9]*\"$" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/UpsertPosStoreMappingRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Mapping durable versionné",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/PosMappingResult" } }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "403": { "$ref": "#/components/responses/AuthorizationProblem" },
+          "404": {
+            "description": "Connexion ou cible absente",
+            "x-fideleo-error-codes": ["POS_MAPPING_NOT_FOUND"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "412": {
+            "description": "Version de mapping obsolète",
+            "x-fideleo-error-codes": ["POS_MAPPING_VERSION_CONFLICT"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "422": {
+            "description": "Payload strict invalide",
+            "x-fideleo-error-codes": ["VALIDATION_FAILED"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          }
+        }
+      }
+    },
+    "/business/pos/member-mappings": {
+      "put": {
+        "operationId": "upsertBusinessPosMemberMapping",
+        "summary": "Crée ou remappe explicitement une référence membre POS",
+        "description": "Aucun email, téléphone, nom ou Customer global n'est accepté comme clé de liaison.",
+        "security": [{ "workOsBearer": [] }],
+        "x-fideleo-audience": "staff",
+        "parameters": [
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": { "type": "string", "pattern": "^\"[1-9][0-9]*\"$" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/UpsertPosMemberMappingRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Mapping durable versionné",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/PosMappingResult" } }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "403": { "$ref": "#/components/responses/AuthorizationProblem" },
+          "404": {
+            "description": "Connexion ou cible absente",
+            "x-fideleo-error-codes": ["POS_MAPPING_NOT_FOUND"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "412": {
+            "description": "Version de mapping obsolète",
+            "x-fideleo-error-codes": ["POS_MAPPING_VERSION_CONFLICT"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "422": {
+            "description": "Payload strict invalide",
+            "x-fideleo-error-codes": ["VALIDATION_FAILED"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          }
+        }
+      }
+    },
     "/integrations/pos/{connectionId}/events": {
       "post": {
         "operationId": "receivePosEvent",
@@ -3250,6 +3423,151 @@
           }
         }
       },
+      "BusinessPosConnectionList": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/BusinessPosConnection" }
+          }
+        },
+        "additionalProperties": false
+      },
+      "BusinessPosConnection": {
+        "type": "object",
+        "required": [
+          "connectionId",
+          "providerKey",
+          "name",
+          "status",
+          "secretConfigured",
+          "rotationActive",
+          "storeMappingCount",
+          "memberMappingCount",
+          "pendingCount"
+        ],
+        "properties": {
+          "connectionId": { "type": "string", "format": "uuid" },
+          "providerKey": { "type": "string", "minLength": 1, "maxLength": 80 },
+          "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "status": { "enum": ["ACTIVE", "SUSPENDED"] },
+          "secretConfigured": { "type": "boolean" },
+          "rotationActive": { "type": "boolean" },
+          "storeMappingCount": { "type": "string", "pattern": "^(0|[1-9][0-9]*)$" },
+          "memberMappingCount": { "type": "string", "pattern": "^(0|[1-9][0-9]*)$" },
+          "pendingCount": { "type": "string", "pattern": "^(0|[1-9][0-9]*)$" }
+        },
+        "additionalProperties": false
+      },
+      "UpsertPosStoreMappingRequest": {
+        "type": "object",
+        "required": ["tenantId", "connectionId", "externalStoreRef", "storeId"],
+        "properties": {
+          "tenantId": { "type": "string", "format": "uuid" },
+          "connectionId": { "type": "string", "format": "uuid" },
+          "externalStoreRef": { "$ref": "#/components/schemas/PosExternalReference" },
+          "storeId": { "type": "string", "format": "uuid" }
+        },
+        "additionalProperties": false
+      },
+      "UpsertPosMemberMappingRequest": {
+        "type": "object",
+        "required": ["tenantId", "connectionId", "externalMemberRef", "membershipId"],
+        "properties": {
+          "tenantId": { "type": "string", "format": "uuid" },
+          "connectionId": { "type": "string", "format": "uuid" },
+          "externalMemberRef": { "$ref": "#/components/schemas/PosExternalReference" },
+          "membershipId": { "type": "string", "format": "uuid" }
+        },
+        "additionalProperties": false
+      },
+      "PosMappingResult": {
+        "type": "object",
+        "required": ["mappingId", "version", "outcome"],
+        "properties": {
+          "mappingId": { "type": "string", "format": "uuid" },
+          "version": { "type": "string", "pattern": "^[1-9][0-9]*$" },
+          "outcome": { "enum": ["CREATED", "UPDATED", "REPLAY"] }
+        },
+        "additionalProperties": false
+      },
+      "BusinessPosConnectionDetail": {
+        "type": "object",
+        "required": ["mappings", "diagnostics"],
+        "properties": {
+          "mappings": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/BusinessPosMapping" }
+          },
+          "diagnostics": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/BusinessPosDiagnostic" }
+          }
+        },
+        "additionalProperties": false
+      },
+      "BusinessPosMapping": {
+        "type": "object",
+        "required": [
+          "kind",
+          "mappingId",
+          "externalRef",
+          "targetId",
+          "targetName",
+          "targetStatus",
+          "version",
+          "updatedAt"
+        ],
+        "properties": {
+          "kind": { "enum": ["STORE", "MEMBER"] },
+          "mappingId": { "type": "string", "format": "uuid" },
+          "externalRef": { "$ref": "#/components/schemas/PosExternalReference" },
+          "targetId": { "type": "string", "format": "uuid" },
+          "targetName": { "type": "string" },
+          "targetStatus": { "enum": ["ACTIVE", "SUSPENDED", "CLOSED"] },
+          "version": { "type": "string", "pattern": "^[1-9][0-9]*$" },
+          "updatedAt": { "type": "string", "format": "date-time" }
+        },
+        "additionalProperties": false
+      },
+      "BusinessPosDiagnostic": {
+        "type": "object",
+        "required": [
+          "inboxId",
+          "eventType",
+          "externalEventId",
+          "status",
+          "reason",
+          "externalStoreRef",
+          "externalMemberRef",
+          "receivedAt",
+          "processedAt"
+        ],
+        "properties": {
+          "inboxId": { "type": "string", "format": "uuid" },
+          "eventType": { "enum": ["SaleObserved", "VisitObserved", "SaleReversed"] },
+          "externalEventId": { "$ref": "#/components/schemas/PosExternalReference" },
+          "status": {
+            "enum": [
+              "RECEIVED",
+              "PROCESSING",
+              "WAITING_MAPPING",
+              "WAITING_RECONCILIATION",
+              "PROCESSED",
+              "QUARANTINED"
+            ]
+          },
+          "reason": { "type": ["string", "null"] },
+          "externalStoreRef": { "$ref": "#/components/schemas/PosExternalReference" },
+          "externalMemberRef": {
+            "oneOf": [{ "$ref": "#/components/schemas/PosExternalReference" }, { "type": "null" }]
+          },
+          "receivedAt": { "type": "string", "format": "date-time" },
+          "processedAt": { "type": ["string", "null"], "format": "date-time" }
+        },
+        "additionalProperties": false
+      },
       "ProgramMode": { "type": "string", "enum": ["POINTS", "VISITS"] },
       "ProgramVersionStatus": {
         "type": "string",
@@ -3503,18 +3821,23 @@
         ],
         "unevaluatedProperties": false
       },
+      "PosVisitActivityRequest": {
+        "allOf": [
+          { "$ref": "#/components/schemas/ActivityCommon" },
+          {
+            "type": "object",
+            "required": ["source", "kind"],
+            "properties": { "source": { "const": "POS" }, "kind": { "const": "VISIT" } }
+          }
+        ],
+        "unevaluatedProperties": false
+      },
       "RecordActivityRequest": {
         "oneOf": [
           { "$ref": "#/components/schemas/StaffVisitActivityRequest" },
-          { "$ref": "#/components/schemas/PosPurchaseActivityRequest" }
-        ],
-        "discriminator": {
-          "propertyName": "source",
-          "mapping": {
-            "STAFF": "#/components/schemas/StaffVisitActivityRequest",
-            "POS": "#/components/schemas/PosPurchaseActivityRequest"
-          }
-        }
+          { "$ref": "#/components/schemas/PosPurchaseActivityRequest" },
+          { "$ref": "#/components/schemas/PosVisitActivityRequest" }
+        ]
       },
       "Activity": {
         "type": "object",
@@ -4334,6 +4657,8 @@
           "PROGRAM_VERSION_REQUIRED",
           "PROGRAM_VERSION_NOT_AVAILABLE",
           "POS_EVENT_INVALID",
+          "POS_MAPPING_NOT_FOUND",
+          "POS_MAPPING_VERSION_CONFLICT",
           "POS_WEBHOOK_CONFIGURATION_UNAVAILABLE",
           "POS_WEBHOOK_PAYLOAD_TOO_LARGE",
           "POS_WEBHOOK_RATE_LIMITED",
@@ -4436,6 +4761,8 @@
           "PROGRAM_VERSION_REQUIRED": [428],
           "PROGRAM_VERSION_NOT_AVAILABLE": [409],
           "POS_EVENT_INVALID": [422],
+          "POS_MAPPING_NOT_FOUND": [404],
+          "POS_MAPPING_VERSION_CONFLICT": [412],
           "POS_WEBHOOK_CONFIGURATION_UNAVAILABLE": [503],
           "POS_WEBHOOK_PAYLOAD_TOO_LARGE": [413],
           "POS_WEBHOOK_RATE_LIMITED": [429],

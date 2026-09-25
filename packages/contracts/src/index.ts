@@ -490,6 +490,102 @@ export type BusinessOperationContextListResponse = z.infer<
   typeof businessOperationContextListResponseSchema
 >;
 
+const posMappingExternalReferenceSchema = z
+  .string()
+  .min(1)
+  .max(200)
+  .refine((value) => value.trim() === value && !/\p{Cc}/u.test(value));
+
+export const upsertPosStoreMappingRequestSchema = z
+  .object({
+    tenantId: z.string().uuid(),
+    connectionId: z.string().uuid(),
+    externalStoreRef: posMappingExternalReferenceSchema,
+    storeId: z.string().uuid(),
+  })
+  .strict();
+export const upsertPosMemberMappingRequestSchema = z
+  .object({
+    tenantId: z.string().uuid(),
+    connectionId: z.string().uuid(),
+    externalMemberRef: posMappingExternalReferenceSchema,
+    membershipId: z.string().uuid(),
+  })
+  .strict();
+export type UpsertPosStoreMappingRequest = z.infer<typeof upsertPosStoreMappingRequestSchema>;
+export type UpsertPosMemberMappingRequest = z.infer<typeof upsertPosMemberMappingRequestSchema>;
+export const parseUpsertPosStoreMappingRequest = (value: unknown) =>
+  upsertPosStoreMappingRequestSchema.parse(value);
+export const parseUpsertPosMemberMappingRequest = (value: unknown) =>
+  upsertPosMemberMappingRequestSchema.parse(value);
+
+export const posMappingResponseSchema = z
+  .object({
+    mappingId: z.string().uuid(),
+    version: postgresPositiveBigintSchema,
+    outcome: z.enum(['CREATED', 'UPDATED', 'REPLAY']),
+  })
+  .strict();
+export type PosMappingResponse = z.infer<typeof posMappingResponseSchema>;
+
+export const businessPosConnectionSchema = z
+  .object({
+    connectionId: z.string().uuid(),
+    providerKey: z.string().min(1).max(80),
+    name: z.string().min(1).max(120),
+    status: z.enum(['ACTIVE', 'SUSPENDED']),
+    secretConfigured: z.boolean(),
+    rotationActive: z.boolean(),
+    storeMappingCount: postgresNonNegativeBigintSchema,
+    memberMappingCount: postgresNonNegativeBigintSchema,
+    pendingCount: postgresNonNegativeBigintSchema,
+  })
+  .strict();
+export const businessPosConnectionListSchema = z
+  .object({ items: z.array(businessPosConnectionSchema) })
+  .strict();
+export type BusinessPosConnectionListResponse = z.infer<typeof businessPosConnectionListSchema>;
+
+export const businessPosMappingSchema = z
+  .object({
+    kind: z.enum(['STORE', 'MEMBER']),
+    mappingId: z.string().uuid(),
+    externalRef: posMappingExternalReferenceSchema,
+    targetId: z.string().uuid(),
+    targetName: z.string(),
+    targetStatus: z.enum(['ACTIVE', 'SUSPENDED', 'CLOSED']),
+    version: postgresPositiveBigintSchema,
+    updatedAt: z.string().datetime({ offset: true }),
+  })
+  .strict();
+export const businessPosDiagnosticSchema = z
+  .object({
+    inboxId: z.string().uuid(),
+    eventType: z.enum(['SaleObserved', 'VisitObserved', 'SaleReversed']),
+    externalEventId: posMappingExternalReferenceSchema,
+    status: z.enum([
+      'RECEIVED',
+      'PROCESSING',
+      'WAITING_MAPPING',
+      'WAITING_RECONCILIATION',
+      'PROCESSED',
+      'QUARANTINED',
+    ]),
+    reason: z.string().nullable(),
+    externalStoreRef: posMappingExternalReferenceSchema,
+    externalMemberRef: posMappingExternalReferenceSchema.nullable(),
+    receivedAt: z.string().datetime({ offset: true }),
+    processedAt: z.string().datetime({ offset: true }).nullable(),
+  })
+  .strict();
+export const businessPosConnectionDetailSchema = z
+  .object({
+    mappings: z.array(businessPosMappingSchema),
+    diagnostics: z.array(businessPosDiagnosticSchema),
+  })
+  .strict();
+export type BusinessPosConnectionDetailResponse = z.infer<typeof businessPosConnectionDetailSchema>;
+
 export const consentChannelSchema = z.enum(['EMAIL']);
 export const consentDecisionValueSchema = z.enum(['GRANTED', 'DENIED']);
 
@@ -1014,9 +1110,21 @@ export const posPurchaseActivityRequestSchema = z
   })
   .strict();
 
-export const recordActivityRequestSchema = z.discriminatedUnion('source', [
+export const posVisitActivityRequestSchema = z
+  .object({
+    source: z.literal('POS'),
+    kind: z.literal('VISIT'),
+    sourceRef: activitySourceRefSchema,
+    membershipId: z.string().uuid(),
+    storeId: z.string().uuid(),
+    occurredAt: z.string().datetime({ offset: true }),
+  })
+  .strict();
+
+export const recordActivityRequestSchema = z.union([
   staffVisitActivityRequestSchema,
   posPurchaseActivityRequestSchema,
+  posVisitActivityRequestSchema,
 ]);
 export type RecordActivityRequest = z.infer<typeof recordActivityRequestSchema>;
 
@@ -1133,6 +1241,8 @@ export const apiErrorCodeValues = [
   'PROGRAM_VERSION_REQUIRED',
   'PROGRAM_VERSION_NOT_AVAILABLE',
   'POS_EVENT_INVALID',
+  'POS_MAPPING_NOT_FOUND',
+  'POS_MAPPING_VERSION_CONFLICT',
   'POS_WEBHOOK_CONFIGURATION_UNAVAILABLE',
   'POS_WEBHOOK_PAYLOAD_TOO_LARGE',
   'POS_WEBHOOK_RATE_LIMITED',
@@ -1239,6 +1349,8 @@ export const apiErrorStatuses = {
   PROGRAM_VERSION_REQUIRED: [428],
   PROGRAM_VERSION_NOT_AVAILABLE: [409],
   POS_EVENT_INVALID: [422],
+  POS_MAPPING_NOT_FOUND: [404],
+  POS_MAPPING_VERSION_CONFLICT: [412],
   POS_WEBHOOK_CONFIGURATION_UNAVAILABLE: [503],
   POS_WEBHOOK_PAYLOAD_TOO_LARGE: [413],
   POS_WEBHOOK_RATE_LIMITED: [429],

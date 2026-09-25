@@ -32,7 +32,33 @@ import {
   parseCustomerMerchantDirectoryQuery,
   parseCustomerLoyaltyHistoryQuery,
   customerLoyaltyResponseSchema,
+  parseUpsertPosMemberMappingRequest,
+  parseUpsertPosStoreMappingRequest,
 } from './index';
+
+describe('FID-57 POS mapping contracts', () => {
+  const tenantId = '7755b135-2f6a-448d-a1d9-dff079678913';
+  const connectionId = '318d3f88-9349-4d8e-aee4-d1514c1431e8';
+  const targetId = '5f6a3fc7-1ac3-4b2b-a8ca-3114378f48c8';
+
+  it('accepts only explicit opaque references and internal targets', () => {
+    expect(
+      parseUpsertPosStoreMappingRequest({
+        tenantId,
+        connectionId,
+        externalStoreRef: 'sim-store-001',
+        storeId: targetId,
+      }),
+    ).toMatchObject({ externalStoreRef: 'sim-store-001' });
+    expect(() =>
+      parseUpsertPosMemberMappingRequest({
+        tenantId,
+        connectionId,
+        email: 'customer@example.test',
+      }),
+    ).toThrow();
+  });
+});
 
 const envelope = {
   eventId: '318d3f88-9349-4d8e-aee4-d1514c1431e8',

@@ -113,6 +113,10 @@ export function createAcceptedActivity(input: Omit<Activity, 'status'>): Activit
     if (input.kind !== 'VISIT' || input.observedMinor !== null || input.currency !== null) {
       return invalid('A Staff activity must be a VISIT without POS amount or currency.');
     }
+  } else if (input.kind === 'VISIT') {
+    if (input.observedMinor !== null || input.currency !== null) {
+      return invalid('A POS VISIT must not contain an amount or currency.');
+    }
   } else if (
     input.kind !== 'PURCHASE' ||
     input.observedMinor === null ||
@@ -122,7 +126,7 @@ export function createAcceptedActivity(input: Omit<Activity, 'status'>): Activit
     !/^[A-Z]{3}$/u.test(input.currency) ||
     !iso4217Currencies.has(input.currency)
   ) {
-    return invalid('A POS activity must be a PURCHASE with a positive bigint amount and currency.');
+    return invalid('A POS PURCHASE must contain a positive bigint amount and currency.');
   }
 
   return {

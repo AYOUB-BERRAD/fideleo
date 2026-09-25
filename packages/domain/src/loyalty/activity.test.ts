@@ -39,6 +39,27 @@ describe('Activity', () => {
     ).toMatchObject({ observedMinor: 9_007_199_254_740_993n, earnedQuantity: 7n });
   });
 
+  it('accepts a POS VISIT only without amount or currency', () => {
+    expect(
+      createAcceptedActivity({
+        ...base,
+        kind: 'VISIT',
+        source: 'POS',
+        observedMinor: null,
+        currency: null,
+      }),
+    ).toMatchObject({ source: 'POS', kind: 'VISIT' });
+    expect(() =>
+      createAcceptedActivity({
+        ...base,
+        kind: 'VISIT',
+        source: 'POS',
+        observedMinor: 1n,
+        currency: 'MAD',
+      }),
+    ).toThrow();
+  });
+
   it('rejects malformed source pairs, amounts and currencies', () => {
     expect(() =>
       createAcceptedActivity({

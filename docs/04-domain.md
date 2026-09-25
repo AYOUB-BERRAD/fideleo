@@ -223,5 +223,12 @@ n'entraînent aucune Activity, écriture ledger, Membership ou rapprochement dan
 transport signé et l'inbox durable appartiennent à FID-56, le mapping et les retours orphelins ou
 désordonnés à FID-57, et tout adaptateur fournisseur réel à FID-58.
 
+FID-57 transforme une observation durable uniquement après résolution explicite de
+`externalStoreRef` et `externalMemberRef`. Une vente devient `POS/PURCHASE`, une visite
+`POS/VISIT`; leur identité métier combine connexion et référence externe, pas le seul `eventId`.
+Un retour intégral retrouve l'Activity par `saleRef` et produit un `RETURN` FID-32. Un retour reçu
+avant sa vente attend puis est rejoué. Les retours partiels, excédentaires ou incohérents restent en
+rapprochement explicite : aucun prorata Loyalty n'est inventé.
+
 
 Source Confluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407899

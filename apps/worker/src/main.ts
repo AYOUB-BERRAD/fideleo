@@ -4,6 +4,8 @@ import { parseWorkerEnvironment } from '@fideleo/config';
 import {
   PostgresLoyaltyExpirationProcessor,
   PostgresOutboxDeliveryRepository,
+  PostgresPosInboxProcessor,
+  PostgresPosInboxRepository,
   PostgresRedemptionExpirationProcessor,
 } from '@fideleo/database';
 import { Module } from '@nestjs/common';
@@ -19,6 +21,7 @@ import {
 } from './outbox-dispatcher';
 import { LoyaltyExpirationPoller } from './expiration-poller';
 import { RedemptionExpirationPoller } from './redemption-expiration-poller';
+import { PosInboxPoller } from './pos-inbox-poller';
 
 @Module({})
 class WorkerModule {}
@@ -27,6 +30,7 @@ async function bootstrap() {
   const environment = parseWorkerEnvironment(process.env);
   const context = await NestFactory.createApplicationContext(WorkerModule);
   const pool = new Pool({ connectionString: environment.DATABASE_WORKER_URL });
+  const runtimePool = new Pool({ connectionString: environment.DATABASE_URL });
   const queue = new Queue<OutboxJobData>(OUTBOX_QUEUE_NAME, {
     connection: bullMqConnectionFromUrl(environment.REDIS_URL),
   });
@@ -49,6 +53,14 @@ async function bootstrap() {
     new PostgresRedemptionExpirationProcessor(pool),
     environment.EXPIRATION_BATCH_SIZE,
   );
+  const posInboxPoller = new PosInboxPoller(
+    new PostgresPosInboxProcessor(new PostgresPosInboxRepository(pool, runtimePool), runtimePool, {
+      leaseOwner: `pos-worker-${randomUUID()}`,
+      leaseMs: environment.POS_INBOX_LEASE_MS,
+      retryMs: environment.POS_INBOX_RETRY_MS,
+      batchSize: environment.POS_INBOX_BATCH_SIZE,
+    }),
+  );
   let stopping = false;
   const stop = () => {
     stopping = true;
@@ -57,23 +69,33 @@ async function bootstrap() {
   process.once('SIGTERM', stop);
   try {
     while (!stopping) {
-      const [dispatchResult, expirationResult, redemptionResult] = await Promise.all([
+      const [dispatchResult, expirationResult, redemptionResult, posResult] = await Promise.all([
         dispatcher.dispatchOnce(),
         expirationPoller.processOnce(),
         redemptionExpirationPoller.processOnce(),
+        posInboxPoller.processOnce(),
       ]);
       if (
         dispatchResult.claimed === 0 &&
         expirationResult.claimedAccounts === 0 &&
-        redemptionResult.claimed === 0
+        redemptionResult.claimed === 0 &&
+        posResult.claimed === 0
       ) {
         await new Promise((resolve) =>
-          setTimeout(resolve, Math.min(environment.OUTBOX_POLL_MS, environment.EXPIRATION_POLL_MS)),
+          setTimeout(
+            resolve,
+            Math.min(
+              environment.OUTBOX_POLL_MS,
+              environment.EXPIRATION_POLL_MS,
+              environment.POS_INBOX_POLL_MS,
+            ),
+          ),
         );
       }
     }
   } finally {
     await queue.close();
+    await runtimePool.end();
     await pool.end();
     await context.close();
   }

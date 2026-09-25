@@ -77,6 +77,7 @@ describe('FID-36 review-fix migration upgrade from 0019', () => {
         '0025_fid_40_business_operation_context.sql',
         '0026_fid_56_pos_webhook_inbox.sql',
         '0027_fid_56_pos_rate_bucket_cleanup.sql',
+        '0028_fid_57_pos_mapping_reconciliation.sql',
       ],
       pending: [],
     });

@@ -225,3 +225,14 @@ sont ensuite relus depuis PostgreSQL. Pour préserver le contrat v1, `status` co
 enum et devient déprécié; `redemptionState` est ajouté comme état canonique. Une Redemption honorée
 utilise le placeholder terminal `status=EXPIRED` et `redemptionState=FULFILLED`; le placeholder sera
 supprimé dans une future v2. Aucune validation offline n'existe.
+
+### Administration POS B22
+
+- `GET /v1/business/pos/connections?tenantId=…` ;
+- `GET /v1/business/pos/connections/{connectionId}?tenantId=…` ;
+- `PUT /v1/business/pos/store-mappings` ;
+- `PUT /v1/business/pos/member-mappings`.
+
+Ces routes Staff exigent `tenant.manage`. Une création n'envoie pas `If-Match`; un remap vers une
+autre cible exige la version courante. La même cible est un replay. Le contrat membre strict ne
+contient aucun email et les lectures excluent secrets et payload brut.

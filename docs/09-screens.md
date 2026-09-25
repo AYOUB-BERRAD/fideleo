@@ -95,3 +95,7 @@ C15 lit la session existante, les consentements tenant-scoped à la demande et l
 FID-27. Les deep links acceptés sont une liste fermée et toute ressource Loyalty est revalidée par
 l'API Customer-scoped. B24 relit le contexte Business FID-40 et retire les données dès que l'accès
 n'est plus autorisé.
+
+B22 (`/integrations/pos`) liste les connexions, mappings explicites et diagnostics bornés accessibles
+à un Owner. Elle permet de lier les références opaques Store/Membership et rend visibles les inbox
+en attente sans afficher secret, HMAC, payload brut, email Customer ou fournisseur réel.
