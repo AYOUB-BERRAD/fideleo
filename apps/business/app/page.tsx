@@ -1,27 +1,17 @@
-import { signOut, withAuth } from '@workos-inc/authkit-nextjs';
-import Link from 'next/link';
+import { withAuth } from '@workos-inc/authkit-nextjs';
+import { BusinessAppShell } from './components/business-app-shell';
+import { BusinessHome } from './components/business-home';
 
 export default async function Page() {
   const { user } = await withAuth({ ensureSignedIn: true });
-  async function logout() {
-    'use server';
-    await signOut();
-  }
-
+  const shellUser = {
+    firstName: user.firstName ?? null,
+    lastName: user.lastName ?? null,
+    email: user.email,
+  };
   return (
-    <main>
-      <h1>Fideleo Business</h1>
-      <p>Session Staff AuthKit active pour {user.firstName ?? user.email}.</p>
-      <p>
-        <Link href="/operations">Ouvrir le poste d’opérations magasin</Link>
-        <Link href="/rewards">Administrer le catalogue de récompenses</Link>
-        <Link href="/settings">Paramètres et confidentialité</Link>
-        <Link href="/integrations/pos">Intégrations POS</Link>
-        <Link href="/onboarding">Configurer mon enseigne</Link>
-      </p>
-      <form action={logout}>
-        <button type="submit">Se déconnecter</button>
-      </form>
-    </main>
+    <BusinessAppShell user={shellUser}>
+      <BusinessHome user={shellUser} />
+    </BusinessAppShell>
   );
 }

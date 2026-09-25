@@ -9,8 +9,8 @@ import type {
 } from '@fideleo/contracts';
 import {
   Button,
-  EmptyState,
   Feedback,
+  ForbiddenState,
   FormField,
   LoadingState,
   Surface,
@@ -316,160 +316,149 @@ export function MerchantOnboardingWizard({
   if (!contexts) return <LoadingState title="Vérification de vos enseignes" />;
   if (owners.length === 0)
     return (
-      <EmptyState
+      <ForbiddenState
         title="Onboarding réservé aux Owners"
         description="Aucun tenant actif avec rôle Owner n’est disponible."
       />
     );
 
   return (
-    <div style={{ color: colors.textPrimary, display: 'grid', gap: spacing.lg }}>
-      <Surface elevated>
-        <h1 style={{ fontSize: typography.size.heading, marginBlockStart: 0 }}>
-          Configurer mon enseigne
-        </h1>
-        <p>
-          Six étapes sobres, sauvegardées côté serveur. Rien n’est publié avant votre confirmation
-          finale.
-        </p>
-        <FormField label="Enseigne" required>
-          {(props) => (
-            <select
-              {...props}
-              disabled={!accessVerified}
-              value={tenantId}
-              onChange={(event) => setTenantId(event.target.value)}
+    <div className="onboarding-layout" style={{ color: colors.textPrimary }}>
+      <div className="onboarding-layout__main">
+        <Surface elevated>
+          <p className="page-header__eyebrow">Progression</p>
+          <h2 style={{ fontSize: typography.size.headingSmall, marginBlockStart: 0 }}>
+            Votre configuration
+          </h2>
+          <FormField label="Enseigne" required>
+            {(props) => (
+              <select
+                {...props}
+                disabled={!accessVerified}
+                value={tenantId}
+                onChange={(event) => setTenantId(event.target.value)}
+              >
+                <option value="">Choisir une enseigne</option>
+                {owners.map((context) => (
+                  <option key={context.tenantId} value={context.tenantId}>
+                    {context.tenantName}
+                  </option>
+                ))}
+              </select>
+            )}
+          </FormField>
+          <ol aria-label="Étapes de configuration" className="onboarding-stepper">
+            {steps.map((item, index) => (
+              <li key={item.id} aria-current={step === item.id ? 'step' : undefined}>
+                {index + 1}. {item.label}
+              </li>
+            ))}
+          </ol>
+          {selected ? <p>Contexte Owner : {selected.tenantName}</p> : null}
+          {message ? (
+            <Feedback
+              tone={
+                message.includes('sauvegardée') || message.includes('publiés')
+                  ? 'success'
+                  : 'warning'
+              }
             >
-              <option value="">Choisir une enseigne</option>
-              {owners.map((context) => (
-                <option key={context.tenantId} value={context.tenantId}>
-                  {context.tenantName}
-                </option>
-              ))}
-            </select>
-          )}
-        </FormField>
-        <ol
-          aria-label="Étapes de configuration"
-          style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            gap: spacing.sm,
-            listStyle: 'none',
-            padding: 0,
-          }}
-        >
-          {steps.map((item, index) => (
-            <li
-              key={item.id}
-              aria-current={step === item.id ? 'step' : undefined}
+              {message}
+            </Feedback>
+          ) : null}
+        </Surface>
+
+        {busy && !onboarding ? <LoadingState title="Reprise du brouillon serveur" /> : null}
+        {onboarding?.status === 'COMPLETED' ? (
+          <Surface>
+            <p className="page-header__eyebrow">Publication terminée</p>
+            <h2>Configuration publiée</h2>
+            <p>
+              Activation terminée le{' '}
+              {new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeStyle: 'short' }).format(
+                new Date(onboarding.completedAt!),
+              )}
+              .
+            </p>
+          </Surface>
+        ) : null}
+        {onboarding && onboarding.status !== 'COMPLETED' ? (
+          <Surface>
+            <div role="status" aria-live="polite">
+              <p className="page-header__eyebrow">Étape en cours</p>
+              <h2>{steps.find((item) => item.id === step)?.label}</h2>
+            </div>
+            {step === 'BRAND' ? <BrandStep draft={draft} setDraft={setDraft} /> : null}
+            {step === 'STORE' ? (
+              <StoreStep
+                draft={draft}
+                setDraft={setDraft}
+                lockedCode={Boolean(onboarding.resources.storeId)}
+              />
+            ) : null}
+            {step === 'PROGRAM' ? (
+              <ProgramStep draft={draft} setDraft={setDraft} preview={preview} />
+            ) : null}
+            {step === 'REWARD' ? (
+              <RewardStep
+                draft={draft}
+                setDraft={setDraft}
+                lockedName={Boolean(onboarding.resources.rewardId)}
+              />
+            ) : null}
+            {step === 'TEAM' ? <TeamStep draft={draft} setDraft={setDraft} /> : null}
+            {step === 'REVIEW' ? (
+              <ReviewStep
+                readiness={readiness}
+                confirmed={confirmed}
+                setConfirmed={setConfirmed}
+                publish={() => void publish()}
+                busy={busy}
+                accessVerified={accessVerified}
+              />
+            ) : null}
+            {step !== 'REVIEW' ? (
+              <Button
+                disabled={!accessVerified}
+                loading={busy}
+                loadingLabel="Sauvegarde…"
+                onClick={() => void saveAndContinue()}
+                style={{ marginBlockStart: spacing.lg }}
+              >
+                Sauvegarder et continuer
+              </Button>
+            ) : null}
+          </Surface>
+        ) : null}
+      </div>
+      {draft.brand ? (
+        <div className="onboarding-layout__preview">
+          <Surface>
+            <p className="page-header__eyebrow">Aperçu en direct</p>
+            <h2>Aperçu client</h2>
+            <div
               style={{
-                border: `1px solid ${step === item.id ? colors.interactive : colors.border}`,
-                borderRadius: radii.pill,
-                padding: `${spacing.xs}px ${spacing.sm}px`,
+                background: draft.brand.primaryColor,
+                borderRadius: radii.lg,
+                color: '#FFFFFF',
+                padding: spacing.lg,
               }}
             >
-              {index + 1}. {item.label}
-            </li>
-          ))}
-        </ol>
-        {selected ? <p>Contexte Owner : {selected.tenantName}</p> : null}
-        {message ? (
-          <Feedback
-            tone={
-              message.includes('sauvegardée') || message.includes('publiés') ? 'success' : 'warning'
-            }
-          >
-            {message}
-          </Feedback>
-        ) : null}
-      </Surface>
-
-      {busy && !onboarding ? <LoadingState title="Reprise du brouillon serveur" /> : null}
-      {onboarding?.status === 'COMPLETED' ? (
-        <Surface>
-          <h2>Configuration publiée</h2>
-          <p>
-            Activation terminée le{' '}
-            {new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeStyle: 'short' }).format(
-              new Date(onboarding.completedAt!),
-            )}
-            .
-          </p>
-        </Surface>
-      ) : null}
-      {onboarding && onboarding.status !== 'COMPLETED' ? (
-        <Surface>
-          <div role="status" aria-live="polite">
-            <h2>{steps.find((item) => item.id === step)?.label}</h2>
-          </div>
-          {step === 'BRAND' ? <BrandStep draft={draft} setDraft={setDraft} /> : null}
-          {step === 'STORE' ? (
-            <StoreStep
-              draft={draft}
-              setDraft={setDraft}
-              lockedCode={Boolean(onboarding.resources.storeId)}
-            />
-          ) : null}
-          {step === 'PROGRAM' ? (
-            <ProgramStep draft={draft} setDraft={setDraft} preview={preview} />
-          ) : null}
-          {step === 'REWARD' ? (
-            <RewardStep
-              draft={draft}
-              setDraft={setDraft}
-              lockedName={Boolean(onboarding.resources.rewardId)}
-            />
-          ) : null}
-          {step === 'TEAM' ? <TeamStep draft={draft} setDraft={setDraft} /> : null}
-          {step === 'REVIEW' ? (
-            <ReviewStep
-              readiness={readiness}
-              confirmed={confirmed}
-              setConfirmed={setConfirmed}
-              publish={() => void publish()}
-              busy={busy}
-              accessVerified={accessVerified}
-            />
-          ) : null}
-          {step !== 'REVIEW' ? (
-            <Button
-              disabled={!accessVerified}
-              loading={busy}
-              loadingLabel="Sauvegarde…"
-              onClick={() => void saveAndContinue()}
-              style={{ marginBlockStart: spacing.lg }}
-            >
-              Sauvegarder et continuer
-            </Button>
-          ) : null}
-        </Surface>
-      ) : null}
-      {draft.brand ? (
-        <Surface>
-          <h2>Aperçu client</h2>
-          <div
-            style={{
-              background: draft.brand.primaryColor,
-              borderRadius: radii.lg,
-              color: '#FFFFFF',
-              padding: spacing.lg,
-            }}
-          >
-            <strong>{selected?.tenantName ?? 'Votre enseigne'}</strong>
-            <p>{draft.store?.name || 'Votre premier magasin'}</p>
-            <p>
-              {draft.program?.mode === 'VISITS' ? 'Fidélité en visites' : 'Fidélité en points'} ·{' '}
-              {draft.reward?.name || 'Premier avantage'}
-            </p>
-            {preview ? (
+              <strong>{selected?.tenantName ?? 'Votre enseigne'}</strong>
+              <p>{draft.store?.name || 'Votre premier magasin'}</p>
               <p>
-                Gain vérifié par le serveur : {preview.units}{' '}
-                {preview.mode === 'POINTS' ? 'points' : 'visite'} par activité.
+                {draft.program?.mode === 'VISITS' ? 'Fidélité en visites' : 'Fidélité en points'} ·{' '}
+                {draft.reward?.name || 'Premier avantage'}
               </p>
-            ) : null}
-          </div>
-        </Surface>
+              {preview ? (
+                <p>
+                  Gain vérifié par le serveur : {preview.units}{' '}
+                  {preview.mode === 'POINTS' ? 'points' : 'visite'} par activité.
+                </p>
+              ) : null}
+            </div>
+          </Surface>
+        </div>
       ) : null}
     </div>
   );
@@ -778,10 +767,13 @@ function ReviewStep({
   return (
     <div style={{ display: 'grid', gap: spacing.md }}>
       {readiness ? (
-        <ul>
+        <ul className="readiness-list">
           {readiness.checks.map((check) => (
             <li key={check.code}>
-              {check.status === 'PASS' ? '✓' : '×'} {check.detail}
+              <span className="readiness-list__icon" aria-hidden="true">
+                {check.status === 'PASS' ? '✓' : '×'}
+              </span>{' '}
+              {check.detail}
             </li>
           ))}
         </ul>

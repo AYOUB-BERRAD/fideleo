@@ -61,6 +61,8 @@ export function PosIntegrationConsole() {
   const [membershipId, setMembershipId] = useState('');
   const [message, setMessage] = useState('');
   const [pending, setPending] = useState(false);
+  const [connectionsLoading, setConnectionsLoading] = useState(false);
+  const [detailLoading, setDetailLoading] = useState(false);
 
   useEffect(() => {
     void json<{ contexts: OperationContext[] }>('/operations/api/contexts')
@@ -70,23 +72,40 @@ export function PosIntegrationConsole() {
   useEffect(() => {
     if (!tenantId) {
       setConnections([]);
+      setConnectionsLoading(false);
       return;
     }
+    setConnectionsLoading(true);
+    setConnections([]);
+    setMessage('');
     void json<{ items: Connection[] }>(
       `/integrations/pos/api?tenantId=${encodeURIComponent(tenantId)}`,
     )
       .then((r) => setConnections(r.items))
-      .catch((e: Error) => setMessage(e.message));
+      .catch((e: Error) => setMessage(e.message))
+      .finally(() => setConnectionsLoading(false));
   }, [tenantId]);
   const loadDetail = async (id = connectionId) => {
     if (!tenantId || !id) return;
-    setDetail(
-      await json<Detail>(
-        `/integrations/pos/api/detail?tenantId=${encodeURIComponent(tenantId)}&connectionId=${encodeURIComponent(id)}`,
-      ),
-    );
+    setDetailLoading(true);
+    setMessage('');
+    try {
+      setDetail(
+        await json<Detail>(
+          `/integrations/pos/api/detail?tenantId=${encodeURIComponent(tenantId)}&connectionId=${encodeURIComponent(id)}`,
+        ),
+      );
+    } catch (error) {
+      setDetail(null);
+      setMessage(error instanceof Error ? error.message : 'Diagnostics indisponibles.');
+    } finally {
+      setDetailLoading(false);
+    }
   };
   const context = contexts?.find((item) => item.tenantId === tenantId);
+  const currentConnection = connections.find(
+    (connection) => connection.connectionId === connectionId,
+  );
   const currentStoreMapping = detail?.mappings.find(
     (mapping) => mapping.kind === 'STORE' && mapping.externalRef === externalStoreRef,
   );
@@ -130,12 +149,16 @@ export function PosIntegrationConsole() {
   return (
     <div style={{ display: 'grid', gap: spacing.lg }}>
       <Surface elevated>
-        <h1 style={{ fontSize: typography.size.heading }}>Intégrations POS</h1>
+        <h2 style={{ fontSize: typography.size.headingSmall }}>Connexion et contexte</h2>
         <p>
           Mapping contrôlé des références externes. Aucun secret, paiement ou fournisseur réel n’est
           exposé.
         </p>
-        {message ? <Feedback tone="information">{message}</Feedback> : null}
+        {message ? (
+          <Feedback tone={message.startsWith('Mapping enregistré') ? 'success' : 'error'}>
+            {message}
+          </Feedback>
+        ) : null}
         <FormField label="Enseigne">
           {(props) => (
             <select
@@ -179,9 +202,37 @@ export function PosIntegrationConsole() {
           )}
         </FormField>
       </Surface>
+      {connectionsLoading ? <LoadingState title="Chargement des connexions" /> : null}
+      {tenantId && !connectionsLoading && connections.length === 0 ? (
+        <EmptyState
+          title="Aucune connexion POS"
+          description="Aucune connexion existante n’est disponible pour cette enseigne."
+        />
+      ) : null}
       {connectionId && context ? (
         <>
+          {currentConnection ? (
+            <Surface>
+              <p className="page-header__eyebrow">Connexion active</p>
+              <h2>{currentConnection.name}</h2>
+              <div className="screen-actions">
+                <span className="status-badge status-badge--success">
+                  {currentConnection.status}
+                </span>
+                <span className="status-badge status-badge--muted">
+                  {currentConnection.providerKey}
+                </span>
+              </div>
+              <ul className="data-list">
+                <li>{currentConnection.storeMappingCount} mapping(s) magasin</li>
+                <li>{currentConnection.memberMappingCount} mapping(s) membre</li>
+                <li>{currentConnection.pendingCount} événement(s) en attente</li>
+              </ul>
+            </Surface>
+          ) : null}
+          {detailLoading ? <LoadingState title="Chargement des mappings et diagnostics" /> : null}
           <Surface>
+            <p className="page-header__eyebrow">Correspondance</p>
             <h2>Mapping magasin</h2>
             <TextField
               label="Référence magasin externe"
@@ -207,7 +258,7 @@ export function PosIntegrationConsole() {
               )}
             </FormField>
             <Button
-              disabled={!externalStoreRef || !storeId}
+              disabled={detailLoading || !externalStoreRef || !storeId}
               loading={pending}
               onClick={() => void save('store')}
             >
@@ -215,6 +266,7 @@ export function PosIntegrationConsole() {
             </Button>
           </Surface>
           <Surface>
+            <p className="page-header__eyebrow">Correspondance</p>
             <h2>Mapping membre explicite</h2>
             <p>Aucun rapprochement par email, téléphone ou nom n’est effectué.</p>
             <TextField
@@ -234,7 +286,7 @@ export function PosIntegrationConsole() {
               onChange={(e) => setMembershipId(e.target.value)}
             />
             <Button
-              disabled={!externalMemberRef || !membershipId}
+              disabled={detailLoading || !externalMemberRef || !membershipId}
               loading={pending}
               onClick={() => void save('member')}
             >
@@ -242,9 +294,10 @@ export function PosIntegrationConsole() {
             </Button>
           </Surface>
           <Surface>
+            <p className="page-header__eyebrow">Suivi</p>
             <h2>Diagnostics</h2>
             {detail?.diagnostics.length ? (
-              <ul>
+              <ul className="data-list">
                 {detail.diagnostics.map((d) => (
                   <li key={d.inboxId}>
                     {d.eventType} · {d.externalEventId} · {d.status}

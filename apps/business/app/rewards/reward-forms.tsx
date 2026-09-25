@@ -116,7 +116,8 @@ export function CreateRewardForm({
   const [state, action, pending] = useActionState(createRewardAction, initial(operationKey));
   return (
     <form action={action} aria-label="Créer une récompense">
-      <h2>Nouvelle récompense</h2>
+      <p className="page-header__eyebrow">Création</p>
+      <h2 id="new-reward-title">Nouvelle récompense</h2>
       <input type="hidden" name="tenantId" value={tenantId} />
       <OperationFields state={state} operationKey={operationKey} />
       <label>
@@ -387,7 +388,9 @@ export function ArchiveRewardForm({
 }) {
   const [state, action, pending] = useActionState(archiveRewardAction, initial(operationKey));
   return (
-    <form action={action} aria-label={`Archiver ${rewardName}`}>
+    <form className="danger-form" action={action} aria-label={`Archiver ${rewardName}`}>
+      <h3>Zone sensible</h3>
+      <p>L’archivage retire cette récompense du catalogue actif.</p>
       <input type="hidden" name="tenantId" value={tenantId} />
       <input type="hidden" name="rewardId" value={rewardId} />
       <input type="hidden" name="revision" value={revision} />
