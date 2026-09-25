@@ -1,0 +1,328 @@
+-- FID-74: server-owned, resumable merchant onboarding orchestration.
+
+CREATE TABLE merchant_onboarding (
+  id uuid PRIMARY KEY,
+  tenant_id uuid NOT NULL REFERENCES tenant(id) ON DELETE RESTRICT,
+  status text NOT NULL DEFAULT 'DRAFT',
+  current_step text NOT NULL DEFAULT 'BRAND',
+  publication_step text NOT NULL DEFAULT 'NONE',
+  version bigint NOT NULL DEFAULT 1,
+  draft_payload jsonb NOT NULL DEFAULT '{}'::jsonb,
+  store_id uuid,
+  program_id uuid,
+  program_version_id uuid,
+  reward_id uuid,
+  reward_version_id uuid,
+  started_at timestamptz NOT NULL,
+  updated_at timestamptz NOT NULL,
+  completed_at timestamptz,
+  last_actor_ref text NOT NULL,
+  CONSTRAINT merchant_onboarding_tenant_id_id_key UNIQUE (tenant_id, id),
+  CONSTRAINT merchant_onboarding_status_check CHECK (status IN ('DRAFT', 'READY', 'COMPLETED')),
+  CONSTRAINT merchant_onboarding_step_check CHECK (
+    current_step IN ('BRAND', 'STORE', 'PROGRAM', 'REWARD', 'TEAM', 'REVIEW')
+  ),
+  CONSTRAINT merchant_onboarding_publication_step_check CHECK (
+    publication_step IN ('NONE', 'PROGRAM_PUBLISHED', 'REWARD_PUBLISHED', 'COMPLETED')
+  ),
+  CONSTRAINT merchant_onboarding_version_check CHECK (version >= 1),
+  CONSTRAINT merchant_onboarding_payload_check CHECK (
+    jsonb_typeof(draft_payload) = 'object' AND pg_column_size(draft_payload) <= 32768
+  ),
+  CONSTRAINT merchant_onboarding_actor_check CHECK (
+    char_length(last_actor_ref) BETWEEN 1 AND 300
+    AND last_actor_ref = btrim(last_actor_ref)
+    AND last_actor_ref !~ '[[:cntrl:]]'
+  ),
+  CONSTRAINT merchant_onboarding_timestamps_check CHECK (
+    updated_at >= started_at
+    AND ((status = 'COMPLETED' AND completed_at IS NOT NULL AND completed_at >= started_at)
+      OR (status <> 'COMPLETED' AND completed_at IS NULL))
+  ),
+  CONSTRAINT merchant_onboarding_completion_check CHECK (
+    (status = 'COMPLETED') = (publication_step = 'COMPLETED')
+  )
+);
+
+CREATE UNIQUE INDEX merchant_onboarding_one_active_per_tenant_idx
+  ON merchant_onboarding (tenant_id) WHERE status <> 'COMPLETED';
+CREATE INDEX merchant_onboarding_activation_idx
+  ON merchant_onboarding (status, current_step, updated_at, tenant_id);
+
+ALTER TABLE merchant_onboarding ENABLE ROW LEVEL SECURITY;
+ALTER TABLE merchant_onboarding FORCE ROW LEVEL SECURITY;
+CREATE POLICY merchant_onboarding_tenant_policy ON merchant_onboarding
+  USING (tenant_id = fideleo_current_tenant_id())
+  WITH CHECK (tenant_id = fideleo_current_tenant_id());
+
+CREATE FUNCTION fideleo_get_or_create_merchant_onboarding(
+  input_tenant_id uuid,
+  input_onboarding_id uuid,
+  input_actor_ref text,
+  input_request_id uuid,
+  input_now timestamptz
+)
+RETURNS SETOF merchant_onboarding
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
+DECLARE current_id uuid; tenant_brand jsonb;
+BEGIN
+  IF input_tenant_id IS DISTINCT FROM public.fideleo_current_tenant_id()
+    OR input_onboarding_id IS NULL OR input_request_id IS NULL OR input_now IS NULL
+    OR input_actor_ref IS NULL OR char_length(input_actor_ref) NOT BETWEEN 1 AND 300
+    OR input_actor_ref <> btrim(input_actor_ref) OR input_actor_ref ~ '[[:cntrl:]]'
+  THEN RAISE EXCEPTION 'Onboarding scope is invalid.' USING ERRCODE = 'P7401'; END IF;
+
+  PERFORM pg_advisory_xact_lock(hashtextextended(input_tenant_id::text || ':merchant-onboarding', 0));
+  SELECT brand_config INTO tenant_brand
+  FROM public.tenant WHERE id = input_tenant_id AND status = 'ACTIVE' FOR KEY SHARE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Tenant is not operational.' USING ERRCODE = 'P7405'; END IF;
+
+  SELECT id INTO current_id FROM public.merchant_onboarding
+  WHERE tenant_id = input_tenant_id
+  ORDER BY (status <> 'COMPLETED') DESC, started_at DESC, id DESC LIMIT 1 FOR UPDATE;
+
+  IF current_id IS NULL THEN
+    INSERT INTO public.merchant_onboarding (
+      id, tenant_id, status, current_step, publication_step, version, draft_payload,
+      started_at, updated_at, last_actor_ref
+    ) VALUES (
+      input_onboarding_id, input_tenant_id, 'DRAFT', 'BRAND', 'NONE', 1,
+      jsonb_build_object('brand', tenant_brand),
+      input_now, input_now, input_actor_ref
+    );
+    INSERT INTO public.audit_event (
+      id, tenant_id, actor_ref, action, resource_type, resource_id,
+      outcome, request_id, occurred_at, details
+    ) VALUES (
+      gen_random_uuid(), input_tenant_id, input_actor_ref, 'onboarding.started',
+      'merchant-onboarding', input_onboarding_id, 'success', input_request_id, input_now,
+      jsonb_build_object('currentStep', 'BRAND')
+    );
+    current_id := input_onboarding_id;
+  END IF;
+
+  RETURN QUERY SELECT * FROM public.merchant_onboarding WHERE tenant_id = input_tenant_id AND id = current_id;
+END;
+$$;
+
+CREATE FUNCTION fideleo_get_merchant_onboarding(input_tenant_id uuid, input_onboarding_id uuid DEFAULT NULL)
+RETURNS SETOF merchant_onboarding
+LANGUAGE sql SECURITY DEFINER STABLE SET search_path = pg_catalog AS $$
+  SELECT onboarding.* FROM public.merchant_onboarding onboarding
+  WHERE public.fideleo_current_tenant_id() = input_tenant_id
+    AND onboarding.tenant_id = input_tenant_id
+    AND (input_onboarding_id IS NULL OR onboarding.id = input_onboarding_id)
+  ORDER BY (onboarding.status <> 'COMPLETED') DESC, onboarding.started_at DESC, onboarding.id DESC
+  LIMIT 1
+$$;
+
+CREATE FUNCTION fideleo_update_merchant_onboarding(
+  input_tenant_id uuid,
+  input_onboarding_id uuid,
+  input_expected_version bigint,
+  input_current_step text,
+  input_draft_payload jsonb,
+  input_actor_ref text,
+  input_now timestamptz
+)
+RETURNS SETOF merchant_onboarding
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
+BEGIN
+  IF input_tenant_id IS DISTINCT FROM public.fideleo_current_tenant_id()
+    OR input_expected_version < 1 OR input_current_step NOT IN ('BRAND','STORE','PROGRAM','REWARD','TEAM','REVIEW')
+    OR jsonb_typeof(input_draft_payload) <> 'object' OR pg_column_size(input_draft_payload) > 32768
+  THEN RAISE EXCEPTION 'Onboarding update is invalid.' USING ERRCODE = 'P7401'; END IF;
+
+  UPDATE public.merchant_onboarding SET current_step = input_current_step,
+    draft_payload = input_draft_payload, version = version + 1,
+    updated_at = input_now, last_actor_ref = input_actor_ref
+  WHERE tenant_id = input_tenant_id AND id = input_onboarding_id
+    AND status <> 'COMPLETED' AND version = input_expected_version;
+  IF NOT FOUND THEN
+    IF EXISTS (SELECT 1 FROM public.merchant_onboarding WHERE tenant_id=input_tenant_id AND id=input_onboarding_id AND status='COMPLETED')
+    THEN RAISE EXCEPTION 'Onboarding is completed.' USING ERRCODE='P7403'; END IF;
+    IF EXISTS (SELECT 1 FROM public.merchant_onboarding WHERE tenant_id=input_tenant_id AND id=input_onboarding_id)
+    THEN RAISE EXCEPTION 'Onboarding version conflict.' USING ERRCODE='P7402'; END IF;
+    RAISE EXCEPTION 'Onboarding not found.' USING ERRCODE='P7404';
+  END IF;
+  RETURN QUERY SELECT * FROM public.merchant_onboarding WHERE tenant_id=input_tenant_id AND id=input_onboarding_id;
+END;
+$$;
+
+CREATE FUNCTION fideleo_link_merchant_onboarding_resource(
+  input_tenant_id uuid,
+  input_onboarding_id uuid,
+  input_expected_version bigint,
+  input_kind text,
+  input_store_id uuid,
+  input_program_id uuid,
+  input_program_version_id uuid,
+  input_reward_id uuid,
+  input_reward_version_id uuid,
+  input_actor_ref text,
+  input_request_id uuid,
+  input_now timestamptz
+)
+RETURNS SETOF merchant_onboarding
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
+DECLARE current public.merchant_onboarding%ROWTYPE;
+BEGIN
+  IF input_tenant_id IS DISTINCT FROM public.fideleo_current_tenant_id()
+    OR input_kind NOT IN ('STORE','PROGRAM','REWARD')
+  THEN RAISE EXCEPTION 'Onboarding resource link is invalid.' USING ERRCODE='P7401'; END IF;
+  SELECT * INTO current FROM public.merchant_onboarding
+  WHERE tenant_id=input_tenant_id AND id=input_onboarding_id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Onboarding not found.' USING ERRCODE='P7404'; END IF;
+  IF current.status='COMPLETED' THEN RAISE EXCEPTION 'Onboarding is completed.' USING ERRCODE='P7403'; END IF;
+
+  IF (input_kind='STORE' AND current.store_id IS NOT NULL AND current.store_id IS DISTINCT FROM input_store_id)
+    OR (input_kind='PROGRAM' AND ((current.program_id IS NOT NULL AND current.program_id IS DISTINCT FROM input_program_id)
+      OR (current.program_version_id IS NOT NULL AND current.program_version_id IS DISTINCT FROM input_program_version_id)))
+    OR (input_kind='REWARD' AND ((current.reward_id IS NOT NULL AND current.reward_id IS DISTINCT FROM input_reward_id)
+      OR (current.reward_version_id IS NOT NULL AND current.reward_version_id IS DISTINCT FROM input_reward_version_id)))
+  THEN RAISE EXCEPTION 'Onboarding resource conflict.' USING ERRCODE='P7406'; END IF;
+
+  IF (input_kind='STORE' AND current.store_id=input_store_id)
+    OR (input_kind='PROGRAM' AND current.program_id=input_program_id AND current.program_version_id=input_program_version_id)
+    OR (input_kind='REWARD' AND current.reward_id=input_reward_id AND current.reward_version_id=input_reward_version_id)
+  THEN RETURN QUERY SELECT * FROM public.merchant_onboarding WHERE tenant_id=input_tenant_id AND id=input_onboarding_id; RETURN; END IF;
+
+  IF current.version <> input_expected_version THEN RAISE EXCEPTION 'Onboarding version conflict.' USING ERRCODE='P7402'; END IF;
+  IF (input_kind='STORE' AND input_store_id IS NULL)
+    OR (input_kind='PROGRAM' AND (input_program_id IS NULL OR input_program_version_id IS NULL))
+    OR (input_kind='REWARD' AND (input_reward_id IS NULL OR input_reward_version_id IS NULL))
+  THEN RAISE EXCEPTION 'Onboarding resource link is invalid.' USING ERRCODE='P7401'; END IF;
+
+  UPDATE public.merchant_onboarding SET
+    store_id=CASE WHEN input_kind='STORE' THEN input_store_id ELSE store_id END,
+    program_id=CASE WHEN input_kind='PROGRAM' THEN input_program_id ELSE program_id END,
+    program_version_id=CASE WHEN input_kind='PROGRAM' THEN input_program_version_id ELSE program_version_id END,
+    reward_id=CASE WHEN input_kind='REWARD' THEN input_reward_id ELSE reward_id END,
+    reward_version_id=CASE WHEN input_kind='REWARD' THEN input_reward_version_id ELSE reward_version_id END,
+    version=version+1, updated_at=input_now, last_actor_ref=input_actor_ref
+  WHERE tenant_id=input_tenant_id AND id=input_onboarding_id;
+
+  INSERT INTO public.audit_event(id,tenant_id,actor_ref,action,resource_type,resource_id,
+    outcome,request_id,occurred_at,details)
+  VALUES(gen_random_uuid(),input_tenant_id,input_actor_ref,'onboarding.resource-linked',
+    'merchant-onboarding',input_onboarding_id,'success',input_request_id,input_now,
+    jsonb_build_object('kind',input_kind));
+  RETURN QUERY SELECT * FROM public.merchant_onboarding WHERE tenant_id=input_tenant_id AND id=input_onboarding_id;
+END;
+$$;
+
+CREATE FUNCTION fideleo_advance_merchant_onboarding_publication(
+  input_tenant_id uuid,
+  input_onboarding_id uuid,
+  input_expected_version bigint,
+  input_from text,
+  input_to text,
+  input_actor_ref text,
+  input_request_id uuid,
+  input_now timestamptz
+)
+RETURNS SETOF merchant_onboarding
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
+DECLARE current public.merchant_onboarding%ROWTYPE;
+BEGIN
+  IF input_tenant_id IS DISTINCT FROM public.fideleo_current_tenant_id()
+    OR input_from NOT IN ('NONE','PROGRAM_PUBLISHED','REWARD_PUBLISHED')
+    OR input_to NOT IN ('PROGRAM_PUBLISHED','REWARD_PUBLISHED','COMPLETED')
+    OR (input_from='NONE' AND input_to<>'PROGRAM_PUBLISHED')
+    OR (input_from='PROGRAM_PUBLISHED' AND input_to<>'REWARD_PUBLISHED')
+    OR (input_from='REWARD_PUBLISHED' AND input_to<>'COMPLETED')
+  THEN RAISE EXCEPTION 'Onboarding publication transition is invalid.' USING ERRCODE='P7401'; END IF;
+  SELECT * INTO current FROM public.merchant_onboarding
+  WHERE tenant_id=input_tenant_id AND id=input_onboarding_id FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Onboarding not found.' USING ERRCODE='P7404'; END IF;
+  IF current.publication_step=input_to OR current.publication_step='COMPLETED' THEN
+    RETURN QUERY SELECT * FROM public.merchant_onboarding WHERE tenant_id=input_tenant_id AND id=input_onboarding_id; RETURN;
+  END IF;
+  IF current.version<>input_expected_version OR current.publication_step<>input_from
+  THEN RAISE EXCEPTION 'Onboarding publication conflict.' USING ERRCODE='P7407'; END IF;
+
+  UPDATE public.merchant_onboarding SET publication_step=input_to,
+    status=CASE WHEN input_to='COMPLETED' THEN 'COMPLETED' ELSE 'READY' END,
+    current_step='REVIEW', version=version+1, updated_at=input_now,
+    completed_at=CASE WHEN input_to='COMPLETED' THEN input_now ELSE NULL END,
+    last_actor_ref=input_actor_ref
+  WHERE tenant_id=input_tenant_id AND id=input_onboarding_id;
+  INSERT INTO public.audit_event(id,tenant_id,actor_ref,action,resource_type,resource_id,
+    outcome,request_id,occurred_at,details)
+  VALUES(gen_random_uuid(),input_tenant_id,input_actor_ref,
+    CASE WHEN input_to='COMPLETED' THEN 'onboarding.completed' ELSE 'onboarding.publication-requested' END,
+    'merchant-onboarding',input_onboarding_id,'success',input_request_id,input_now,
+    jsonb_build_object('from',input_from,'to',input_to));
+  RETURN QUERY SELECT * FROM public.merchant_onboarding WHERE tenant_id=input_tenant_id AND id=input_onboarding_id;
+END;
+$$;
+
+-- FID-34 normally anchors a new Reward to an already published program. The onboarding
+-- boundary needs a real RewardVersion DRAFT before the explicit final publication, so this
+-- narrow function validates the exact linked ProgramVersion DRAFT instead of weakening the
+-- general reward creation function.
+CREATE FUNCTION fideleo_create_onboarding_reward(
+  input_tenant_id uuid, input_reward_id uuid, input_version_id uuid,
+  input_program_id uuid, input_program_version_id uuid, input_name text, input_unit text,
+  input_description text, input_cost_units bigint, input_conditions jsonb,
+  input_actor_ref text, input_request_id uuid, input_now timestamptz
+)
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
+DECLARE draft_mode text;
+BEGIN
+  IF NOT public.fideleo_reward_scope_valid(input_tenant_id)
+  THEN RAISE EXCEPTION 'Reward scope is invalid.' USING ERRCODE='insufficient_privilege'; END IF;
+  IF input_now IS NULL OR input_cost_units < 0 OR input_unit NOT IN ('POINTS','VISITS')
+    OR NOT public.fideleo_reward_conditions_valid(input_conditions)
+  THEN RAISE EXCEPTION 'Reward input is invalid.' USING ERRCODE='P3401'; END IF;
+  SELECT version.mode INTO draft_mode
+  FROM public.program_version version
+  JOIN public.loyalty_program program ON program.tenant_id=version.tenant_id AND program.id=version.program_id
+  WHERE version.tenant_id=input_tenant_id AND version.program_id=input_program_id
+    AND version.id=input_program_version_id AND version.status='DRAFT' AND program.status='ACTIVE'
+  FOR KEY SHARE OF version,program;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Program draft was not found.' USING ERRCODE='P3402'; END IF;
+  IF draft_mode<>input_unit THEN RAISE EXCEPTION 'Reward unit differs from its program.' USING ERRCODE='P3405'; END IF;
+  INSERT INTO public.reward(id,tenant_id,program_id,name,status,created_at,updated_at)
+  VALUES(input_reward_id,input_tenant_id,input_program_id,btrim(input_name),'ACTIVE',input_now,input_now);
+  INSERT INTO public.reward_version(id,tenant_id,reward_id,version,unit,status,description,cost_units,
+    conditions,valid_from,created_at,updated_at)
+  VALUES(input_version_id,input_tenant_id,input_reward_id,1,input_unit,'DRAFT',btrim(input_description),
+    input_cost_units,input_conditions,input_now,input_now,input_now);
+  INSERT INTO public.audit_event(id,tenant_id,actor_ref,action,resource_type,resource_id,
+    outcome,request_id,occurred_at,details)
+  VALUES(gen_random_uuid(),input_tenant_id,input_actor_ref,'reward.created','reward',input_reward_id,
+    'success',input_request_id,input_now,jsonb_build_object('programId',input_program_id,
+      'programVersionId',input_program_version_id,'versionId',input_version_id,'source','ONBOARDING'));
+END;
+$$;
+
+ALTER TABLE audit_event DROP CONSTRAINT audit_event_action_check;
+ALTER TABLE audit_event ADD CONSTRAINT audit_event_action_check CHECK(action IN(
+  'tenant.created','tenant.suspended','store.created','store.updated','reward.created','reward.draft-created',
+  'reward.draft-updated','reward.published','reward.archived','reward.stock-updated','reward.granted',
+  'redemption.reserved','redemption.cancelled','redemption.expired','redemption.fulfilled',
+  'pos.store-mapping-upserted','pos.member-mapping-upserted','onboarding.started',
+  'onboarding.resource-linked','onboarding.publication-requested','onboarding.completed'));
+ALTER TABLE audit_event DROP CONSTRAINT audit_event_resource_type_check;
+ALTER TABLE audit_event ADD CONSTRAINT audit_event_resource_type_check CHECK(resource_type IN(
+  'tenant','store','reward','reward-version','reward-stock','reward-grant','redemption',
+  'pos-store-mapping','pos-member-mapping','merchant-onboarding'));
+
+REVOKE ALL ON merchant_onboarding FROM PUBLIC, fideleo_app, fideleo_worker;
+REVOKE ALL ON FUNCTION fideleo_get_or_create_merchant_onboarding(uuid,uuid,text,uuid,timestamptz),
+  fideleo_get_merchant_onboarding(uuid,uuid),
+  fideleo_update_merchant_onboarding(uuid,uuid,bigint,text,jsonb,text,timestamptz),
+  fideleo_link_merchant_onboarding_resource(uuid,uuid,bigint,text,uuid,uuid,uuid,uuid,uuid,text,uuid,timestamptz),
+  fideleo_advance_merchant_onboarding_publication(uuid,uuid,bigint,text,text,text,uuid,timestamptz)
+  ,fideleo_create_onboarding_reward(uuid,uuid,uuid,uuid,uuid,text,text,text,bigint,jsonb,text,uuid,timestamptz)
+  FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION fideleo_get_or_create_merchant_onboarding(uuid,uuid,text,uuid,timestamptz),
+  fideleo_get_merchant_onboarding(uuid,uuid),
+  fideleo_update_merchant_onboarding(uuid,uuid,bigint,text,jsonb,text,timestamptz),
+  fideleo_link_merchant_onboarding_resource(uuid,uuid,bigint,text,uuid,uuid,uuid,uuid,uuid,text,uuid,timestamptz),
+  fideleo_advance_merchant_onboarding_publication(uuid,uuid,bigint,text,text,text,uuid,timestamptz)
+  ,fideleo_create_onboarding_reward(uuid,uuid,uuid,uuid,uuid,text,text,text,bigint,jsonb,text,uuid,timestamptz)
+  TO fideleo_app;
+
+ALTER ROLE fideleo_app NOSUPERUSER NOBYPASSRLS;

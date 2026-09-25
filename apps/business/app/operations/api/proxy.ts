@@ -15,7 +15,10 @@ export async function operationApiRequest(
   });
   return new NextResponse(await response.text(), {
     status: response.status,
-    headers: { 'content-type': response.headers.get('content-type') ?? 'application/json' },
+    headers: {
+      'content-type': response.headers.get('content-type') ?? 'application/json',
+      ...(response.headers.get('etag') ? { etag: response.headers.get('etag')! } : {}),
+    },
   });
 }
 

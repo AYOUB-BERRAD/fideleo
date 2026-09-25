@@ -1,0 +1,479 @@
+import { randomUUID } from 'node:crypto';
+import path from 'node:path';
+import { runMigrations } from '@fideleo/database';
+import type { FastifyInstance } from 'fastify';
+import { Pool } from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { FakeCustomerSessions } from '../test/fake-customer-sessions';
+import { FakeSessionAuthenticator } from '../test/fake-session-authenticator';
+import { createApiApplication } from './app';
+
+const ownerUrl =
+  process.env.DATABASE_MIGRATION_URL ??
+  'postgresql://fideleo_owner:local_owner_only@localhost:5432/fideleo';
+const runtimeUrl =
+  process.env.DATABASE_URL ?? 'postgresql://fideleo_app:local_dev_only@localhost:5432/fideleo';
+const database = `fideleo_fid74_api_${randomUUID().replaceAll('-', '')}`;
+const inDatabase = (value: string, name: string) => {
+  const url = new URL(value);
+  url.pathname = `/${name}`;
+  return url.toString();
+};
+const hours = {
+  monday: [],
+  tuesday: [],
+  wednesday: [],
+  thursday: [],
+  friday: [],
+  saturday: [],
+  sunday: [],
+};
+
+describe('FID-74 merchant onboarding API', () => {
+  const admin = new Pool({ connectionString: inDatabase(ownerUrl, 'fideleo') });
+  let owner: Pool;
+  let server: FastifyInstance;
+  let closeApplication: () => Promise<void>;
+  const sessions = new FakeSessionAuthenticator();
+  const headers = { authorization: 'Bearer onboarding-owner' };
+  let tenantId = '';
+  let otherTenantId = '';
+  let incompleteTenantId = '';
+  let onboardingId = '';
+  let etag = '';
+
+  beforeAll(async () => {
+    await admin.query(`CREATE DATABASE ${database}`);
+    owner = new Pool({ connectionString: inDatabase(ownerUrl, database) });
+    await runMigrations(owner, path.resolve('packages/database/migrations'));
+    process.env.DATABASE_URL = inDatabase(runtimeUrl, database);
+    process.env.REDIS_URL ??= 'redis://localhost:6379';
+    sessions.register('onboarding-owner', `fid74-owner-${database}`, 'Owner FID-74');
+    const application = await createApiApplication({
+      sessionAuthenticator: sessions,
+      customerSessions: new FakeCustomerSessions(),
+    });
+    await application.init();
+    server = application.getHttpAdapter().getInstance() as FastifyInstance;
+    await server.ready();
+    closeApplication = () => application.close();
+    const createTenant = async (suffix: string) => {
+      const result = await server.inject({
+        method: 'POST',
+        url: '/v1/tenants',
+        headers,
+        payload: {
+          name: `Maison ${suffix}`,
+          slug: `fid74-${suffix}-${database.slice(-8)}`,
+          locale: 'fr-FR',
+          brandConfiguration: { primaryColor: '#123ABC' },
+        },
+      });
+      expect(result.statusCode).toBe(201);
+      return result.json<{ id: string }>().id;
+    };
+    tenantId = await createTenant('a');
+    otherTenantId = await createTenant('b');
+    incompleteTenantId = await createTenant('c');
+  }, 60_000);
+
+  afterAll(async () => {
+    await closeApplication();
+    await owner.end();
+    await admin.query(`DROP DATABASE ${database}`);
+    await admin.end();
+  });
+
+  it('persists a shared draft, rejects a stale device, and materializes each resource once', async () => {
+    const started = await server.inject({
+      method: 'POST',
+      url: '/v1/business/onboarding',
+      headers: { ...headers, 'x-tenant-id': tenantId },
+      payload: {},
+    });
+    expect(started.statusCode).toBe(201);
+    onboardingId = started.json<{ id: string }>().id;
+    etag = started.headers.etag!;
+    const startedAgain = await server.inject({
+      method: 'POST',
+      url: '/v1/business/onboarding',
+      headers: { ...headers, 'x-tenant-id': tenantId },
+      payload: {},
+    });
+    expect(startedAgain.statusCode).toBe(201);
+    expect(startedAgain.json()).toMatchObject({ id: onboardingId });
+    const draft = {
+      brand: { primaryColor: '#5B4BDB', secondaryColor: '#201A5B' },
+      store: {
+        name: 'Centre',
+        code: 'centre',
+        timezone: 'Africa/Nouakchott',
+        hours,
+      },
+      program: {
+        mode: 'POINTS',
+        timezone: 'Africa/Nouakchott',
+        pointsPerActivity: 12,
+      },
+      reward: {
+        name: 'Café offert',
+        description: 'Un café offert au premier magasin.',
+        costUnits: '100',
+        conditions: { kind: 'ALWAYS' },
+        stock: { mode: 'BOUNDED', quantity: '20' },
+      },
+      teamDeferred: true,
+    } as const;
+    const saved = await server.inject({
+      method: 'PATCH',
+      url: `/v1/business/onboarding/${onboardingId}`,
+      headers: { ...headers, 'x-tenant-id': tenantId, 'if-match': etag },
+      payload: { currentStep: 'STORE', draft },
+    });
+    expect(saved.statusCode).toBe(200);
+    const stale = await server.inject({
+      method: 'PATCH',
+      url: `/v1/business/onboarding/${onboardingId}`,
+      headers: { ...headers, 'x-tenant-id': tenantId, 'if-match': etag },
+      payload: { currentStep: 'PROGRAM', draft },
+    });
+    expect(stale.statusCode).toBe(412);
+    expect(stale.json()).toMatchObject({ code: 'ONBOARDING_VERSION_CONFLICT' });
+    etag = saved.headers.etag!;
+
+    for (const kind of ['store', 'program', 'reward'] as const) {
+      const created = await server.inject({
+        method: 'POST',
+        url: `/v1/business/onboarding/${onboardingId}/${kind}`,
+        headers: { ...headers, 'x-tenant-id': tenantId, 'if-match': etag },
+        payload: {},
+      });
+      if (created.statusCode !== 201) {
+        const debug = await owner.query(
+          `SELECT id,reward_id,store_id,program_id FROM merchant_onboarding WHERE id=$1`,
+          [onboardingId],
+        );
+        throw new Error(`${kind}: ${created.body}; ${JSON.stringify(debug.rows)}`);
+      }
+      expect(created.statusCode, `${kind}: ${created.body}`).toBe(201);
+      etag = created.headers.etag!;
+      const replay = await server.inject({
+        method: 'POST',
+        url: `/v1/business/onboarding/${onboardingId}/${kind}`,
+        headers: { ...headers, 'x-tenant-id': tenantId, 'if-match': '"1"' },
+        payload: {},
+      });
+      expect(replay.statusCode, `${kind} replay: ${replay.body}`).toBe(201);
+      etag = replay.headers.etag!;
+    }
+    const resumed = await server.inject({
+      method: 'GET',
+      url: '/v1/business/onboarding',
+      headers: { ...headers, 'x-tenant-id': tenantId },
+    });
+    expect(resumed.statusCode).toBe(200);
+    expect(resumed.json()).toMatchObject({
+      id: onboardingId,
+      draft,
+      resources: {
+        storeId: expect.any(String),
+        programId: expect.any(String),
+        programVersionId: expect.any(String),
+        rewardId: expect.any(String),
+        rewardVersionId: expect.any(String),
+      },
+    });
+    const counts = await owner.query(
+      `SELECT
+        (SELECT count(*)::int FROM store WHERE tenant_id=$1) stores,
+        (SELECT count(*)::int FROM loyalty_program WHERE tenant_id=$1) programs,
+        (SELECT count(*)::int FROM reward WHERE tenant_id=$1) rewards`,
+      [tenantId],
+    );
+    expect(counts.rows[0]).toEqual({ stores: 1, programs: 1, rewards: 1 });
+  }, 30_000);
+
+  it('uses the true Program preview and publishes only after explicit confirmation', async () => {
+    const preview = await server.inject({
+      method: 'GET',
+      url: `/v1/business/onboarding/${onboardingId}/preview`,
+      headers: { ...headers, 'x-tenant-id': tenantId },
+    });
+    expect(preview.statusCode).toBe(200);
+    expect(preview.json()).toMatchObject({ mode: 'POINTS', units: 12 });
+    const readiness = await server.inject({
+      method: 'GET',
+      url: `/v1/business/onboarding/${onboardingId}/readiness`,
+      headers: { ...headers, 'x-tenant-id': tenantId },
+    });
+    expect(readiness.statusCode).toBe(200);
+    expect(readiness.json()).toMatchObject({ ready: true });
+
+    const noConfirmation = await server.inject({
+      method: 'POST',
+      url: `/v1/business/onboarding/${onboardingId}/publication`,
+      headers: { ...headers, 'x-tenant-id': tenantId, 'if-match': etag },
+      payload: { confirmed: false },
+    });
+    expect(noConfirmation.statusCode).toBe(422);
+    expect(
+      await owner.query(
+        `SELECT status FROM program_version WHERE tenant_id=$1 UNION ALL
+         SELECT status FROM reward_version WHERE tenant_id=$1`,
+        [tenantId],
+      ),
+    ).toMatchObject({ rows: [{ status: 'DRAFT' }, { status: 'DRAFT' }] });
+
+    const published = await server.inject({
+      method: 'POST',
+      url: `/v1/business/onboarding/${onboardingId}/publication`,
+      headers: { ...headers, 'x-tenant-id': tenantId, 'if-match': etag },
+      payload: { confirmed: true },
+    });
+    expect(published.statusCode).toBe(201);
+    expect(published.json()).toMatchObject({
+      status: 'COMPLETED',
+      publicationStep: 'COMPLETED',
+    });
+    etag = published.headers.etag!;
+    const states = await owner.query(
+      `SELECT
+        (SELECT status FROM program_version WHERE tenant_id=$1) program_status,
+        (SELECT status FROM reward_version WHERE tenant_id=$1) reward_status,
+        (SELECT completed_at IS NOT NULL FROM merchant_onboarding WHERE tenant_id=$1) completed`,
+      [tenantId],
+    );
+    expect(states.rows[0]).toEqual({
+      program_status: 'PUBLISHED',
+      reward_status: 'PUBLISHED',
+      completed: true,
+    });
+  }, 30_000);
+
+  it('supports VISITS/unlimited and resumes a concurrent publication after Program commit', async () => {
+    const started = await server.inject({
+      method: 'POST',
+      url: '/v1/business/onboarding',
+      headers: { ...headers, 'x-tenant-id': otherTenantId },
+      payload: {},
+    });
+    let currentEtag = started.headers.etag!;
+    const id = started.json<{ id: string }>().id;
+    const visitDraft = {
+      brand: { primaryColor: '#234567' },
+      store: {
+        name: 'Visites',
+        code: 'visites',
+        timezone: 'UTC',
+        hours,
+      },
+      program: { mode: 'VISITS', timezone: 'UTC' },
+      reward: {
+        name: 'Avantage visites',
+        description: 'Disponible après plusieurs visites.',
+        costUnits: '5',
+        conditions: { kind: 'ALWAYS' },
+        stock: { mode: 'UNLIMITED' },
+      },
+      teamDeferred: true,
+    } as const;
+    const saved = await server.inject({
+      method: 'PATCH',
+      url: `/v1/business/onboarding/${id}`,
+      headers: { ...headers, 'x-tenant-id': otherTenantId, 'if-match': currentEtag },
+      payload: { currentStep: 'REVIEW', draft: visitDraft },
+    });
+    currentEtag = saved.headers.etag!;
+    let state = saved.json<{
+      resources: { programId: string | null; programVersionId: string | null };
+    }>();
+    for (const kind of ['store', 'program', 'reward'] as const) {
+      const created = await server.inject({
+        method: 'POST',
+        url: `/v1/business/onboarding/${id}/${kind}`,
+        headers: { ...headers, 'x-tenant-id': otherTenantId, 'if-match': currentEtag },
+        payload: {},
+      });
+      expect(created.statusCode, created.body).toBe(201);
+      currentEtag = created.headers.etag!;
+      state = created.json();
+    }
+    const preview = await server.inject({
+      method: 'GET',
+      url: `/v1/business/onboarding/${id}/preview`,
+      headers: { ...headers, 'x-tenant-id': otherTenantId },
+    });
+    expect(preview.json()).toMatchObject({ mode: 'VISITS', units: 1 });
+    expect(
+      (
+        await owner.query(
+          `SELECT mode,remaining_quantity FROM reward_store_stock WHERE tenant_id=$1`,
+          [otherTenantId],
+        )
+      ).rows[0],
+    ).toEqual({ mode: 'UNLIMITED', remaining_quantity: null });
+
+    const programCommitted = await server.inject({
+      method: 'POST',
+      url: `/v1/business/programs/${state.resources.programId}/versions/${state.resources.programVersionId}/publication`,
+      headers: { ...headers, 'x-tenant-id': otherTenantId, 'if-match': '"published-0"' },
+    });
+    expect(programCommitted.statusCode).toBe(200);
+    const beforeRetry = await server.inject({
+      method: 'GET',
+      url: '/v1/business/onboarding',
+      headers: { ...headers, 'x-tenant-id': otherTenantId },
+    });
+    expect(beforeRetry.json()).toMatchObject({ publicationStep: 'NONE', status: 'DRAFT' });
+
+    const concurrent = await Promise.all(
+      Array.from({ length: 20 }, () =>
+        server.inject({
+          method: 'POST',
+          url: `/v1/business/onboarding/${id}/publication`,
+          headers: { ...headers, 'x-tenant-id': otherTenantId, 'if-match': currentEtag },
+          payload: { confirmed: true },
+        }),
+      ),
+    );
+    expect(concurrent.every((item) => item.statusCode < 500)).toBe(true);
+    expect(
+      concurrent.some((item) => item.statusCode === 201),
+      JSON.stringify({ status: concurrent[0]?.statusCode, body: concurrent[0]?.body }),
+    ).toBe(true);
+    const completed = await server.inject({
+      method: 'GET',
+      url: '/v1/business/onboarding',
+      headers: { ...headers, 'x-tenant-id': otherTenantId },
+    });
+    expect(completed.json()).toMatchObject({ status: 'COMPLETED', publicationStep: 'COMPLETED' });
+    const publishedCounts = await owner.query(
+      `SELECT
+       (SELECT count(*)::int FROM program_version WHERE tenant_id=$1 AND status='PUBLISHED') programs,
+       (SELECT count(*)::int FROM reward_version WHERE tenant_id=$1 AND status='PUBLISHED') rewards`,
+      [otherTenantId],
+    );
+    expect(publishedCounts.rows[0]).toEqual({ programs: 1, rewards: 1 });
+  }, 30_000);
+
+  it('refuses publication when the server checklist is incomplete', async () => {
+    const started = await server.inject({
+      method: 'POST',
+      url: '/v1/business/onboarding',
+      headers: { ...headers, 'x-tenant-id': incompleteTenantId },
+      payload: {},
+    });
+    const refused = await server.inject({
+      method: 'POST',
+      url: `/v1/business/onboarding/${started.json<{ id: string }>().id}/publication`,
+      headers: {
+        ...headers,
+        'x-tenant-id': incompleteTenantId,
+        'if-match': started.headers.etag!,
+      },
+      payload: { confirmed: true },
+    });
+    expect(refused.statusCode).toBe(409);
+    expect(refused.json()).toMatchObject({ code: 'ONBOARDING_NOT_READY' });
+    expect(
+      (
+        await owner.query('SELECT count(*)::int count FROM program_version WHERE tenant_id=$1', [
+          incompleteTenantId,
+        ])
+      ).rows[0]?.count,
+    ).toBe(0);
+  });
+
+  it('fails closed across tenants and allows only the active Owner role', async () => {
+    const crossTenant = await server.inject({
+      method: 'GET',
+      url: `/v1/business/onboarding/${onboardingId}/readiness`,
+      headers: { ...headers, 'x-tenant-id': incompleteTenantId },
+    });
+    expect(crossTenant.statusCode).toBe(404);
+
+    const staffUserId = randomUUID();
+    const membershipId = randomUUID();
+    const subject = `fid74-manager-${database}`;
+    sessions.register('onboarding-manager', subject, 'Manager FID-74');
+    await owner.query(
+      `INSERT INTO staff_user(id,provider,subject,display_name,status,created_at,updated_at)
+       VALUES($1,'workos',$2,'Manager FID-74','ACTIVE',now(),now())`,
+      [staffUserId, subject],
+    );
+    await owner.query(
+      `INSERT INTO staff_membership(id,tenant_id,staff_user_id,role,status,all_stores,created_at,updated_at)
+       VALUES($1,$2,$3,'MANAGER','ACTIVE',true,now(),now())`,
+      [membershipId, incompleteTenantId, staffUserId],
+    );
+    const denied = await server.inject({
+      method: 'POST',
+      url: '/v1/business/onboarding',
+      headers: { authorization: 'Bearer onboarding-manager', 'x-tenant-id': incompleteTenantId },
+      payload: {},
+    });
+    expect(denied.statusCode).toBe(403);
+
+    const secondOwnerUserId = randomUUID();
+    const secondOwnerMembershipId = randomUUID();
+    const secondOwnerSubject = `fid74-second-owner-${database}`;
+    sessions.register('onboarding-second-owner', secondOwnerSubject, 'Second Owner FID-74');
+    await owner.query(
+      `INSERT INTO staff_user(id,provider,subject,display_name,status,created_at,updated_at)
+       VALUES($1,'workos',$2,'Second Owner FID-74','ACTIVE',now(),now())`,
+      [secondOwnerUserId, secondOwnerSubject],
+    );
+    await owner.query(
+      `INSERT INTO staff_membership(id,tenant_id,staff_user_id,role,status,all_stores,created_at,updated_at)
+       VALUES($1,$2,$3,'OWNER','ACTIVE',true,now(),now())`,
+      [secondOwnerMembershipId, tenantId, secondOwnerUserId],
+    );
+    const shared = await server.inject({
+      method: 'GET',
+      url: '/v1/business/onboarding',
+      headers: {
+        authorization: 'Bearer onboarding-second-owner',
+        'x-tenant-id': tenantId,
+      },
+    });
+    expect(shared.statusCode).toBe(200);
+    expect(shared.json()).toMatchObject({ id: onboardingId, status: 'COMPLETED' });
+
+    const originalOwnerMembership = await owner.query<{ id: string }>(
+      `SELECT membership.id
+       FROM staff_membership membership
+       JOIN staff_user staff ON staff.id=membership.staff_user_id
+       WHERE membership.tenant_id=$1 AND staff.subject=$2`,
+      [incompleteTenantId, `fid74-owner-${database}`],
+    );
+    const beforeRevocation = await server.inject({
+      method: 'GET',
+      url: '/v1/business/onboarding',
+      headers: { ...headers, 'x-tenant-id': incompleteTenantId },
+    });
+    const incompleteOnboarding = beforeRevocation.json<{ id: string }>();
+    const readinessBeforeRevocation = await server.inject({
+      method: 'GET',
+      url: `/v1/business/onboarding/${incompleteOnboarding.id}/readiness`,
+      headers: { ...headers, 'x-tenant-id': incompleteTenantId },
+    });
+    expect(readinessBeforeRevocation.statusCode).toBe(200);
+    await owner.query(
+      `UPDATE staff_membership
+       SET status='REVOKED',revoked_at=now(),updated_at=now()
+       WHERE id=$1`,
+      [originalOwnerMembership.rows[0]!.id],
+    );
+    const revoked = await server.inject({
+      method: 'POST',
+      url: `/v1/business/onboarding/${incompleteOnboarding.id}/publication`,
+      headers: {
+        ...headers,
+        'x-tenant-id': incompleteTenantId,
+        'if-match': beforeRevocation.headers.etag!,
+      },
+      payload: { confirmed: true },
+    });
+    expect(revoked.statusCode).toBe(403);
+  });
+});

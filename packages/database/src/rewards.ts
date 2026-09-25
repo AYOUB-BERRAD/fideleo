@@ -373,6 +373,7 @@ export class PostgresRewardCatalogGateway implements RewardCatalogGateway {
       'reward.create.v1',
       {
         programId: command.programId,
+        ...(command.programVersionId ? { programVersionId: command.programVersionId } : {}),
         name: command.name,
         unit: command.unit,
         description: command.description,
@@ -381,11 +382,15 @@ export class PostgresRewardCatalogGateway implements RewardCatalogGateway {
       },
       'CREATED',
       async (client, rewardId, now) => {
-        await client.query('SELECT fideleo_create_reward($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)', [
+        const functionName = command.programVersionId
+          ? 'fideleo_create_onboarding_reward'
+          : 'fideleo_create_reward';
+        const values = [
           command.tenantId,
           rewardId,
           versionId,
           command.programId,
+          ...(command.programVersionId ? [command.programVersionId] : []),
           command.name,
           command.unit,
           command.description,
@@ -394,7 +399,9 @@ export class PostgresRewardCatalogGateway implements RewardCatalogGateway {
           command.actorRef,
           requestId(command.requestId),
           now,
-        ]);
+        ];
+        const placeholders = values.map((_, index) => `$${index + 1}`).join(',');
+        await client.query(`SELECT ${functionName}(${placeholders})`, values);
       },
     );
   }

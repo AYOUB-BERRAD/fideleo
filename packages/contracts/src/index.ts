@@ -170,6 +170,154 @@ export function parseUpdateStoreRequest(value: unknown): UpdateStoreRequest {
   return updateStoreRequestSchema.parse(value);
 }
 
+export const merchantOnboardingStepSchema = z.enum([
+  'BRAND',
+  'STORE',
+  'PROGRAM',
+  'REWARD',
+  'TEAM',
+  'REVIEW',
+]);
+export const merchantOnboardingStatusSchema = z.enum(['DRAFT', 'READY', 'COMPLETED']);
+export const merchantOnboardingPublicationStepSchema = z.enum([
+  'NONE',
+  'PROGRAM_PUBLISHED',
+  'REWARD_PUBLISHED',
+  'COMPLETED',
+]);
+const onboardingRewardConditionsSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('ALWAYS') }).strict(),
+  z.object({ kind: z.literal('TERMS'), summary: z.string().trim().min(1).max(500) }).strict(),
+]);
+
+export const merchantOnboardingDraftSchema = z
+  .object({
+    brand: tenantBrandConfigurationSchema.optional(),
+    store: createStoreRequestSchema.omit({ brandConfiguration: true }).optional(),
+    program: z
+      .object({
+        mode: z.enum(['POINTS', 'VISITS']),
+        timezone: timezoneSchema,
+        pointsPerActivity: z.number().int().min(1).max(1_000_000).optional(),
+      })
+      .strict()
+      .superRefine((value, context) => {
+        if (value.mode === 'POINTS' && value.pointsPerActivity === undefined) {
+          context.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ['pointsPerActivity'],
+            message: 'pointsPerActivity is required for POINTS.',
+          });
+        }
+        if (value.mode === 'VISITS' && value.pointsPerActivity !== undefined) {
+          context.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ['pointsPerActivity'],
+            message: 'pointsPerActivity is not allowed for VISITS.',
+          });
+        }
+      })
+      .optional(),
+    reward: z
+      .object({
+        name: z.string().trim().min(1).max(120),
+        description: z.string().trim().min(1).max(1_000),
+        costUnits: postgresPositiveBigintSchema,
+        conditions: onboardingRewardConditionsSchema,
+        stock: z.discriminatedUnion('mode', [
+          z.object({ mode: z.literal('UNLIMITED') }).strict(),
+          z
+            .object({
+              mode: z.literal('BOUNDED'),
+              quantity: postgresPositiveBigintSchema,
+            })
+            .strict(),
+        ]),
+      })
+      .strict()
+      .optional(),
+    teamDeferred: z.boolean().optional(),
+  })
+  .strict();
+
+export type MerchantOnboardingDraft = z.infer<typeof merchantOnboardingDraftSchema>;
+
+export const updateMerchantOnboardingRequestSchema = z
+  .object({
+    currentStep: merchantOnboardingStepSchema,
+    draft: merchantOnboardingDraftSchema,
+  })
+  .strict();
+export type UpdateMerchantOnboardingRequest = z.infer<typeof updateMerchantOnboardingRequestSchema>;
+
+export const merchantOnboardingResourceResponseSchema = z
+  .object({
+    storeId: z.string().uuid().nullable(),
+    programId: z.string().uuid().nullable(),
+    programVersionId: z.string().uuid().nullable(),
+    rewardId: z.string().uuid().nullable(),
+    rewardVersionId: z.string().uuid().nullable(),
+  })
+  .strict();
+
+export const merchantOnboardingResponseSchema = z
+  .object({
+    id: z.string().uuid(),
+    tenantId: z.string().uuid(),
+    status: merchantOnboardingStatusSchema,
+    currentStep: merchantOnboardingStepSchema,
+    publicationStep: merchantOnboardingPublicationStepSchema,
+    version: positiveDecimalIntegerSchema,
+    draft: merchantOnboardingDraftSchema,
+    resources: merchantOnboardingResourceResponseSchema,
+    startedAt: z.string().datetime({ offset: true }),
+    updatedAt: z.string().datetime({ offset: true }),
+    completedAt: z.string().datetime({ offset: true }).nullable(),
+  })
+  .strict();
+export type MerchantOnboardingResponse = z.infer<typeof merchantOnboardingResponseSchema>;
+
+export const onboardingReadinessCodeSchema = z.enum([
+  'TENANT_OPERATIONAL',
+  'OWNER_AUTHORIZED',
+  'STORE_OPERATIONAL',
+  'PROGRAM_DRAFT_VALID',
+  'PROGRAM_PREVIEW_VALID',
+  'PROGRAM_RULE_CONFIGURED',
+  'REWARD_DRAFT_VALID',
+  'REWARD_UNIT_MATCHES',
+  'REWARD_STOCK_CONFIGURED',
+]);
+export const onboardingReadinessResponseSchema = z
+  .object({
+    ready: z.boolean(),
+    checks: z.array(
+      z
+        .object({
+          code: onboardingReadinessCodeSchema,
+          status: z.enum(['PASS', 'FAIL']),
+          detail: z.string().min(1).max(240),
+        })
+        .strict(),
+    ),
+  })
+  .strict();
+export type OnboardingReadinessResponse = z.infer<typeof onboardingReadinessResponseSchema>;
+
+export const publishMerchantOnboardingRequestSchema = z
+  .object({ confirmed: z.literal(true) })
+  .strict();
+
+export function parseUpdateMerchantOnboardingRequest(
+  value: unknown,
+): UpdateMerchantOnboardingRequest {
+  return updateMerchantOnboardingRequestSchema.parse(value);
+}
+
+export function parsePublishMerchantOnboardingRequest(value: unknown): { confirmed: true } {
+  return publishMerchantOnboardingRequestSchema.parse(value);
+}
+
 export const customerResponseSchema = z
   .object({
     id: z.string().uuid(),
@@ -1228,6 +1376,13 @@ export const apiErrorCodeValues = [
   'MEMBERSHIP_INVALID',
   'MEMBERSHIP_JOIN_UNAVAILABLE',
   'MEMBERSHIP_NOT_FOUND',
+  'ONBOARDING_ALREADY_COMPLETED',
+  'ONBOARDING_NOT_FOUND',
+  'ONBOARDING_NOT_READY',
+  'ONBOARDING_PUBLICATION_CONFLICT',
+  'ONBOARDING_RESOURCE_CONFLICT',
+  'ONBOARDING_VERSION_CONFLICT',
+  'ONBOARDING_VERSION_REQUIRED',
   'PROGRAM_ALREADY_EXISTS',
   'PROGRAM_EXPIRATION_POLICY_INVALID',
   'PROGRAM_DRAFT_INCOMPLETE',
@@ -1336,6 +1491,13 @@ export const apiErrorStatuses = {
   MEMBERSHIP_INVALID: [422],
   MEMBERSHIP_JOIN_UNAVAILABLE: [409],
   MEMBERSHIP_NOT_FOUND: [404],
+  ONBOARDING_ALREADY_COMPLETED: [409],
+  ONBOARDING_NOT_FOUND: [404],
+  ONBOARDING_NOT_READY: [409],
+  ONBOARDING_PUBLICATION_CONFLICT: [412],
+  ONBOARDING_RESOURCE_CONFLICT: [409],
+  ONBOARDING_VERSION_CONFLICT: [412],
+  ONBOARDING_VERSION_REQUIRED: [428],
   PROGRAM_ALREADY_EXISTS: [409],
   PROGRAM_EXPIRATION_POLICY_INVALID: [422],
   PROGRAM_DRAFT_INCOMPLETE: [422],

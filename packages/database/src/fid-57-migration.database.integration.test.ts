@@ -106,7 +106,10 @@ describe('FID-57 POS reconciliation migration', () => {
       [conflict, tenant, quarantinedInbox, 'c'.repeat(64)],
     );
     expect(await runMigrations(upgradePool, migrationsDirectory)).toEqual({
-      applied: ['0028_fid_57_pos_mapping_reconciliation.sql'],
+      applied: [
+        '0028_fid_57_pos_mapping_reconciliation.sql',
+        '0029_fid_74_merchant_onboarding.sql',
+      ],
       pending: [],
     });
     const rows = await upgradePool.query(
@@ -147,10 +150,10 @@ describe('FID-57 POS reconciliation migration', () => {
       pending: [],
     });
   }, 60_000);
-  it('migrates fresh through 0028 with narrow privileges', async () => {
+  it('migrates fresh through current migrations with narrow FID-57 privileges', async () => {
     const result = await runMigrations(freshPool, migrationsDirectory);
     expect(result.applied.at(0)).toBe('0001_l0_baseline.sql');
-    expect(result.applied.at(-1)).toBe('0028_fid_57_pos_mapping_reconciliation.sql');
+    expect(result.applied.at(-1)).toBe('0029_fid_74_merchant_onboarding.sql');
     const proof = await freshPool.query(`SELECT
       (SELECT relforcerowsecurity FROM pg_class WHERE oid='pos_store_mapping'::regclass) forced,
       has_table_privilege('fideleo_app','pos_store_mapping','INSERT') app_insert,

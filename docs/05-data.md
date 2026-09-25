@@ -232,3 +232,14 @@ FID-57 ajoute `pos_store_mapping`, `pos_member_mapping`, `pos_sale_activity_link
 et liens résultat Activity/Adjustment. Son lifecycle est `RECEIVED`, `PROCESSING`,
 `WAITING_MAPPING`, `WAITING_RECONCILIATION`, `PROCESSED` ou `QUARANTINED`. Toutes les nouvelles
 tables sont tenant-owned avec RLS forcée et FK composites.
+
+## FID-74 — onboarding commerçant reprenable
+
+`merchant_onboarding` est un orchestrateur tenant-owned : son JSON strict conserve seulement les
+saisies du wizard et ses colonnes lient les vrais Store, Program/ProgramVersion et
+Reward/RewardVersion. Un index partiel garantit un seul onboarding non terminé par tenant. La
+version bigint protège les sauvegardes multi-appareil; les checkpoints `NONE`,
+`PROGRAM_PUBLISHED`, `REWARD_PUBLISHED`, `COMPLETED` rendent la publication reprenable sans dupliquer
+les ressources métier. `started_at`, `current_step`, `updated_at` et `completed_at` permettent de
+mesurer la durée d'activation et les sorties par étape sans timeout ni qualification automatique
+d'abandon. RLS est activée et forcée; le runtime n'a aucun CRUD direct.

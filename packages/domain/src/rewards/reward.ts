@@ -323,6 +323,7 @@ export interface CreateRewardCommand {
   actorRef: string;
   requestId: string;
   programId: string;
+  programVersionId?: string;
   name: string;
   unit: LoyaltyUnit;
   description: string;

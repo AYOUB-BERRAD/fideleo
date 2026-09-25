@@ -54,6 +54,7 @@ prochaine revalidation sans rechargement manuel.
 | B22 | Business | Intégrations POS | Connexion, mapping, secrets masqués, diagnostics et rapprochement | Signature invalide ; retour orphelin ; duplicate | Integrations |
 | B23 | Business | Audit et exports | Actions filtrées, états export et téléchargement limité | Export expiré ; rôle sans accès nominatif | Audit |
 | B24 | Business | Paramètres et confidentialité | Canaux, caps, règles de données et informations du tenant | Modification sensible requiert rôle et audit | Tenancy |
+| B25 | Business | Onboarding commerçant | Enseigne, magasin, programme, avantage, équipe différée, checklist et publication explicite | Reprise multi-appareil ; conflit de version ; publication partielle | Tenancy / Loyalty / Rewards |
 
 ## Parcours de recette
 P1 : C01 → C04 → C05 → C06 → C03 ; B03 → B04 ; retour C07 montre le gain exact.
@@ -99,3 +100,8 @@ n'est plus autorisé.
 B22 (`/integrations/pos`) liste les connexions, mappings explicites et diagnostics bornés accessibles
 à un Owner. Elle permet de lier les références opaques Store/Membership et rend visibles les inbox
 en attente sans afficher secret, HMAC, payload brut, email Customer ou fournisseur réel.
+
+FID-74 livre B25 dans `/onboarding`. Le wizard responsive en six étapes sauvegarde son draft côté
+serveur et utilise les vrais Store, Program, preview et Reward. L'étape Équipe est honnêtement
+différée tant qu'aucune invitation Staff réelle n'existe. La checklist vient du serveur et le seul
+CTA terminal est « Publier mon programme » après confirmation explicite.

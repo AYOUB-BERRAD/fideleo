@@ -15,6 +15,7 @@ import {
 import type { OperationContext } from './tenancy';
 
 export interface CreateStoreCommand {
+  id?: string;
   tenantId: string;
   name: string;
   code: string;
@@ -82,7 +83,7 @@ export class CreateStore {
       assertTenantOperational(tenant);
       const store = createStore({
         ...command,
-        id: this.dependencies.newId(),
+        id: command.id ?? this.dependencies.newId(),
         brandOverride: command.brandConfiguration,
         now: this.dependencies.now(),
       });
