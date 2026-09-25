@@ -123,5 +123,13 @@ Le worker FID-57 réclame les inbox via une fonction bornée réservée à `fide
 `tenant.manage` et une session active sur mutation. Aucun contrat de mapping n'accepte email,
 téléphone, nom ou Customer global, et aucune projection ne retourne de référence secrète POS.
 
+FID-74 exige une Membership Staff `OWNER` active et `tenant.manage`; les mutations revalident la
+session sensible. Le brouillon serveur et ses ressources sont toujours tenant-scoped. `ETag` et
+`If-Match` empêchent l'écrasement silencieux entre appareils. La publication finale requiert une
+confirmation explicite et revalide Owner, tenant, Store, Program et Reward; une readiness passée ne
+confère jamais un droit durable. Les fonctions SQL sont étroites, `SECURITY DEFINER` avec
+`search_path=pg_catalog`, privées de `PUBLIC`, et le rôle applicatif ne reçoit aucun CRUD sur la
+table d'orchestration.
+
 
 Source Confluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3342338

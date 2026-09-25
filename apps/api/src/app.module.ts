@@ -98,6 +98,7 @@ import {
   BusinessPosDependencies,
   type BusinessPosOperations,
 } from './business-pos.controller';
+import { MerchantOnboardingController, OnboardingDependencies } from './onboarding.controller';
 
 @Controller('health')
 @PublicRoute()
@@ -168,6 +169,7 @@ export class AppModule {
         StaffRedemptionsController,
         PosWebhooksController,
         BusinessPosController,
+        MerchantOnboardingController,
       ],
       providers: [
         TenantDependencies,
@@ -227,6 +229,7 @@ export class AppModule {
         options.businessPosOperations
           ? { provide: BusinessPosDependencies, useValue: options.businessPosOperations }
           : BusinessPosDependencies,
+        OnboardingDependencies,
         AuthenticationGuard,
         { provide: APP_GUARD, useExisting: AuthenticationGuard },
       ],

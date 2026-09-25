@@ -85,6 +85,7 @@ export interface ProgramEarning {
 }
 
 export type ProgramErrorCode =
+  | 'ONBOARDING_PUBLICATION_IN_PROGRESS'
   | 'PROGRAM_EXPIRATION_POLICY_INVALID'
   | 'PROGRAM_ALREADY_EXISTS'
   | 'PROGRAM_DRAFT_INCOMPLETE'

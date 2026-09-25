@@ -34,7 +34,68 @@ import {
   customerLoyaltyResponseSchema,
   parseUpsertPosMemberMappingRequest,
   parseUpsertPosStoreMappingRequest,
+  parsePublishMerchantOnboardingRequest,
+  parseUpdateMerchantOnboardingRequest,
 } from './index';
+
+describe('FID-74 merchant onboarding contracts', () => {
+  const hours = {
+    monday: [],
+    tuesday: [],
+    wednesday: [],
+    thursday: [],
+    friday: [],
+    saturday: [],
+    sunday: [],
+  };
+
+  it('keeps POINTS/VISITS drafts strict and does not collect a team email', () => {
+    expect(
+      parseUpdateMerchantOnboardingRequest({
+        currentStep: 'PROGRAM',
+        draft: {
+          store: { name: 'Centre', code: 'centre', timezone: 'UTC', hours },
+          program: { mode: 'POINTS', timezone: 'UTC', pointsPerActivity: 10 },
+          teamDeferred: true,
+        },
+      }).draft.program,
+    ).toMatchObject({ mode: 'POINTS', pointsPerActivity: 10 });
+    expect(
+      parseUpdateMerchantOnboardingRequest({
+        currentStep: 'PROGRAM',
+        draft: { program: { mode: 'VISITS', timezone: 'UTC' } },
+      }).draft.program,
+    ).toEqual({ mode: 'VISITS', timezone: 'UTC' });
+    expect(() =>
+      parseUpdateMerchantOnboardingRequest({
+        currentStep: 'TEAM',
+        draft: { teamDeferred: true, teamEmail: 'owner@example.test' },
+      }),
+    ).toThrow();
+    expect(() =>
+      parseUpdateMerchantOnboardingRequest({
+        currentStep: 'PROGRAM',
+        draft: { program: { mode: 'POINTS', timezone: 'UTC' } },
+      }),
+    ).toThrow();
+    expect(() =>
+      parseUpdateMerchantOnboardingRequest({
+        currentStep: 'PROGRAM',
+        draft: { program: { mode: 'VISITS', timezone: 'UTC', pointsPerActivity: 1 } },
+      }),
+    ).toThrow();
+  });
+
+  it('requires explicit publication confirmation', () => {
+    expect(parsePublishMerchantOnboardingRequest({ confirmed: true })).toEqual({
+      confirmed: true,
+    });
+    expect(() => parsePublishMerchantOnboardingRequest({ confirmed: false })).toThrow();
+    expect(() =>
+      parsePublishMerchantOnboardingRequest({ confirmed: true, implicit: true }),
+    ).toThrow();
+  });
+});
 
 describe('FID-57 POS mapping contracts', () => {
   const tenantId = '7755b135-2f6a-448d-a1d9-dff079678913';

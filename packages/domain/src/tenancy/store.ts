@@ -41,6 +41,7 @@ export interface Store {
 }
 
 export type StoreErrorCode =
+  | 'ONBOARDING_PUBLICATION_IN_PROGRESS'
   | 'STORE_CODE_CONFLICT'
   | 'STORE_INVALID'
   | 'STORE_NOT_FOUND'

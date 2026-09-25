@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type {
   ArchiveRewardCommand,
+  CreateOnboardingRewardCommand,
   CreateRewardCommand,
   CreateRewardDraftCommand,
   CustomerRewardCatalogItem,
@@ -212,6 +213,8 @@ function mapRewardError(error: unknown): never {
     P3407: ['REWARD_ARCHIVED', 'Reward is archived.'],
     P3408: ['REWARD_VERSION_PROTECTED', 'Reward history is protected.'],
     P3409: ['REWARD_STOCK_INVALID', 'Reward stock input is invalid.'],
+    P7406: ['REWARD_INVALID', 'The reserved onboarding reward conflicts with existing data.'],
+    P7408: ['ONBOARDING_PUBLICATION_IN_PROGRESS', 'Onboarding publication is in progress.'],
   };
   const mapped = mappings[postgresCode(error) ?? ''];
   if (mapped) throw new RewardError(mapped[0], mapped[1]);
@@ -322,12 +325,13 @@ export class PostgresRewardCatalogGateway implements RewardCatalogGateway {
     request: JsonValue,
     action: 'CREATED' | 'DRAFT_CREATED' | 'DRAFT_UPDATED' | 'PUBLISHED' | 'ARCHIVED',
     operation: (client: PoolClient, rewardId: string, now: Date) => Promise<void>,
+    idempotencyIdentity?: string,
   ): Promise<{ replayed: boolean; result: RewardSnapshot }> {
     const rewardId = command.rewardId ?? this.uuid();
     const execution = await this.executor.execute<SnapshotJson>({
       tenantId: command.tenantId,
       commandName: name,
-      idempotencyKey: `${command.actorRef}:${command.idempotencyKey}`,
+      idempotencyKey: idempotencyIdentity ?? `${command.actorRef}:${command.idempotencyKey}`,
       validatedRequest: request,
       execute: async (context) => {
         const changedAt = this.now();
@@ -366,13 +370,18 @@ export class PostgresRewardCatalogGateway implements RewardCatalogGateway {
     return { replayed: execution.replayed, result: fromSnapshotJson(execution.result) };
   }
 
-  create(command: CreateRewardCommand) {
-    const versionId = this.uuid();
+  private createWithIds(
+    command: CreateRewardCommand & { rewardId?: string },
+    versionId: string,
+    idempotencyIdentity?: string,
+  ) {
     return this.mutate(
       command,
       'reward.create.v1',
       {
+        ...(command.rewardId ? { rewardId: command.rewardId, rewardVersionId: versionId } : {}),
         programId: command.programId,
+        ...(command.programVersionId ? { programVersionId: command.programVersionId } : {}),
         name: command.name,
         unit: command.unit,
         description: command.description,
@@ -381,11 +390,15 @@ export class PostgresRewardCatalogGateway implements RewardCatalogGateway {
       },
       'CREATED',
       async (client, rewardId, now) => {
-        await client.query('SELECT fideleo_create_reward($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)', [
+        const functionName = command.programVersionId
+          ? 'fideleo_create_onboarding_reward'
+          : 'fideleo_create_reward';
+        const values = [
           command.tenantId,
           rewardId,
           versionId,
           command.programId,
+          ...(command.programVersionId ? [command.programVersionId] : []),
           command.name,
           command.unit,
           command.description,
@@ -394,8 +407,23 @@ export class PostgresRewardCatalogGateway implements RewardCatalogGateway {
           command.actorRef,
           requestId(command.requestId),
           now,
-        ]);
+        ];
+        const placeholders = values.map((_, index) => `$${index + 1}`).join(',');
+        await client.query(`SELECT ${functionName}(${placeholders})`, values);
       },
+      idempotencyIdentity,
+    );
+  }
+
+  create(command: CreateRewardCommand) {
+    return this.createWithIds(command, this.uuid());
+  }
+
+  createOnboarding(command: CreateOnboardingRewardCommand) {
+    return this.createWithIds(
+      command,
+      command.rewardVersionId,
+      `onboarding-reward:${command.tenantId}:${command.rewardId}`,
     );
   }
 

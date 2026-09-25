@@ -1,5 +1,6 @@
 import {
   ArchiveRewardCatalogItem,
+  CreateOnboardingRewardCatalogItem,
   CreateRewardCatalogItem,
   CreateRewardVersionDraft,
   decodeRewardCursor,
@@ -60,6 +61,7 @@ import { mapAccessError, StaffAuthorization } from './staff-authorization';
 
 export interface RewardOperations {
   create: CreateRewardCatalogItem['execute'];
+  createOnboarding: CreateOnboardingRewardCatalogItem['execute'];
   createDraft: CreateRewardVersionDraft['execute'];
   updateDraft: UpdateRewardVersionDraft['execute'];
   publish: PublishRewardVersionDraft['execute'];
@@ -77,6 +79,7 @@ export class RewardDependencies implements RewardOperations, OnModuleDestroy {
   private readonly gateway: PostgresRewardCatalogGateway;
   private readonly operations: {
     create: CreateRewardCatalogItem;
+    createOnboarding: CreateOnboardingRewardCatalogItem;
     createDraft: CreateRewardVersionDraft;
     updateDraft: UpdateRewardVersionDraft;
     publish: PublishRewardVersionDraft;
@@ -93,6 +96,7 @@ export class RewardDependencies implements RewardOperations, OnModuleDestroy {
     this.gateway = new PostgresRewardCatalogGateway(this.pool);
     this.operations = {
       create: new CreateRewardCatalogItem(this.gateway),
+      createOnboarding: new CreateOnboardingRewardCatalogItem(this.gateway),
       createDraft: new CreateRewardVersionDraft(this.gateway),
       updateDraft: new UpdateRewardVersionDraft(this.gateway),
       publish: new PublishRewardVersionDraft(this.gateway),
@@ -106,6 +110,8 @@ export class RewardDependencies implements RewardOperations, OnModuleDestroy {
   }
 
   create: RewardOperations['create'] = (command) => this.operations.create.execute(command);
+  createOnboarding: RewardOperations['createOnboarding'] = (command) =>
+    this.operations.createOnboarding.execute(command);
   createDraft: RewardOperations['createDraft'] = (command) =>
     this.operations.createDraft.execute(command);
   updateDraft: RewardOperations['updateDraft'] = (command) =>

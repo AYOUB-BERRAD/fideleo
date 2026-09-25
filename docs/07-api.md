@@ -236,3 +236,19 @@ supprimé dans une future v2. Aucune validation offline n'existe.
 Ces routes Staff exigent `tenant.manage`. Une création n'envoie pas `If-Match`; un remap vers une
 autre cible exige la version courante. La même cible est un replay. Le contrat membre strict ne
 contient aucun email et les lectures excluent secrets et payload brut.
+
+### Onboarding commerçant FID-74
+
+- `GET|POST /v1/business/onboarding` reprend ou démarre l'unique parcours actif du tenant ;
+- `PATCH /v1/business/onboarding/{id}` sauvegarde le draft strict avec `If-Match` ;
+- `POST /{id}/store|program|reward` matérialise ou relit les vraies ressources correspondantes ;
+- `GET /{id}/preview` appelle le preview Program réel ;
+- `GET /{id}/readiness` retourne la checklist serveur fermée ;
+- `POST /{id}/publication` exige `confirmed=true`, réserve et fige atomiquement le draft, puis
+  publie via checkpoints Program et Reward.
+
+Toutes les routes sont Staff/OWNER, tenant-scoped. Les réponses d'onboarding portent un `ETag`
+quoté; une version concurrente produit `ONBOARDING_VERSION_CONFLICT`. Aucun changement d'étape ne
+publie implicitement. Dès `PUBLICATION_RESERVED`, PATCH et matérialisation de ressources répondent
+`ONBOARDING_PUBLICATION_IN_PROGRESS`. Le hash du snapshot et les IDs exacts sont revalidés contre
+les ressources réelles à chaque reprise, y compris par un autre Owner.

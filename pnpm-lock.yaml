@@ -93,6 +93,9 @@ importers:
 
   apps/business:
     dependencies:
+      '@fideleo/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
       '@fideleo/design-tokens':
         specifier: workspace:*
         version: link:../../packages/design-tokens

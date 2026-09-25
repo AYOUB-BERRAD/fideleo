@@ -21,11 +21,13 @@ export interface ProgramUseCaseDependencies {
 }
 
 export interface CreateProgramCommand {
+  id?: string;
   tenantId: string;
   name: string;
 }
 
 export interface CreateDraftCommand {
+  id?: string;
   tenantId: string;
   programId: string;
   mode: ProgramMode;
@@ -83,7 +85,7 @@ export class CreateLoyaltyProgram {
         );
       const program = createLoyaltyProgram({
         ...command,
-        id: this.dependencies.newId(),
+        id: command.id ?? this.dependencies.newId(),
         now: this.dependencies.now(),
       });
       await transaction.insertProgram(program);
@@ -125,7 +127,7 @@ export class CreateProgramDraft {
       if (!program) throw new ProgramError('PROGRAM_NOT_FOUND', 'Loyalty program was not found.');
       const version = createProgramVersion({
         ...command,
-        id: this.dependencies.newId(),
+        id: command.id ?? this.dependencies.newId(),
         version: await transaction.nextVersion(program.id),
         now: this.dependencies.now(),
       });

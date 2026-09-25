@@ -39,3 +39,4 @@ export * from './redemptions';
 export * from './pos-webhooks';
 export * from './pos-reconciliation';
 export * from './pos-management';
+export * from './onboarding';

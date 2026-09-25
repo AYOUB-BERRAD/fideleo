@@ -17,6 +17,7 @@ export default async function Page() {
         <Link href="/rewards">Administrer le catalogue de récompenses</Link>
         <Link href="/settings">Paramètres et confidentialité</Link>
         <Link href="/integrations/pos">Intégrations POS</Link>
+        <Link href="/onboarding">Configurer mon enseigne</Link>
       </p>
       <form action={logout}>
         <button type="submit">Se déconnecter</button>

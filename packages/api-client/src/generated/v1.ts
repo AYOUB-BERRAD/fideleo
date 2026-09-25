@@ -112,6 +112,143 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/business/onboarding': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Reprend le brouillon d’onboarding partagé du tenant */
+    get: operations['getMerchantOnboarding'];
+    put?: never;
+    /** Crée ou reprend l’unique onboarding du tenant */
+    post: operations['startMerchantOnboarding'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/business/onboarding/{onboardingId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** Sauvegarde le brouillon typé avec verrouillage optimiste */
+    patch: operations['updateMerchantOnboarding'];
+    trace?: never;
+  };
+  '/business/onboarding/{onboardingId}/preview': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Calcule la preview par le vrai moteur Program DRAFT */
+    get: operations['previewMerchantOnboardingProgram'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/business/onboarding/{onboardingId}/program': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Crée le vrai programme DRAFT, sa règle et sa preview serveur */
+    post: operations['materializeOnboardingProgram'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/business/onboarding/{onboardingId}/publication': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Publie explicitement le programme puis le reward de façon reprenable */
+    post: operations['publishMerchantOnboarding'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/business/onboarding/{onboardingId}/readiness': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Évalue la checklist sur les ressources métier réelles */
+    get: operations['getMerchantOnboardingReadiness'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/business/onboarding/{onboardingId}/reward': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Crée le vrai reward DRAFT et son stock initial */
+    post: operations['materializeOnboardingReward'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/business/onboarding/{onboardingId}/store': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Crée ou met à jour le vrai premier magasin */
+    post: operations['materializeOnboardingStore'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/business/operation-contexts': {
     parameters: {
       query?: never;
@@ -1092,6 +1229,14 @@ export interface components {
       | 'MEMBERSHIP_INVALID'
       | 'MEMBERSHIP_JOIN_UNAVAILABLE'
       | 'MEMBERSHIP_NOT_FOUND'
+      | 'ONBOARDING_ALREADY_COMPLETED'
+      | 'ONBOARDING_NOT_FOUND'
+      | 'ONBOARDING_NOT_READY'
+      | 'ONBOARDING_PUBLICATION_IN_PROGRESS'
+      | 'ONBOARDING_PUBLICATION_CONFLICT'
+      | 'ONBOARDING_RESOURCE_CONFLICT'
+      | 'ONBOARDING_VERSION_CONFLICT'
+      | 'ONBOARDING_VERSION_REQUIRED'
       | 'PROGRAM_ALREADY_EXISTS'
       | 'PROGRAM_EXPIRATION_POLICY_INVALID'
       | 'PROGRAM_DRAFT_INCOMPLETE'
@@ -1858,6 +2003,94 @@ export interface components {
       items: components['schemas']['Membership'][];
       nextCursor: string | null;
     };
+    MerchantOnboarding: {
+      /** Format: date-time */
+      completedAt: string | null;
+      /** @enum {string} */
+      currentStep: 'BRAND' | 'STORE' | 'PROGRAM' | 'REWARD' | 'TEAM' | 'REVIEW';
+      draft: components['schemas']['MerchantOnboardingDraft'];
+      /** Format: uuid */
+      id: string;
+      /** @enum {string} */
+      publicationStep:
+        | 'NONE'
+        | 'PUBLICATION_RESERVED'
+        | 'PROGRAM_PUBLISHED'
+        | 'REWARD_PUBLISHED'
+        | 'COMPLETED';
+      resources: components['schemas']['MerchantOnboardingResources'];
+      /** Format: date-time */
+      startedAt: string;
+      /** @enum {string} */
+      status: 'DRAFT' | 'READY' | 'COMPLETED';
+      /** Format: uuid */
+      tenantId: string;
+      /** Format: date-time */
+      updatedAt: string;
+      version: string;
+    };
+    MerchantOnboardingDraft: {
+      brand?: components['schemas']['BrandConfiguration'];
+      program?: {
+        mode: components['schemas']['ProgramMode'];
+        pointsPerActivity?: number;
+        timezone: string;
+      };
+      reward?: {
+        conditions: components['schemas']['RewardConditions'];
+        costUnits: components['schemas']['PosPositiveBigint'];
+        description: string;
+        name: string;
+        stock:
+          | {
+              /** @constant */
+              mode: 'UNLIMITED';
+            }
+          | {
+              /** @constant */
+              mode: 'BOUNDED';
+              quantity: components['schemas']['PosPositiveBigint'];
+            };
+      };
+      store?: {
+        code: string;
+        hours: components['schemas']['WeeklyHours'];
+        name: string;
+        timezone: string;
+      };
+      teamDeferred?: boolean;
+    };
+    MerchantOnboardingResources: {
+      /** Format: uuid */
+      programId: string | null;
+      /** Format: uuid */
+      programVersionId: string | null;
+      /** Format: uuid */
+      rewardId: string | null;
+      /** Format: uuid */
+      rewardVersionId: string | null;
+      /** Format: uuid */
+      storeId: string | null;
+    };
+    OnboardingReadiness: {
+      checks: {
+        /** @enum {string} */
+        code:
+          | 'TENANT_OPERATIONAL'
+          | 'OWNER_AUTHORIZED'
+          | 'STORE_OPERATIONAL'
+          | 'PROGRAM_DRAFT_VALID'
+          | 'PROGRAM_PREVIEW_VALID'
+          | 'PROGRAM_RULE_CONFIGURED'
+          | 'REWARD_DRAFT_VALID'
+          | 'REWARD_UNIT_MATCHES'
+          | 'REWARD_STOCK_CONFIGURED';
+        detail: string;
+        /** @enum {string} */
+        status: 'PASS' | 'FAIL';
+      }[];
+      ready: boolean;
+    };
     OpeningInterval: {
       closesAt: string;
       opensAt: string;
@@ -2181,6 +2414,10 @@ export interface components {
     };
     /** @enum {string} */
     ProgramVersionStatus: 'DRAFT' | 'PUBLISHED' | 'RETIRED';
+    PublishMerchantOnboardingRequest: {
+      /** @constant */
+      confirmed: true;
+    };
     Readiness: {
       checks: components['schemas']['DependencyChecks'];
       /** @constant */
@@ -2304,6 +2541,11 @@ export interface components {
       /** Format: date-time */
       updatedAt: string;
     };
+    UpdateMerchantOnboardingRequest: {
+      /** @enum {string} */
+      currentStep: 'BRAND' | 'STORE' | 'PROGRAM' | 'REWARD' | 'TEAM' | 'REVIEW';
+      draft: components['schemas']['MerchantOnboardingDraft'];
+    };
     UpdateProgramDraftRequest: {
       /** Format: date-time */
       effectiveFrom?: string;
@@ -2413,6 +2655,51 @@ export interface components {
     };
     /** @description Membership absente de la portée autorisée */
     MembershipNotFoundProblem: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/problem+json': components['schemas']['Problem'];
+      };
+    };
+    /** @description Version ou checkpoint de publication concurrent */
+    OnboardingConflictProblem: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/problem+json': components['schemas']['Problem'];
+      };
+    };
+    /** @description Onboarding absent de la portée Owner autorisée */
+    OnboardingNotFoundProblem: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/problem+json': components['schemas']['Problem'];
+      };
+    };
+    /** @description Checklist serveur incomplète ou onboarding déjà terminé */
+    OnboardingNotReadyProblem: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/problem+json': components['schemas']['Problem'];
+      };
+    };
+    /** @description Ressource d’onboarding incompatible ou onboarding déjà terminé */
+    OnboardingResourceConflictProblem: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/problem+json': components['schemas']['Problem'];
+      };
+    };
+    /** @description ETag onboarding requis */
+    OnboardingVersionRequiredProblem: {
       headers: {
         [name: string]: unknown;
       };
@@ -2544,6 +2831,9 @@ export interface components {
     /** @description Clé opaque de retry HTTP; distincte de l'identité durable source/sourceRef */
     IdempotencyKey: string;
     MembershipId: string;
+    OnboardingId: string;
+    /** @description Version optimiste du brouillon partagé */
+    OnboardingIfMatch: string;
     /** @description Connexion Fideleo opaque; le tenant est dérivé côté serveur */
     PosConnectionId: string;
     /** @description v1=<HMAC-SHA256 hex lowercase> calculé sur timestamp.rawBody */
@@ -2568,6 +2858,8 @@ export interface components {
   };
   requestBodies: never;
   headers: {
+    /** @description Version serveur du brouillon partagé */
+    OnboardingETag: string;
     /** @description Numéro métier de la version actuellement PUBLISHED, distinct de tout updatedAt ou compteur artificiel */
     PublishedProgramETag: string;
   };
@@ -2812,6 +3104,305 @@ export interface operations {
         };
       };
       503: components['responses']['IdentityProviderProblem'];
+    };
+  };
+  getMerchantOnboarding: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et la permission requise par l'opération sont relus côté serveur. */
+        'X-Tenant-Id': components['parameters']['BusinessTenantId'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Brouillon serveur courant */
+      200: {
+        headers: {
+          ETag: components['headers']['OnboardingETag'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['MerchantOnboarding'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['AuthorizationProblem'];
+      404: components['responses']['OnboardingNotFoundProblem'];
+    };
+  };
+  startMerchantOnboarding: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et la permission requise par l'opération sont relus côté serveur. */
+        'X-Tenant-Id': components['parameters']['BusinessTenantId'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Onboarding démarré ou repris */
+      201: {
+        headers: {
+          ETag: components['headers']['OnboardingETag'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['MerchantOnboarding'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['AuthorizationProblem'];
+      503: components['responses']['IdentityProviderProblem'];
+    };
+  };
+  updateMerchantOnboarding: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Version optimiste du brouillon partagé */
+        'If-Match': components['parameters']['OnboardingIfMatch'];
+        /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et la permission requise par l'opération sont relus côté serveur. */
+        'X-Tenant-Id': components['parameters']['BusinessTenantId'];
+      };
+      path: {
+        onboardingId: components['parameters']['OnboardingId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UpdateMerchantOnboardingRequest'];
+      };
+    };
+    responses: {
+      /** @description Brouillon sauvegardé */
+      200: {
+        headers: {
+          ETag: components['headers']['OnboardingETag'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['MerchantOnboarding'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['AuthorizationProblem'];
+      404: components['responses']['OnboardingNotFoundProblem'];
+      412: components['responses']['OnboardingConflictProblem'];
+      /** @description Brouillon invalide */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      428: components['responses']['OnboardingVersionRequiredProblem'];
+    };
+  };
+  previewMerchantOnboardingProgram: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et la permission requise par l'opération sont relus côté serveur. */
+        'X-Tenant-Id': components['parameters']['BusinessTenantId'];
+      };
+      path: {
+        onboardingId: components['parameters']['OnboardingId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Gain calculé par PreviewProgramDraft */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ProgramPreview'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['AuthorizationProblem'];
+      404: components['responses']['OnboardingNotFoundProblem'];
+      409: components['responses']['OnboardingResourceConflictProblem'];
+    };
+  };
+  materializeOnboardingProgram: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Version optimiste du brouillon partagé */
+        'If-Match': components['parameters']['OnboardingIfMatch'];
+        /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et la permission requise par l'opération sont relus côté serveur. */
+        'X-Tenant-Id': components['parameters']['BusinessTenantId'];
+      };
+      path: {
+        onboardingId: components['parameters']['OnboardingId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Programme DRAFT lié */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['MerchantOnboarding'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['AuthorizationProblem'];
+      409: components['responses']['OnboardingResourceConflictProblem'];
+      412: components['responses']['OnboardingConflictProblem'];
+      428: components['responses']['OnboardingVersionRequiredProblem'];
+    };
+  };
+  publishMerchantOnboarding: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Version optimiste du brouillon partagé */
+        'If-Match': components['parameters']['OnboardingIfMatch'];
+        /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et la permission requise par l'opération sont relus côté serveur. */
+        'X-Tenant-Id': components['parameters']['BusinessTenantId'];
+      };
+      path: {
+        onboardingId: components['parameters']['OnboardingId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PublishMerchantOnboardingRequest'];
+      };
+    };
+    responses: {
+      /** @description Publication complétée ou reprise */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['MerchantOnboarding'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['AuthorizationProblem'];
+      409: components['responses']['OnboardingNotReadyProblem'];
+      412: components['responses']['OnboardingConflictProblem'];
+      /** @description Confirmation explicite invalide */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      428: components['responses']['OnboardingVersionRequiredProblem'];
+      503: components['responses']['IdentityProviderProblem'];
+    };
+  };
+  getMerchantOnboardingReadiness: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et la permission requise par l'opération sont relus côté serveur. */
+        'X-Tenant-Id': components['parameters']['BusinessTenantId'];
+      };
+      path: {
+        onboardingId: components['parameters']['OnboardingId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Checklist serveur */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OnboardingReadiness'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['AuthorizationProblem'];
+      404: components['responses']['OnboardingNotFoundProblem'];
+    };
+  };
+  materializeOnboardingReward: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Version optimiste du brouillon partagé */
+        'If-Match': components['parameters']['OnboardingIfMatch'];
+        /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et la permission requise par l'opération sont relus côté serveur. */
+        'X-Tenant-Id': components['parameters']['BusinessTenantId'];
+      };
+      path: {
+        onboardingId: components['parameters']['OnboardingId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Reward DRAFT lié */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['MerchantOnboarding'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['AuthorizationProblem'];
+      409: components['responses']['OnboardingResourceConflictProblem'];
+      412: components['responses']['OnboardingConflictProblem'];
+      428: components['responses']['OnboardingVersionRequiredProblem'];
+    };
+  };
+  materializeOnboardingStore: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Version optimiste du brouillon partagé */
+        'If-Match': components['parameters']['OnboardingIfMatch'];
+        /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et la permission requise par l'opération sont relus côté serveur. */
+        'X-Tenant-Id': components['parameters']['BusinessTenantId'];
+      };
+      path: {
+        onboardingId: components['parameters']['OnboardingId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Magasin lié sans duplication */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['MerchantOnboarding'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['AuthorizationProblem'];
+      409: components['responses']['OnboardingResourceConflictProblem'];
+      412: components['responses']['OnboardingConflictProblem'];
+      428: components['responses']['OnboardingVersionRequiredProblem'];
     };
   };
   listBusinessOperationContexts: {

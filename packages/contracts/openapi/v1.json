@@ -2319,6 +2319,262 @@
           }
         }
       }
+    },
+    "/business/onboarding": {
+      "get": {
+        "operationId": "getMerchantOnboarding",
+        "summary": "Reprend le brouillon d’onboarding partagé du tenant",
+        "security": [{ "workOsBearer": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/BusinessTenantId" }],
+        "responses": {
+          "200": {
+            "description": "Brouillon serveur courant",
+            "headers": { "ETag": { "$ref": "#/components/headers/OnboardingETag" } },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/MerchantOnboarding" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "403": { "$ref": "#/components/responses/AuthorizationProblem" },
+          "404": { "$ref": "#/components/responses/OnboardingNotFoundProblem" }
+        }
+      },
+      "post": {
+        "operationId": "startMerchantOnboarding",
+        "summary": "Crée ou reprend l’unique onboarding du tenant",
+        "security": [{ "workOsBearer": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/BusinessTenantId" }],
+        "responses": {
+          "201": {
+            "description": "Onboarding démarré ou repris",
+            "headers": { "ETag": { "$ref": "#/components/headers/OnboardingETag" } },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/MerchantOnboarding" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "403": { "$ref": "#/components/responses/AuthorizationProblem" },
+          "503": { "$ref": "#/components/responses/IdentityProviderProblem" }
+        }
+      }
+    },
+    "/business/onboarding/{onboardingId}": {
+      "patch": {
+        "operationId": "updateMerchantOnboarding",
+        "summary": "Sauvegarde le brouillon typé avec verrouillage optimiste",
+        "security": [{ "workOsBearer": [] }],
+        "parameters": [
+          { "$ref": "#/components/parameters/BusinessTenantId" },
+          { "$ref": "#/components/parameters/OnboardingId" },
+          { "$ref": "#/components/parameters/OnboardingIfMatch" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/UpdateMerchantOnboardingRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Brouillon sauvegardé",
+            "headers": { "ETag": { "$ref": "#/components/headers/OnboardingETag" } },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/MerchantOnboarding" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "403": { "$ref": "#/components/responses/AuthorizationProblem" },
+          "404": { "$ref": "#/components/responses/OnboardingNotFoundProblem" },
+          "412": { "$ref": "#/components/responses/OnboardingConflictProblem" },
+          "422": {
+            "description": "Brouillon invalide",
+            "x-fideleo-error-codes": ["VALIDATION_FAILED"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "428": { "$ref": "#/components/responses/OnboardingVersionRequiredProblem" }
+        }
+      }
+    },
+    "/business/onboarding/{onboardingId}/store": {
+      "post": {
+        "operationId": "materializeOnboardingStore",
+        "summary": "Crée ou met à jour le vrai premier magasin",
+        "security": [{ "workOsBearer": [] }],
+        "parameters": [
+          { "$ref": "#/components/parameters/BusinessTenantId" },
+          { "$ref": "#/components/parameters/OnboardingId" },
+          { "$ref": "#/components/parameters/OnboardingIfMatch" }
+        ],
+        "responses": {
+          "201": {
+            "description": "Magasin lié sans duplication",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/MerchantOnboarding" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "403": { "$ref": "#/components/responses/AuthorizationProblem" },
+          "409": { "$ref": "#/components/responses/OnboardingResourceConflictProblem" },
+          "412": { "$ref": "#/components/responses/OnboardingConflictProblem" },
+          "428": { "$ref": "#/components/responses/OnboardingVersionRequiredProblem" }
+        }
+      }
+    },
+    "/business/onboarding/{onboardingId}/program": {
+      "post": {
+        "operationId": "materializeOnboardingProgram",
+        "summary": "Crée le vrai programme DRAFT, sa règle et sa preview serveur",
+        "security": [{ "workOsBearer": [] }],
+        "parameters": [
+          { "$ref": "#/components/parameters/BusinessTenantId" },
+          { "$ref": "#/components/parameters/OnboardingId" },
+          { "$ref": "#/components/parameters/OnboardingIfMatch" }
+        ],
+        "responses": {
+          "201": {
+            "description": "Programme DRAFT lié",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/MerchantOnboarding" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "403": { "$ref": "#/components/responses/AuthorizationProblem" },
+          "409": { "$ref": "#/components/responses/OnboardingResourceConflictProblem" },
+          "412": { "$ref": "#/components/responses/OnboardingConflictProblem" },
+          "428": { "$ref": "#/components/responses/OnboardingVersionRequiredProblem" }
+        }
+      }
+    },
+    "/business/onboarding/{onboardingId}/reward": {
+      "post": {
+        "operationId": "materializeOnboardingReward",
+        "summary": "Crée le vrai reward DRAFT et son stock initial",
+        "security": [{ "workOsBearer": [] }],
+        "parameters": [
+          { "$ref": "#/components/parameters/BusinessTenantId" },
+          { "$ref": "#/components/parameters/OnboardingId" },
+          { "$ref": "#/components/parameters/OnboardingIfMatch" }
+        ],
+        "responses": {
+          "201": {
+            "description": "Reward DRAFT lié",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/MerchantOnboarding" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "403": { "$ref": "#/components/responses/AuthorizationProblem" },
+          "409": { "$ref": "#/components/responses/OnboardingResourceConflictProblem" },
+          "412": { "$ref": "#/components/responses/OnboardingConflictProblem" },
+          "428": { "$ref": "#/components/responses/OnboardingVersionRequiredProblem" }
+        }
+      }
+    },
+    "/business/onboarding/{onboardingId}/readiness": {
+      "get": {
+        "operationId": "getMerchantOnboardingReadiness",
+        "summary": "Évalue la checklist sur les ressources métier réelles",
+        "security": [{ "workOsBearer": [] }],
+        "parameters": [
+          { "$ref": "#/components/parameters/BusinessTenantId" },
+          { "$ref": "#/components/parameters/OnboardingId" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Checklist serveur",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/OnboardingReadiness" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "403": { "$ref": "#/components/responses/AuthorizationProblem" },
+          "404": { "$ref": "#/components/responses/OnboardingNotFoundProblem" }
+        }
+      }
+    },
+    "/business/onboarding/{onboardingId}/preview": {
+      "get": {
+        "operationId": "previewMerchantOnboardingProgram",
+        "summary": "Calcule la preview par le vrai moteur Program DRAFT",
+        "security": [{ "workOsBearer": [] }],
+        "parameters": [
+          { "$ref": "#/components/parameters/BusinessTenantId" },
+          { "$ref": "#/components/parameters/OnboardingId" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Gain calculé par PreviewProgramDraft",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ProgramPreview" } }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "403": { "$ref": "#/components/responses/AuthorizationProblem" },
+          "404": { "$ref": "#/components/responses/OnboardingNotFoundProblem" },
+          "409": { "$ref": "#/components/responses/OnboardingResourceConflictProblem" }
+        }
+      }
+    },
+    "/business/onboarding/{onboardingId}/publication": {
+      "post": {
+        "operationId": "publishMerchantOnboarding",
+        "summary": "Publie explicitement le programme puis le reward de façon reprenable",
+        "security": [{ "workOsBearer": [] }],
+        "parameters": [
+          { "$ref": "#/components/parameters/BusinessTenantId" },
+          { "$ref": "#/components/parameters/OnboardingId" },
+          { "$ref": "#/components/parameters/OnboardingIfMatch" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/PublishMerchantOnboardingRequest" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Publication complétée ou reprise",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/MerchantOnboarding" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "403": { "$ref": "#/components/responses/AuthorizationProblem" },
+          "409": { "$ref": "#/components/responses/OnboardingNotReadyProblem" },
+          "412": { "$ref": "#/components/responses/OnboardingConflictProblem" },
+          "422": {
+            "description": "Confirmation explicite invalide",
+            "x-fideleo-error-codes": ["VALIDATION_FAILED"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "428": { "$ref": "#/components/responses/OnboardingVersionRequiredProblem" },
+          "503": { "$ref": "#/components/responses/IdentityProviderProblem" }
+        }
+      }
     }
   },
   "components": {
@@ -2350,6 +2606,10 @@
           "pattern": "^\"published-(0|[1-9][0-9]*)\"$",
           "example": "\"published-2\""
         }
+      },
+      "OnboardingETag": {
+        "description": "Version serveur du brouillon partagé",
+        "schema": { "type": "string", "pattern": "^\"[1-9][0-9]*\"$", "example": "\"4\"" }
       }
     },
     "responses": {
@@ -2377,6 +2637,45 @@
       "IdentityProviderProblem": {
         "description": "État de session WorkOS indisponible pour une commande sensible",
         "x-fideleo-error-codes": ["IDENTITY_PROVIDER_UNAVAILABLE"],
+        "content": {
+          "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+        }
+      },
+      "OnboardingNotFoundProblem": {
+        "description": "Onboarding absent de la portée Owner autorisée",
+        "x-fideleo-error-codes": ["ONBOARDING_NOT_FOUND"],
+        "content": {
+          "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+        }
+      },
+      "OnboardingConflictProblem": {
+        "description": "Version ou checkpoint de publication concurrent",
+        "x-fideleo-error-codes": ["ONBOARDING_VERSION_CONFLICT", "ONBOARDING_PUBLICATION_CONFLICT"],
+        "content": {
+          "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+        }
+      },
+      "OnboardingResourceConflictProblem": {
+        "description": "Ressource d’onboarding incompatible ou onboarding déjà terminé",
+        "x-fideleo-error-codes": [
+          "ONBOARDING_RESOURCE_CONFLICT",
+          "ONBOARDING_PUBLICATION_IN_PROGRESS",
+          "ONBOARDING_ALREADY_COMPLETED"
+        ],
+        "content": {
+          "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+        }
+      },
+      "OnboardingNotReadyProblem": {
+        "description": "Checklist serveur incomplète ou onboarding déjà terminé",
+        "x-fideleo-error-codes": ["ONBOARDING_NOT_READY", "ONBOARDING_ALREADY_COMPLETED"],
+        "content": {
+          "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+        }
+      },
+      "OnboardingVersionRequiredProblem": {
+        "description": "ETag onboarding requis",
+        "x-fideleo-error-codes": ["ONBOARDING_VERSION_REQUIRED"],
         "content": {
           "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
         }
@@ -2540,6 +2839,19 @@
         "required": true,
         "description": "Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et la permission requise par l'opération sont relus côté serveur.",
         "schema": { "type": "string", "format": "uuid" }
+      },
+      "OnboardingId": {
+        "name": "onboardingId",
+        "in": "path",
+        "required": true,
+        "schema": { "type": "string", "format": "uuid" }
+      },
+      "OnboardingIfMatch": {
+        "name": "If-Match",
+        "in": "header",
+        "required": true,
+        "description": "Version optimiste du brouillon partagé",
+        "schema": { "type": "string", "pattern": "^\"[1-9][0-9]*\"$" }
       },
       "IdempotencyKey": {
         "name": "Idempotency-Key",
@@ -4615,6 +4927,172 @@
         },
         "additionalProperties": false
       },
+      "MerchantOnboardingDraft": {
+        "type": "object",
+        "properties": {
+          "brand": { "$ref": "#/components/schemas/BrandConfiguration" },
+          "store": {
+            "type": "object",
+            "required": ["name", "code", "timezone", "hours"],
+            "properties": {
+              "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+              "code": { "type": "string", "minLength": 1, "maxLength": 100 },
+              "timezone": { "type": "string", "minLength": 1, "maxLength": 100 },
+              "hours": { "$ref": "#/components/schemas/WeeklyHours" }
+            },
+            "additionalProperties": false
+          },
+          "program": {
+            "type": "object",
+            "required": ["mode", "timezone"],
+            "properties": {
+              "mode": { "$ref": "#/components/schemas/ProgramMode" },
+              "timezone": { "type": "string", "minLength": 1, "maxLength": 100 },
+              "pointsPerActivity": { "type": "integer", "minimum": 1, "maximum": 1000000 }
+            },
+            "additionalProperties": false
+          },
+          "reward": {
+            "type": "object",
+            "required": ["name", "description", "costUnits", "conditions", "stock"],
+            "properties": {
+              "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+              "description": { "type": "string", "minLength": 1, "maxLength": 1000 },
+              "costUnits": { "$ref": "#/components/schemas/PosPositiveBigint" },
+              "conditions": { "$ref": "#/components/schemas/RewardConditions" },
+              "stock": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "required": ["mode"],
+                    "properties": { "mode": { "const": "UNLIMITED" } },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": ["mode", "quantity"],
+                    "properties": {
+                      "mode": { "const": "BOUNDED" },
+                      "quantity": { "$ref": "#/components/schemas/PosPositiveBigint" }
+                    },
+                    "additionalProperties": false
+                  }
+                ],
+                "discriminator": { "propertyName": "mode" }
+              }
+            },
+            "additionalProperties": false
+          },
+          "teamDeferred": { "type": "boolean" }
+        },
+        "additionalProperties": false
+      },
+      "UpdateMerchantOnboardingRequest": {
+        "type": "object",
+        "required": ["currentStep", "draft"],
+        "properties": {
+          "currentStep": {
+            "type": "string",
+            "enum": ["BRAND", "STORE", "PROGRAM", "REWARD", "TEAM", "REVIEW"]
+          },
+          "draft": { "$ref": "#/components/schemas/MerchantOnboardingDraft" }
+        },
+        "additionalProperties": false
+      },
+      "MerchantOnboardingResources": {
+        "type": "object",
+        "required": ["storeId", "programId", "programVersionId", "rewardId", "rewardVersionId"],
+        "properties": {
+          "storeId": { "type": ["string", "null"], "format": "uuid" },
+          "programId": { "type": ["string", "null"], "format": "uuid" },
+          "programVersionId": { "type": ["string", "null"], "format": "uuid" },
+          "rewardId": { "type": ["string", "null"], "format": "uuid" },
+          "rewardVersionId": { "type": ["string", "null"], "format": "uuid" }
+        },
+        "additionalProperties": false
+      },
+      "MerchantOnboarding": {
+        "type": "object",
+        "required": [
+          "id",
+          "tenantId",
+          "status",
+          "currentStep",
+          "publicationStep",
+          "version",
+          "draft",
+          "resources",
+          "startedAt",
+          "updatedAt",
+          "completedAt"
+        ],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "tenantId": { "type": "string", "format": "uuid" },
+          "status": { "type": "string", "enum": ["DRAFT", "READY", "COMPLETED"] },
+          "currentStep": {
+            "type": "string",
+            "enum": ["BRAND", "STORE", "PROGRAM", "REWARD", "TEAM", "REVIEW"]
+          },
+          "publicationStep": {
+            "type": "string",
+            "enum": [
+              "NONE",
+              "PUBLICATION_RESERVED",
+              "PROGRAM_PUBLISHED",
+              "REWARD_PUBLISHED",
+              "COMPLETED"
+            ]
+          },
+          "version": { "type": "string", "pattern": "^[1-9][0-9]*$" },
+          "draft": { "$ref": "#/components/schemas/MerchantOnboardingDraft" },
+          "resources": { "$ref": "#/components/schemas/MerchantOnboardingResources" },
+          "startedAt": { "type": "string", "format": "date-time" },
+          "updatedAt": { "type": "string", "format": "date-time" },
+          "completedAt": { "type": ["string", "null"], "format": "date-time" }
+        },
+        "additionalProperties": false
+      },
+      "OnboardingReadiness": {
+        "type": "object",
+        "required": ["ready", "checks"],
+        "properties": {
+          "ready": { "type": "boolean" },
+          "checks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["code", "status", "detail"],
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "enum": [
+                    "TENANT_OPERATIONAL",
+                    "OWNER_AUTHORIZED",
+                    "STORE_OPERATIONAL",
+                    "PROGRAM_DRAFT_VALID",
+                    "PROGRAM_PREVIEW_VALID",
+                    "PROGRAM_RULE_CONFIGURED",
+                    "REWARD_DRAFT_VALID",
+                    "REWARD_UNIT_MATCHES",
+                    "REWARD_STOCK_CONFIGURED"
+                  ]
+                },
+                "status": { "type": "string", "enum": ["PASS", "FAIL"] },
+                "detail": { "type": "string", "minLength": 1, "maxLength": 240 }
+              },
+              "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "PublishMerchantOnboardingRequest": {
+        "type": "object",
+        "required": ["confirmed"],
+        "properties": { "confirmed": { "const": true } },
+        "additionalProperties": false
+      },
       "ApiErrorCode": {
         "type": "string",
         "enum": [
@@ -4644,6 +5122,14 @@
           "MEMBERSHIP_INVALID",
           "MEMBERSHIP_JOIN_UNAVAILABLE",
           "MEMBERSHIP_NOT_FOUND",
+          "ONBOARDING_ALREADY_COMPLETED",
+          "ONBOARDING_NOT_FOUND",
+          "ONBOARDING_NOT_READY",
+          "ONBOARDING_PUBLICATION_IN_PROGRESS",
+          "ONBOARDING_PUBLICATION_CONFLICT",
+          "ONBOARDING_RESOURCE_CONFLICT",
+          "ONBOARDING_VERSION_CONFLICT",
+          "ONBOARDING_VERSION_REQUIRED",
           "PROGRAM_ALREADY_EXISTS",
           "PROGRAM_EXPIRATION_POLICY_INVALID",
           "PROGRAM_DRAFT_INCOMPLETE",
@@ -4748,6 +5234,14 @@
           "MEMBERSHIP_INVALID": [422],
           "MEMBERSHIP_JOIN_UNAVAILABLE": [409],
           "MEMBERSHIP_NOT_FOUND": [404],
+          "ONBOARDING_ALREADY_COMPLETED": [409],
+          "ONBOARDING_NOT_FOUND": [404],
+          "ONBOARDING_NOT_READY": [409],
+          "ONBOARDING_PUBLICATION_IN_PROGRESS": [409],
+          "ONBOARDING_PUBLICATION_CONFLICT": [412],
+          "ONBOARDING_RESOURCE_CONFLICT": [409],
+          "ONBOARDING_VERSION_CONFLICT": [412],
+          "ONBOARDING_VERSION_REQUIRED": [428],
           "PROGRAM_ALREADY_EXISTS": [409],
           "PROGRAM_EXPIRATION_POLICY_INVALID": [422],
           "PROGRAM_DRAFT_INCOMPLETE": [422],

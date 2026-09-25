@@ -90,6 +90,7 @@ export interface RewardPage<T> {
 }
 
 export type RewardErrorCode =
+  | 'ONBOARDING_PUBLICATION_IN_PROGRESS'
   | 'REWARD_ARCHIVED'
   | 'REWARD_CONDITIONS_INVALID'
   | 'REWARD_COST_INVALID'
@@ -323,11 +324,17 @@ export interface CreateRewardCommand {
   actorRef: string;
   requestId: string;
   programId: string;
+  programVersionId?: string;
   name: string;
   unit: LoyaltyUnit;
   description: string;
   costUnits: bigint;
   conditions: RewardConditions;
+}
+
+export interface CreateOnboardingRewardCommand extends CreateRewardCommand {
+  rewardId: string;
+  rewardVersionId: string;
 }
 
 export interface CreateRewardDraftCommand {
@@ -389,6 +396,9 @@ export interface ArchiveRewardCommand {
 
 export interface RewardCatalogGateway {
   create(command: CreateRewardCommand): Promise<{ replayed: boolean; result: RewardSnapshot }>;
+  createOnboarding(
+    command: CreateOnboardingRewardCommand,
+  ): Promise<{ replayed: boolean; result: RewardSnapshot }>;
   createDraft(
     command: CreateRewardDraftCommand,
   ): Promise<{ replayed: boolean; result: RewardSnapshot }>;
