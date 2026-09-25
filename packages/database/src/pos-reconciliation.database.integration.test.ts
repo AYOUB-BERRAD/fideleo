@@ -39,6 +39,7 @@ describe('FID-57 POS mapping and reconciliation', () => {
     store = randomUUID(),
     alternateStoreA = randomUUID(),
     alternateStoreB = randomUUID(),
+    correctiveStore = randomUUID(),
     otherStore = randomUUID();
   const customer = randomUUID(),
     membership = randomUUID(),
@@ -46,6 +47,8 @@ describe('FID-57 POS mapping and reconciliation', () => {
     returnMembership = randomUUID(),
     debtCustomer = randomUUID(),
     debtMembership = randomUUID(),
+    correctiveCustomer = randomUUID(),
+    correctiveMembership = randomUUID(),
     otherCustomer = randomUUID(),
     otherMembership = randomUUID();
   const program = randomUUID(),
@@ -126,6 +129,7 @@ describe('FID-57 POS mapping and reconciliation', () => {
       [store, tenant, 'store-a'],
       [alternateStoreA, tenant, 'store-a2'],
       [alternateStoreB, tenant, 'store-a3'],
+      [correctiveStore, tenant, 'store-corrective'],
       [otherStore, otherTenant, 'store-b'],
     ])
       await ownerPool.query(
@@ -136,6 +140,7 @@ describe('FID-57 POS mapping and reconciliation', () => {
       [customer, 'a', `${prefix}-a@example.test`],
       [returnCustomer, 'return', `${prefix}-return@example.test`],
       [debtCustomer, 'debt', `${prefix}-debt@example.test`],
+      [correctiveCustomer, 'corrective', `${prefix}-corrective@example.test`],
       [otherCustomer, 'b', `${prefix}-b@example.test`],
     ])
       await ownerPool.query(
@@ -158,8 +163,8 @@ describe('FID-57 POS mapping and reconciliation', () => {
     );
     await ownerPool.query(
       `INSERT INTO membership(id,tenant_id,customer_id,status,created_at,updated_at)
-       VALUES($1,$2,$3,'ACTIVE',$4,$4)`,
-      [debtMembership, tenant, debtCustomer, created],
+       VALUES($1,$2,$3,'ACTIVE',$4,$4),($5,$2,$6,'ACTIVE',$4,$4)`,
+      [debtMembership, tenant, debtCustomer, created, correctiveMembership, correctiveCustomer],
     );
     await ownerPool.query(
       `INSERT INTO loyalty_program(id,tenant_id,name,status,created_at,updated_at) VALUES($1,$2,'Points','ACTIVE',$3,$3)`,
@@ -274,6 +279,112 @@ describe('FID-57 POS mapping and reconciliation', () => {
     expect(persisted.rows[0]).toEqual({ version: '2', audits: '2' });
   });
 
+  it('serializes concurrent first Store and Member mappings without unique violations', async () => {
+    const actorRef = 'staff-membership:test';
+    const concurrent = async (
+      kind: 'store' | 'member',
+      externalRef: string,
+      targets: [string, string],
+    ) =>
+      Promise.allSettled(
+        targets.map((targetId) =>
+          kind === 'store'
+            ? management.upsertStore({
+                tenantId: tenant,
+                connectionId: connection,
+                externalStoreRef: externalRef,
+                storeId: targetId,
+                expectedVersion: null,
+                actorRef,
+                requestId: randomUUID(),
+              })
+            : management.upsertMember({
+                tenantId: tenant,
+                connectionId: connection,
+                externalMemberRef: externalRef,
+                membershipId: targetId,
+                expectedVersion: null,
+                actorRef,
+                requestId: randomUUID(),
+              }),
+        ),
+      );
+
+    const storeSameRef = `${prefix}-concurrent-store-same`;
+    const storeSame = await concurrent('store', storeSameRef, [store, store]);
+    expect(
+      storeSame.map((result) =>
+        result.status === 'fulfilled' ? result.value.outcome : result.reason,
+      ),
+    ).toEqual(expect.arrayContaining(['CREATED', 'REPLAY']));
+
+    const storeDifferentRef = `${prefix}-concurrent-store-different`;
+    const storeDifferent = await concurrent('store', storeDifferentRef, [
+      alternateStoreA,
+      alternateStoreB,
+    ]);
+    expect(storeDifferent.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
+    expect(storeDifferent.find((result) => result.status === 'rejected')).toMatchObject({
+      reason: { code: 'POS_MAPPING_VERSION_CONFLICT' },
+    });
+
+    const memberSameRef = `${prefix}-concurrent-member-same`;
+    const memberSame = await concurrent('member', memberSameRef, [membership, membership]);
+    expect(
+      memberSame.map((result) =>
+        result.status === 'fulfilled' ? result.value.outcome : result.reason,
+      ),
+    ).toEqual(expect.arrayContaining(['CREATED', 'REPLAY']));
+
+    const memberDifferentRef = `${prefix}-concurrent-member-different`;
+    const memberDifferent = await concurrent('member', memberDifferentRef, [
+      membership,
+      returnMembership,
+    ]);
+    expect(memberDifferent.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
+    expect(memberDifferent.find((result) => result.status === 'rejected')).toMatchObject({
+      reason: { code: 'POS_MAPPING_VERSION_CONFLICT' },
+    });
+
+    const proof = await ownerPool.query<{
+      external_ref: string;
+      rows: string;
+      version: string;
+      audits: string;
+    }>(
+      `SELECT refs.external_ref,
+        CASE WHEN refs.kind='STORE'
+          THEN (SELECT count(*)::text FROM pos_store_mapping m
+            WHERE m.tenant_id=$1 AND m.connection_id=$2 AND m.external_store_ref=refs.external_ref)
+          ELSE (SELECT count(*)::text FROM pos_member_mapping m
+            WHERE m.tenant_id=$1 AND m.connection_id=$2 AND m.external_member_ref=refs.external_ref)
+        END rows,
+        CASE WHEN refs.kind='STORE'
+          THEN (SELECT max(version)::text FROM pos_store_mapping m
+            WHERE m.tenant_id=$1 AND m.connection_id=$2 AND m.external_store_ref=refs.external_ref)
+          ELSE (SELECT max(version)::text FROM pos_member_mapping m
+            WHERE m.tenant_id=$1 AND m.connection_id=$2 AND m.external_member_ref=refs.external_ref)
+        END version,
+        (SELECT count(*)::text FROM audit_event audit
+          WHERE audit.tenant_id=$1 AND audit.action=CASE refs.kind
+            WHEN 'STORE' THEN 'pos.store-mapping-upserted'
+            ELSE 'pos.member-mapping-upserted' END
+          AND audit.details->>'connectionId'=$2::text
+          AND audit.resource_id=CASE refs.kind
+            WHEN 'STORE' THEN (SELECT id FROM pos_store_mapping m WHERE m.tenant_id=$1
+              AND m.connection_id=$2 AND m.external_store_ref=refs.external_ref)
+            ELSE (SELECT id FROM pos_member_mapping m WHERE m.tenant_id=$1
+              AND m.connection_id=$2 AND m.external_member_ref=refs.external_ref) END) audits
+       FROM (VALUES
+         ('STORE'::text,$3::text),('STORE',$4),('MEMBER',$5),('MEMBER',$6)
+       ) refs(kind,external_ref)`,
+      [tenant, connection, storeSameRef, storeDifferentRef, memberSameRef, memberDifferentRef],
+    );
+    expect(proof.rows).toHaveLength(4);
+    expect(proof.rows.every((row) => row.rows === '1' && row.version === '1')).toBe(true);
+    expect(proof.rows.every((row) => row.audits === '1')).toBe(true);
+  });
+
   it('waits for an unmapped Store then targeted mapping requeues and creates one POS VISIT credit', async () => {
     await management.upsertMember({
       tenantId: tenant,
@@ -372,6 +483,164 @@ describe('FID-57 POS mapping and reconciliation', () => {
     });
   });
 
+  it('requeues STORE_NOT_OPERATIONAL only after the matching Store mapping is corrected', async () => {
+    const externalStoreRef = `${prefix}-corrective-store`;
+    const externalMemberRef = `${prefix}-corrective-store-member`;
+    await management.upsertStore({
+      tenantId: tenant,
+      connectionId: connection,
+      externalStoreRef,
+      storeId: correctiveStore,
+      expectedVersion: null,
+      actorRef: 'staff-membership:test',
+      requestId: randomUUID(),
+    });
+    await management.upsertMember({
+      tenantId: tenant,
+      connectionId: connection,
+      externalMemberRef,
+      membershipId: membership,
+      expectedVersion: null,
+      actorRef: 'staff-membership:test',
+      requestId: randomUUID(),
+    });
+    const suspendedAt = new Date('2026-09-25T00:30:00.000Z');
+    await ownerPool.query(
+      `UPDATE store SET status='SUSPENDED',suspended_at=$2,updated_at=$2,version=version+1
+       WHERE id=$1`,
+      [correctiveStore, suspendedAt],
+    );
+    const id = await inbox(
+      base(
+        `${prefix}-corrective-store-event`,
+        'VisitObserved',
+        { visitRef: `${prefix}-corrective-store-visit`, externalMemberRef },
+        externalStoreRef,
+      ),
+    );
+    await processor.processOnce();
+    expect(
+      (await ownerPool.query('SELECT status,last_error_code FROM pos_inbox WHERE id=$1', [id]))
+        .rows[0],
+    ).toEqual({ status: 'WAITING_RECONCILIATION', last_error_code: 'STORE_NOT_OPERATIONAL' });
+
+    await management.upsertStore({
+      tenantId: tenant,
+      connectionId: connection,
+      externalStoreRef,
+      storeId: store,
+      expectedVersion: 1n,
+      actorRef: 'staff-membership:test',
+      requestId: randomUUID(),
+    });
+    expect(
+      (
+        await ownerPool.query(
+          `SELECT inbox.status,inbox.last_error_code,reconciliation.status case_status
+           FROM pos_inbox inbox JOIN pos_reconciliation_case reconciliation
+             ON reconciliation.tenant_id=inbox.tenant_id AND reconciliation.inbox_id=inbox.id
+           WHERE inbox.id=$1 AND reconciliation.reason='STORE_NOT_OPERATIONAL'`,
+          [id],
+        )
+      ).rows[0],
+    ).toEqual({ status: 'RECEIVED', last_error_code: null, case_status: 'OPEN' });
+    await processor.processOnce();
+    expect(
+      (
+        await ownerPool.query(
+          `SELECT inbox.status,reconciliation.status case_status,reconciliation.resolution,
+            (SELECT count(*)::text FROM activity WHERE tenant_id=$2
+              AND source_ref=$3) activities,
+            (SELECT count(*)::text FROM ledger_entry entry JOIN activity activity
+              ON entry.source_key='activity:'||activity.id::text
+              WHERE activity.tenant_id=$2 AND activity.source_ref=$3) credits
+           FROM pos_inbox inbox JOIN pos_reconciliation_case reconciliation
+             ON reconciliation.tenant_id=inbox.tenant_id AND reconciliation.inbox_id=inbox.id
+           WHERE inbox.id=$1 AND reconciliation.reason='STORE_NOT_OPERATIONAL'`,
+          [id, tenant, posBusinessSource('visit', connection, `${prefix}-corrective-store-visit`)],
+        )
+      ).rows[0],
+    ).toEqual({
+      status: 'PROCESSED',
+      case_status: 'RESOLVED',
+      resolution: 'AUTO_REPROCESSED',
+      activities: '1',
+      credits: '1',
+    });
+  });
+
+  it('requeues MEMBERSHIP_NOT_ELIGIBLE only after the matching Member mapping is corrected', async () => {
+    await mapDefaults();
+    const externalMemberRef = `${prefix}-corrective-member`;
+    await management.upsertMember({
+      tenantId: tenant,
+      connectionId: connection,
+      externalMemberRef,
+      membershipId: correctiveMembership,
+      expectedVersion: null,
+      actorRef: 'staff-membership:test',
+      requestId: randomUUID(),
+    });
+    const suspendedAt = new Date('2026-09-25T00:30:00.000Z');
+    await ownerPool.query(
+      `UPDATE membership SET status='SUSPENDED',suspended_at=$2,updated_at=$2 WHERE id=$1`,
+      [correctiveMembership, suspendedAt],
+    );
+    const id = await inbox(
+      base(`${prefix}-corrective-member-event`, 'VisitObserved', {
+        visitRef: `${prefix}-corrective-member-visit`,
+        externalMemberRef,
+      }),
+    );
+    await processor.processOnce();
+    expect(
+      (await ownerPool.query('SELECT status,last_error_code FROM pos_inbox WHERE id=$1', [id]))
+        .rows[0],
+    ).toEqual({
+      status: 'WAITING_RECONCILIATION',
+      last_error_code: 'MEMBERSHIP_NOT_ELIGIBLE',
+    });
+
+    await management.upsertMember({
+      tenantId: tenant,
+      connectionId: connection,
+      externalMemberRef,
+      membershipId: membership,
+      expectedVersion: 1n,
+      actorRef: 'staff-membership:test',
+      requestId: randomUUID(),
+    });
+    expect(
+      (
+        await ownerPool.query(
+          `SELECT inbox.status,reconciliation.status case_status
+           FROM pos_inbox inbox JOIN pos_reconciliation_case reconciliation
+             ON reconciliation.tenant_id=inbox.tenant_id AND reconciliation.inbox_id=inbox.id
+           WHERE inbox.id=$1 AND reconciliation.reason='MEMBERSHIP_NOT_ELIGIBLE'`,
+          [id],
+        )
+      ).rows[0],
+    ).toEqual({ status: 'RECEIVED', case_status: 'OPEN' });
+    await processor.processOnce();
+    expect(
+      (
+        await ownerPool.query(
+          `SELECT inbox.status,reconciliation.status case_status,reconciliation.resolution,
+            (SELECT count(*)::text FROM activity WHERE tenant_id=$2 AND source_ref=$3) activities
+           FROM pos_inbox inbox JOIN pos_reconciliation_case reconciliation
+             ON reconciliation.tenant_id=inbox.tenant_id AND reconciliation.inbox_id=inbox.id
+           WHERE inbox.id=$1 AND reconciliation.reason='MEMBERSHIP_NOT_ELIGIBLE'`,
+          [id, tenant, posBusinessSource('visit', connection, `${prefix}-corrective-member-visit`)],
+        )
+      ).rows[0],
+    ).toEqual({
+      status: 'PROCESSED',
+      case_status: 'RESOLVED',
+      resolution: 'AUTO_REPROCESSED',
+      activities: '1',
+    });
+  });
+
   it('deduplicates a POS visit by business reference across different event IDs', async () => {
     await mapDefaults();
     const visitRef = `${prefix}-business-visit`;
@@ -465,6 +734,7 @@ describe('FID-57 POS mapping and reconciliation', () => {
   });
 
   it('keeps partial, currency mismatch and over-return explicit without an automatic debit', async () => {
+    let partialInboxId: string | null = null;
     for (const [suffix, minor, currency, reason] of [
       ['partial', '2500', 'MAD', 'PARTIAL_RETURN_REQUIRES_LOYALTY_DECISION'],
       ['currency', '10000', 'EUR', 'RETURN_CURRENCY_MISMATCH'],
@@ -489,6 +759,7 @@ describe('FID-57 POS mapping and reconciliation', () => {
           currency,
         }),
       );
+      if (suffix === 'partial') partialInboxId = id;
       await processor.processOnce();
       expect(
         (
@@ -499,14 +770,66 @@ describe('FID-57 POS mapping and reconciliation', () => {
         ).rows[0],
       ).toEqual({ status: 'WAITING_RECONCILIATION', last_error_code: reason, adjustment_id: null });
     }
+    expect(partialInboxId).not.toBeNull();
+    await management.upsertStore({
+      tenantId: tenant,
+      connectionId: connection,
+      externalStoreRef: 'external-store',
+      storeId: store,
+      expectedVersion: null,
+      actorRef: 'staff-membership:test',
+      requestId: randomUUID(),
+    });
+    await management.upsertMember({
+      tenantId: tenant,
+      connectionId: connection,
+      externalMemberRef: 'external-member',
+      membershipId: returnMembership,
+      expectedVersion: null,
+      actorRef: 'staff-membership:test',
+      requestId: randomUUID(),
+    });
+    expect(
+      (
+        await ownerPool.query('SELECT status,last_error_code FROM pos_inbox WHERE id=$1', [
+          partialInboxId,
+        ])
+      ).rows[0],
+    ).toEqual({
+      status: 'WAITING_RECONCILIATION',
+      last_error_code: 'PARTIAL_RETURN_REQUIRES_LOYALTY_DECISION',
+    });
   });
 
-  it('does not move a return to a different explicitly mapped Membership', async () => {
+  it('requeues RETURN_MEMBER_MISMATCH after an explicit corrective Member remap', async () => {
+    const saleRef = `${prefix}-member-mismatch-sale`;
+    const memberRef = `${prefix}-member-mismatch-ref`;
+    await management.upsertMember({
+      tenantId: tenant,
+      connectionId: connection,
+      externalMemberRef: memberRef,
+      membershipId: membership,
+      expectedVersion: null,
+      actorRef: 'staff-membership:test',
+      requestId: randomUUID(),
+    });
+    const saleId = await inbox(
+      base(`${prefix}-member-mismatch-sale-event`, 'SaleObserved', {
+        saleRef,
+        externalMemberRef: 'external-member',
+        amountMinor: '10000',
+        currency: 'MAD',
+      }),
+    );
+    await processor.processOnce();
+    expect(
+      (await ownerPool.query('SELECT status FROM pos_inbox WHERE id=$1', [saleId])).rows[0],
+    ).toEqual({ status: 'PROCESSED' });
     const id = await inbox(
-      base(`${prefix}-member-mismatch-event`, 'SaleReversed', {
-        reversalRef: `${prefix}-member-mismatch`,
-        originalSaleRef: `${prefix}-sale-return`,
-        externalMemberRef: 'visit-member',
+      base(`${prefix}-member-mismatch-return-event`, 'SaleReversed', {
+        reversalRef: `${prefix}-member-mismatch-return`,
+        originalSaleRef: saleRef,
+        externalMemberRef: memberRef,
         reversedMinor: '10000',
         currency: 'MAD',
       }),
@@ -516,6 +839,46 @@ describe('FID-57 POS mapping and reconciliation', () => {
       (await ownerPool.query('SELECT status,last_error_code FROM pos_inbox WHERE id=$1', [id]))
         .rows[0],
     ).toEqual({ status: 'WAITING_RECONCILIATION', last_error_code: 'RETURN_MEMBER_MISMATCH' });
+
+    await management.upsertMember({
+      tenantId: tenant,
+      connectionId: connection,
+      externalMemberRef: memberRef,
+      membershipId: returnMembership,
+      expectedVersion: 1n,
+      actorRef: 'staff-membership:test',
+      requestId: randomUUID(),
+    });
+    expect(
+      (
+        await ownerPool.query(
+          `SELECT inbox.status,reconciliation.status case_status
+           FROM pos_inbox inbox JOIN pos_reconciliation_case reconciliation
+             ON reconciliation.tenant_id=inbox.tenant_id AND reconciliation.inbox_id=inbox.id
+           WHERE inbox.id=$1 AND reconciliation.reason='RETURN_MEMBER_MISMATCH'`,
+          [id],
+        )
+      ).rows[0],
+    ).toEqual({ status: 'RECEIVED', case_status: 'OPEN' });
+    await processor.processOnce();
+    expect(
+      (
+        await ownerPool.query(
+          `SELECT inbox.status,reconciliation.status case_status,reconciliation.resolution,
+            (SELECT count(*)::text FROM activity_reversal reversal
+              WHERE reversal.tenant_id=$2 AND reversal.source_ref=$3) adjustments
+           FROM pos_inbox inbox JOIN pos_reconciliation_case reconciliation
+             ON reconciliation.tenant_id=inbox.tenant_id AND reconciliation.inbox_id=inbox.id
+           WHERE inbox.id=$1 AND reconciliation.reason='RETURN_MEMBER_MISMATCH'`,
+          [id, tenant, posBusinessSource('return', connection, `${prefix}-member-mismatch-return`)],
+        )
+      ).rows[0],
+    ).toEqual({
+      status: 'PROCESSED',
+      case_status: 'RESOLVED',
+      resolution: 'AUTO_REPROCESSED',
+      adjustments: '1',
+    });
   });
 
   it('allows only one claim while concurrent workers race', async () => {

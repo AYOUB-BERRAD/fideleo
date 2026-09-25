@@ -76,7 +76,7 @@ ALTER TABLE pos_inbox
   ADD COLUMN last_error_code text,
   ADD COLUMN activity_id uuid,
   ADD COLUMN adjustment_id uuid;
-UPDATE pos_inbox SET available_at=received_at WHERE status='RECEIVED';
+UPDATE public.pos_inbox SET available_at=received_at WHERE available_at IS NULL;
 ALTER TABLE pos_inbox ALTER COLUMN available_at SET NOT NULL;
 ALTER TABLE pos_inbox ALTER COLUMN available_at SET DEFAULT clock_timestamp();
 ALTER TABLE pos_inbox DROP CONSTRAINT pos_inbox_status_check;
@@ -334,6 +334,8 @@ BEGIN
   IF NOT FOUND THEN RAISE EXCEPTION 'POS connection not found.' USING ERRCODE='P5702'; END IF;
   PERFORM 1 FROM public.store WHERE tenant_id=input_tenant_id AND id=input_store_id;
   IF NOT FOUND THEN RAISE EXCEPTION 'POS Store target not found.' USING ERRCODE='P5702'; END IF;
+  PERFORM pg_advisory_xact_lock(hashtextextended(
+    jsonb_build_array(input_tenant_id,input_connection_id,'STORE',input_external_ref)::text,0));
   SELECT * INTO current_row FROM public.pos_store_mapping WHERE tenant_id=input_tenant_id
     AND connection_id=input_connection_id AND external_store_ref=input_external_ref FOR UPDATE;
   IF NOT FOUND THEN
@@ -354,8 +356,10 @@ BEGIN
         'success',input_request_id,input_now,jsonb_build_object('connectionId',input_connection_id,'version',version));
   END IF;
   UPDATE public.pos_inbox SET status='RECEIVED',available_at=input_now,last_error_code=NULL
-    WHERE tenant_id=input_tenant_id AND connection_id=input_connection_id AND status='WAITING_MAPPING'
-      AND event_payload->>'externalStoreRef'=input_external_ref;
+    WHERE tenant_id=input_tenant_id AND connection_id=input_connection_id
+      AND event_payload->>'externalStoreRef'=input_external_ref
+      AND ((status='WAITING_MAPPING' AND last_error_code='STORE_MAPPING_REQUIRED')
+        OR (status='WAITING_RECONCILIATION' AND last_error_code='STORE_NOT_OPERATIONAL'));
   RETURN NEXT;
 END; $$;
 
@@ -370,6 +374,8 @@ BEGIN
   IF NOT FOUND THEN RAISE EXCEPTION 'POS connection not found.' USING ERRCODE='P5702'; END IF;
   PERFORM 1 FROM public.membership WHERE tenant_id=input_tenant_id AND id=input_membership_id;
   IF NOT FOUND THEN RAISE EXCEPTION 'POS Membership target not found.' USING ERRCODE='P5702'; END IF;
+  PERFORM pg_advisory_xact_lock(hashtextextended(
+    jsonb_build_array(input_tenant_id,input_connection_id,'MEMBER',input_external_ref)::text,0));
   SELECT * INTO current_row FROM public.pos_member_mapping WHERE tenant_id=input_tenant_id
     AND connection_id=input_connection_id AND external_member_ref=input_external_ref FOR UPDATE;
   IF NOT FOUND THEN
@@ -390,8 +396,11 @@ BEGIN
         'success',input_request_id,input_now,jsonb_build_object('connectionId',input_connection_id,'version',version));
   END IF;
   UPDATE public.pos_inbox SET status='RECEIVED',available_at=input_now,last_error_code=NULL
-    WHERE tenant_id=input_tenant_id AND connection_id=input_connection_id AND status='WAITING_MAPPING'
-      AND event_payload#>>'{payload,externalMemberRef}'=input_external_ref;
+    WHERE tenant_id=input_tenant_id AND connection_id=input_connection_id
+      AND event_payload#>>'{payload,externalMemberRef}'=input_external_ref
+      AND ((status='WAITING_MAPPING' AND last_error_code='MEMBER_MAPPING_REQUIRED')
+        OR (status='WAITING_RECONCILIATION' AND last_error_code IN(
+          'MEMBERSHIP_NOT_ELIGIBLE','RETURN_MEMBER_MISMATCH')));
   RETURN NEXT;
 END; $$;
 

@@ -27,6 +27,7 @@ interface Detail {
     kind: 'STORE' | 'MEMBER';
     mappingId: string;
     externalRef: string;
+    targetId: string;
     targetName: string;
     targetStatus: string;
     version: string;
@@ -86,6 +87,12 @@ export function PosIntegrationConsole() {
     );
   };
   const context = contexts?.find((item) => item.tenantId === tenantId);
+  const currentStoreMapping = detail?.mappings.find(
+    (mapping) => mapping.kind === 'STORE' && mapping.externalRef === externalStoreRef,
+  );
+  const currentMemberMapping = detail?.mappings.find(
+    (mapping) => mapping.kind === 'MEMBER' && mapping.externalRef === externalMemberRef,
+  );
   const save = async (kind: 'store' | 'member') => {
     setPending(true);
     setMessage('');
@@ -94,9 +101,13 @@ export function PosIntegrationConsole() {
         kind === 'store'
           ? { tenantId, connectionId, externalStoreRef, storeId }
           : { tenantId, connectionId, externalMemberRef, membershipId };
+      const currentMapping = kind === 'store' ? currentStoreMapping : currentMemberMapping;
       await json(`/integrations/pos/api/${kind}-mapping`, {
         method: 'PUT',
-        headers: { 'content-type': 'application/json' },
+        headers: {
+          'content-type': 'application/json',
+          ...(currentMapping ? { 'if-match': `"${currentMapping.version}"` } : {}),
+        },
         body: JSON.stringify(body),
       });
       setMessage('Mapping enregistré et événements concernés remis en file.');
@@ -177,6 +188,12 @@ export function PosIntegrationConsole() {
               value={externalStoreRef}
               onChange={(e) => setExternalStoreRef(e.target.value)}
             />
+            {currentStoreMapping ? (
+              <Feedback tone="information">
+                Référence externe : {currentStoreMapping.externalRef}. Actuel :{' '}
+                {currentStoreMapping.targetName} · Version : {currentStoreMapping.version}
+              </Feedback>
+            ) : null}
             <FormField label="Magasin Fideleo">
               {(props) => (
                 <select {...props} value={storeId} onChange={(e) => setStoreId(e.target.value)}>
@@ -205,6 +222,12 @@ export function PosIntegrationConsole() {
               value={externalMemberRef}
               onChange={(e) => setExternalMemberRef(e.target.value)}
             />
+            {currentMemberMapping ? (
+              <Feedback tone="information">
+                Référence externe : {currentMemberMapping.externalRef}. Actuel :{' '}
+                {currentMemberMapping.targetName} · Version : {currentMemberMapping.version}
+              </Feedback>
+            ) : null}
             <TextField
               label="Identifiant Membership validé"
               value={membershipId}

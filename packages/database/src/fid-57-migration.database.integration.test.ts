@@ -52,7 +52,9 @@ describe('FID-57 POS reconciliation migration', () => {
   it('upgrades 0027 to 0028 and preserves an existing inbox', async () => {
     const tenant = randomUUID(),
       connection = randomUUID(),
-      inbox = randomUUID();
+      inbox = randomUUID(),
+      quarantinedInbox = randomUUID(),
+      conflict = randomUUID();
     await upgradePool.query(
       `INSERT INTO tenant(id,name,slug,status,locale,brand_config,created_at,updated_at) VALUES($1,'t',$2,'ACTIVE','fr-FR',$3,now(),now())`,
       [tenant, `fid57-${tenant.slice(0, 8)}`, { primaryColor: '#123ABC' }],
@@ -78,19 +80,64 @@ describe('FID-57 POS reconciliation migration', () => {
         },
       ],
     );
+    await upgradePool.query(
+      `INSERT INTO pos_inbox(id,tenant_id,connection_id,external_event_id,event_type,payload_hash,
+         event_payload,received_at,status,quarantined_at,quarantine_reason)
+       VALUES($1,$2,$3,'event-2','VisitObserved',$4,$5,now(),'QUARANTINED',now(),
+         'PAYLOAD_HASH_CONFLICT')`,
+      [
+        quarantinedInbox,
+        tenant,
+        connection,
+        'b'.repeat(64),
+        {
+          schemaVersion: 1,
+          eventId: 'event-2',
+          type: 'VisitObserved',
+          externalStoreRef: 'store-2',
+          occurredAt: '2026-09-25T10:00:00Z',
+          payload: { visitRef: 'visit-2' },
+        },
+      ],
+    );
+    await upgradePool.query(
+      `INSERT INTO pos_inbox_conflict(id,tenant_id,inbox_id,conflicting_payload_hash,observed_at,reason)
+       VALUES($1,$2,$3,$4,now(),'PAYLOAD_HASH_CONFLICT')`,
+      [conflict, tenant, quarantinedInbox, 'c'.repeat(64)],
+    );
     expect(await runMigrations(upgradePool, migrationsDirectory)).toEqual({
       applied: ['0028_fid_57_pos_mapping_reconciliation.sql'],
       pending: [],
     });
-    const row = await upgradePool.query(
-      `SELECT status,available_at IS NOT NULL available,processing_attempt_count FROM pos_inbox WHERE id=$1`,
-      [inbox],
+    const rows = await upgradePool.query(
+      `SELECT id,status,available_at IS NOT NULL available,processing_attempt_count
+       FROM pos_inbox WHERE id=ANY($1::uuid[]) ORDER BY id`,
+      [[inbox, quarantinedInbox]],
     );
-    expect(row.rows[0]).toEqual({
-      status: 'RECEIVED',
-      available: true,
-      processing_attempt_count: 0,
-    });
+    expect(rows.rows).toEqual(
+      expect.arrayContaining([
+        { id: inbox, status: 'RECEIVED', available: true, processing_attempt_count: 0 },
+        {
+          id: quarantinedInbox,
+          status: 'QUARANTINED',
+          available: true,
+          processing_attempt_count: 0,
+        },
+      ]),
+    );
+    const claimed = await upgradePool.query<{ inbox_id: string }>(
+      `SELECT inbox_id FROM fideleo_claim_pos_inbox('migration-proof',clock_timestamp(),
+        interval '30 seconds',100)`,
+    );
+    expect(claimed.rows.some((row) => row.inbox_id === quarantinedInbox)).toBe(false);
+    expect(
+      (
+        await upgradePool.query<{ count: string }>(
+          'SELECT count(*)::text count FROM pos_inbox_conflict WHERE inbox_id=$1',
+          [quarantinedInbox],
+        )
+      ).rows[0]?.count,
+    ).toBe('1');
     expect(await runMigrations(upgradePool, migrationsDirectory)).toEqual({
       applied: [],
       pending: [],
