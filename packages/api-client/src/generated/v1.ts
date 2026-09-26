@@ -112,6 +112,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/business/memberships/{membershipId}/tier': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Lit le niveau courant, le prochain seuil et l'historique d'un Membership
+     * @description La qualification est reconstruite depuis les Activity ACCEPTED nettes de leurs RETURN/CORRECTION sur la fenêtre inclusive de 365 jours; le solde ledger n'est jamais utilisé.
+     */
+    get: operations['getBusinessMembershipTier'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/business/onboarding': {
     parameters: {
       query?: never;
@@ -455,6 +475,30 @@ export interface paths {
     get?: never;
     /** Remplace atomiquement les règles typées d'un DRAFT */
     put: operations['replaceProgramDraftRules'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/business/programs/{programId}/versions/{versionId}/tiers': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et la permission requise par l'opération sont relus côté serveur. */
+        'X-Tenant-Id': components['parameters']['BusinessTenantId'];
+      };
+      path: {
+        programId: components['parameters']['ProgramId'];
+        versionId: components['parameters']['ProgramVersionId'];
+      };
+      cookie?: never;
+    };
+    /** Liste les niveaux ordonnés d'une ProgramVersion */
+    get: operations['listProgramVersionTiers'];
+    /** Remplace atomiquement les niveaux d'une ProgramVersion DRAFT */
+    put: operations['replaceProgramVersionTiers'];
     post?: never;
     delete?: never;
     options?: never;
@@ -1244,6 +1288,7 @@ export interface components {
       | 'PROGRAM_NOT_FOUND'
       | 'PROGRAM_RULE_INCOMPATIBLE'
       | 'PROGRAM_RULE_INVALID'
+      | 'PROGRAM_TIER_INVALID'
       | 'PROGRAM_VERSION_NOT_DRAFT'
       | 'PROGRAM_VERSION_NOT_FOUND'
       | 'PROGRAM_VERSION_PRECONDITION_FAILED'
@@ -1312,6 +1357,11 @@ export interface components {
       | 'TENANT_NOT_FOUND'
       | 'TENANT_NOT_OPERATIONAL'
       | 'TENANT_SLUG_CONFLICT'
+      | 'TIER_INVALID'
+      | 'TIER_MEMBERSHIP_NOT_FOUND'
+      | 'TIER_PROGRAM_UNAVAILABLE'
+      | 'TIER_REEVALUATION_OUT_OF_ORDER'
+      | 'TIER_VERSION_IMMUTABLE'
       | 'VALIDATION_FAILED';
     BrandConfiguration: {
       /** Format: uri */
@@ -1658,6 +1708,7 @@ export interface components {
       programName: string;
       /** @enum {unknown} */
       programStatus: 'ACTIVE' | 'RETIRED';
+      tier: components['schemas']['MembershipTier'];
       unit: components['schemas']['ProgramMode'];
     };
     CustomerLoyaltyActivitySource: {
@@ -2002,6 +2053,21 @@ export interface components {
     MembershipList: {
       items: components['schemas']['Membership'][];
       nextCursor: string | null;
+    };
+    MembershipTier: {
+      current: components['schemas']['TierDefinition'] | null;
+      history: components['schemas']['TierAssignment'][];
+      /** Format: uuid */
+      membershipId: string;
+      next: components['schemas']['TierDefinition'] | null;
+      /** Format: uuid */
+      programId: string;
+      /** Format: uuid */
+      programVersionId: string;
+      qualifyingUnits: string;
+      unitsToNext: string | null;
+      /** @constant */
+      windowDays: 365;
     };
     MerchantOnboarding: {
       /** Format: date-time */
@@ -2439,6 +2505,9 @@ export interface components {
     ReplaceProgramRulesRequest: {
       rules: components['schemas']['EarningRuleInput'][];
     };
+    ReplaceTierDefinitionsRequest: {
+      tiers: components['schemas']['TierDefinitionInput'][];
+    };
     RewardConditions:
       | {
           /** @constant */
@@ -2540,6 +2609,43 @@ export interface components {
       suspendedAt: string | null;
       /** Format: date-time */
       updatedAt: string;
+    };
+    TierAssignment: {
+      /** Format: date-time */
+      endsAt: string | null;
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      programVersionId: string;
+      qualifyingUnits: string;
+      /** Format: date-time */
+      startsAt: string;
+      /** Format: uuid */
+      tierDefinitionId: string;
+    };
+    TierDefinition: components['schemas']['TierDefinitionInput'] & {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      programVersionId: string;
+    };
+    TierDefinitionInput: {
+      benefits: components['schemas']['TierRewardGrantBenefit'][];
+      name: string;
+      rank: number;
+      threshold: string;
+      /** @constant */
+      windowDays: 365;
+    };
+    TierDefinitionList: {
+      items: components['schemas']['TierDefinition'][];
+    };
+    TierRewardGrantBenefit: {
+      expiresAfterDays: number | null;
+      /** Format: uuid */
+      rewardVersionId: string;
+      /** @constant */
+      type: 'REWARD_GRANT';
     };
     UpdateMerchantOnboardingRequest: {
       /** @enum {string} */
@@ -3104,6 +3210,51 @@ export interface operations {
         };
       };
       503: components['responses']['IdentityProviderProblem'];
+    };
+  };
+  getBusinessMembershipTier: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et la permission requise par l'opération sont relus côté serveur. */
+        'X-Tenant-Id': components['parameters']['BusinessTenantId'];
+      };
+      path: {
+        membershipId: components['parameters']['MembershipId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Projection explicable du niveau du Membership */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['MembershipTier'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['AuthorizationProblem'];
+      /** @description Membership ou programme absent du tenant autorisé */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Portée invalide */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
     };
   };
   getMerchantOnboarding: {
@@ -3880,6 +4031,111 @@ export interface operations {
       409: components['responses']['ProgramConflictProblem'];
       422: components['responses']['ProgramValidationProblem'];
       503: components['responses']['IdentityProviderProblem'];
+    };
+  };
+  listProgramVersionTiers: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et la permission requise par l'opération sont relus côté serveur. */
+        'X-Tenant-Id': components['parameters']['BusinessTenantId'];
+      };
+      path: {
+        programId: components['parameters']['ProgramId'];
+        versionId: components['parameters']['ProgramVersionId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Définitions de niveaux versionnées, ordonnées par rank */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['TierDefinitionList'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['AuthorizationProblem'];
+      /** @description ProgramVersion absente du tenant autorisé */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Portée invalide */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  replaceProgramVersionTiers: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et la permission requise par l'opération sont relus côté serveur. */
+        'X-Tenant-Id': components['parameters']['BusinessTenantId'];
+      };
+      path: {
+        programId: components['parameters']['ProgramId'];
+        versionId: components['parameters']['ProgramVersionId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ReplaceTierDefinitionsRequest'];
+      };
+    };
+    responses: {
+      /** @description Définitions remplacées après validation des seuils */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['TierDefinitionList'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['AuthorizationProblem'];
+      /** @description ProgramVersion absente du tenant autorisé */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description ProgramVersion publiée ou retirée et donc immuable */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Ranks, seuils, fenêtre ou benefits invalides */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
     };
   };
   resolveCustomerQrToken: {

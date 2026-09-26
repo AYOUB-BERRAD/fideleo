@@ -510,6 +510,7 @@ export const customerLoyaltyResponseSchema = z
     debt: nonNegativeDecimalIntegerSchema,
     activeHolds: nonNegativeDecimalIntegerSchema,
     asOf: z.string().datetime({ offset: true }),
+    tier: z.lazy(() => membershipTierResponseSchema),
     history: z
       .object({
         items: z.array(customerLoyaltyHistoryEntrySchema),
@@ -957,6 +958,81 @@ export const programPreviewResponseSchema = z
   .strict();
 export type ProgramPreviewResponse = z.infer<typeof programPreviewResponseSchema>;
 
+export const tierRewardGrantBenefitSchema = z
+  .object({
+    type: z.literal('REWARD_GRANT'),
+    rewardVersionId: z.string().uuid(),
+    expiresAfterDays: z.number().int().min(1).max(36_500).nullable(),
+  })
+  .strict();
+export const tierDefinitionInputSchema = z
+  .object({
+    rank: z.number().int().positive(),
+    name: z.string().trim().min(1).max(120),
+    threshold: nonNegativeDecimalIntegerSchema,
+    windowDays: z.literal(365),
+    benefits: z.array(tierRewardGrantBenefitSchema).max(20),
+  })
+  .strict();
+export const replaceTierDefinitionsRequestSchema = z
+  .object({ tiers: z.array(tierDefinitionInputSchema).max(50) })
+  .strict()
+  .superRefine(({ tiers }, context) => {
+    let previous: bigint | null = null;
+    const ranks = new Set<number>();
+    [...tiers]
+      .sort((a, b) => a.rank - b.rank)
+      .forEach((tier, index) => {
+        const threshold = BigInt(tier.threshold);
+        if (ranks.has(tier.rank) || (previous !== null && threshold <= previous)) {
+          context.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: 'Ranks must be unique and thresholds strictly increasing.',
+            path: ['tiers', index],
+          });
+        }
+        ranks.add(tier.rank);
+        previous = threshold;
+      });
+  });
+export type ReplaceTierDefinitionsRequest = z.infer<typeof replaceTierDefinitionsRequestSchema>;
+export const tierDefinitionResponseSchema = tierDefinitionInputSchema.extend({
+  id: z.string().uuid(),
+  programVersionId: z.string().uuid(),
+});
+export const tierDefinitionListResponseSchema = z
+  .object({ items: z.array(tierDefinitionResponseSchema) })
+  .strict();
+export type TierDefinitionListResponse = z.infer<typeof tierDefinitionListResponseSchema>;
+export const tierAssignmentResponseSchema = z
+  .object({
+    id: z.string().uuid(),
+    programVersionId: z.string().uuid(),
+    tierDefinitionId: z.string().uuid(),
+    startsAt: z.string().datetime({ offset: true }),
+    endsAt: z.string().datetime({ offset: true }).nullable(),
+    qualifyingUnits: nonNegativeDecimalIntegerSchema,
+  })
+  .strict();
+export const membershipTierResponseSchema = z
+  .object({
+    membershipId: z.string().uuid(),
+    programId: z.string().uuid(),
+    programVersionId: z.string().uuid(),
+    qualifyingUnits: nonNegativeDecimalIntegerSchema,
+    windowDays: z.literal(365),
+    current: tierDefinitionResponseSchema.nullable(),
+    next: tierDefinitionResponseSchema.nullable(),
+    unitsToNext: nonNegativeDecimalIntegerSchema.nullable(),
+    history: z.array(tierAssignmentResponseSchema),
+  })
+  .strict();
+export type MembershipTierResponse = z.infer<typeof membershipTierResponseSchema>;
+
+export function parseReplaceTierDefinitionsRequest(value: unknown): ReplaceTierDefinitionsRequest {
+  return replaceTierDefinitionsRequestSchema.parse(value);
+}
+
 export const rewardConditionsSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('ALWAYS') }).strict(),
   z.object({ kind: z.literal('TERMS'), summary: z.string().trim().min(1).max(500) }).strict(),
@@ -1392,6 +1468,7 @@ export const apiErrorCodeValues = [
   'PROGRAM_NOT_FOUND',
   'PROGRAM_RULE_INCOMPATIBLE',
   'PROGRAM_RULE_INVALID',
+  'PROGRAM_TIER_INVALID',
   'PROGRAM_VERSION_NOT_DRAFT',
   'PROGRAM_VERSION_NOT_FOUND',
   'PROGRAM_VERSION_PRECONDITION_FAILED',
@@ -1460,6 +1537,11 @@ export const apiErrorCodeValues = [
   'TENANT_NOT_FOUND',
   'TENANT_NOT_OPERATIONAL',
   'TENANT_SLUG_CONFLICT',
+  'TIER_INVALID',
+  'TIER_MEMBERSHIP_NOT_FOUND',
+  'TIER_PROGRAM_UNAVAILABLE',
+  'TIER_REEVALUATION_OUT_OF_ORDER',
+  'TIER_VERSION_IMMUTABLE',
   'VALIDATION_FAILED',
 ] as const;
 
@@ -1508,6 +1590,7 @@ export const apiErrorStatuses = {
   PROGRAM_NOT_FOUND: [404],
   PROGRAM_RULE_INCOMPATIBLE: [422],
   PROGRAM_RULE_INVALID: [422],
+  PROGRAM_TIER_INVALID: [422],
   PROGRAM_VERSION_NOT_DRAFT: [409],
   PROGRAM_VERSION_NOT_FOUND: [404],
   PROGRAM_VERSION_PRECONDITION_FAILED: [412],
@@ -1576,6 +1659,11 @@ export const apiErrorStatuses = {
   TENANT_NOT_FOUND: [404, 422],
   TENANT_NOT_OPERATIONAL: [409, 422],
   TENANT_SLUG_CONFLICT: [409],
+  TIER_INVALID: [422],
+  TIER_MEMBERSHIP_NOT_FOUND: [404],
+  TIER_PROGRAM_UNAVAILABLE: [404],
+  TIER_REEVALUATION_OUT_OF_ORDER: [409],
+  TIER_VERSION_IMMUTABLE: [409],
   VALIDATION_FAILED: [422],
 } as const satisfies Record<ApiErrorCode, readonly number[]>;
 
@@ -1726,6 +1814,17 @@ export const rewardGrantedEventV1PayloadSchema = z
   })
   .strict();
 
+export const tierChangedEventV1PayloadSchema = z
+  .object({
+    membershipId: z.string().uuid(),
+    programVersionId: z.string().uuid(),
+    previousTierDefinitionId: z.string().uuid().nullable(),
+    tierDefinitionId: z.string().uuid().nullable(),
+    qualifyingUnits: nonNegativeDecimalIntegerSchema,
+    effectiveAt: z.string().datetime({ offset: true }),
+  })
+  .strict();
+
 export const redemptionEventV1PayloadSchema = z
   .object({
     redemptionId: z.string().uuid(),
@@ -1847,6 +1946,16 @@ export const rewardGrantedEventV1Schema = domainEventMetadataSchema
   })
   .strict();
 
+export const tierChangedEventV1Schema = domainEventMetadataSchema
+  .extend({
+    type: z.literal('tier.changed'),
+    schemaVersion: z.literal(1),
+    tenantId: z.string().uuid(),
+    aggregateType: z.literal('membership-tier'),
+    payload: tierChangedEventV1PayloadSchema,
+  })
+  .strict();
+
 const redemptionEventBaseSchema = domainEventMetadataSchema.extend({
   schemaVersion: z.literal(1),
   tenantId: z.string().uuid(),
@@ -1906,6 +2015,9 @@ export const domainEventRegistry = {
       payloadSchema: rewardGrantedEventV1PayloadSchema,
     },
   },
+  'tier.changed': {
+    1: { eventSchema: tierChangedEventV1Schema, payloadSchema: tierChangedEventV1PayloadSchema },
+  },
   'redemption.reserved': {
     1: {
       eventSchema: redemptionReservedEventV1Schema,
@@ -1960,6 +2072,7 @@ export const domainEventEnvelopeSchema = z.union([
   rewardChangedEventV1Schema,
   rewardStockUpdatedEventV1Schema,
   rewardGrantedEventV1Schema,
+  tierChangedEventV1Schema,
   redemptionReservedEventV1Schema,
   redemptionCancelledEventV1Schema,
   redemptionExpiredEventV1Schema,
@@ -1994,6 +2107,8 @@ export type RewardStockUpdatedEventV1Payload = z.infer<
 export type RewardStockUpdatedEventV1 = z.infer<typeof rewardStockUpdatedEventV1Schema>;
 export type RewardGrantedEventV1Payload = z.infer<typeof rewardGrantedEventV1PayloadSchema>;
 export type RewardGrantedEventV1 = z.infer<typeof rewardGrantedEventV1Schema>;
+export type TierChangedEventV1Payload = z.infer<typeof tierChangedEventV1PayloadSchema>;
+export type TierChangedEventV1 = z.infer<typeof tierChangedEventV1Schema>;
 export type RedemptionReservedEventV1 = z.infer<typeof redemptionReservedEventV1Schema>;
 export type RedemptionCancelledEventV1 = z.infer<typeof redemptionCancelledEventV1Schema>;
 export type RedemptionExpiredEventV1 = z.infer<typeof redemptionExpiredEventV1Schema>;

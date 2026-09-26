@@ -1,0 +1,343 @@
+import { randomUUID } from 'node:crypto';
+import { Pool } from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { PostgresActivityCommandGateway } from './activities';
+import { PostgresLoyaltyAdjustmentCommandGateway } from './loyalty-adjustments';
+import { PostgresRewardCatalogGateway } from './rewards';
+import { PostgresTierGateway } from './tiers';
+import { withTenantTransaction } from './tenant-context';
+
+const runtimeUrl =
+  process.env.DATABASE_URL ?? 'postgresql://fideleo_app:local_dev_only@localhost:5432/fideleo';
+const migrationUrl =
+  process.env.DATABASE_MIGRATION_URL ??
+  'postgresql://fideleo_owner:local_owner_only@localhost:5432/fideleo';
+const prefix = `fid42-${randomUUID().slice(0, 8)}`;
+const base = new Date('2025-09-25T10:00:00.000Z');
+
+describe('PostgreSQL historized loyalty tiers', () => {
+  const runtime = new Pool({ connectionString: runtimeUrl, max: 12 });
+  const owner = new Pool({ connectionString: migrationUrl });
+  let tick = base.getTime();
+  const now = () => new Date(++tick);
+  const tiers = new PostgresTierGateway(runtime, now);
+  const activities = new PostgresActivityCommandGateway(runtime, now, randomUUID);
+  const adjustments = new PostgresLoyaltyAdjustmentCommandGateway(runtime, now, randomUUID);
+  const rewards = new PostgresRewardCatalogGateway(runtime, now, randomUUID);
+  const tenantA = randomUUID(),
+    tenantB = randomUUID(),
+    customerA = randomUUID(),
+    customerB = randomUUID();
+  const membershipA = randomUUID(),
+    membershipB = randomUUID(),
+    programA = randomUUID(),
+    baselineVersionA = randomUUID(),
+    versionA = randomUUID();
+  const storeA = randomUUID(),
+    actor = `staff-membership:${randomUUID()}`;
+  let silverId = '',
+    goldId = '',
+    rewardVersionId = '',
+    activityId = '';
+
+  beforeAll(async () => {
+    for (const [tenant, customer, membership, suffix] of [
+      [tenantA, customerA, membershipA, 'a'],
+      [tenantB, customerB, membershipB, 'b'],
+    ] as const) {
+      await owner.query(
+        `INSERT INTO tenant(id,name,slug,status,locale,brand_config,created_at,updated_at,suspended_at)
+        VALUES($1,$2,$3,'ACTIVE','fr-FR',$4,$5,$5,NULL)`,
+        [tenant, `FID42 ${suffix}`, `${prefix}-${suffix}`, { primaryColor: '#123ABC' }, base],
+      );
+      await owner.query(
+        `INSERT INTO customer(id,provider,subject,verified_email,email_verified_at,status,created_at,updated_at,closed_at)
+        VALUES($1,'workos',$2,$3,$4,'ACTIVE',$4,$4,NULL)`,
+        [customer, `${prefix}-${suffix}`, `${prefix}-${suffix}@example.test`, base],
+      );
+      await owner.query(
+        `INSERT INTO membership(id,tenant_id,customer_id,status,created_at,updated_at,suspended_at,closed_at,reactivated_at)
+        VALUES($1,$2,$3,'ACTIVE',$4,$4,NULL,NULL,NULL)`,
+        [membership, tenant, customer, base],
+      );
+    }
+    await owner.query(
+      `INSERT INTO store(id,tenant_id,name,code,timezone,status,google_review_url,hours,brand_config,version,created_at,updated_at,suspended_at)
+      VALUES($1,$2,'Tier store',$3,'UTC','ACTIVE',NULL,$4,NULL,1,$5,$5,NULL)`,
+      [
+        storeA,
+        tenantA,
+        `${prefix}-store`,
+        {
+          monday: [],
+          tuesday: [],
+          wednesday: [],
+          thursday: [],
+          friday: [],
+          saturday: [],
+          sunday: [],
+        },
+        base,
+      ],
+    );
+    await owner.query(
+      `INSERT INTO loyalty_program(id,tenant_id,name,status,created_at,updated_at) VALUES($1,$2,'Tier program','ACTIVE',$3,$3)`,
+      [programA, tenantA, base],
+    );
+    await owner.query(
+      `INSERT INTO program_version(id,tenant_id,program_id,version,mode,status,timezone,effective_from,expires_after_days,created_at,updated_at,published_at,retired_at)
+      VALUES($1,$2,$3,1,'POINTS','DRAFT','UTC',$5,NULL,$5,$5,NULL,NULL),
+            ($4,$2,$3,2,'POINTS','DRAFT','UTC',$5,NULL,$5,$5,NULL,NULL)`,
+      [baselineVersionA, tenantA, programA, versionA, base],
+    );
+    await owner.query(
+      `INSERT INTO earning_rule(id,tenant_id,program_version_id,priority,trigger,config,created_at,updated_at)
+      VALUES($1,$2,$3,1,'QUALIFYING_ACTIVITY',$5,$6,$6),
+            ($4,$2,$7,1,'QUALIFYING_ACTIVITY',$5,$6,$6)`,
+      [
+        randomUUID(),
+        tenantA,
+        baselineVersionA,
+        randomUUID(),
+        { type: 'FIXED_POINTS', units: 500 },
+        base,
+        versionA,
+      ],
+    );
+    await withTenantTransaction(runtime, tenantA, (client) =>
+      client.query('SELECT fideleo_publish_program_version($1,$2,$3,0,$4)', [
+        tenantA,
+        programA,
+        baselineVersionA,
+        base,
+      ]),
+    );
+    const reward = await rewards.create({
+      tenantId: tenantA,
+      idempotencyKey: randomUUID(),
+      actorRef: actor,
+      requestId: randomUUID(),
+      programId: programA,
+      name: 'Tier welcome',
+      unit: 'POINTS',
+      description: 'Gold welcome',
+      costUnits: 0n,
+      conditions: { kind: 'ALWAYS' },
+    });
+    rewardVersionId = reward.result.versions[0]!.id;
+    await rewards.publish({
+      tenantId: tenantA,
+      rewardId: reward.result.reward.id,
+      versionId: rewardVersionId,
+      expectedPublishedVersion: 0,
+      idempotencyKey: randomUUID(),
+      actorRef: actor,
+      requestId: randomUUID(),
+    });
+    silverId = randomUUID();
+    goldId = randomUUID();
+    await tiers.replaceDefinitions({
+      tenantId: tenantA,
+      programId: programA,
+      versionId: versionA,
+      definitions: [
+        {
+          id: silverId,
+          tenantId: tenantA,
+          programVersionId: versionA,
+          rank: 1,
+          name: 'Silver',
+          threshold: 100n,
+          windowDays: 365,
+          benefits: [],
+        },
+        {
+          id: goldId,
+          tenantId: tenantA,
+          programVersionId: versionA,
+          rank: 2,
+          name: 'Gold',
+          threshold: 500n,
+          windowDays: 365,
+          benefits: [{ type: 'REWARD_GRANT', rewardVersionId, expiresAfterDays: null }],
+        },
+      ],
+    });
+    await withTenantTransaction(runtime, tenantA, (client) =>
+      client.query('SELECT fideleo_publish_program_version($1,$2,$3,1,$4)', [
+        tenantA,
+        programA,
+        versionA,
+        base,
+      ]),
+    );
+  });
+  afterAll(async () => {
+    await Promise.all([runtime.end(), owner.end()]);
+  });
+
+  it('assigns Gold from Activity units, emits one event and grants one benefit', async () => {
+    const result = await activities.record({
+      tenantId: tenantA,
+      membershipId: membershipA,
+      storeId: storeA,
+      kind: 'VISIT',
+      source: 'STAFF',
+      sourceRef: `${prefix}:activity`,
+      occurredAt: new Date('2025-09-25T10:00:00.000Z'),
+      observedMinor: null,
+      currency: null,
+      idempotencyKey: randomUUID(),
+      actorRef: actor,
+      requestId: randomUUID(),
+    });
+    activityId = result.result.activityId;
+    const view = await tiers.getBusiness(tenantA, membershipA, now());
+    expect(view.qualifyingUnits).toBe(500n);
+    expect(view.current?.id).toBe(goldId);
+    const proof = await owner.query<{ assignments: string; events: string; grants: string }>(
+      `SELECT
+      (SELECT count(*) FROM tier_assignment WHERE tenant_id=$1 AND membership_id=$2)::text assignments,
+      (SELECT count(*) FROM outbox_event WHERE tenant_id=$1 AND event_type='tier.changed')::text events,
+      (SELECT count(*) FROM reward_grant WHERE tenant_id=$1 AND membership_id=$2 AND source_type='TIER')::text grants`,
+      [tenantA, membershipA],
+    );
+    expect(proof.rows[0]).toEqual({ assignments: '1', events: '1', grants: '1' });
+  });
+
+  it('downgrades after RETURN, preserves history, and replay creates no duplicate', async () => {
+    const command = {
+      tenantId: tenantA,
+      activityId,
+      kind: 'RETURN' as const,
+      sourceRef: `${prefix}:return`,
+      quantity: 200n,
+      reason: 'retour partiel',
+      idempotencyKey: randomUUID(),
+      actorRef: actor,
+      requestId: randomUUID(),
+    };
+    await adjustments.record(command);
+    await adjustments.record(command);
+    const view = await tiers.getBusiness(tenantA, membershipA, now());
+    expect(view.qualifyingUnits).toBe(300n);
+    expect(view.current?.id).toBe(silverId);
+    expect(view.history).toHaveLength(2);
+    expect(view.history.filter((item) => item.endsAt === null)).toHaveLength(1);
+    const proof = await owner.query<{ events: string; grants: string }>(
+      `SELECT
+      (SELECT count(*) FROM outbox_event WHERE tenant_id=$1 AND event_type='tier.changed')::text events,
+      (SELECT count(*) FROM reward_grant WHERE tenant_id=$1 AND membership_id=$2 AND source_type='TIER')::text grants`,
+      [tenantA, membershipA],
+    );
+    expect(proof.rows[0]).toEqual({ events: '2', grants: '1' });
+  });
+
+  it('serializes concurrent reevaluations and keeps one active assignment', async () => {
+    const closedAt = new Date('2025-09-25T10:00:00.500Z');
+    const reevaluatedAt = new Date('2025-09-25T10:00:00.501Z');
+    await owner.query(
+      `UPDATE tier_assignment SET ends_at=$3
+       WHERE tenant_id=$1 AND membership_id=$2 AND ends_at IS NULL`,
+      [tenantA, membershipA, closedAt],
+    );
+    await Promise.all(
+      Array.from({ length: 10 }, () =>
+        tiers.reevaluate({
+          tenantId: tenantA,
+          membershipId: membershipA,
+          asOf: reevaluatedAt,
+          actorRef: actor,
+          requestId: randomUUID(),
+        }),
+      ),
+    );
+    const proof = await owner.query<{ active: string; events: string }>(
+      `SELECT
+         (SELECT count(*) FROM tier_assignment
+          WHERE tenant_id=$1 AND membership_id=$2 AND ends_at IS NULL)::text active,
+         (SELECT count(*) FROM outbox_event
+          WHERE tenant_id=$1 AND event_type='tier.changed')::text events`,
+      [tenantA, membershipA],
+    );
+    expect(proof.rows[0]).toEqual({ active: '1', events: '3' });
+  });
+
+  it('is tenant isolated and published definitions are immutable', async () => {
+    await expect(tiers.listDefinitions(tenantB, programA, versionA)).rejects.toMatchObject({
+      code: 'TIER_PROGRAM_UNAVAILABLE',
+    });
+    await expect(
+      tiers.replaceDefinitions({
+        tenantId: tenantA,
+        programId: programA,
+        versionId: versionA,
+        definitions: [],
+      }),
+    ).rejects.toMatchObject({ code: 'TIER_VERSION_IMMUTABLE' });
+  });
+
+  it('rejects invalid threshold ordering, duplicate ranks, and a second active assignment in PostgreSQL', async () => {
+    const draftVersionId = randomUUID();
+    await owner.query(
+      `INSERT INTO program_version(
+         id,tenant_id,program_id,version,mode,status,timezone,effective_from,
+         expires_after_days,created_at,updated_at,published_at,retired_at
+       ) VALUES($1,$2,$3,3,'POINTS','DRAFT','UTC',$4,NULL,$4,$4,NULL,NULL)`,
+      [draftVersionId, tenantA, programA, base],
+    );
+    const replace = (definitions: unknown[]) =>
+      withTenantTransaction(runtime, tenantA, (client) =>
+        client.query('SELECT fideleo_replace_tier_definitions($1,$2,$3,$4,$5)', [
+          tenantA,
+          programA,
+          draftVersionId,
+          JSON.stringify(definitions),
+          base,
+        ]),
+      );
+    const definition = (rank: number, threshold: string) => ({
+      id: randomUUID(),
+      rank,
+      name: `Tier ${rank}`,
+      threshold,
+      windowDays: 365,
+      benefits: { rewardGrants: [] },
+    });
+    await expect(replace([definition(1, '500'), definition(2, '300')])).rejects.toMatchObject({
+      code: 'P4201',
+    });
+    await expect(replace([definition(1, '100'), definition(1, '200')])).rejects.toMatchObject({
+      code: 'P4201',
+    });
+    await expect(
+      owner.query(
+        `INSERT INTO tier_assignment(
+           id,tenant_id,membership_id,program_id,program_version_id,tier_definition_id,
+           starts_at,ends_at,qualifying_units,created_at
+         ) VALUES($1,$2,$3,$4,$5,$6,$7,NULL,300,$7)`,
+        [randomUUID(), tenantA, membershipA, programA, versionA, silverId, base],
+      ),
+    ).rejects.toMatchObject({ code: '23505' });
+  });
+
+  it('downgrades when the source Activity exits the inclusive 365-day window and rebuild converges', async () => {
+    const asOf = new Date('2026-09-25T10:00:00.001Z');
+    const first = await tiers.reevaluate({
+      tenantId: tenantA,
+      membershipId: membershipA,
+      asOf,
+      actorRef: actor,
+      requestId: randomUUID(),
+    });
+    const replay = await tiers.reevaluate({
+      tenantId: tenantA,
+      membershipId: membershipA,
+      asOf,
+      actorRef: actor,
+      requestId: randomUUID(),
+    });
+    expect(first).toMatchObject({ changed: true, tierDefinitionId: null, qualifyingUnits: 0n });
+    expect(replay).toMatchObject({ changed: false, tierDefinitionId: null, qualifyingUnits: 0n });
+  });
+});

@@ -13,15 +13,20 @@ erDiagram
     bigint threshold
     int window_days
     jsonb benefits
+    timestamptz created_at
+    timestamptz updated_at
   }
   tier_assignment {
     uuid id PK
     uuid tenant_id FK
     uuid membership_id FK
+    uuid program_id FK
+    uuid program_version_id FK
     uuid tier_definition_id FK
     timestamptz starts_at
     timestamptz ends_at "nullable"
     bigint qualifying_units
+    timestamptz created_at
   }
   challenge {
     uuid id PK
@@ -84,6 +89,8 @@ erDiagram
   program_version ||--o{ tier_definition : "program_version_id"
   tenant ||--o{ tier_assignment : "tenant_id"
   membership ||--o{ tier_assignment : "membership_id"
+  loyalty_program ||--o{ tier_assignment : "program_id"
+  program_version ||--o{ tier_assignment : "program_version_id"
   tier_definition ||--o{ tier_assignment : "tier_definition_id"
   tenant ||--o{ challenge : "tenant_id"
   program_version ||--o{ challenge : "program_version_id"
@@ -120,8 +127,11 @@ erDiagram
 | threshold | bigint | Non | — |
 | window_days | int | Non | — |
 | benefits | jsonb | Non | — |
+| created_at | timestamptz | Non | — |
+| updated_at | timestamptz | Non | — |
 
-Unicité : tenant_id,program_version_id,rank. Seuils strictement croissants à publication.
+Unicité : tenant_id,program_version_id,rank. Seuils strictement croissants à publication. Le JSONB
+V1 accepte uniquement `rewardGrants[]` avec RewardVersion et échéance optionnelle.
 
 ### tier_assignment
 
@@ -130,12 +140,17 @@ Unicité : tenant_id,program_version_id,rank. Seuils strictement croissants à p
 | id | uuid | Non | PK |
 | tenant_id | uuid | Non | tenant |
 | membership_id | uuid | Non | membership |
+| program_id | uuid | Non | loyalty_program |
+| program_version_id | uuid | Non | program_version |
 | tier_definition_id | uuid | Non | tier_definition |
 | starts_at | timestamptz | Non | — |
 | ends_at | timestamptz | Oui | — |
 | qualifying_units | bigint | Non | — |
+| created_at | timestamptz | Non | — |
 
-Unicité : PK ; autres index dans migration détaillée. Exclusion des périodes qui se chevauchent par membre/programme ; historique conservé.
+Unicité active : un seul `ends_at IS NULL` par tenant, Membership et programme. Les colonnes
+`program_id` et `program_version_id` sont l'écart technique minimal au modèle préparatoire : elles
+rendent la contrainte active et l'explication historique directes. L'historique fermé est conservé.
 
 ### challenge
 

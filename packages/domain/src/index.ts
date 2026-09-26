@@ -16,4 +16,5 @@ export * from './loyalty/customer-history';
 export * from './rewards/reward';
 export * from './rewards/grant';
 export * from './rewards/redemption';
+export * from './engagement/tier';
 export * from './integrations/pos';

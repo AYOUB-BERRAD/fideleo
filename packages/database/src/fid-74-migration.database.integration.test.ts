@@ -67,7 +67,7 @@ describe('FID-74 merchant onboarding migration', () => {
       [tenantId, `fid74-${tenantId.slice(0, 8)}`, { primaryColor: '#123ABC' }],
     );
     expect(await runMigrations(upgradePool, migrationsDirectory)).toEqual({
-      applied: ['0029_fid_74_merchant_onboarding.sql'],
+      applied: ['0029_fid_74_merchant_onboarding.sql', '0030_fid_42_loyalty_tiers.sql'],
       pending: [],
     });
     await upgradePool.query('BEGIN');
@@ -214,7 +214,7 @@ describe('FID-74 merchant onboarding migration', () => {
   it('migrates fresh through 0029 with one active draft and narrow runtime rights', async () => {
     const result = await runMigrations(freshPool, migrationsDirectory);
     expect(result.applied.at(0)).toBe('0001_l0_baseline.sql');
-    expect(result.applied.at(-1)).toBe('0029_fid_74_merchant_onboarding.sql');
+    expect(result.applied.at(-1)).toBe('0030_fid_42_loyalty_tiers.sql');
     const proof = await freshPool.query(`SELECT
       (SELECT relforcerowsecurity FROM pg_class WHERE oid='merchant_onboarding'::regclass) forced,
       has_table_privilege('fideleo_app','merchant_onboarding','INSERT') app_insert,

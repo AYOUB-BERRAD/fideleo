@@ -15,6 +15,7 @@ import {
 import type { Pool, PoolClient } from 'pg';
 import { PostgresAsyncCommandExecutor, type JsonValue } from './async-reliability';
 import { PostgresLoyaltyLedgerTransaction } from './loyalty-ledger';
+import { reevaluateMembershipTierIfAvailable } from './tiers';
 import { withTenantTransaction } from './tenant-context';
 
 interface ReversalRow {
@@ -35,6 +36,7 @@ interface ReversalRow {
 
 interface AdjustmentSourceRow {
   activity_id: string;
+  membership_id: string;
   store_id: string;
   account_id: string;
   unit: LoyaltyUnit;
@@ -130,7 +132,7 @@ async function findAdjustmentSource(
   activityId: string,
 ): Promise<AdjustmentSourceRow | null> {
   const source = await client.query<AdjustmentSourceRow>(
-    `SELECT activity.id AS activity_id, activity.store_id, account.id AS account_id,
+    `SELECT activity.id AS activity_id, activity.membership_id, activity.store_id, account.id AS account_id,
             activity.unit, activity.earned_quantity
      FROM activity
      JOIN program_version version
@@ -323,6 +325,13 @@ export class PostgresLoyaltyAdjustmentCommandGateway implements LoyaltyAdjustmen
           },
         };
         await context.publish(event, []);
+        await reevaluateMembershipTierIfAvailable(context.client, {
+          tenantId: command.tenantId,
+          membershipId: source.membership_id,
+          asOf: reversal.recordedAt,
+          actorRef: command.actorRef,
+          requestId: command.requestId,
+        });
         await this.failureHook?.('after-outbox', context.client);
         return result;
       },

@@ -162,7 +162,7 @@ export class PostgresCustomerLoyaltyHistoryRepository implements CustomerLoyalty
     customerId: string,
     membershipId: string,
     page: { limit: number; cursor: { occurredAt: Date; ledgerEntryId: string } | null },
-  ): Promise<CustomerLoyaltyView> {
+  ): Promise<Omit<CustomerLoyaltyView, 'tier'>> {
     return withCustomerTransaction(this.pool, customerId, async (client) => {
       try {
         const membership = await client.query<{ tenant_id: string }>(

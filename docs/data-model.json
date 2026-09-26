@@ -1536,10 +1536,22 @@
           "type": "jsonb",
           "nullable": false,
           "ref": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "ref": null
         }
       ],
       "unique": "tenant_id,program_version_id,rank",
-      "rules": "Seuils strictement croissants à publication."
+      "rules": "Seuils strictement croissants à publication; window_days=365; immutable hors DRAFT; benefits fermé aux RewardGrants V1."
     },
     {
       "group": "Engagement",
@@ -1564,6 +1576,18 @@
           "ref": "membership"
         },
         {
+          "name": "program_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "loyalty_program"
+        },
+        {
+          "name": "program_version_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "program_version"
+        },
+        {
           "name": "tier_definition_id",
           "type": "uuid",
           "nullable": false,
@@ -1586,10 +1610,16 @@
           "type": "bigint",
           "nullable": false,
           "ref": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "ref": null
         }
       ],
-      "unique": "",
-      "rules": "Exclusion des périodes qui se chevauchent par membre/programme ; historique conservé."
+      "unique": "active tenant_id,membership_id,program_id",
+      "rules": "Un seul assignment actif; historique immutable sauf fermeture ends_at; program_id/program_version_id rendent la contrainte et l'explication directes."
     },
     {
       "group": "Engagement",

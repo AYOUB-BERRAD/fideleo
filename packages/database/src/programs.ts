@@ -346,6 +346,11 @@ class PostgresProgramTransaction implements ProgramTransaction {
           'PROGRAM_RULE_INCOMPATIBLE',
           'Earning rule is incompatible with program mode.',
         );
+      if (code === 'P4201')
+        throw new ProgramError(
+          'PROGRAM_TIER_INVALID',
+          'Tier definitions must have valid benefits and strictly increasing thresholds.',
+        );
       throw error;
     }
   }

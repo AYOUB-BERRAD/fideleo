@@ -1,21 +1,41 @@
 import {
   CustomerLoyaltyHistoryError,
+  TierError,
   type CustomerLoyaltyHistoryRepository,
   type CustomerLoyaltyView,
+  type TierGateway,
 } from '@fideleo/domain';
 
 export class GetCustomerLoyalty {
-  constructor(private readonly repository: CustomerLoyaltyHistoryRepository) {}
+  constructor(
+    private readonly repository: CustomerLoyaltyHistoryRepository,
+    private readonly tiers: TierGateway,
+  ) {}
 
-  execute(
+  async execute(
     customerId: string,
     membershipId: string,
     page: { limit: number; cursor?: string },
   ): Promise<CustomerLoyaltyView> {
-    return this.repository.get(customerId, membershipId, {
+    const loyalty = await this.repository.get(customerId, membershipId, {
       limit: page.limit,
       cursor: decodeCustomerLoyaltyCursor(page.cursor),
     });
+    let tier;
+    try {
+      tier = await this.tiers.getCustomer(customerId, membershipId, loyalty.asOf);
+    } catch (error) {
+      if (error instanceof TierError) {
+        throw new CustomerLoyaltyHistoryError(
+          error.code === 'TIER_MEMBERSHIP_NOT_FOUND'
+            ? 'CUSTOMER_LOYALTY_NOT_FOUND'
+            : 'CUSTOMER_LOYALTY_PROGRAM_UNAVAILABLE',
+          error.message,
+        );
+      }
+      throw error;
+    }
+    return { ...loyalty, tier };
   }
 }
 

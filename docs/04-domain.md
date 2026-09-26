@@ -208,6 +208,27 @@ ne crée aucun ledger, lot, `loyalty_hold` ou mouvement de stock et ne rend pas 
 La lecture C10 est une projection Customer étroite par propriété du grant : elle peut restituer sa
 version devenue RETIRED sans élargir la policy générale du catalogue aux historiques ou aux DRAFTs.
 
+## FID-42 — niveaux de fidélité historisés
+
+Une `TierDefinition` appartient au tenant et à une `ProgramVersion`. Son rang est positif, son nom
+non vide, sa fenêtre vaut exactement 365 jours et ses seuils sont strictement croissants par rang.
+Seul un DRAFT est configurable ; publication et retrait figent définitivement les définitions. Une
+version sans tiers reste valide et aucun Bronze implicite n'est créé.
+
+À `asOf`, les unités qualifiantes sont la somme des contributions nettes des `Activity ACCEPTED`
+dont `occurred_at` appartient à la fenêtre inclusive `[asOf - 365 jours, asOf]`. Chaque contribution
+vaut `max(earned_quantity - somme(RETURN/CORRECTION applicables), 0)`. Les débits de Reward, les
+expirations et le solde du compte n'interviennent jamais. Le tier courant est le plus haut seuil
+atteint dans la ProgramVersion applicable.
+
+Un changement ferme l'ancienne `TierAssignment` et ouvre la nouvelle au même instant, sans effacer
+l'historique. La réévaluation identique ne produit aucune écriture. PostgreSQL verrouille d'abord la
+Membership, puis la version/définitions et l'assignment actif ; un index partiel interdit deux tiers
+actifs pour le même Membership/programme. L'assignment, `tier.changed` v1 et les éventuels
+`RewardGrant` d'entrée sont atomiques. Le benefit V1 est volontairement limité à
+`REWARD_GRANT { rewardVersionId, expiresAfterDays }`; il ne modifie ni ledger ni stock et un
+downgrade ne révoque jamais un grant historique.
+
 ## FID-55 — port POS provider-neutral
 
 Le port entrant POS V1 transporte exactement trois observations externes : `SaleObserved`,
