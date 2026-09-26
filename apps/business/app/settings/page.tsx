@@ -1,13 +1,18 @@
-import Link from 'next/link';
+import { BusinessAppShell } from '../components/business-app-shell';
+import { PageHeader } from '../components/page-header';
 import { BusinessSettings } from './settings-panel';
 
 export default function SettingsPage() {
   return (
-    <main style={{ marginInline: 'auto', maxInlineSize: 960, padding: 24 }}>
-      <BusinessSettings />
-      <nav aria-label="Navigation Business" style={{ marginBlockStart: 24 }}>
-        <Link href="/">Retour à l’accueil Business</Link>
-      </nav>
-    </main>
+    <BusinessAppShell>
+      <div className="business-screen">
+        <PageHeader
+          eyebrow="Plateforme"
+          title="Paramètres et confidentialité"
+          description="Consultez votre contexte Business et les capacités réellement accordées par le serveur."
+        />
+        <BusinessSettings />
+      </div>
+    </BusinessAppShell>
   );
 }

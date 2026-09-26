@@ -131,9 +131,9 @@ export function BusinessSettings({
   return (
     <div style={{ color: colors.textPrimary, display: 'grid', gap: spacing.lg }}>
       <Surface elevated>
-        <h1 style={{ fontSize: typography.size.heading, marginBlockStart: 0 }}>
-          Paramètres et confidentialité
-        </h1>
+        <h2 style={{ fontSize: typography.size.headingSmall, marginBlockStart: 0 }}>
+          Contexte de travail
+        </h2>
         <p>
           La sélection locale facilite la navigation. Les accès restent vérifiés par le serveur et
           ne sont jamais accordés par ce navigateur.
@@ -188,6 +188,7 @@ export function BusinessSettings({
       </Surface>
       {selectedContext && selectedStore ? (
         <Surface>
+          <p className="page-header__eyebrow">Accès vérifié</p>
           <h2>Contexte courant</h2>
           <p role="status">
             Enseigne : {selectedContext.tenantName} · Magasin : {selectedStore.storeName} · Rôle :{' '}

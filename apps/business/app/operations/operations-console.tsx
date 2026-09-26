@@ -529,9 +529,10 @@ export function OperationsConsole({
   return (
     <div style={{ color: colors.textPrimary, display: 'grid', gap: spacing.lg }}>
       <Surface elevated>
-        <h1 style={{ fontSize: typography.size.heading, marginBlockStart: 0 }}>
-          Opérations magasin
-        </h1>
+        <h2 style={{ fontSize: typography.size.headingSmall, marginBlockStart: 0 }}>
+          Contexte magasin
+        </h2>
+        <p>Sélectionnez l’enseigne et le point de vente avant toute action.</p>
         {contextMessage ? <Feedback tone="warning">{contextMessage}</Feedback> : null}
         <div style={{ display: 'grid', gap: spacing.md }}>
           <label>
@@ -596,7 +597,8 @@ export function OperationsConsole({
         <>
           {selectedStore.canResolveQr ? (
             <Surface>
-              <h2>B03 — Identifier un client</h2>
+              <p className="page-header__eyebrow">Identification</p>
+              <h2>Identifier un client</h2>
               <CameraCapture
                 label="Scanner le QR client"
                 onCode={(code) => void resolveCode(code)}
@@ -626,7 +628,7 @@ export function OperationsConsole({
               qrResolution.membershipStatus === 'ACTIVE' &&
               selectedStore.canEarn ? (
                 <div style={{ marginBlockStart: spacing.md }}>
-                  <h2>B04 — Enregistrer une activité</h2>
+                  <h3>Enregistrer une activité</h3>
                   <p>La visite sera horodatée par le serveur.</p>
                   <Button loading={activityPending} onClick={() => void recordVisit()}>
                     Enregistrer une visite
@@ -648,7 +650,8 @@ export function OperationsConsole({
 
           {selectedStore.canFulfill ? (
             <Surface>
-              <h2>B05 — Remettre une récompense</h2>
+              <p className="page-header__eyebrow">Remise</p>
+              <h2>Remettre une récompense</h2>
               <CameraCapture
                 label="Scanner le code de remise"
                 onCode={(code) => {

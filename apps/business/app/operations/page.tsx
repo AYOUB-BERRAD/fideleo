@@ -1,13 +1,18 @@
-import Link from 'next/link';
+import { BusinessAppShell } from '../components/business-app-shell';
+import { PageHeader } from '../components/page-header';
 import { OperationsConsole } from './operations-console';
 
 export default function OperationsPage() {
   return (
-    <main style={{ marginInline: 'auto', maxInlineSize: 960, padding: 24 }}>
-      <OperationsConsole />
-      <p>
-        <Link href="/">Retour à l’accueil Business</Link>
-      </p>
-    </main>
+    <BusinessAppShell>
+      <div className="business-screen">
+        <PageHeader
+          eyebrow="Fidélité"
+          title="Opérations magasin"
+          description="Identifiez un client, enregistrez une visite ou validez une remise dans le contexte autorisé."
+        />
+        <OperationsConsole />
+      </div>
+    </BusinessAppShell>
   );
 }

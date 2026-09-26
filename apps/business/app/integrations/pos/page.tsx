@@ -1,13 +1,18 @@
-import Link from 'next/link';
+import { BusinessAppShell } from '../../components/business-app-shell';
+import { PageHeader } from '../../components/page-header';
 import { PosIntegrationConsole } from './pos-integration-console';
 
 export default function PosIntegrationPage() {
   return (
-    <main style={{ marginInline: 'auto', maxInlineSize: 1040, padding: 24 }}>
-      <PosIntegrationConsole />
-      <p>
-        <Link href="/">Retour à l’accueil Business</Link>
-      </p>
-    </main>
+    <BusinessAppShell>
+      <div className="business-screen">
+        <PageHeader
+          eyebrow="Plateforme"
+          title="Intégrations POS"
+          description="Gérez les connexions existantes, les mappings explicites et les diagnostics sans exposer de secret."
+        />
+        <PosIntegrationConsole />
+      </div>
+    </BusinessAppShell>
   );
 }

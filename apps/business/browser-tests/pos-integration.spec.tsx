@@ -83,6 +83,36 @@ test('B22 maps only opaque references and exposes waiting diagnostics without se
   await expect(component.getByText(/secret/i)).toContainText('Aucun secret');
 });
 
+test('B22 presents an honest empty state when a tenant has no POS connection', async ({
+  mount,
+  page,
+}) => {
+  const tenantId = '10000000-0000-4000-8000-000000000099';
+  await page.route('**/operations/api/contexts', async (route) =>
+    route.fulfill({
+      json: {
+        contexts: [
+          {
+            tenantId,
+            tenantName: 'Maison sans caisse',
+            staffMembershipId: '40000000-0000-4000-8000-000000000099',
+            role: 'OWNER',
+            stores: [],
+          },
+        ],
+      },
+    }),
+  );
+  await page.route('**/integrations/pos/api?*', async (route) =>
+    route.fulfill({ json: { items: [] } }),
+  );
+
+  const component = await mount(<PosIntegrationConsole />);
+  await component.getByLabel('Enseigne').selectOption(tenantId);
+  await expect(component.getByText('Aucune connexion POS')).toBeVisible();
+  await expect(component.getByLabel('Connexion POS')).toHaveValue('');
+});
+
 test('B22 sends current versions for explicit Store and Member remaps and refreshes them', async ({
   mount,
   page,
