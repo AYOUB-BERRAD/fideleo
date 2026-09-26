@@ -74,6 +74,15 @@ export interface TierGateway {
   getCustomer(customerId: string, membershipId: string, asOf: Date): Promise<MembershipTierView>;
 }
 
+export interface TierReevaluationBatchResult {
+  claimed: number;
+  changed: number;
+}
+
+export interface TierReevaluationProcessor {
+  processDue(now: Date, limit: number): Promise<TierReevaluationBatchResult>;
+}
+
 export class TierError extends Error {
   constructor(
     readonly code:
@@ -94,14 +103,23 @@ export function validateTierDefinitions(definitions: readonly TierDefinition[]):
   let previousThreshold: bigint | null = null;
   const ranks = new Set<number>();
   for (const tier of ordered) {
-    if (!Number.isInteger(tier.rank) || tier.rank <= 0 || ranks.has(tier.rank)) {
+    if (
+      !Number.isInteger(tier.rank) ||
+      tier.rank <= 0 ||
+      tier.rank > 2_147_483_647 ||
+      ranks.has(tier.rank)
+    ) {
       throw new TierError('TIER_INVALID', 'Tier ranks must be unique positive integers.');
     }
     ranks.add(tier.rank);
     if (tier.name.trim() !== tier.name || tier.name.length < 1 || tier.name.length > 120) {
       throw new TierError('TIER_INVALID', 'Tier names must be non-empty and bounded.');
     }
-    if (tier.threshold < 0n || tier.windowDays !== 365) {
+    if (
+      tier.threshold < 0n ||
+      tier.threshold > 9_223_372_036_854_775_807n ||
+      tier.windowDays !== 365
+    ) {
       throw new TierError('TIER_INVALID', 'Tier threshold or window is invalid.');
     }
     if (previousThreshold !== null && tier.threshold <= previousThreshold) {

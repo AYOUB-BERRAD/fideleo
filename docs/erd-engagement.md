@@ -28,6 +28,21 @@ erDiagram
     bigint qualifying_units
     timestamptz created_at
   }
+  tier_reevaluation_state {
+    uuid tenant_id PK,FK
+    uuid membership_id PK,FK
+    uuid program_id FK
+    uuid program_version_id FK
+    timestamptz next_reevaluation_at "nullable"
+    timestamptz updated_at
+  }
+  tier_reevaluation_backfill {
+    boolean singleton PK
+    uuid after_tenant_id "nullable"
+    uuid after_membership_id "nullable"
+    boolean completed
+    timestamptz updated_at
+  }
   challenge {
     uuid id PK
     uuid tenant_id FK
@@ -92,6 +107,10 @@ erDiagram
   loyalty_program ||--o{ tier_assignment : "program_id"
   program_version ||--o{ tier_assignment : "program_version_id"
   tier_definition ||--o{ tier_assignment : "tier_definition_id"
+  tenant ||--o{ tier_reevaluation_state : "tenant_id"
+  membership ||--o| tier_reevaluation_state : "membership_id"
+  loyalty_program ||--o{ tier_reevaluation_state : "program_id"
+  program_version ||--o{ tier_reevaluation_state : "program_version_id"
   tenant ||--o{ challenge : "tenant_id"
   program_version ||--o{ challenge : "program_version_id"
   reward_version |o--o{ challenge : "reward_version_id"
@@ -151,6 +170,33 @@ V1 accepte uniquement `rewardGrants[]` avec RewardVersion et échéance optionne
 Unicité active : un seul `ends_at IS NULL` par tenant, Membership et programme. Les colonnes
 `program_id` et `program_version_id` sont l'écart technique minimal au modèle préparatoire : elles
 rendent la contrainte active et l'explication historique directes. L'historique fermé est conservé.
+
+### tier_reevaluation_state
+
+| Champ | Type | Nullable | Référence |
+|---|---|---|---|
+| tenant_id | uuid | Non | tenant, PK |
+| membership_id | uuid | Non | membership, PK |
+| program_id | uuid | Non | loyalty_program |
+| program_version_id | uuid | Non | program_version |
+| next_reevaluation_at | timestamptz | Oui | — |
+| updated_at | timestamptz | Non | — |
+
+Projection technique sans PII. L'index partiel sur `next_reevaluation_at` alimente le poller borné.
+`NULL` signifie que la Membership a été rapprochée et qu'aucune sortie de fenêtre future n'est due.
+
+### tier_reevaluation_backfill
+
+| Champ | Type | Nullable | Référence |
+|---|---|---|---|
+| singleton | boolean | Non | PK |
+| after_tenant_id | uuid | Oui | curseur opaque |
+| after_membership_id | uuid | Oui | curseur opaque |
+| completed | boolean | Non | — |
+| updated_at | timestamptz | Non | — |
+
+Curseur interne global sans donnée métier, utilisé par un seul worker à la fois pour amorcer les
+Memberships historiques par lots. Une nouvelle publication de tiers réinitialise ce curseur.
 
 ### challenge
 

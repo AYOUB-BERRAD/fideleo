@@ -4,6 +4,8 @@ import {
   type TierAssignment,
   type TierDefinition,
   type TierGateway,
+  type TierReevaluationBatchResult,
+  type TierReevaluationProcessor,
   type TierRewardGrantBenefit,
 } from '@fideleo/domain';
 import type { Pool, PoolClient } from 'pg';
@@ -320,5 +322,21 @@ export class PostgresTierGateway implements TierGateway {
         return mapError(error);
       }
     });
+  }
+}
+
+export class PostgresTierReevaluationProcessor implements TierReevaluationProcessor {
+  constructor(private readonly workerPool: Pool) {}
+
+  async processDue(now: Date, limit: number): Promise<TierReevaluationBatchResult> {
+    try {
+      const result = await this.workerPool.query<{ claimed: number; changed: number }>(
+        'SELECT * FROM fideleo_process_due_tier_reevaluations($1,$2)',
+        [now, limit],
+      );
+      return result.rows[0] ?? { claimed: 0, changed: 0 };
+    } catch (error) {
+      return mapError(error);
+    }
   }
 }

@@ -36,7 +36,36 @@ import {
   parseUpsertPosStoreMappingRequest,
   parsePublishMerchantOnboardingRequest,
   parseUpdateMerchantOnboardingRequest,
+  parseReplaceTierDefinitionsRequest,
 } from './index';
+
+describe('FID-42 tier numeric contracts', () => {
+  const tier = (rank: number, threshold: string) => ({
+    rank,
+    name: 'Bounded tier',
+    threshold,
+    windowDays: 365,
+    benefits: [],
+  });
+
+  it('matches PostgreSQL bigint and integer bounds', () => {
+    expect(
+      parseReplaceTierDefinitionsRequest({
+        tiers: [tier(2_147_483_647, '9223372036854775807')],
+      }),
+    ).toBeDefined();
+    expect(() =>
+      parseReplaceTierDefinitionsRequest({
+        tiers: [tier(1, '9223372036854775808')],
+      }),
+    ).toThrow();
+    expect(() =>
+      parseReplaceTierDefinitionsRequest({
+        tiers: [tier(2_147_483_648, '1')],
+      }),
+    ).toThrow();
+  });
+});
 
 describe('FID-74 merchant onboarding contracts', () => {
   const hours = {

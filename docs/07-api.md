@@ -206,6 +206,8 @@ projection `tier` Customer-scoped ; challenges et streaks restent hors périmèt
 - `GET|PUT /v1/business/programs/{programId}/versions/{versionId}/tiers` lit ou remplace les
   définitions ordonnées. Le PUT exige la permission `programs.publish`, ne cible qu'un DRAFT et
   remplace atomiquement la collection après validation des ranks, seuils, fenêtre et benefits.
+  `rank` est borné à `1..2147483647` et `threshold` à `0..9223372036854775807`; un dépassement
+  retourne 422 `TIER_INVALID`, jamais une erreur de cast PostgreSQL.
 - `GET /v1/business/memberships/{membershipId}/tier` exige `memberships.read` et retourne le tier
   courant, le prochain seuil, les unités restantes, la fenêtre et l'historique dans le tenant Staff
   autorisé.
@@ -215,7 +217,8 @@ projection `tier` Customer-scoped ; challenges et streaks restent hors périmèt
 Les quantités sont des chaînes décimales. Le calcul est reconstruit depuis Activity et
 ActivityReversal sur `[asOf-365 jours,asOf]`; aucune valeur ne provient du solde ledger. Il n'existe
 pas d'endpoint public de réévaluation : la primitive applicative interne est appelée après Activity
-et RETURN/CORRECTION et reste injectable par un futur job quotidien ou un outil de reconstruction.
+et RETURN/CORRECTION. Le poller worker FID-42 consomme en plus les échéances temporelles indexées en
+lots afin de matérialiser les sorties naturelles de la fenêtre, sans exposer de nouvelle route.
 
 ## FID-36 — réservations Customer
 

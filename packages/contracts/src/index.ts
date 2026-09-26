@@ -967,9 +967,9 @@ export const tierRewardGrantBenefitSchema = z
   .strict();
 export const tierDefinitionInputSchema = z
   .object({
-    rank: z.number().int().positive(),
+    rank: z.number().int().min(1).max(2_147_483_647),
     name: z.string().trim().min(1).max(120),
-    threshold: nonNegativeDecimalIntegerSchema,
+    threshold: postgresNonNegativeBigintSchema,
     windowDays: z.literal(365),
     benefits: z.array(tierRewardGrantBenefitSchema).max(20),
   })

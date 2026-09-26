@@ -29,22 +29,37 @@
   la propriété de la Membership ; aucun accès RLS brut aux Activity n'est ouvert.
 - Aucun écran Business dédié n'est ajouté : les API B11 et le client généré sont prêts, tandis que
   la vue Engagement complète reste explicitement réservée à FID-45.
+- Une TierDefinition publiée fige sa RewardVersion. La primitive spécifique `TIER` accepte cette
+  version après passage à `RETIRED`, mais vérifie toujours publication historique, tenant, unité,
+  assignment et même LoyaltyProgram. La primitive générique FID-35 reste inchangée.
+- L'archivage d'une Reward référencée par une TierDefinition `PUBLISHED` applicable est refusé avec
+  le conflit historique FID-34 `REWARD_VERSION_PROTECTED`; la promesse n'est ni remplacée ni ignorée.
+- La borne inclusive implique une échéance technique à `occurred_at + 365 jours + 1 microseconde`.
+  `tier_reevaluation_state` la matérialise et le worker la traite par lots en verrouillant d'abord la
+  Membership. Un curseur opaque amorce aussi les Memberships historiques sans scan global des
+  Activities à chaque boucle.
+- Les entrées numériques sont bornées de bout en bout à `int4` pour rank et `bigint` pour threshold.
+  La fonction SQL valide les chaînes avant tout cast et retourne `P4201` en cas de dépassement.
 
 ## État
 
 - Sources de vérité et implémentations FID-28/29/31/32/33/35 relues.
 - Statut documentaire ADR-008 mis à jour avant l'implémentation métier.
-- Migration 0030, domaine/application, réévaluation Activity/Reversal, outbox, RewardGrant V1,
-  API Business, projection Customer, OpenAPI/client et documentation implémentés.
+- Migrations 0030 et additive 0031, domaine/application, réévaluation Activity/Reversal et
+  temporelle, outbox, RewardGrant V1 figé, API Business, projection Customer, OpenAPI/client et
+  documentation implémentés. Le SHA de 0030 reste
+  `aa99193250e1cf0c96810e9a2169afa251b4113f4df5c2db2257861a6d7dc262`.
 - FID-43, FID-44, FID-45 et FID-76 ne sont pas modifiés.
 
 ## Validation
 
-- Migration complète 0001→0030 et `migrate:status` : succès sur base PostgreSQL vierge dédiée.
-- Tests ciblés : domaine, DB/RLS/concurrence/replay/grant, API Business et API Customer : succès.
+- Migration complète 0001→0031, seconde exécution et `migrate:status` : succès sur base PostgreSQL
+  vierge dédiée, aucune migration en attente.
+- Tests ciblés review : 10 fichiers / 128 tests, incluant domaine, contrats, DB, concurrence worker,
+  Rewards/RewardGrants, Activity/RETURN et API : succès.
 - `pnpm generate:api-client` et `pnpm check:api-client` : succès.
 - `pnpm install --frozen-lockfile` : succès (pnpm 10.34.5).
-- `pnpm check` : succès, 126 fichiers / 810 tests.
+- `pnpm check` : succès, 127 fichiers / 818 tests.
 - `pnpm build` : succès, 12 tâches Turbo.
 
 ## Risques et handoff

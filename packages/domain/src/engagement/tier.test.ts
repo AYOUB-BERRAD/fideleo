@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { calculateQualifyingUnits, selectTier, type TierDefinition } from './tier';
+import {
+  calculateQualifyingUnits,
+  selectTier,
+  validateTierDefinitions,
+  type TierDefinition,
+} from './tier';
 
 const id = (suffix: string) => `00000000-0000-4000-8000-${suffix.padStart(12, '0')}`;
 const tiers: TierDefinition[] = [
@@ -79,5 +84,20 @@ describe('loyalty tiers', () => {
     const asOf = new Date('2026-09-26T12:00:00.000Z');
     const activities = [{ occurredAt: asOf, earnedQuantity: 100n, reversals: [] }];
     expect(calculateQualifyingUnits(activities, asOf)).toBe(100n);
+  });
+
+  it('accepts PostgreSQL integer bounds and rejects values above them', () => {
+    const bounded: TierDefinition = {
+      ...tiers[0]!,
+      rank: 2_147_483_647,
+      threshold: 9_223_372_036_854_775_807n,
+    };
+    expect(() => validateTierDefinitions([bounded])).not.toThrow();
+    expect(() => validateTierDefinitions([{ ...bounded, rank: 2_147_483_648 }])).toThrowError(
+      /ranks/iu,
+    );
+    expect(() =>
+      validateTierDefinitions([{ ...bounded, threshold: 9_223_372_036_854_775_808n }]),
+    ).toThrowError(/threshold/iu);
   });
 });

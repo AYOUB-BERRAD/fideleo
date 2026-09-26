@@ -22,6 +22,7 @@
 | Client / Business UX | US-025, US-026, US-027, US-028, US-032 | [Référence](https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407909) |
 | Qualité et exploitation | US-052, US-053, US-054, US-055, US-056 | [Référence](https://qliktable.atlassian.net/wiki/spaces/FID/pages/3407885) |
 
-FID-42 matérialise US-029 par la migration `0030_fid_42_loyalty_tiers.sql`, les API Business de
-configuration/lecture et la projection tier additive de l'API Customer fidélité. FID-43, FID-44 et
-les vues/simulations complètes FID-45 restent non implémentées.
+FID-42 matérialise US-029 par les migrations `0030_fid_42_loyalty_tiers.sql` et
+`0031_fid_42_review_fixes.sql`, les API Business de configuration/lecture, la projection tier
+additive de l'API Customer fidélité et le poller borné de sortie de fenêtre. FID-43, FID-44 et les
+vues/simulations complètes FID-45 restent non implémentées.

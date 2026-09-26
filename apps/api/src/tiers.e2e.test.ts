@@ -103,6 +103,20 @@ describe('FID-42 loyalty tiers API', () => {
     expect(invalid.statusCode, invalid.body).toBe(422);
     expect(invalid.json()).toMatchObject({ code: 'TIER_INVALID' });
 
+    for (const tier of [
+      { rank: 1, name: 'Overflow', threshold: '9223372036854775808' },
+      { rank: 2_147_483_648, name: 'Overflow', threshold: '1' },
+    ]) {
+      const overflow = await server.inject({
+        method: 'PUT',
+        url: route,
+        headers: { ...headers, 'x-tenant-id': tenantA },
+        payload: { tiers: [{ ...tier, windowDays: 365, benefits: [] }] },
+      });
+      expect(overflow.statusCode, overflow.body).toBe(422);
+      expect(overflow.json()).toMatchObject({ code: 'TIER_INVALID' });
+    }
+
     const saved = await server.inject({
       method: 'PUT',
       url: route,

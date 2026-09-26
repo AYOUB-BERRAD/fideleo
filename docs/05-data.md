@@ -180,7 +180,8 @@ La migration `0030_fid_42_loyalty_tiers.sql` crée `tier_definition` et `tier_as
 program_version_id,rank)` est unique, `threshold>=0`, `rank>0` et `window_days=365`. Le JSONB
 `benefits` est fermé à une liste bornée de RewardGrants V1. Un trigger interdit toute modification
 ou suppression dès que la version n'est plus DRAFT, et la publication revalide l'ordre strict des
-seuils et les RewardVersions publiées référencées.
+seuils, les bornes `int4`/`bigint`, l'unité, le statut actif et l'appartenance au même programme des
+RewardVersions publiées référencées.
 
 `tier_assignment` ajoute `program_id` et `program_version_id` au modèle préparatoire afin de rendre
 l'historique explicable et l'unicité active exprimable sans jointure. Son contenu est immutable,
@@ -194,6 +195,19 @@ Activity/ActivityReversal, verrouille Membership → version/définitions → as
 n'a aucun CRUD brut ; RLS est activée et forcée. La projection Customer passe par
 `fideleo_read_customer_membership_tier`, `SECURITY DEFINER` sans droit PUBLIC, qui vérifie l'identité
 Customer et la propriété de la Membership avant toute lecture des sources.
+
+La migration additive `0031_fid_42_review_fixes.sql` conserve `0030` immutable. Elle ajoute
+`tier_reevaluation_state`, projection tenant-owned sans PII indexée par
+`next_reevaluation_at`, et un curseur technique global `tier_reevaluation_backfill` pour amorcer par
+lots les Memberships historiques. Ces tables ont RLS activée et forcée, sans CRUD pour les rôles
+app/worker. Le worker n'accède qu'à `fideleo_process_due_tier_reevaluations`, fonction
+`SECURITY DEFINER` bornée qui retourne uniquement les compteurs de traitement.
+
+`fideleo_insert_tier_reward_grant` vérifie assignment, définition, benefit ordinal,
+RewardVersion historiquement publiée, unité et programme avant d'écrire exactement un grant, un
+audit et un `reward.granted`. Les versions `RETIRED` restent valides uniquement pour cette source
+figée. `fideleo_archive_reward` refuse avec le conflit historique FID-34 toute Reward encore
+référencée par une TierDefinition d'une ProgramVersion `PUBLISHED`.
 
 ## FID-36 — réservation atomique
 

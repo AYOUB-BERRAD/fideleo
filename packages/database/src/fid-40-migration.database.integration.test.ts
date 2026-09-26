@@ -75,6 +75,7 @@ describe('FID-40 Business operation context migration upgrade from 0024', () => 
         '0028_fid_57_pos_mapping_reconciliation.sql',
         '0029_fid_74_merchant_onboarding.sql',
         '0030_fid_42_loyalty_tiers.sql',
+        '0031_fid_42_review_fixes.sql',
       ],
       pending: [],
     });

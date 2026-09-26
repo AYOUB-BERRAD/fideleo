@@ -210,8 +210,10 @@ version devenue RETIRED sans élargir la policy générale du catalogue aux hist
 
 ## FID-42 — niveaux de fidélité historisés
 
-Une `TierDefinition` appartient au tenant et à une `ProgramVersion`. Son rang est positif, son nom
-non vide, sa fenêtre vaut exactement 365 jours et ses seuils sont strictement croissants par rang.
+Une `TierDefinition` appartient au tenant et à une `ProgramVersion`. Son rang est compris entre 1
+et la borne PostgreSQL `int4` 2147483647, son seuil entre 0 et la borne `bigint`
+9223372036854775807, son nom est non vide, sa fenêtre vaut exactement 365 jours et ses seuils sont
+strictement croissants par rang.
 Seul un DRAFT est configurable ; publication et retrait figent définitivement les définitions. Une
 version sans tiers reste valide et aucun Bronze implicite n'est créé.
 
@@ -227,7 +229,15 @@ Membership, puis la version/définitions et l'assignment actif ; un index partie
 actifs pour le même Membership/programme. L'assignment, `tier.changed` v1 et les éventuels
 `RewardGrant` d'entrée sont atomiques. Le benefit V1 est volontairement limité à
 `REWARD_GRANT { rewardVersionId, expiresAfterDays }`; il ne modifie ni ledger ni stock et un
-downgrade ne révoque jamais un grant historique.
+downgrade ne révoque jamais un grant historique. La RewardVersion est une promesse figée : une
+version devenue `RETIRED` après publication du tier reste attribuable par la primitive interne
+`TIER`, sans assouplir FID-35 pour les autres sources. Elle doit appartenir au même programme et
+avoir été publiée. Une Reward encore référencée par un tier `PUBLISHED` ne peut pas être archivée.
+
+Chaque réévaluation matérialise la prochaine sortie d'Activity à
+`occurred_at + 365 jours + 1 microseconde`, conséquence de la borne inclusive. Le worker traite ces
+échéances indexées par lots ; il ne scanne pas les Activities à chaque boucle. Deux workers
+verrouillent d'abord la Membership, et une réévaluation sans transition n'émet aucun événement.
 
 ## FID-55 — port POS provider-neutral
 
