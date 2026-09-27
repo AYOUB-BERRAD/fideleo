@@ -543,6 +543,11 @@ describe('PostgreSQL local-calendar streaks', () => {
     const daily = own.items.find((item) => item.id === dailyRuleId);
     expect(daily?.consecutiveSuccesses).toBe(3);
     expect(daily?.lastBreakPeriodStartLocal).toBeNull();
+    expect(daily?.history.map((period) => period.periodStartLocal)).toEqual([
+      '2026-03-04',
+      '2026-03-03',
+      '2026-03-02',
+    ]);
   });
 
   it('rejects int4 and bigint overflow inside PostgreSQL before any rule is written', async () => {
@@ -683,5 +688,92 @@ describe('PostgreSQL local-calendar streaks', () => {
         }),
       ]),
     );
+  });
+
+  it('does not award a completed series again when a timely Activity prepends it', async () => {
+    const prependVersionId = randomUUID();
+    const prependRuleId = randomUUID();
+    const publication = new Date('2026-08-01T00:00:00Z');
+    await owner.query(
+      `INSERT INTO program_version(id,tenant_id,program_id,version,mode,status,timezone,effective_from,
+        expires_after_days,created_at,updated_at,published_at,retired_at)
+       VALUES($1,$2,$3,3,'VISITS','DRAFT','America/New_York',$4,NULL,$4,$4,NULL,NULL)`,
+      [prependVersionId, tenantId, programId, publication],
+    );
+    await owner.query(
+      `INSERT INTO earning_rule(id,tenant_id,program_version_id,priority,trigger,config,created_at,updated_at)
+       VALUES($1,$2,$3,1,'QUALIFYING_ACTIVITY',$4,$5,$5)`,
+      [randomUUID(), tenantId, prependVersionId, { type: 'FIXED_VISIT' }, publication],
+    );
+    await streaks.replaceDefinitions({
+      tenantId,
+      programId,
+      versionId: prependVersionId,
+      rules: [
+        {
+          id: prependRuleId,
+          tenantId,
+          programVersionId: prependVersionId,
+          name: 'Two days with prepend',
+          period: 'DAILY',
+          timezone: 'America/New_York',
+          targetPeriods: 2,
+          bonusUnits: 7n,
+        },
+      ],
+    });
+    await withTenantTransaction(runtime, tenantId, (client) =>
+      client.query('SELECT fideleo_publish_program_version($1,$2,$3,2,$4)', [
+        tenantId,
+        programId,
+        prependVersionId,
+        publication,
+      ]),
+    );
+    await record(
+      'prepend-second',
+      new Date('2026-08-02T15:00:00Z'),
+      new Date('2026-08-02T15:01:00Z'),
+    );
+    await record(
+      'prepend-third',
+      new Date('2026-08-03T15:00:00Z'),
+      new Date('2026-08-03T15:01:00Z'),
+    );
+    await record(
+      'prepend-first-late',
+      new Date('2026-08-01T15:00:00Z'),
+      new Date('2026-08-03T16:00:00Z'),
+    );
+    const facts = await owner.query<{
+      completions: string;
+      bonuses: string;
+      events: string;
+      consecutive_successes: number;
+      series_started_on: Date;
+    }>(
+      `SELECT
+       (SELECT count(*) FROM streak_completion completion JOIN streak_progress progress
+         ON progress.id=completion.streak_progress_id WHERE progress.streak_rule_id=$1)::text completions,
+       (SELECT count(*) FROM ledger_entry entry JOIN streak_completion completion
+         ON entry.source_key='streak:'||completion.id::text||':bonus'
+         JOIN streak_progress progress ON progress.id=completion.streak_progress_id
+         WHERE progress.streak_rule_id=$1)::text bonuses,
+       (SELECT count(*) FROM outbox_event event JOIN streak_progress progress
+         ON progress.id=event.aggregate_id WHERE progress.streak_rule_id=$1
+         AND event.event_type='streak.changed')::text events,
+       period.consecutive_successes,period.series_started_on
+       FROM streak_period period JOIN streak_progress progress
+         ON progress.id=period.streak_progress_id
+       WHERE progress.streak_rule_id=$1 AND period.period_start_local='2026-08-03'`,
+      [prependRuleId],
+    );
+    expect(facts.rows[0]).toMatchObject({
+      completions: '1',
+      bonuses: '1',
+      events: '3',
+      consecutive_successes: 3,
+    });
+    expect(facts.rows[0]!.series_started_on.toISOString().slice(0, 10)).toBe('2026-08-01');
   });
 });

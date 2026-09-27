@@ -232,7 +232,7 @@ Couvrir au minimum :
 - Migration fraîche 0001→0035, second `migrate`, puis `migrate:status` — succès, aucune migration en
   attente.
 - Tests ciblés domaine/application/contrats/DB/API et régressions Activity,
-  LoyaltyAdjustment/RETURN, Challenge : 9 fichiers, 122 tests — succès.
+  LoyaltyAdjustment/RETURN, Challenge : 9 fichiers, 123 tests — succès.
 - Risques couverts : calendrier IANA et offsets non entiers, DST 23 h/25 h et heure répétée, lundi,
   doublons de période, borne 48 h, désordre, replay/concurrence, rupture/nouvelle série,
   RETURN partiel/complet, bonus non récursif, SUSPENDED/CLOSED, RLS/tenant/Customer, immutabilité et
@@ -240,7 +240,7 @@ Couvrir au minimum :
 - `pnpm generate:api-client`, `pnpm check:api-client` et compatibilité OpenAPI avec `origin/main` —
   succès.
 - `pnpm check` sur base fraîche avec les trois rôles pointant vers la même base : 136 fichiers,
-  859 tests — succès.
+  860 tests — succès.
 - `pnpm build` — 12 tâches sur 12, succès.
 
 ## Limites assumées
@@ -262,3 +262,10 @@ Couvrir au minimum :
 - P2 re-review : la détection de rupture comparait un succès à tous les succès ultérieurs. Correction :
   `lead()` compare uniquement les succès locaux adjacents et les borne à `asOf`; une lecture
   rétroactive de trois périodes consécutives vérifie explicitement l'absence de fausse rupture.
+- P1 re-review finale : une extension arrière dans les 48 h pouvait ressembler à une nouvelle série.
+  Correction : la décision combine la série recalculée de la période atteinte et le début immuable de
+  la complétion, ce qui distingue extension arrière et rupture réelle; une règle à seuil 2 couvre le
+  prepend sans second bonus.
+- P2 re-review finale : une lecture historique pouvait inclure des périodes postérieures à `asOf`.
+  Correction : historique, longest streak et revues courantes/historiques sont tous bornés au même
+  instant de lecture.
