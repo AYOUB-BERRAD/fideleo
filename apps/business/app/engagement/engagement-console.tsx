@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  parseCreateProgramDraftRequest,
   parseUpdateProgramDraftConfigurationRequest,
   type ChallengeDefinitionListResponse,
   type EngagementSimulationRequest,
@@ -89,6 +90,8 @@ type ChallengeDraft = {
   bonusUnits: string;
   rewardVersionId: string;
   rewardExpiresAfterDays: string;
+  originalStartsAt: string | null;
+  originalEndsAt: string | null;
 };
 
 type StreakDraft = {
@@ -119,6 +122,13 @@ export function localDateTimeInput(value: string): string {
   if (Number.isNaN(instant.getTime())) return '';
   const localWallClock = new Date(instant.getTime() - instant.getTimezoneOffset() * 60_000);
   return localWallClock.toISOString().slice(0, 16);
+}
+
+function localDateTimeInstant(value: string, originalInstant?: string | null): string | null {
+  if (!value) return null;
+  if (originalInstant && localDateTimeInput(originalInstant) === value) return originalInstant;
+  const instant = new Date(value);
+  return Number.isNaN(instant.getTime()) ? null : instant.toISOString();
 }
 
 function examplePeriods(period: 'DAILY' | 'WEEKLY' = 'DAILY') {
@@ -187,6 +197,8 @@ export function EngagementConsole({
       bonusUnits: item.bonusUnits,
       rewardVersionId: item.rewardVersionId ?? '',
       rewardExpiresAfterDays: item.rewardExpiresAfterDays?.toString() ?? '',
+      originalStartsAt: item.startsAt,
+      originalEndsAt: item.endsAt,
     })),
   );
   const [streaks, setStreaks] = useState<StreakDraft[]>(
@@ -246,6 +258,11 @@ export function EngagementConsole({
     setDraftPreviewEtag(null);
     setDirty((current) => ({ ...current, base: true }));
     setBase(update);
+  };
+  const invalidateSimulation = () => {
+    setProgramPreview(null);
+    setSimulation(null);
+    setDraftPreviewEtag(null);
   };
   const synchronizeStreakTimezones = (timezone: string) => {
     if (!streaks.some((item) => item.timezone !== timezone)) return;
@@ -333,16 +350,34 @@ export function EngagementConsole({
     run(
       'create',
       async () => {
+        const effectiveFrom = localDateTimeInstant(base.effectiveFrom, version?.effectiveFrom);
+        if (!effectiveFrom) {
+          throw new EngagementTransportError(
+            422,
+            'VALIDATION_FAILED',
+            'Vérifiez le fuseau IANA et la prise d’effet.',
+          );
+        }
+        const payload = {
+          mode: base.mode,
+          timezone: base.timezone,
+          effectiveFrom,
+          expirationPolicy: { kind: 'NEVER' as const },
+        };
+        try {
+          parseCreateProgramDraftRequest(payload);
+        } catch {
+          throw new EngagementTransportError(
+            422,
+            'VALIDATION_FAILED',
+            'Vérifiez le fuseau IANA et la prise d’effet.',
+          );
+        }
         const created = await transport.request<ProgramVersionResponse>(
           `programs/${initial.program.id}/versions`,
           {
             method: 'POST',
-            body: JSON.stringify({
-              mode: base.mode,
-              timezone: base.timezone,
-              effectiveFrom: new Date(base.effectiveFrom).toISOString(),
-              expirationPolicy: { kind: 'NEVER' },
-            }),
+            body: JSON.stringify(payload),
           },
         );
         setVersion(created.data);
@@ -360,6 +395,8 @@ export function EngagementConsole({
         if (!version) return;
         let configurationPayload: UpdateProgramDraftConfigurationRequest;
         try {
+          const effectiveFrom = localDateTimeInstant(base.effectiveFrom, version.effectiveFrom);
+          if (!effectiveFrom) throw new Error('invalid effective date');
           const configuredRules = version.rules.map((rule, index) => ({
             priority: rule.priority,
             trigger: rule.trigger,
@@ -377,7 +414,7 @@ export function EngagementConsole({
           configurationPayload = {
             mode: base.mode,
             timezone: base.timezone,
-            effectiveFrom: new Date(base.effectiveFrom).toISOString(),
+            effectiveFrom,
             expirationPolicy: version.expirationPolicy,
             rules:
               configuredRules.length > 0
@@ -459,13 +496,9 @@ export function EngagementConsole({
       'challenges',
       async () => {
         const payloadChallenges = challenges.map((challenge) => {
-          const startsAt = new Date(challenge.startsAt);
-          const endsAt = new Date(challenge.endsAt);
-          if (
-            Number.isNaN(startsAt.getTime()) ||
-            Number.isNaN(endsAt.getTime()) ||
-            startsAt >= endsAt
-          ) {
+          const startsAt = localDateTimeInstant(challenge.startsAt, challenge.originalStartsAt);
+          const endsAt = localDateTimeInstant(challenge.endsAt, challenge.originalEndsAt);
+          if (!startsAt || !endsAt || new Date(startsAt).getTime() >= new Date(endsAt).getTime()) {
             throw new EngagementTransportError(
               422,
               'CHALLENGE_INVALID',
@@ -476,8 +509,8 @@ export function EngagementConsole({
             name: challenge.name,
             metric: challenge.metric,
             target: challenge.target,
-            startsAt: startsAt.toISOString(),
-            endsAt: endsAt.toISOString(),
+            startsAt,
+            endsAt,
             bonusUnits: challenge.bonusUnits,
             rewardVersionId: challenge.rewardVersionId || null,
             rewardExpiresAfterDays: challenge.rewardVersionId
@@ -505,6 +538,8 @@ export function EngagementConsole({
             bonusUnits: item.bonusUnits,
             rewardVersionId: item.rewardVersionId ?? '',
             rewardExpiresAfterDays: item.rewardExpiresAfterDays?.toString() ?? '',
+            originalStartsAt: item.startsAt,
+            originalEndsAt: item.endsAt,
           })),
         );
         setChallengeId(saved.data.items[0]?.id ?? '');
@@ -550,13 +585,25 @@ export function EngagementConsole({
       'simulation',
       async () => {
         if (!version) return;
+        invalidateSimulation();
+        const selectedChallenge = challenges.find((item) => item.id === challengeId);
+        const challengeOccurredAt = challengeId
+          ? localDateTimeInstant(challengeAt, selectedChallenge?.originalStartsAt)
+          : null;
+        if (challengeId && !challengeOccurredAt) {
+          throw new EngagementTransportError(
+            422,
+            'SIMULATION_INVALID',
+            'Vérifiez l’instant métier occurred_at de la simulation.',
+          );
+        }
         const input: EngagementSimulationRequest = {
           tier: { qualifyingUnits: tierUnits },
           ...(challengeId
             ? {
                 challenge: {
                   challengeDefinitionId: challengeId,
-                  occurredAt: new Date(challengeAt).toISOString(),
+                  occurredAt: challengeOccurredAt!,
                   activityCount,
                   earnedUnits,
                 },
@@ -777,14 +824,23 @@ export function EngagementConsole({
                   inputMode="numeric"
                   min="0"
                   value={tierUnits}
-                  onChange={(event) => setTierUnits(event.target.value)}
+                  onChange={(event) => {
+                    invalidateSimulation();
+                    setTierUnits(event.target.value);
+                  }}
                 />
               </label>
               <label>
                 Challenge à simuler
                 <select
                   value={challengeId}
-                  onChange={(event) => setChallengeId(event.target.value)}
+                  onChange={(event) => {
+                    invalidateSimulation();
+                    const nextId = event.target.value;
+                    setChallengeId(nextId);
+                    const selected = challenges.find((item) => item.id === nextId);
+                    if (selected) setChallengeAt(selected.startsAt);
+                  }}
                 >
                   <option value="">Aucun</option>
                   {challenges
@@ -801,7 +857,10 @@ export function EngagementConsole({
                 <input
                   type="datetime-local"
                   value={challengeAt}
-                  onChange={(event) => setChallengeAt(event.target.value)}
+                  onChange={(event) => {
+                    invalidateSimulation();
+                    setChallengeAt(event.target.value);
+                  }}
                 />
               </label>
               <label>
@@ -810,7 +869,10 @@ export function EngagementConsole({
                   inputMode="numeric"
                   min="0"
                   value={activityCount}
-                  onChange={(event) => setActivityCount(event.target.value)}
+                  onChange={(event) => {
+                    invalidateSimulation();
+                    setActivityCount(event.target.value);
+                  }}
                 />
               </label>
               <label>
@@ -819,7 +881,10 @@ export function EngagementConsole({
                   inputMode="numeric"
                   min="0"
                   value={earnedUnits}
-                  onChange={(event) => setEarnedUnits(event.target.value)}
+                  onChange={(event) => {
+                    invalidateSimulation();
+                    setEarnedUnits(event.target.value);
+                  }}
                 />
               </label>
               <label>
@@ -827,6 +892,7 @@ export function EngagementConsole({
                 <select
                   value={streakId}
                   onChange={(event) => {
+                    invalidateSimulation();
                     setStreakId(event.target.value);
                     const selected = streaks.find((item) => item.id === event.target.value);
                     if (selected) setPeriods(examplePeriods(selected.period));
@@ -852,40 +918,43 @@ export function EngagementConsole({
                     <input
                       type="date"
                       value={period.periodStartLocal}
-                      onChange={(event) =>
+                      onChange={(event) => {
+                        invalidateSimulation();
                         setPeriods((current) =>
                           current.map((item, currentIndex) =>
                             currentIndex === index
                               ? { ...item, periodStartLocal: event.target.value }
                               : item,
                           ),
-                        )
-                      }
+                        );
+                      }}
                     />
                   </label>
                   <label>
                     <input
                       type="checkbox"
                       checked={period.success}
-                      onChange={(event) =>
+                      onChange={(event) => {
+                        invalidateSimulation();
                         setPeriods((current) =>
                           current.map((item, currentIndex) =>
                             currentIndex === index
                               ? { ...item, success: event.target.checked }
                               : item,
                           ),
-                        )
-                      }
+                        );
+                      }}
                     />
                     Succès unique de la période
                   </label>
                   <button
                     type="button"
-                    onClick={() =>
+                    onClick={() => {
+                      invalidateSimulation();
                       setPeriods((current) =>
                         current.filter((_, currentIndex) => currentIndex !== index),
-                      )
-                    }
+                      );
+                    }}
                   >
                     Retirer
                   </button>
@@ -893,9 +962,10 @@ export function EngagementConsole({
               ))}
               <button
                 type="button"
-                onClick={() =>
-                  setPeriods((current) => [...current, { periodStartLocal: '', success: true }])
-                }
+                onClick={() => {
+                  invalidateSimulation();
+                  setPeriods((current) => [...current, { periodStartLocal: '', success: true }]);
+                }}
               >
                 Ajouter une période
               </button>
@@ -1427,6 +1497,8 @@ function ChallengeEditor({
                   bonusUnits: '0',
                   rewardVersionId: '',
                   rewardExpiresAfterDays: '',
+                  originalStartsAt: null,
+                  originalEndsAt: null,
                 },
               ])
             }

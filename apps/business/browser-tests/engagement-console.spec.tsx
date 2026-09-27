@@ -159,6 +159,18 @@ test('validates base and rule payloads before the first mutation', async ({ moun
   expect(await page.evaluate(() => window.engagementRequestCount)).toBe(0);
 });
 
+test('validates an empty effective date before creating the first DRAFT', async ({
+  mount,
+  page,
+}) => {
+  const component = await mount(<EngagementConsoleStory behavior="COUNT" withoutVersion />);
+  await component.getByLabel('Prise d’effet').fill('');
+  await component.getByRole('button', { name: 'Créer le DRAFT' }).click();
+  await expect(component.getByRole('alert')).toContainText('422');
+  await expect(component.getByRole('alert')).toContainText('prise d’effet');
+  expect(await page.evaluate(() => window.engagementRequestCount)).toBe(0);
+});
+
 test('validates challenge dates before ISO conversion or network mutation', async ({
   mount,
   page,
@@ -170,6 +182,25 @@ test('validates challenge dates before ISO conversion or network mutation', asyn
   await expect(component.getByRole('alert')).toContainText('422');
   await expect(component.getByRole('alert')).toContainText('dates de début et de fin');
   expect(await page.evaluate(() => window.engagementRequestCount)).toBe(0);
+});
+
+test('invalidates stale previews and validates an empty simulation instant locally', async ({
+  mount,
+  page,
+}) => {
+  const component = await mount(<EngagementConsoleStory behavior="SUCCESS" withBenefits />);
+  await component.getByRole('button', { name: 'Lancer la preview et la simulation' }).click();
+  await expect(component.getByRole('heading', { name: 'Gain de base', exact: true })).toBeVisible();
+  expect(await page.evaluate(() => window.engagementRequestCount)).toBe(2);
+
+  await component.getByLabel('Instant métier occurred_at').fill('');
+  await expect(component.getByRole('heading', { name: 'Gain de base', exact: true })).toHaveCount(
+    0,
+  );
+  await component.getByRole('button', { name: 'Lancer la preview et la simulation' }).click();
+  await expect(component.getByRole('alert')).toContainText('422');
+  await expect(component.getByRole('alert')).toContainText('occurred_at');
+  expect(await page.evaluate(() => window.engagementRequestCount)).toBe(2);
 });
 
 test('controls are keyboard reachable and expose labelled errors', async ({ mount, page }) => {
@@ -197,5 +228,37 @@ test.describe('local datetime fields', () => {
         ),
       )
       .toBe('2026-10-01T00:00:00.000Z');
+  });
+
+  test('preserves the original offset for unchanged values in the repeated DST hour', async ({
+    mount,
+    page,
+  }) => {
+    const component = await mount(
+      <EngagementConsoleStory behavior="SUCCESS" repeatedDst withBenefits />,
+    );
+    await expect(component.getByLabel('Prise d’effet')).toHaveValue('2026-10-25T02:30');
+    await expect(
+      component.getByRole('group', { name: 'Challenge 1' }).getByLabel('Début'),
+    ).toHaveValue('2026-10-25T02:30');
+
+    await component.getByRole('button', { name: 'Enregistrer le DRAFT' }).click();
+    await component.getByRole('button', { name: 'Enregistrer les challenges' }).click();
+
+    expect(
+      await page.evaluate(
+        () => (window.engagementConfigurationBody as { effectiveFrom: string }).effectiveFrom,
+      ),
+    ).toBe('2026-10-25T01:30:00.000Z');
+    expect(
+      await page.evaluate(
+        () =>
+          (
+            window.engagementChallengesBody as {
+              challenges: Array<{ startsAt: string }>;
+            }
+          ).challenges[0]?.startsAt,
+      ),
+    ).toBe('2026-10-25T01:30:00.000Z');
   });
 });

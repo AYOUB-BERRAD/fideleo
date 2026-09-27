@@ -10,6 +10,7 @@ declare global {
     engagementDraftIfMatch?: string;
     engagementRequestCount?: number;
     engagementConfigurationBody?: unknown;
+    engagementChallengesBody?: unknown;
   }
 }
 
@@ -23,7 +24,10 @@ function initial(
   withStreak: boolean,
   withBenefits: boolean,
   withMultipleRules: boolean,
+  withoutVersion: boolean,
+  repeatedDst: boolean,
 ): EngagementInitialData {
+  const effectiveFrom = repeatedDst ? '2026-10-25T01:30:00.000Z' : '2026-10-01T00:00:00.000Z';
   const version = {
     id: versionId,
     programId,
@@ -31,7 +35,7 @@ function initial(
     mode: 'POINTS' as const,
     status,
     timezone: 'Europe/Paris',
-    effectiveFrom: '2026-10-01T00:00:00.000Z',
+    effectiveFrom,
     expiresAfterDays: null,
     expirationPolicy: { kind: 'NEVER' as const },
     createdAt: now,
@@ -69,62 +73,66 @@ function initial(
       createdAt: now,
       updatedAt: now,
     },
-    versions: { items: [version] },
-    selected: version,
+    versions: { items: withoutVersion ? [] : [version] },
+    selected: withoutVersion ? null : version,
     publishedEtag: '"published-1"',
     tiers: {
-      items: [
-        {
-          id: '00000000-0000-4000-8000-000000000005',
-          programVersionId: versionId,
-          rank: 1,
-          name: 'Bronze',
-          threshold: '0',
-          windowDays: 365,
-          benefits: withBenefits
-            ? [
-                {
-                  type: 'REWARD_GRANT' as const,
-                  rewardVersionId: '00000000-0000-4000-8000-000000000015',
-                  expiresAfterDays: 30,
-                },
-              ]
-            : [],
-        },
-      ],
+      items: withoutVersion
+        ? []
+        : [
+            {
+              id: '00000000-0000-4000-8000-000000000005',
+              programVersionId: versionId,
+              rank: 1,
+              name: 'Bronze',
+              threshold: '0',
+              windowDays: 365,
+              benefits: withBenefits
+                ? [
+                    {
+                      type: 'REWARD_GRANT' as const,
+                      rewardVersionId: '00000000-0000-4000-8000-000000000015',
+                      expiresAfterDays: 30,
+                    },
+                  ]
+                : [],
+            },
+          ],
     },
     challenges: {
-      items: withBenefits
-        ? [
-            {
-              id: '00000000-0000-4000-8000-000000000016',
-              programVersionId: versionId,
-              name: 'Challenge benefit',
-              metric: 'ACTIVITY_COUNT' as const,
-              target: '2',
-              startsAt: '2026-10-01T00:00:00.000Z',
-              endsAt: '2026-11-01T00:00:00.000Z',
-              bonusUnits: '5',
-              rewardVersionId: '00000000-0000-4000-8000-000000000017',
-              rewardExpiresAfterDays: 14,
-            },
-          ]
-        : [],
+      items:
+        withBenefits && !withoutVersion
+          ? [
+              {
+                id: '00000000-0000-4000-8000-000000000016',
+                programVersionId: versionId,
+                name: 'Challenge benefit',
+                metric: 'ACTIVITY_COUNT' as const,
+                target: '2',
+                startsAt: effectiveFrom,
+                endsAt: repeatedDst ? '2026-10-25T02:30:00.000Z' : '2026-11-01T00:00:00.000Z',
+                bonusUnits: '5',
+                rewardVersionId: '00000000-0000-4000-8000-000000000017',
+                rewardExpiresAfterDays: 14,
+              },
+            ]
+          : [],
     },
     streaks: {
-      items: withStreak
-        ? [
-            {
-              id: '00000000-0000-4000-8000-000000000006',
-              programVersionId: versionId,
-              name: 'Habitude',
-              period: 'DAILY',
-              timezone: 'Europe/Paris',
-              targetPeriods: 3,
-              bonusUnits: '10',
-            },
-          ]
-        : [],
+      items:
+        withStreak && !withoutVersion
+          ? [
+              {
+                id: '00000000-0000-4000-8000-000000000006',
+                programVersionId: versionId,
+                name: 'Habitude',
+                period: 'DAILY',
+                timezone: 'Europe/Paris',
+                targetPeriods: 3,
+                bonusUnits: '10',
+              },
+            ]
+          : [],
     },
   };
 }
@@ -135,6 +143,8 @@ export function EngagementConsoleStory({
   withStreak = false,
   withBenefits = false,
   withMultipleRules = false,
+  withoutVersion = false,
+  repeatedDst = false,
 }: {
   status?: 'DRAFT' | 'PUBLISHED' | 'RETIRED';
   behavior?:
@@ -148,10 +158,20 @@ export function EngagementConsoleStory({
   withStreak?: boolean;
   withBenefits?: boolean;
   withMultipleRules?: boolean;
+  withoutVersion?: boolean;
+  repeatedDst?: boolean;
 }) {
   window.engagementRequestCount = 0;
   window.engagementConfigurationBody = undefined;
-  const data = initial(status, withStreak, withBenefits, withMultipleRules);
+  window.engagementChallengesBody = undefined;
+  const data = initial(
+    status,
+    withStreak,
+    withBenefits,
+    withMultipleRules,
+    withoutVersion,
+    repeatedDst,
+  );
   const transport: EngagementTransport = {
     async request<T>(path: string, request?: RequestInit) {
       window.engagementRequestCount = (window.engagementRequestCount ?? 0) + 1;
@@ -202,6 +222,24 @@ export function EngagementConsoleStory({
             timezone: payload.timezone,
             effectiveFrom: payload.effectiveFrom,
             rules: payload.rules,
+          } as T,
+          etag: null,
+        };
+      }
+      if (behavior === 'SUCCESS' && path.endsWith('/challenges')) {
+        const payload = JSON.parse(String(request?.body)) as {
+          challenges: Array<
+            Omit<EngagementInitialData['challenges']['items'][number], 'id' | 'programVersionId'>
+          >;
+        };
+        window.engagementChallengesBody = payload;
+        return {
+          data: {
+            items: payload.challenges.map((challenge, index) => ({
+              ...challenge,
+              id: `00000000-0000-4000-8000-${String(index + 16).padStart(12, '0')}`,
+              programVersionId: versionId,
+            })),
           } as T,
           etag: null,
         };
