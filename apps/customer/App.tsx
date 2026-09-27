@@ -1710,7 +1710,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
                     onPress={() => setScreen('history')}
                   />
                   <DesignButton
-                    label="Voir mes niveaux, challenges et streaks"
+                    label={translate(locale, 'viewEngagement')}
                     variant="secondary"
                     onPress={() => void loadEngagement()}
                   />
