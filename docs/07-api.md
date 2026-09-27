@@ -199,7 +199,8 @@ de retourner `balance`, `available`, `debt`, `activeHolds` et une page du ledger
 keyset suit `(occurredAt, ledgerEntryId)` en ordre décroissant. La provenance fermée distingue
 Activity, compensation liée à son Activity, fulfillment et expiration, sans exposer `source_key` ni
 donnée Staff. Toutes les quantités sont des chaînes décimales. FID-42 ajoute à cette réponse la
-projection `tier` Customer-scoped ; challenges et streaks restent hors périmètre.
+projection `tier` Customer-scoped ; FID-43 et FID-44 exposent leurs projections sur des routes
+Customer dédiées.
 
 ## FID-42 — tiers historisés
 
@@ -219,6 +220,18 @@ ActivityReversal sur `[asOf-365 jours,asOf]`; aucune valeur ne provient du solde
 pas d'endpoint public de réévaluation : la primitive applicative interne est appelée après Activity
 et RETURN/CORRECTION. Le poller worker FID-42 consomme en plus les échéances temporelles indexées en
 lots afin de matérialiser les sorties naturelles de la fenêtre, sans exposer de nouvelle route.
+
+## FID-44 — streaks en calendrier local
+
+- `GET|PUT /v1/business/programs/{programId}/versions/{versionId}/streaks` lit ou remplace les règles
+  d'un DRAFT. Le fuseau doit être exactement celui de la ProgramVersion et les définitions publiées
+  ou retirées sont immuables.
+- `GET /v1/business/memberships/{membershipId}/streaks` exige `memberships.read` et restitue période
+  locale courante, continuité, historique borné, rupture et revues tardives du tenant Staff.
+- `GET /v1/me/memberships/{membershipId}/streaks` dérive le Customer authentifié et refuse toute
+  Membership étrangère. Aucune route Customer ou Staff ne permet de forcer succès ou bonus.
+- `targetPeriods` reste un entier PostgreSQL `int4`, `bonusUnits` une chaîne décimale bigint. Les
+  erreurs stables `STREAK_*` distinguent validation, version immutable et absence de portée.
 
 ## FID-36 — réservations Customer
 

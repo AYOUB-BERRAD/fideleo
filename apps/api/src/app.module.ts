@@ -112,6 +112,13 @@ import {
   CustomerMembershipChallengesController,
   type ChallengeOperations,
 } from './challenges.controller';
+import {
+  BusinessMembershipStreaksController,
+  BusinessStreakRuleDefinitionsController,
+  CustomerMembershipStreaksController,
+  StreakDependencies,
+  type StreakOperations,
+} from './streaks.controller';
 
 @Controller('health')
 @PublicRoute()
@@ -153,6 +160,7 @@ export class AppModule {
       businessPosOperations?: BusinessPosOperations;
       tierOperations?: TierOperations;
       challengeOperations?: ChallengeOperations;
+      streakOperations?: StreakOperations;
     } = {},
   ): DynamicModule {
     return {
@@ -190,6 +198,9 @@ export class AppModule {
         BusinessChallengeDefinitionsController,
         BusinessMembershipChallengesController,
         CustomerMembershipChallengesController,
+        BusinessStreakRuleDefinitionsController,
+        BusinessMembershipStreaksController,
+        CustomerMembershipStreaksController,
       ],
       providers: [
         TenantDependencies,
@@ -203,6 +214,9 @@ export class AppModule {
         options.challengeOperations
           ? { provide: ChallengeDependencies, useValue: options.challengeOperations }
           : ChallengeDependencies,
+        options.streakOperations
+          ? { provide: StreakDependencies, useValue: options.streakOperations }
+          : StreakDependencies,
         options.activityOperations
           ? { provide: ActivityDependencies, useValue: options.activityOperations }
           : ActivityDependencies,

@@ -68,7 +68,11 @@ describe('FID-43 dated challenge migrations upgrade from 0032', () => {
       [tenantId, `fid43-upgrade-${tenantId.slice(0, 8)}`, { primaryColor: '#123ABC' }],
     );
     expect(await runMigrations(ownerPool, migrationsDirectory)).toEqual({
-      applied: ['0033_fid_43_dated_challenges.sql', '0034_fid_43_reward_revocation_projection.sql'],
+      applied: [
+        '0033_fid_43_dated_challenges.sql',
+        '0034_fid_43_reward_revocation_projection.sql',
+        '0035_fid_44_local_calendar_streaks.sql',
+      ],
       pending: [],
     });
     expect(await runMigrations(ownerPool, migrationsDirectory)).toEqual({

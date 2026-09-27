@@ -266,6 +266,32 @@ fulfilled devient `REVOKED` via un fait append-only et ne peut plus être réser
 Redemption déjà `FULFILLED` reste acquise. Le bonus historique n'est pas repris, afin qu'une
 compensation métier ne rollback jamais faute d'unités disponibles.
 
+## FID-44 — streaks en calendrier local
+
+Une `StreakRule` appartient à une `ProgramVersion` et fige son fuseau IANA. Une période `DAILY`
+est une date civile `[00:00 locale, 00:00 locale suivante)` ; une période `WEEKLY` commence le lundi
+local. Les bornes sont converties en instants par PostgreSQL avec la base IANA : un jour DST peut
+donc durer 23 ou 25 heures. `Activity.occurred_at` choisit la période et la version historique ;
+`Activity.received_at` ne sert qu'à la tolérance de retard.
+
+Une Activity reçue au plus 48 heures après la fin réelle de sa période contribue automatiquement.
+Au-delà, une `StreakLateReview` append-only `PENDING` est conservée et exposée, sans modifier période,
+bonus ou outbox. Aucun cron ne ferme les jours : la lecture dérive la période courante et les ruptures
+depuis les périodes locales indexées.
+
+Une contrainte unique matérialise au plus une `StreakPeriod` par règle, Membership et clé civile.
+Les contributions Activity/RETURN restent append-only ; la période vaut succès si au moins une
+contribution nette subsiste. Une réévaluation sérialisée recalcule les séries par succession de dates
+locales, jamais par écarts de secondes, et `streak.changed` accompagne atomiquement chaque changement
+effectif. Le seuil est décidé une seule fois par série et son bonus utilise la source ledger durable
+`streak:<completionId>:bonus`. Une rupture permet une nouvelle attribution sur une nouvelle série,
+mais replay, arrivée désordonnée et recalcul ne doublent jamais la décision existante.
+
+Le bonus est un CREDIT append-only, ne crée aucune Activity et ne peut donc redéclencher challenge ou
+streak. Il n'est accordé que si la Membership est `ACTIVE` à la transition ; les RETURN/CORRECTION
+restent applicables après suspension ou fermeture et ne rollback pas l'opération englobante. Un bonus
+historique n'est pas supprimé lors d'une correction ultérieure, conformément à RG-09.
+
 ## FID-55 — port POS provider-neutral
 
 Le port entrant POS V1 transporte exactement trois observations externes : `SaleObserved`,

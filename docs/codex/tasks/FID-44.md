@@ -197,3 +197,54 @@ Couvrir au minimum :
 - PR finale liée à FID-44 et ADR-008.
 - Après review/corrections : re-review du SHA final, merge uniquement sur validation, commentaire de
   livraison Jira puis passage FID-44 à Done.
+
+## Implémentation retenue
+
+- Migration additive unique `0035_fid_44_local_calendar_streaks.sql`; les migrations FID-42/FID-43
+  restent inchangées.
+- `streak_rule` fige période, fuseau, seuil et bonus sur une ProgramVersion. Les périodes,
+  contributions, décisions de complétion, transitions et revues tardives ont des identités tenantées
+  et un historique append-only. Les projections mutables ne permettent pas de changer leur portée.
+- PostgreSQL calcule les bornes DAILY/WEEKLY depuis la date civile IANA. La semaine commence le lundi
+  et la continuité compare des dates locales adjacentes (`+1` ou `+7`), sans durée UTC fixe.
+- L'Activity historique sélectionne exclusivement les règles de sa propre ProgramVersion. Une
+  Activity reçue à `period_end + 48 h` inclusivement est traitée ; au-delà, une revue `PENDING`
+  durable est créée sans période, bonus ni outbox.
+- La contrainte unique période/règle/Membership et le verrou de Membership à l'entrée Activity
+  sérialisent les sources concurrentes. La réévaluation verrouille ensuite progress/période dans un
+  ordre stable. Replay Activity et reversal convergent par contraintes partielles.
+- Une transition de succès produit exactement un `streak.changed`. Le premier franchissement du
+  seuil d'une série crée une décision `streak_completion`; son bonus ledger utilise
+  `streak:<completionId>:bonus`. Le bonus ne crée pas d'Activity, n'est pas récursif et n'est jamais
+  supprimé après une correction.
+- Une Membership non ACTIVE conserve la projection historique mais ne reçoit aucun nouveau bonus.
+  RETURN/CORRECTION reste dans la transaction métier et n'échoue pas pour ce seul motif.
+- Les lectures Business/Customer sont dynamiques, bornées (50 périodes, 20 revues détaillées) et
+  exposent le nombre total de revues. La lecture Customer vérifie l'ownership de la Membership dans
+  la primitive DB SECURITY DEFINER. Les tables internes n'ont aucun grant direct applicatif.
+- Aucun worker, cron ou composant d'infrastructure n'est ajouté pour FID-44.
+
+## Validation locale avant review
+
+- Installation : `pnpm install --frozen-lockfile` — succès.
+- Migration fraîche 0001→0035, second `migrate`, puis `migrate:status` — succès, aucune migration en
+  attente.
+- Tests ciblés domaine/application/contrats/DB/API et régressions Activity,
+  LoyaltyAdjustment/RETURN, Challenge : 9 fichiers, 122 tests — succès.
+- Risques couverts : calendrier IANA et offsets non entiers, DST 23 h/25 h et heure répétée, lundi,
+  doublons de période, borne 48 h, désordre, replay/concurrence, rupture/nouvelle série,
+  RETURN partiel/complet, bonus non récursif, SUSPENDED/CLOSED, RLS/tenant/Customer, immutabilité et
+  bornes int4/bigint jusque PostgreSQL.
+- `pnpm generate:api-client`, `pnpm check:api-client` et compatibilité OpenAPI avec `origin/main` —
+  succès.
+- `pnpm check` sur base fraîche avec les trois rôles pointant vers la même base : 136 fichiers,
+  859 tests — succès.
+- `pnpm build` — 12 tâches sur 12, succès.
+
+## Limites assumées
+
+- Une correction qui casse une série ne reprend pas un bonus historique déjà crédité : le ledger
+  reste append-only conformément à RG-09/FID-32. Une compensation explicite relève d'une décision
+  métier ultérieure.
+- Les revues `RECEIVED_AFTER_48_HOURS` restent volontairement `PENDING`; FID-44 rend le cas durable
+  et visible mais n'invente ni workflow d'approbation ni traitement automatique hors délai.

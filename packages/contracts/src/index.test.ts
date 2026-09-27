@@ -38,7 +38,53 @@ import {
   parseUpdateMerchantOnboardingRequest,
   parseReplaceTierDefinitionsRequest,
   parseReplaceChallengeDefinitionsRequest,
+  parseReplaceStreakRulesRequest,
 } from './index';
+
+describe('FID-44 streak contracts', () => {
+  it('keeps period, int4, bigint, and strict input bounds lossless', () => {
+    expect(
+      parseReplaceStreakRulesRequest({
+        rules: [
+          {
+            name: 'Trois jours locaux',
+            period: 'DAILY',
+            timezone: 'America/New_York',
+            targetPeriods: 2_147_483_647,
+            bonusUnits: '9223372036854775807',
+          },
+        ],
+      }),
+    ).toBeDefined();
+    expect(() =>
+      parseReplaceStreakRulesRequest({
+        rules: [
+          {
+            name: 'Overflow',
+            period: 'WEEKLY',
+            timezone: 'Europe/Paris',
+            targetPeriods: 2_147_483_648,
+            bonusUnits: '0',
+          },
+        ],
+      }),
+    ).toThrow();
+    expect(() =>
+      parseReplaceStreakRulesRequest({
+        rules: [
+          {
+            name: 'Unknown field',
+            period: 'DAILY',
+            timezone: 'UTC',
+            targetPeriods: 1,
+            bonusUnits: '0',
+            forceSuccess: true,
+          },
+        ],
+      }),
+    ).toThrow();
+  });
+});
 
 describe('FID-43 dated challenge contracts', () => {
   const valid = {
@@ -206,6 +252,29 @@ const envelope = {
 } as const;
 
 describe('parseDomainEvent', () => {
+  it('registers streak.changed v1 without PII or recursive source data', () => {
+    const event = {
+      ...envelope,
+      type: 'streak.changed',
+      aggregateType: 'membership-streak',
+      payload: {
+        streakRuleId: '82e35f7f-4ae7-4687-a22a-837221acac18',
+        streakProgressId: envelope.aggregateId,
+        streakPeriodId: 'c3a140f2-7c30-4121-a5a5-6ec8582f96c1',
+        membershipId: '1d84350f-8923-43c7-a05a-fc74ef579ac9',
+        programVersionId: '29cc5eab-02da-4161-ab33-5591955fe405',
+        periodStartLocal: '2026-03-08',
+        success: true,
+        consecutiveSuccesses: 3,
+        seriesStartedOn: '2026-03-06',
+        changedAt: '2026-03-08T08:00:00Z',
+        bonusLedgerEntryId: null,
+      },
+    } as const;
+    expect(parseDomainEvent(event)).toEqual(event);
+    expect(JSON.stringify(event.payload)).not.toMatch(/email|phone|subject|source/iu);
+  });
+
   it('registers challenge.completed v1 with lossless effects and no PII', () => {
     const event = {
       ...envelope,

@@ -37,6 +37,7 @@ export * from './rewards';
 export * from './reward-grants';
 export * from './tiers';
 export * from './challenges';
+export * from './streaks';
 export * from './redemptions';
 export * from './pos-webhooks';
 export * from './pos-reconciliation';

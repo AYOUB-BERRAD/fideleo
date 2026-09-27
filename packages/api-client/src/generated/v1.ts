@@ -129,6 +129,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/business/memberships/{membershipId}/streaks': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Lit les streaks locaux d'une Membership */
+    get: operations['getBusinessMembershipStreaks'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/business/memberships/{membershipId}/tier': {
     parameters: {
       query?: never;
@@ -519,6 +536,33 @@ export interface paths {
     get?: never;
     /** Remplace atomiquement les règles typées d'un DRAFT */
     put: operations['replaceProgramDraftRules'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/business/programs/{programId}/versions/{versionId}/streaks': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et la permission requise par l'opération sont relus côté serveur. */
+        'X-Tenant-Id': components['parameters']['BusinessTenantId'];
+      };
+      path: {
+        programId: components['parameters']['ProgramId'];
+        versionId: components['parameters']['ProgramVersionId'];
+      };
+      cookie?: never;
+    };
+    /** Liste les règles de streak d'une ProgramVersion */
+    get: operations['listProgramVersionStreaks'];
+    /**
+     * Remplace atomiquement les règles de streak d'une ProgramVersion DRAFT
+     * @description Le fuseau IANA doit être celui de la ProgramVersion. Les semaines commencent le lundi local.
+     */
+    put: operations['replaceProgramVersionStreaks'];
     post?: never;
     delete?: never;
     options?: never;
@@ -1078,6 +1122,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/me/memberships/{membershipId}/streaks': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Lit mes streaks en calendrier local */
+    get: operations['getMyMembershipStreaks'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/me/merchants': {
     parameters: {
       query?: never;
@@ -1419,6 +1480,10 @@ export interface components {
       | 'STORE_NOT_OPERATIONAL'
       | 'STORE_VERSION_CONFLICT'
       | 'STORE_VERSION_REQUIRED'
+      | 'STREAK_INVALID'
+      | 'STREAK_MEMBERSHIP_NOT_FOUND'
+      | 'STREAK_PROGRAM_UNAVAILABLE'
+      | 'STREAK_VERSION_IMMUTABLE'
       | 'TENANT_INVALID'
       | 'TENANT_NOT_FOUND'
       | 'TENANT_NOT_OPERATIONAL'
@@ -2162,6 +2227,31 @@ export interface components {
       items: components['schemas']['Membership'][];
       nextCursor: string | null;
     };
+    MembershipStreak: components['schemas']['StreakRule'] & {
+      consecutiveSuccesses: number;
+      /** Format: date-time */
+      currentPeriodEndsAt: string;
+      /** Format: date */
+      currentPeriodStartLocal: string;
+      /** Format: date-time */
+      currentPeriodStartsAt: string;
+      currentPeriodSuccess: boolean;
+      history: components['schemas']['StreakPeriodHistory'][];
+      /** Format: date */
+      lastBreakPeriodStartLocal: string | null;
+      lateReviews: components['schemas']['StreakLateReview'][];
+      longestStreak: number;
+      pendingReviewCount: number;
+      /** Format: date */
+      seriesStartedOn: string | null;
+    };
+    MembershipStreakList: {
+      items: components['schemas']['MembershipStreak'][];
+      /** Format: uuid */
+      membershipId: string;
+      /** Format: uuid */
+      programVersionId: string;
+    };
     MembershipTier: {
       current: components['schemas']['TierDefinition'] | null;
       history: components['schemas']['TierAssignment'][];
@@ -2618,6 +2708,9 @@ export interface components {
     ReplaceProgramRulesRequest: {
       rules: components['schemas']['EarningRuleInput'][];
     };
+    ReplaceStreakRulesRequest: {
+      rules: components['schemas']['StreakRuleInput'][];
+    };
     ReplaceTierDefinitionsRequest: {
       tiers: components['schemas']['TierDefinitionInput'][];
     };
@@ -2706,6 +2799,53 @@ export interface components {
       /** Format: date-time */
       updatedAt: string;
       version: string;
+    };
+    StreakLateReview: {
+      /** Format: uuid */
+      activityId: string;
+      /** Format: uuid */
+      id: string;
+      /** Format: date-time */
+      periodEndsAt: string;
+      /** Format: date */
+      periodStartLocal: string;
+      /** Format: date-time */
+      receivedAt: string;
+      /** @constant */
+      status: 'PENDING';
+    };
+    StreakPeriodHistory: {
+      consecutiveSuccesses: number;
+      /** Format: date-time */
+      endsAt: string;
+      /** Format: date-time */
+      firstSucceededAt: string | null;
+      /** Format: date-time */
+      invalidatedAt: string | null;
+      /** Format: date */
+      periodStartLocal: string;
+      /** Format: date */
+      seriesStartedOn: string | null;
+      /** Format: date-time */
+      startsAt: string;
+      success: boolean;
+    };
+    StreakRule: components['schemas']['StreakRuleInput'] & {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      programVersionId: string;
+    };
+    StreakRuleInput: {
+      bonusUnits: components['schemas']['PostgresNonNegativeBigint'];
+      name: string;
+      /** @enum {unknown} */
+      period: 'DAILY' | 'WEEKLY';
+      targetPeriods: number;
+      timezone: string;
+    };
+    StreakRuleList: {
+      items: components['schemas']['StreakRule'][];
     };
     Tenant: {
       brandConfiguration: components['schemas']['BrandConfiguration'];
@@ -3346,6 +3486,51 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['MembershipChallengeList'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['AuthorizationProblem'];
+      /** @description Membership ou programme absent */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Portée invalide */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  getBusinessMembershipStreaks: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et la permission requise par l'opération sont relus côté serveur. */
+        'X-Tenant-Id': components['parameters']['BusinessTenantId'];
+      };
+      path: {
+        membershipId: components['parameters']['MembershipId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Projection streak de la version courante */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['MembershipStreakList'];
         };
       };
       401: components['responses']['AuthenticationProblem'];
@@ -4294,6 +4479,111 @@ export interface operations {
       409: components['responses']['ProgramConflictProblem'];
       422: components['responses']['ProgramValidationProblem'];
       503: components['responses']['IdentityProviderProblem'];
+    };
+  };
+  listProgramVersionStreaks: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et la permission requise par l'opération sont relus côté serveur. */
+        'X-Tenant-Id': components['parameters']['BusinessTenantId'];
+      };
+      path: {
+        programId: components['parameters']['ProgramId'];
+        versionId: components['parameters']['ProgramVersionId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Règles de streak historisées */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['StreakRuleList'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['AuthorizationProblem'];
+      /** @description ProgramVersion absente */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Portée invalide */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  replaceProgramVersionStreaks: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et la permission requise par l'opération sont relus côté serveur. */
+        'X-Tenant-Id': components['parameters']['BusinessTenantId'];
+      };
+      path: {
+        programId: components['parameters']['ProgramId'];
+        versionId: components['parameters']['ProgramVersionId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ReplaceStreakRulesRequest'];
+      };
+    };
+    responses: {
+      /** @description Règles remplacées */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['StreakRuleList'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['AuthorizationProblem'];
+      /** @description ProgramVersion absente */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description ProgramVersion publiée ou retirée */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Définition invalide */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
     };
   };
   listProgramVersionTiers: {
@@ -5574,6 +5864,48 @@ export interface operations {
       409: components['responses']['CustomerClosedProblem'];
       422: components['responses']['RewardValidationProblem'];
       503: components['responses']['IdentityProviderProblem'];
+    };
+  };
+  getMyMembershipStreaks: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        membershipId: components['parameters']['MembershipId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Projection Customer-scoped des streaks */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['MembershipStreakList'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['AuthorizationProblem'];
+      /** @description Membership ou programme absent */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Portée invalide */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
     };
   };
   listCustomerMerchants: {
