@@ -261,4 +261,38 @@ test.describe('local datetime fields', () => {
       ),
     ).toBe('2026-10-25T01:30:00.000Z');
   });
+
+  test('rejects nonexistent spring-DST wall times on every mutation path', async ({
+    mount,
+    page,
+  }) => {
+    const baseComponent = await mount(<EngagementConsoleStory behavior="COUNT" />);
+    await baseComponent.getByLabel('Prise d’effet').fill('2026-03-29T02:30');
+    await baseComponent.getByRole('button', { name: 'Enregistrer le DRAFT' }).click();
+    await expect(baseComponent.getByRole('alert')).toContainText('422');
+    expect(await page.evaluate(() => window.engagementRequestCount)).toBe(0);
+    await baseComponent.unmount();
+
+    const challengeComponent = await mount(
+      <EngagementConsoleStory behavior="COUNT" withBenefits />,
+    );
+    await challengeComponent
+      .getByRole('group', { name: 'Challenge 1' })
+      .getByLabel('Début')
+      .fill('2026-03-29T02:30');
+    await challengeComponent.getByRole('button', { name: 'Enregistrer les challenges' }).click();
+    await expect(challengeComponent.getByRole('alert')).toContainText('422');
+    expect(await page.evaluate(() => window.engagementRequestCount)).toBe(0);
+    await challengeComponent.unmount();
+
+    const simulationComponent = await mount(
+      <EngagementConsoleStory behavior="COUNT" withBenefits />,
+    );
+    await simulationComponent.getByLabel('Instant métier occurred_at').fill('2026-03-29T02:30');
+    await simulationComponent
+      .getByRole('button', { name: 'Lancer la preview et la simulation' })
+      .click();
+    await expect(simulationComponent.getByRole('alert')).toContainText('422');
+    expect(await page.evaluate(() => window.engagementRequestCount)).toBe(0);
+  });
 });

@@ -128,7 +128,9 @@ function localDateTimeInstant(value: string, originalInstant?: string | null): s
   if (!value) return null;
   if (originalInstant && localDateTimeInput(originalInstant) === value) return originalInstant;
   const instant = new Date(value);
-  return Number.isNaN(instant.getTime()) ? null : instant.toISOString();
+  if (Number.isNaN(instant.getTime())) return null;
+  const parsedInstant = instant.toISOString();
+  return localDateTimeInput(parsedInstant) === value ? parsedInstant : null;
 }
 
 function examplePeriods(period: 'DAILY' | 'WEEKLY' = 'DAILY') {
