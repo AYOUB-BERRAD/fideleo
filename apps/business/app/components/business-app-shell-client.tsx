@@ -27,6 +27,7 @@ const navigation: Array<{
     items: [
       { href: '/operations', label: 'Opérations', icon: 'operations' },
       { href: '/rewards', label: 'Rewards', icon: 'rewards' },
+      { href: '/engagement', label: 'Engagement', icon: 'engagement' },
     ],
   },
   {

@@ -1,0 +1,100 @@
+import type {
+  EngagementInitialData,
+  EngagementTransport,
+} from '../app/engagement/engagement-console';
+import { EngagementConsole, EngagementTransportError } from '../app/engagement/engagement-console';
+
+declare global {
+  interface Window {
+    engagementIfMatch?: string;
+  }
+}
+
+const tenantId = '00000000-0000-4000-8000-000000000001';
+const programId = '00000000-0000-4000-8000-000000000002';
+const versionId = '00000000-0000-4000-8000-000000000003';
+const now = '2026-09-27T00:00:00.000Z';
+
+function initial(status: 'DRAFT' | 'PUBLISHED' | 'RETIRED'): EngagementInitialData {
+  const version = {
+    id: versionId,
+    programId,
+    version: 2,
+    mode: 'POINTS' as const,
+    status,
+    timezone: 'Europe/Paris',
+    effectiveFrom: '2026-10-01T00:00:00.000Z',
+    expiresAfterDays: null,
+    expirationPolicy: { kind: 'NEVER' as const },
+    createdAt: now,
+    updatedAt: now,
+    publishedAt: status === 'DRAFT' ? null : now,
+    retiredAt: status === 'RETIRED' ? now : null,
+    rules: [
+      {
+        id: '00000000-0000-4000-8000-000000000004',
+        priority: 1,
+        trigger: 'QUALIFYING_ACTIVITY' as const,
+        config: { type: 'FIXED_POINTS' as const, units: 2 },
+        createdAt: now,
+        updatedAt: now,
+      },
+    ],
+  };
+  return {
+    program: {
+      id: programId,
+      name: 'Programme test',
+      status: 'ACTIVE',
+      createdAt: now,
+      updatedAt: now,
+    },
+    versions: { items: [version] },
+    selected: version,
+    publishedEtag: '"published-1"',
+    tiers: {
+      items: [
+        {
+          id: '00000000-0000-4000-8000-000000000005',
+          programVersionId: versionId,
+          rank: 1,
+          name: 'Bronze',
+          threshold: '0',
+          windowDays: 365,
+          benefits: [],
+        },
+      ],
+    },
+    challenges: { items: [] },
+    streaks: { items: [] },
+  };
+}
+
+export function EngagementConsoleStory({
+  status = 'DRAFT',
+  behavior = 'OFFLINE',
+}: {
+  status?: 'DRAFT' | 'PUBLISHED' | 'RETIRED';
+  behavior?: 'VALIDATION_THEN_OFFLINE' | 'PRECONDITION' | 'OFFLINE';
+}) {
+  const transport: EngagementTransport = {
+    request: async (_path, request) => {
+      if (behavior === 'PRECONDITION') {
+        window.engagementIfMatch = new Headers(request?.headers).get('if-match') ?? '';
+        throw new EngagementTransportError(
+          412,
+          'PROGRAM_VERSION_PRECONDITION_FAILED',
+          'Version publiée obsolète.',
+        );
+      }
+      if (
+        behavior === 'VALIDATION_THEN_OFFLINE' &&
+        String(request?.body ?? '').includes('Niveau conservé')
+      ) {
+        throw new EngagementTransportError(422, 'TIER_INVALID', 'Seuil invalide.');
+      }
+      throw new Error('offline');
+    },
+  };
+  return <EngagementConsole tenantId={tenantId} initial={initial(status)} transport={transport} />;
+}

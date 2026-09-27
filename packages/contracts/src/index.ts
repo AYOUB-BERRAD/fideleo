@@ -1174,6 +1174,84 @@ export function parseReplaceStreakRulesRequest(value: unknown): ReplaceStreakRul
   return replaceStreakRulesRequestSchema.parse(value);
 }
 
+export const engagementSimulationRequestSchema = z
+  .object({
+    tier: z.object({ qualifyingUnits: postgresNonNegativeBigintSchema }).strict().optional(),
+    challenge: z
+      .object({
+        challengeDefinitionId: z.string().uuid(),
+        occurredAt: z.string().datetime({ offset: true }),
+        activityCount: postgresNonNegativeBigintSchema,
+        earnedUnits: postgresNonNegativeBigintSchema,
+      })
+      .strict()
+      .optional(),
+    streak: z
+      .object({
+        streakRuleId: z.string().uuid(),
+        periods: z
+          .array(z.object({ periodStartLocal: localDateSchema, success: z.boolean() }).strict())
+          .max(366),
+      })
+      .strict()
+      .optional(),
+  })
+  .strict()
+  .refine((value) => value.tier || value.challenge || value.streak, {
+    message: 'At least one engagement simulation hypothesis is required.',
+  });
+export type EngagementSimulationRequest = z.infer<typeof engagementSimulationRequestSchema>;
+
+const simulationNarrativeSchema = z
+  .object({
+    assumptions: z.array(z.string()),
+    explanations: z.array(z.string()),
+  })
+  .strict();
+
+export const engagementSimulationResponseSchema = z
+  .object({
+    programVersionId: z.string().uuid(),
+    assumptions: z.array(z.string()),
+    tier: simulationNarrativeSchema
+      .extend({
+        qualifyingUnits: postgresNonNegativeBigintSchema,
+        current: tierDefinitionResponseSchema.nullable(),
+        next: tierDefinitionResponseSchema.nullable(),
+        unitsToNext: postgresNonNegativeBigintSchema.nullable(),
+      })
+      .nullable(),
+    challenge: simulationNarrativeSchema
+      .extend({
+        challengeDefinitionId: z.string().uuid(),
+        state: z.enum(['UPCOMING', 'ACTIVE', 'ENDED']),
+        metric: challengeMetricSchema,
+        hypotheticalQuantity: postgresNonNegativeBigintSchema,
+        progress: postgresNonNegativeBigintSchema,
+        completed: z.boolean(),
+        wouldGrantBonus: z.boolean(),
+      })
+      .nullable(),
+    streak: simulationNarrativeSchema
+      .extend({
+        streakRuleId: z.string().uuid(),
+        period: streakPeriodicitySchema,
+        consecutiveSuccesses: z.number().int().nonnegative(),
+        longestStreak: z.number().int().nonnegative(),
+        targetReached: z.boolean(),
+        targetReachedOn: localDateSchema.nullable(),
+        lastBreakPeriodStartLocal: localDateSchema.nullable(),
+        wouldGrantBonus: z.boolean(),
+      })
+      .nullable(),
+  })
+  .strict();
+export type EngagementSimulationResponse = z.infer<typeof engagementSimulationResponseSchema>;
+
+export function parseEngagementSimulationRequest(value: unknown): EngagementSimulationRequest {
+  return engagementSimulationRequestSchema.parse(value);
+}
+
 export function parseReplaceTierDefinitionsRequest(value: unknown): ReplaceTierDefinitionsRequest {
   return replaceTierDefinitionsRequestSchema.parse(value);
 }
@@ -1596,6 +1674,8 @@ export const apiErrorCodeValues = [
   'CUSTOMER_LOYALTY_INVALID',
   'CUSTOMER_LOYALTY_NOT_FOUND',
   'CUSTOMER_LOYALTY_PROGRAM_UNAVAILABLE',
+  'ENGAGEMENT_SIMULATION_INVALID',
+  'ENGAGEMENT_SIMULATION_NOT_DRAFT',
   'IDENTITY_PROVIDER_UNAVAILABLE',
   'IDEMPOTENCY_KEY_REUSED',
   'IDEMPOTENCY_NOT_REPLAYABLE',
@@ -1727,6 +1807,8 @@ export const apiErrorStatuses = {
   CUSTOMER_LOYALTY_INVALID: [422],
   CUSTOMER_LOYALTY_NOT_FOUND: [404],
   CUSTOMER_LOYALTY_PROGRAM_UNAVAILABLE: [409],
+  ENGAGEMENT_SIMULATION_INVALID: [422],
+  ENGAGEMENT_SIMULATION_NOT_DRAFT: [409],
   IDENTITY_PROVIDER_UNAVAILABLE: [503],
   IDEMPOTENCY_KEY_REUSED: [409],
   IDEMPOTENCY_NOT_REPLAYABLE: [409],

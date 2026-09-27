@@ -3,6 +3,7 @@ import type { CustomerMerchantList, CustomerQrToken, MembershipList } from './ap
 export type CustomerScreen =
   | 'home'
   | 'loyalty'
+  | 'engagement'
   | 'history'
   | 'rewards'
   | 'qr'

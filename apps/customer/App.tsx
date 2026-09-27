@@ -22,6 +22,8 @@ import {
   type CustomerExportGrant,
   type CustomerMerchantList,
   type CustomerLoyalty,
+  type CustomerChallenges,
+  type CustomerStreaks,
   type CustomerQrToken,
   type CustomerRewardGrantList,
   type CustomerRewardList,
@@ -63,6 +65,12 @@ import {
   type CustomerRequestToken,
 } from './src/customer-request-context';
 import { mergeRewardGrantPage, rewardGrantValidityLabel } from './src/reward-grants-view';
+import {
+  customerChallengeViewModels,
+  customerStreakViewModels,
+  customerTierViewModel,
+  historicalStreakReviews,
+} from './src/customer-engagement-view';
 import {
   ExpoSecureCustomerAuthorizationStorage,
   ExpoSecureCustomerRedemptionIntentStorage,
@@ -121,6 +129,8 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
   const [benefits, setBenefits] = useState<CustomerRewardGrantList | null>(null);
   const [redemptions, setRedemptions] = useState<CustomerRedemptionList | null>(null);
   const [loyalty, setLoyalty] = useState<CustomerLoyalty | null>(null);
+  const [challenges, setChallenges] = useState<CustomerChallenges | null>(null);
+  const [streaks, setStreaks] = useState<CustomerStreaks | null>(null);
   const [loyaltyFreshness, setLoyaltyFreshness] = useState<LoyaltyFreshness | null>(null);
   const [consentPolicies, setConsentPolicies] = useState<ConsentPolicyList | null>(null);
   const [currentConsents, setCurrentConsents] = useState<CurrentConsentList | null>(null);
@@ -190,6 +200,8 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
     setBenefits(null);
     setRedemptions(null);
     setLoyalty(null);
+    setChallenges(null);
+    setStreaks(null);
     setLoyaltyFreshness(null);
     setConsentPolicies(null);
     setCurrentConsents(null);
@@ -894,6 +906,36 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
     }
   };
 
+  const loadEngagement = async () => {
+    if (!selectedMembership) return;
+    const membershipId = selectedMembership;
+    const requestToken = startRequest('engagement');
+    setScreen('engagement');
+    try {
+      const accessToken = await sessions.accessToken();
+      if (!accessToken) {
+        replaceSession(null, 'Votre session a expiré. Reconnectez-vous.');
+        return;
+      }
+      if (!customerContext.current.isCurrent(requestToken)) return;
+      const [challengeView, streakView] = await Promise.all([
+        api.challenges(accessToken, membershipId),
+        api.streaks(accessToken, membershipId),
+      ]);
+      if (!customerContext.current.isCurrent(requestToken)) return;
+      setChallenges(challengeView);
+      setStreaks(streakView);
+      setMessage('Votre engagement est à jour depuis le serveur.');
+    } catch {
+      if (!customerContext.current.isCurrent(requestToken)) return;
+      setChallenges(null);
+      setStreaks(null);
+      setMessage('Votre engagement est indisponible ou non autorisé. Réessayez.');
+    } finally {
+      if (customerContext.current.isCurrent(requestToken)) setLoading(null);
+    }
+  };
+
   const reserve = async (rewardVersionId: string, storeId: string, grantId: string | null) => {
     if (!selectedMembership || !session) return;
     const membershipId = selectedMembership;
@@ -1012,6 +1054,8 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
     setBenefits(null);
     setRedemptions(null);
     setLoyalty(null);
+    setChallenges(null);
+    setStreaks(null);
     setLoyaltyFreshness(null);
     setContentMode(null);
     setSelectedGrant(null);
@@ -1660,6 +1704,11 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
                     onPress={() => setScreen('history')}
                   />
                   <DesignButton
+                    label="Voir mes niveaux, challenges et streaks"
+                    variant="secondary"
+                    onPress={() => void loadEngagement()}
+                  />
+                  <DesignButton
                     label="Afficher les récompenses"
                     disabled={
                       loyalty.membershipStatus !== 'ACTIVE' || loyalty.programStatus !== 'ACTIVE'
@@ -1705,6 +1754,164 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
                 label="Retour à l’accueil"
                 variant="secondary"
                 onPress={() => setScreen('home')}
+              />
+            </View>
+          }
+        />
+      </View>
+    );
+  }
+
+  if (session && screen === 'engagement') {
+    const membership = memberships.find((item) => item.membershipId === selectedMembership);
+    const merchant = membership ? merchantForTenant(membership.tenantId) : undefined;
+    const tierModel = loyalty ? customerTierViewModel(loyalty.tier, locale) : null;
+    const challengeModels = challenges ? customerChallengeViewModels(challenges, locale) : [];
+    const streakModels = streaks ? customerStreakViewModels(streaks, locale) : [];
+    const historicalReviews = streaks ? historicalStreakReviews(streaks, locale) : [];
+    const unavailable = loading !== 'engagement' && (!challenges || !streaks);
+    return (
+      <View style={{ backgroundColor: colors.background, direction, flex: 1 }}>
+        <FlatList<never>
+          accessibilityLabel={`Engagement ${merchant?.name ?? 'enseigne sélectionnée'}`}
+          contentContainerStyle={{ gap: spacing.md, padding: spacing.xl }}
+          data={[]}
+          renderItem={() => null}
+          ListHeaderComponent={
+            <View style={{ gap: spacing.md }}>
+              <Text
+                accessibilityRole="header"
+                style={{ color: colors.textPrimary, fontSize: typography.size.heading }}
+              >
+                Mon engagement · {merchant?.name ?? 'enseigne sélectionnée'}
+              </Text>
+              <Text style={{ color: colors.textSecondary }}>
+                Ces données concernent uniquement l’adhésion sélectionnée.
+              </Text>
+              {tierModel ? (
+                <Card elevated>
+                  <View accessible accessibilityLabel="Mon niveau" style={{ gap: spacing.sm }}>
+                    <Text accessibilityRole="header">Niveau</Text>
+                    <Text>{tierModel.title}</Text>
+                    <Text>{tierModel.qualifyingLabel}</Text>
+                    <Text>{tierModel.windowLabel}</Text>
+                    <Text>{tierModel.nextLabel}</Text>
+                    {tierModel.benefits.length > 0 ? (
+                      tierModel.benefits.map((benefit) => <Text key={benefit}>{benefit}</Text>)
+                    ) : (
+                      <Text>Aucun avantage de niveau configuré.</Text>
+                    )}
+                    <Text accessibilityRole="header">Historique des niveaux</Text>
+                    {tierModel.history.length > 0 ? (
+                      tierModel.history.map((entry) => <Text key={entry}>{entry}</Text>)
+                    ) : (
+                      <Text>Aucun assignment historisé.</Text>
+                    )}
+                    <Feedback tone="information">
+                      Un déclassement modifie la projection de niveau ; il ne retire pas votre solde
+                      disponible.
+                    </Feedback>
+                  </View>
+                </Card>
+              ) : null}
+              {loading === 'engagement' ? (
+                <LoadingState title="Chargement des challenges et streaks" direction={direction} />
+              ) : unavailable ? (
+                <ErrorState
+                  title="Engagement indisponible"
+                  description={message}
+                  direction={direction}
+                  action={<DesignButton label="Réessayer" onPress={() => void loadEngagement()} />}
+                />
+              ) : (
+                <>
+                  <Text accessibilityRole="header">Challenges</Text>
+                  {challengeModels.length === 0 ? (
+                    <EmptyState
+                      title="Aucun challenge"
+                      description="Aucun challenge publié pour cette adhésion."
+                      direction={direction}
+                    />
+                  ) : (
+                    challengeModels.map((challenge) => (
+                      <Card key={challenge.id}>
+                        <View
+                          accessible
+                          accessibilityLabel={`Challenge ${challenge.title}`}
+                          style={{ gap: spacing.xs }}
+                        >
+                          <Text accessibilityRole="header">{challenge.title}</Text>
+                          <Text>{challenge.condition}</Text>
+                          <Text>{challenge.period}</Text>
+                          <Text>{challenge.status}</Text>
+                          <Text>{challenge.reward}</Text>
+                          {challenge.warning ? (
+                            <Feedback tone="warning">{challenge.warning}</Feedback>
+                          ) : null}
+                        </View>
+                      </Card>
+                    ))
+                  )}
+                  <Text accessibilityRole="header">Streaks</Text>
+                  {streakModels.length === 0 ? (
+                    <EmptyState
+                      title="Aucun streak"
+                      description="Aucune règle de série publiée pour cette adhésion."
+                      direction={direction}
+                    />
+                  ) : (
+                    streakModels.map((streak) => (
+                      <Card key={streak.id}>
+                        <View
+                          accessible
+                          accessibilityLabel={`Streak ${streak.title}`}
+                          style={{ gap: spacing.xs }}
+                        >
+                          <Text accessibilityRole="header">{streak.title}</Text>
+                          <Text>{streak.period}</Text>
+                          <Text>{streak.current}</Text>
+                          <Text>{streak.series}</Text>
+                          <Text>{streak.deadline}</Text>
+                          {streak.history.map((entry) => (
+                            <Text key={entry}>{entry}</Text>
+                          ))}
+                          {streak.reviews.map((review) => (
+                            <Feedback key={review} tone="warning">
+                              {review}
+                            </Feedback>
+                          ))}
+                        </View>
+                      </Card>
+                    ))
+                  )}
+                  {historicalReviews.map((review) => (
+                    <Feedback key={review} tone="warning">
+                      {review}
+                    </Feedback>
+                  ))}
+                  {historicalReviews.length > 0 ? (
+                    <Text>
+                      Ces revues de retard restent PENDING ; aucune approbation n’est disponible
+                      ici.
+                    </Text>
+                  ) : null}
+                </>
+              )}
+            </View>
+          }
+          ListFooterComponent={
+            <View style={{ gap: spacing.sm, paddingTop: spacing.md }}>
+              {challenges && streaks ? (
+                <DesignButton
+                  label="Actualiser depuis le serveur"
+                  variant="secondary"
+                  onPress={() => void loadEngagement()}
+                />
+              ) : null}
+              <DesignButton
+                label="Retour à ma fidélité"
+                variant="secondary"
+                onPress={() => setScreen('loyalty')}
               />
             </View>
           }

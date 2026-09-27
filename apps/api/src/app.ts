@@ -15,6 +15,9 @@ import type { CustomerLoyaltyOperations } from './customer-loyalty.controller';
 import { ProblemExceptionFilter } from './problem';
 import type { PosWebhookOperations } from './pos-webhooks.controller';
 import type { TierOperations } from './tiers.controller';
+import type { ChallengeOperations } from './challenges.controller';
+import type { StreakOperations } from './streaks.controller';
+import type { EngagementSimulationOperations } from './engagement-simulation.controller';
 
 export async function createApiApplication(
   options: {
@@ -30,6 +33,9 @@ export async function createApiApplication(
     customerLoyaltyOperations?: CustomerLoyaltyOperations;
     posWebhookOperations?: PosWebhookOperations;
     tierOperations?: TierOperations;
+    challengeOperations?: ChallengeOperations;
+    streakOperations?: StreakOperations;
+    engagementSimulationOperations?: EngagementSimulationOperations;
   } = {},
 ): Promise<NestFastifyApplication> {
   const adapter = new FastifyAdapter();

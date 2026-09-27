@@ -19,4 +19,5 @@ export * from './rewards/redemption';
 export * from './engagement/tier';
 export * from './engagement/challenge';
 export * from './engagement/streak';
+export * from './engagement/simulation';
 export * from './integrations/pos';

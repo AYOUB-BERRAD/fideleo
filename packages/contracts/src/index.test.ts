@@ -39,7 +39,32 @@ import {
   parseReplaceTierDefinitionsRequest,
   parseReplaceChallengeDefinitionsRequest,
   parseReplaceStreakRulesRequest,
+  parseEngagementSimulationRequest,
 } from './index';
+
+describe('FID-45 engagement simulation contracts', () => {
+  it('accepts lossless hypotheses and rejects empty or unknown input', () => {
+    expect(
+      parseEngagementSimulationRequest({
+        tier: { qualifyingUnits: '9223372036854775807' },
+        challenge: {
+          challengeDefinitionId: '00000000-0000-4000-8000-000000000001',
+          occurredAt: '2026-10-25T01:30:00.000+02:00',
+          activityCount: '2',
+          earnedUnits: '25',
+        },
+        streak: {
+          streakRuleId: '00000000-0000-4000-8000-000000000002',
+          periods: [{ periodStartLocal: '2026-10-26', success: true }],
+        },
+      }),
+    ).toBeDefined();
+    expect(() => parseEngagementSimulationRequest({})).toThrow();
+    expect(() =>
+      parseEngagementSimulationRequest({ tier: { qualifyingUnits: '1', mutate: true } }),
+    ).toThrow();
+  });
+});
 
 describe('FID-44 streak contracts', () => {
   it('keeps period, int4, bigint, and strict input bounds lossless', () => {

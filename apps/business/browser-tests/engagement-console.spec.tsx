@@ -1,0 +1,53 @@
+import { expect, test } from '@playwright/experimental-ct-react';
+import { EngagementConsoleStory } from './engagement-console.story';
+
+test('B11/B12 preserve DRAFT input after 422 and network failures', async ({ mount }) => {
+  const component = await mount(<EngagementConsoleStory behavior="VALIDATION_THEN_OFFLINE" />);
+  const tier = component.getByRole('group', { name: 'Niveau 1' });
+  await tier.getByLabel('Nom').fill('Niveau conservé');
+  await component.getByRole('button', { name: 'Enregistrer les niveaux' }).click();
+  await expect(component.getByRole('alert')).toContainText('422');
+  await expect(tier.getByLabel('Nom')).toHaveValue('Niveau conservé');
+
+  const base = component.getByRole('heading', { name: 'Programme et gain de base' }).locator('..');
+  await base.getByLabel('Fuseau IANA').fill('Africa/Nouakchott');
+  await base.getByRole('button', { name: 'Enregistrer le DRAFT' }).click();
+  await expect(component.getByRole('alert')).toContainText('saisie est conservée');
+  await expect(base.getByLabel('Fuseau IANA')).toHaveValue('Africa/Nouakchott');
+});
+
+for (const status of ['PUBLISHED', 'RETIRED'] as const) {
+  test(`${status} versions are visibly read-only and expose no mutation or publication control`, async ({
+    mount,
+  }) => {
+    const component = await mount(<EngagementConsoleStory status={status} />);
+    await expect(component.getByText('strictement en lecture seule')).toBeVisible();
+    await expect(component.getByLabel('Fuseau IANA')).toBeDisabled();
+    await expect(component.getByRole('button', { name: /Enregistrer/u })).toHaveCount(0);
+    await expect(component.getByRole('button', { name: /Publier/u })).toHaveCount(0);
+  });
+}
+
+test('publication sends the observed If-Match and keeps form input after 412', async ({
+  mount,
+  page,
+}) => {
+  const component = await mount(<EngagementConsoleStory behavior="PRECONDITION" />);
+  await component.getByRole('group', { name: 'Niveau 1' }).getByLabel('Nom').fill('Or local');
+  await component.getByLabel(/Je confirme la publication/u).check();
+  await component.getByRole('button', { name: 'Publier cette ProgramVersion' }).click();
+  await expect(component.getByRole('alert')).toContainText('412');
+  await expect(component.getByRole('group', { name: 'Niveau 1' }).getByLabel('Nom')).toHaveValue(
+    'Or local',
+  );
+  expect(await page.evaluate(() => window.engagementIfMatch)).toBe('"published-1"');
+});
+
+test('controls are keyboard reachable and expose labelled errors', async ({ mount, page }) => {
+  const component = await mount(<EngagementConsoleStory />);
+  await component.getByLabel('Mode').focus();
+  await page.keyboard.press('Tab');
+  await expect(component.getByLabel('Fuseau IANA')).toBeFocused();
+  await component.getByRole('button', { name: 'Enregistrer les niveaux' }).click();
+  await expect(component.getByRole('alert')).toBeVisible();
+});

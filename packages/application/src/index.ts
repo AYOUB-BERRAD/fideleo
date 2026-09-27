@@ -18,6 +18,7 @@ export * from './reward-grants';
 export * from './tiers';
 export * from './challenges';
 export * from './streaks';
+export * from './engagement-simulation';
 export * from './redemptions';
 export * from './pos';
 export * from './pos-webhook';

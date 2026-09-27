@@ -489,6 +489,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/business/programs/{programId}/versions/{versionId}/engagement-simulation': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Simule sans écriture les tiers, challenges et streaks d'un DRAFT
+     * @description Dry-run déterministe fondé exclusivement sur les définitions du DRAFT et des fonctions pures. Il ne crée aucune Activity, écriture ledger, projection d'engagement, récompense, audit, outbox ou idempotency record.
+     */
+    post: operations['simulateProgramDraftEngagement'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/business/programs/{programId}/versions/{versionId}/preview': {
     parameters: {
       query?: never;
@@ -1392,6 +1412,8 @@ export interface components {
       | 'CUSTOMER_LOYALTY_INVALID'
       | 'CUSTOMER_LOYALTY_NOT_FOUND'
       | 'CUSTOMER_LOYALTY_PROGRAM_UNAVAILABLE'
+      | 'ENGAGEMENT_SIMULATION_INVALID'
+      | 'ENGAGEMENT_SIMULATION_NOT_DRAFT'
       | 'IDENTITY_PROVIDER_UNAVAILABLE'
       | 'IDEMPOTENCY_KEY_REUSED'
       | 'IDEMPOTENCY_NOT_REPLAYABLE'
@@ -1690,6 +1712,18 @@ export interface components {
     };
     ChallengeDefinitionList: {
       items: components['schemas']['ChallengeDefinition'][];
+    };
+    ChallengeSimulation: components['schemas']['SimulationNarrative'] & {
+      /** Format: uuid */
+      challengeDefinitionId: string;
+      completed: boolean;
+      hypotheticalQuantity: components['schemas']['PostgresNonNegativeBigint'];
+      /** @enum {unknown} */
+      metric: 'ACTIVITY_COUNT' | 'EARNED_UNITS';
+      progress: components['schemas']['PostgresNonNegativeBigint'];
+      /** @enum {unknown} */
+      state: 'UPCOMING' | 'ACTIVE' | 'ENDED';
+      wouldGrantBonus: boolean;
     };
     /** @enum {string} */
     ConsentChannel: 'EMAIL';
@@ -2114,6 +2148,40 @@ export interface components {
       /** @constant */
       trigger: 'QUALIFYING_ACTIVITY';
     };
+    EngagementSimulation: {
+      assumptions: string[];
+      challenge: components['schemas']['ChallengeSimulation'] | null;
+      /** Format: uuid */
+      programVersionId: string;
+      streak: components['schemas']['StreakSimulation'] | null;
+      tier: components['schemas']['TierSimulation'] | null;
+    };
+    EngagementSimulationRequest:
+      | {
+          challenge?: {
+            activityCount: components['schemas']['PostgresNonNegativeBigint'];
+            /** Format: uuid */
+            challengeDefinitionId: string;
+            earnedUnits: components['schemas']['PostgresNonNegativeBigint'];
+            /** Format: date-time */
+            occurredAt: string;
+          };
+          streak?: {
+            periods: {
+              /** Format: date */
+              periodStartLocal: string;
+              success: boolean;
+            }[];
+            /** Format: uuid */
+            streakRuleId: string;
+          };
+          tier?: {
+            qualifyingUnits: components['schemas']['PostgresNonNegativeBigint'];
+          };
+        }
+      | unknown
+      | unknown
+      | unknown;
     /** @description Politique figée sur la ProgramVersion. AFTER_DAYS est une durée UTC écoulée exacte depuis occurredAt. */
     ExpirationPolicy:
       | {
@@ -2779,6 +2847,10 @@ export interface components {
       description: string;
       unit: components['schemas']['ProgramMode'];
     };
+    SimulationNarrative: {
+      assumptions: string[];
+      explanations: string[];
+    };
     StaffVisitActivityRequest: components['schemas']['ActivityCommon'] & {
       /** @constant */
       kind: 'VISIT';
@@ -2855,6 +2927,20 @@ export interface components {
     StreakRuleList: {
       items: components['schemas']['StreakRule'][];
     };
+    StreakSimulation: components['schemas']['SimulationNarrative'] & {
+      consecutiveSuccesses: number;
+      /** Format: date */
+      lastBreakPeriodStartLocal: string | null;
+      longestStreak: number;
+      /** @enum {unknown} */
+      period: 'DAILY' | 'WEEKLY';
+      /** Format: uuid */
+      streakRuleId: string;
+      targetReached: boolean;
+      /** Format: date */
+      targetReachedOn: string | null;
+      wouldGrantBonus: boolean;
+    };
     Tenant: {
       brandConfiguration: components['schemas']['BrandConfiguration'];
       /** Format: date-time */
@@ -2907,6 +2993,12 @@ export interface components {
       rewardVersionId: string;
       /** @constant */
       type: 'REWARD_GRANT';
+    };
+    TierSimulation: components['schemas']['SimulationNarrative'] & {
+      current: components['schemas']['TierDefinition'] | null;
+      next: components['schemas']['TierDefinition'] | null;
+      qualifyingUnits: components['schemas']['PostgresNonNegativeBigint'];
+      unitsToNext: components['schemas']['PostgresNonNegativeBigint'] | null;
     };
     UpdateMerchantOnboardingRequest: {
       /** @enum {string} */
@@ -4383,6 +4475,58 @@ export interface operations {
           'application/problem+json': components['schemas']['Problem'];
         };
       };
+    };
+  };
+  simulateProgramDraftEngagement: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et la permission requise par l'opération sont relus côté serveur. */
+        'X-Tenant-Id': components['parameters']['BusinessTenantId'];
+      };
+      path: {
+        programId: components['parameters']['ProgramId'];
+        versionId: components['parameters']['ProgramVersionId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['EngagementSimulationRequest'];
+      };
+    };
+    responses: {
+      /** @description Résultat explicatif sans effet de bord */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['EngagementSimulation'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['AuthorizationProblem'];
+      404: components['responses']['ProgramNotFoundProblem'];
+      /** @description La ProgramVersion n'est pas un DRAFT */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Portée ou hypothèses invalides */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      503: components['responses']['IdentityProviderProblem'];
     };
   };
   previewProgramDraft: {

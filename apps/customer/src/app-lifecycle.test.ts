@@ -19,6 +19,8 @@ const harness = vi.hoisted(() => ({
     merchants: vi.fn(),
     join: vi.fn(),
     loyalty: vi.fn(),
+    challenges: vi.fn(),
+    streaks: vi.fn(),
     issueQrToken: vi.fn(),
     recover: vi.fn(),
     rewardGrants: vi.fn(),
