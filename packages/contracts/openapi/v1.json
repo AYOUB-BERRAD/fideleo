@@ -4707,6 +4707,19 @@
         },
         "additionalProperties": false
       },
+      "HistoricalStreakLateReview": {
+        "allOf": [
+          { "$ref": "#/components/schemas/StreakLateReview" },
+          {
+            "type": "object",
+            "required": ["streakRuleId", "programVersionId"],
+            "properties": {
+              "streakRuleId": { "type": "string", "format": "uuid" },
+              "programVersionId": { "type": "string", "format": "uuid" }
+            }
+          }
+        ]
+      },
       "MembershipStreak": {
         "allOf": [
           { "$ref": "#/components/schemas/StreakRule" },
@@ -4751,10 +4764,22 @@
       },
       "MembershipStreakList": {
         "type": "object",
-        "required": ["membershipId", "programVersionId", "items"],
+        "required": [
+          "membershipId",
+          "programVersionId",
+          "historicalPendingReviewCount",
+          "historicalLateReviews",
+          "items"
+        ],
         "properties": {
           "membershipId": { "type": "string", "format": "uuid" },
           "programVersionId": { "type": "string", "format": "uuid" },
+          "historicalPendingReviewCount": { "type": "integer", "minimum": 0 },
+          "historicalLateReviews": {
+            "type": "array",
+            "maxItems": 20,
+            "items": { "$ref": "#/components/schemas/HistoricalStreakLateReview" }
+          },
           "items": { "type": "array", "items": { "$ref": "#/components/schemas/MembershipStreak" } }
         },
         "additionalProperties": false

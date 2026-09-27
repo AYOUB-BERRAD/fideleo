@@ -553,11 +553,9 @@ BEGIN
     bonus_entry_id:=NULL;
     IF target_period.id IS NOT NULL AND NOT EXISTS (
       SELECT 1 FROM public.streak_completion completion
-      JOIN public.streak_period achieved ON achieved.tenant_id=completion.tenant_id
-        AND achieved.id=completion.achieved_period_id
       WHERE completion.tenant_id=input_tenant_id
-        AND completion.streak_progress_id=progress_row.id AND achieved.success
-        AND achieved.series_started_on=period_row.series_started_on
+        AND completion.streak_progress_id=progress_row.id
+        AND completion.series_started_on=period_row.series_started_on
     ) THEN
       completion_id:=gen_random_uuid();
       IF membership_status='ACTIVE' AND configured.bonus_units>0 THEN
@@ -754,6 +752,27 @@ BEGIN
           ORDER BY review_item.received_at DESC,review_item.id DESC LIMIT 20) review) AS items
     ) review_info ON true
   WHERE rule.tenant_id=input_tenant_id AND rule.program_version_id=selected_version_id;
+  result:=result||jsonb_build_object(
+    'historicalPendingReviewCount',(SELECT count(*)::integer
+      FROM public.streak_late_review review
+      JOIN public.streak_rule rule ON rule.tenant_id=review.tenant_id
+        AND rule.id=review.streak_rule_id
+      WHERE review.tenant_id=input_tenant_id AND review.membership_id=input_membership_id
+        AND review.status='PENDING' AND rule.program_version_id<>selected_version_id),
+    'historicalLateReviews',COALESCE((SELECT jsonb_agg(jsonb_build_object(
+        'id',review.id,'streakRuleId',review.streak_rule_id,
+        'programVersionId',review.program_version_id,'activityId',review.activity_id,
+        'periodStartLocal',review.period_start_local,'periodEndsAt',review.period_ends_at,
+        'receivedAt',review.received_at,'status',review.status)
+        ORDER BY review.received_at DESC,review.id DESC)
+      FROM (SELECT review_item.*,rule.program_version_id
+        FROM public.streak_late_review review_item
+        JOIN public.streak_rule rule ON rule.tenant_id=review_item.tenant_id
+          AND rule.id=review_item.streak_rule_id
+        WHERE review_item.tenant_id=input_tenant_id
+          AND review_item.membership_id=input_membership_id AND review_item.status='PENDING'
+          AND rule.program_version_id<>selected_version_id
+        ORDER BY review_item.received_at DESC,review_item.id DESC LIMIT 20) review),'[]'::jsonb));
   RETURN result;
 END;
 $$;

@@ -1142,6 +1142,10 @@ export const streakLateReviewSchema = z
     status: z.literal('PENDING'),
   })
   .strict();
+export const historicalStreakLateReviewSchema = streakLateReviewSchema.extend({
+  streakRuleId: z.string().uuid(),
+  programVersionId: z.string().uuid(),
+});
 export const membershipStreakResponseSchema = streakRuleResponseSchema.extend({
   currentPeriodStartLocal: localDateSchema,
   currentPeriodStartsAt: z.string().datetime({ offset: true }),
@@ -1159,6 +1163,8 @@ export const membershipStreakListResponseSchema = z
   .object({
     membershipId: z.string().uuid(),
     programVersionId: z.string().uuid(),
+    historicalPendingReviewCount: z.number().int().nonnegative(),
+    historicalLateReviews: z.array(historicalStreakLateReviewSchema).max(20),
     items: z.array(membershipStreakResponseSchema),
   })
   .strict();

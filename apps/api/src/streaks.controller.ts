@@ -85,6 +85,12 @@ function membershipResponse(view: MembershipStreakView): MembershipStreakListRes
   return {
     membershipId: view.membershipId,
     programVersionId: view.programVersionId,
+    historicalPendingReviewCount: view.historicalPendingReviewCount,
+    historicalLateReviews: view.historicalLateReviews.map((review) => ({
+      ...review,
+      periodEndsAt: review.periodEndsAt.toISOString(),
+      receivedAt: review.receivedAt.toISOString(),
+    })),
     items: view.items.map((item) => ({
       ...ruleResponse(item),
       currentPeriodStartLocal: item.currentPeriodStartLocal,

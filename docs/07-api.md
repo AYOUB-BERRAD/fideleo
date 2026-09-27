@@ -227,7 +227,8 @@ lots afin de matérialiser les sorties naturelles de la fenêtre, sans exposer d
   d'un DRAFT. Le fuseau doit être exactement celui de la ProgramVersion et les définitions publiées
   ou retirées sont immuables.
 - `GET /v1/business/memberships/{membershipId}/streaks` exige `memberships.read` et restitue période
-  locale courante, continuité, historique borné, rupture et revues tardives du tenant Staff.
+  locale courante, continuité, historique borné, rupture et revues tardives du tenant Staff. Les
+  revues PENDING des ProgramVersion historiques restent visibles dans une collection séparée bornée.
 - `GET /v1/me/memberships/{membershipId}/streaks` dérive le Customer authentifié et refuse toute
   Membership étrangère. Aucune route Customer ou Staff ne permet de forcer succès ou bonus.
 - `targetPeriods` reste un entier PostgreSQL `int4`, `bonusUnits` une chaîne décimale bigint. Les

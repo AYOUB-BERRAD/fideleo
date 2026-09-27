@@ -2143,6 +2143,12 @@ export interface components {
     FulfillRedemptionRequest: {
       nonce: string;
     };
+    HistoricalStreakLateReview: components['schemas']['StreakLateReview'] & {
+      /** Format: uuid */
+      programVersionId: string;
+      /** Format: uuid */
+      streakRuleId: string;
+    };
     JoinMembershipRequest: Record<string, never>;
     Liveness: {
       /** @constant */
@@ -2246,6 +2252,8 @@ export interface components {
       seriesStartedOn: string | null;
     };
     MembershipStreakList: {
+      historicalLateReviews: components['schemas']['HistoricalStreakLateReview'][];
+      historicalPendingReviewCount: number;
       items: components['schemas']['MembershipStreak'][];
       /** Format: uuid */
       membershipId: string;

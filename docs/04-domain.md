@@ -277,7 +277,8 @@ donc durer 23 ou 25 heures. `Activity.occurred_at` choisit la période et la ver
 Une Activity reçue au plus 48 heures après la fin réelle de sa période contribue automatiquement.
 Au-delà, une `StreakLateReview` append-only `PENDING` est conservée et exposée, sans modifier période,
 bonus ou outbox. Aucun cron ne ferme les jours : la lecture dérive la période courante et les ruptures
-depuis les périodes locales indexées.
+depuis les périodes locales indexées. Après un changement de ProgramVersion, les revues encore
+PENDING des versions retirées restent exposées séparément de la projection courante.
 
 Une contrainte unique matérialise au plus une `StreakPeriod` par règle, Membership et clé civile.
 Les contributions Activity/RETURN restent append-only ; la période vaut succès si au moins une

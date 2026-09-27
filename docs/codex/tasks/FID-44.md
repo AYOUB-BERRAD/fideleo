@@ -220,8 +220,10 @@ Couvrir au minimum :
 - Une Membership non ACTIVE conserve la projection historique mais ne reçoit aucun nouveau bonus.
   RETURN/CORRECTION reste dans la transaction métier et n'échoue pas pour ce seul motif.
 - Les lectures Business/Customer sont dynamiques, bornées (50 périodes, 20 revues détaillées) et
-  exposent le nombre total de revues. La lecture Customer vérifie l'ownership de la Membership dans
-  la primitive DB SECURITY DEFINER. Les tables internes n'ont aucun grant direct applicatif.
+  exposent le nombre total de revues. Les revues PENDING d'une ProgramVersion retirée restent
+  accessibles dans une collection historique séparée de la projection courante. La lecture Customer
+  vérifie l'ownership de la Membership dans la primitive DB SECURITY DEFINER. Les tables internes
+  n'ont aucun grant direct applicatif.
 - Aucun worker, cron ou composant d'infrastructure n'est ajouté pour FID-44.
 
 ## Validation locale avant review
@@ -248,3 +250,12 @@ Couvrir au minimum :
   métier ultérieure.
 - Les revues `RECEIVED_AFTER_48_HOURS` restent volontairement `PENDING`; FID-44 rend le cas durable
   et visible mais n'invente ni workflow d'approbation ni traitement automatique hors délai.
+
+## Review initiale du PR
+
+- P1 : une complétion historique ne doit pas suivre la `series_started_on` recalculée de sa période
+  après RETURN. Correction : l'unicité métier compare désormais la série immuable enregistrée dans
+  `streak_completion`; une régression couvre série complétée, rupture par RETURN puis nouveau seuil.
+- P2 : une revue tardive d'une ProgramVersion retirée devenait invisible après rollover. Correction :
+  les lectures Business/Customer exposent séparément le total et une liste bornée des revues PENDING
+  historiques, avec leurs `streakRuleId` et `programVersionId`.

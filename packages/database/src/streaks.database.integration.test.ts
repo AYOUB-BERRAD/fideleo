@@ -354,7 +354,7 @@ describe('PostgreSQL local-calendar streaks', () => {
   });
 
   it('lets an in-tolerance out-of-order Activity complete one new series without duplicate bonus', async () => {
-    await record(
+    const first = await record(
       'unordered-first',
       new Date('2026-05-01T15:00:00Z'),
       new Date('2026-05-01T15:01:00Z'),
@@ -394,18 +394,55 @@ describe('PostgreSQL local-calendar streaks', () => {
       '2026-05-01',
       '2026-05-01',
     ]);
-    const effects = await owner.query<{ completions: string; bonuses: string }>(
-      `SELECT
+    const effectsQuery = `SELECT
        (SELECT count(*) FROM streak_completion completion JOIN streak_progress progress
          ON progress.id=completion.streak_progress_id WHERE progress.streak_rule_id=$1
          AND progress.membership_id=$2)::text completions,
        (SELECT count(*) FROM ledger_entry entry JOIN streak_completion completion
          ON entry.source_key='streak:'||completion.id::text||':bonus'
          JOIN streak_progress progress ON progress.id=completion.streak_progress_id
-         WHERE progress.streak_rule_id=$1 AND progress.membership_id=$2)::text bonuses`,
+         WHERE progress.streak_rule_id=$1 AND progress.membership_id=$2)::text bonuses`;
+    const beforeCorrection = await owner.query<{ completions: string; bonuses: string }>(
+      effectsQuery,
       [dailyRuleId, membershipId],
     );
-    expect(effects.rows[0]).toEqual({ completions: '2', bonuses: '2' });
+    expect(beforeCorrection.rows[0]).toEqual({ completions: '2', bonuses: '2' });
+
+    currentNow = new Date('2026-05-04T12:01:00Z');
+    await adjustments.record({
+      tenantId,
+      activityId: first.result.activityId,
+      kind: 'RETURN',
+      sourceRef: `${prefix}:unordered-first-return`,
+      quantity: 1n,
+      reason: 'Break the completed historical series',
+      idempotencyKey: randomUUID(),
+      actorRef,
+      requestId: randomUUID(),
+    });
+    await record(
+      'unordered-fourth',
+      new Date('2026-05-04T15:00:00Z'),
+      new Date('2026-05-04T15:01:00Z'),
+    );
+    const effects = await owner.query<{ completions: string; bonuses: string }>(effectsQuery, [
+      dailyRuleId,
+      membershipId,
+    ]);
+    expect(effects.rows[0]).toEqual({ completions: '3', bonuses: '3' });
+    const newSeries = await owner.query<{ series_started_on: Date }>(
+      `SELECT completion.series_started_on
+       FROM streak_completion completion JOIN streak_progress progress
+         ON progress.id=completion.streak_progress_id
+       WHERE progress.streak_rule_id=$1 AND progress.membership_id=$2
+       ORDER BY completion.series_started_on`,
+      [dailyRuleId, membershipId],
+    );
+    expect(newSeries.rows.map((row) => row.series_started_on.toISOString().slice(0, 10))).toEqual([
+      '2026-03-02',
+      '2026-05-01',
+      '2026-05-02',
+    ]);
   });
 
   it('recalculates RETURN for SUSPENDED and CLOSED Memberships without a new bonus or rollback', async () => {
@@ -598,6 +635,11 @@ describe('PostgreSQL local-calendar streaks', () => {
       new Date('2026-07-01T15:00:00Z'),
       new Date('2026-07-01T15:01:00Z'),
     );
+    const historicalLate = await record(
+      'historical-retired-review',
+      new Date('2026-06-25T15:00:00Z'),
+      new Date('2026-07-01T15:02:00Z'),
+    );
     const facts = await owner.query<{
       source_ref: string;
       program_version_id: string;
@@ -622,5 +664,22 @@ describe('PostgreSQL local-calendar streaks', () => {
     expect(next.program_version_id).toBe(nextVersionId);
     expect(next.timezone).toBe('Asia/Tokyo');
     expect(next.period_start_local.toISOString().slice(0, 10)).toBe('2026-07-02');
+    const visibleReview = await streaks.getCustomer(
+      customerId,
+      membershipId,
+      new Date('2026-07-01T16:00:00Z'),
+    );
+    expect(visibleReview.programVersionId).toBe(nextVersionId);
+    expect(visibleReview.historicalPendingReviewCount).toBe(3);
+    expect(visibleReview.historicalLateReviews).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          streakRuleId: dailyRuleId,
+          programVersionId: versionId,
+          activityId: historicalLate.result.activityId,
+          status: 'PENDING',
+        }),
+      ]),
+    );
   });
 });

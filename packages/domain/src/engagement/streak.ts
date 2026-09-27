@@ -31,6 +31,11 @@ export interface StreakLateReview {
   status: 'PENDING';
 }
 
+export interface HistoricalStreakLateReview extends StreakLateReview {
+  streakRuleId: string;
+  programVersionId: string;
+}
+
 export interface MembershipStreak extends StreakRuleDefinition {
   currentPeriodStartLocal: string;
   currentPeriodStartsAt: Date;
@@ -49,6 +54,8 @@ export interface MembershipStreakView {
   membershipId: string;
   programVersionId: string;
   items: readonly MembershipStreak[];
+  historicalPendingReviewCount: number;
+  historicalLateReviews: readonly HistoricalStreakLateReview[];
 }
 
 export interface StreakGateway {

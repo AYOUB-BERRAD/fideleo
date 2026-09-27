@@ -22,6 +22,17 @@ interface RuleRow {
 interface StreakViewJson {
   membershipId: string;
   programVersionId: string;
+  historicalPendingReviewCount: number;
+  historicalLateReviews: Array<{
+    id: string;
+    streakRuleId: string;
+    programVersionId: string;
+    activityId: string;
+    periodStartLocal: string;
+    periodEndsAt: string;
+    receivedAt: string;
+    status: 'PENDING';
+  }>;
   items: Array<{
     id: string;
     programVersionId: string;
@@ -103,6 +114,12 @@ function view(value: StreakViewJson, tenantId: string): MembershipStreakView {
   return {
     membershipId: value.membershipId,
     programVersionId: value.programVersionId,
+    historicalPendingReviewCount: value.historicalPendingReviewCount,
+    historicalLateReviews: value.historicalLateReviews.map((review) => ({
+      ...review,
+      periodEndsAt: new Date(review.periodEndsAt),
+      receivedAt: new Date(review.receivedAt),
+    })),
     items: value.items.map((item) => ({
       ...item,
       tenantId,
