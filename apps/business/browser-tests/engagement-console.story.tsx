@@ -8,6 +8,7 @@ declare global {
   interface Window {
     engagementIfMatch?: string;
     engagementRequestCount?: number;
+    engagementConfigurationBody?: unknown;
   }
 }
 
@@ -19,6 +20,8 @@ const now = '2026-09-27T00:00:00.000Z';
 function initial(
   status: 'DRAFT' | 'PUBLISHED' | 'RETIRED',
   withStreak: boolean,
+  withBenefits: boolean,
+  withMultipleRules: boolean,
 ): EngagementInitialData {
   const version = {
     id: versionId,
@@ -43,6 +46,18 @@ function initial(
         createdAt: now,
         updatedAt: now,
       },
+      ...(withMultipleRules
+        ? [
+            {
+              id: '00000000-0000-4000-8000-000000000014',
+              priority: 2,
+              trigger: 'QUALIFYING_ACTIVITY' as const,
+              config: { type: 'FIXED_POINTS' as const, units: 7 },
+              createdAt: now,
+              updatedAt: now,
+            },
+          ]
+        : []),
     ],
   };
   return {
@@ -65,11 +80,36 @@ function initial(
           name: 'Bronze',
           threshold: '0',
           windowDays: 365,
-          benefits: [],
+          benefits: withBenefits
+            ? [
+                {
+                  type: 'REWARD_GRANT' as const,
+                  rewardVersionId: '00000000-0000-4000-8000-000000000015',
+                  expiresAfterDays: 30,
+                },
+              ]
+            : [],
         },
       ],
     },
-    challenges: { items: [] },
+    challenges: {
+      items: withBenefits
+        ? [
+            {
+              id: '00000000-0000-4000-8000-000000000016',
+              programVersionId: versionId,
+              name: 'Challenge benefit',
+              metric: 'ACTIVITY_COUNT' as const,
+              target: '2',
+              startsAt: '2026-10-01T00:00:00.000Z',
+              endsAt: '2026-11-01T00:00:00.000Z',
+              bonusUnits: '5',
+              rewardVersionId: '00000000-0000-4000-8000-000000000017',
+              rewardExpiresAfterDays: 14,
+            },
+          ]
+        : [],
+    },
     streaks: {
       items: withStreak
         ? [
@@ -92,6 +132,8 @@ export function EngagementConsoleStory({
   status = 'DRAFT',
   behavior = 'OFFLINE',
   withStreak = false,
+  withBenefits = false,
+  withMultipleRules = false,
 }: {
   status?: 'DRAFT' | 'PUBLISHED' | 'RETIRED';
   behavior?:
@@ -102,9 +144,12 @@ export function EngagementConsoleStory({
     | 'SUCCESS'
     | 'OFFLINE';
   withStreak?: boolean;
+  withBenefits?: boolean;
+  withMultipleRules?: boolean;
 }) {
   window.engagementRequestCount = 0;
-  const data = initial(status, withStreak);
+  window.engagementConfigurationBody = undefined;
+  const data = initial(status, withStreak, withBenefits, withMultipleRules);
   const transport: EngagementTransport = {
     async request<T>(path: string, request?: RequestInit) {
       window.engagementRequestCount = (window.engagementRequestCount ?? 0) + 1;
@@ -144,6 +189,7 @@ export function EngagementConsoleStory({
           effectiveFrom: string;
           rules: NonNullable<EngagementInitialData['selected']>['rules'];
         };
+        window.engagementConfigurationBody = payload;
         return {
           data: {
             ...data.selected!,

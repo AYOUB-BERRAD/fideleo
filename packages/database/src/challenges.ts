@@ -110,7 +110,11 @@ function view(value: ChallengeViewJson, tenantId: string): MembershipChallengeVi
   };
 }
 
-async function list(client: PoolClient, programId: string, versionId: string) {
+export async function listChallengeDefinitionsInTransaction(
+  client: PoolClient,
+  programId: string,
+  versionId: string,
+) {
   const available = await client.query(
     'SELECT 1 FROM program_version WHERE program_id=$1 AND id=$2',
     [programId, versionId],
@@ -169,7 +173,7 @@ export class PostgresChallengeGateway implements ChallengeGateway {
 
   listDefinitions(tenantId: string, programId: string, versionId: string) {
     return withTenantTransaction(this.pool, tenantId, (client) =>
-      list(client, programId, versionId),
+      listChallengeDefinitionsInTransaction(client, programId, versionId),
     );
   }
 
@@ -200,7 +204,7 @@ export class PostgresChallengeGateway implements ChallengeGateway {
           ),
           this.now(),
         ]);
-        return list(client, input.programId, input.versionId);
+        return listChallengeDefinitionsInTransaction(client, input.programId, input.versionId);
       } catch (error) {
         return mapError(error);
       }

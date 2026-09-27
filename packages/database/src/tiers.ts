@@ -157,7 +157,7 @@ export async function reevaluateMembershipTierIfAvailable(
   ]);
 }
 
-async function list(
+export async function listTierDefinitionsInTransaction(
   client: PoolClient,
   programId: string,
   versionId: string,
@@ -248,7 +248,7 @@ export class PostgresTierGateway implements TierGateway {
 
   listDefinitions(tenantId: string, programId: string, versionId: string) {
     return withTenantTransaction(this.pool, tenantId, (client) =>
-      list(client, programId, versionId),
+      listTierDefinitionsInTransaction(client, programId, versionId),
     );
   }
   replaceDefinitions(input: {
@@ -275,7 +275,7 @@ export class PostgresTierGateway implements TierGateway {
           ),
           this.now(),
         ]);
-        return list(client, input.programId, input.versionId);
+        return listTierDefinitionsInTransaction(client, input.programId, input.versionId);
       } catch (error) {
         return mapError(error);
       }

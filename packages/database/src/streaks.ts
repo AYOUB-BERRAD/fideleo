@@ -143,7 +143,11 @@ function view(value: StreakViewJson, tenantId: string): MembershipStreakView {
   };
 }
 
-async function list(client: PoolClient, programId: string, versionId: string) {
+export async function listStreakRuleDefinitionsInTransaction(
+  client: PoolClient,
+  programId: string,
+  versionId: string,
+) {
   const available = await client.query(
     'SELECT 1 FROM program_version WHERE program_id=$1 AND id=$2',
     [programId, versionId],
@@ -202,7 +206,7 @@ export class PostgresStreakGateway implements StreakGateway {
 
   listDefinitions(tenantId: string, programId: string, versionId: string) {
     return withTenantTransaction(this.pool, tenantId, (client) =>
-      list(client, programId, versionId),
+      listStreakRuleDefinitionsInTransaction(client, programId, versionId),
     );
   }
 
@@ -230,7 +234,7 @@ export class PostgresStreakGateway implements StreakGateway {
           ),
           this.now(),
         ]);
-        return list(client, input.programId, input.versionId);
+        return listStreakRuleDefinitionsInTransaction(client, input.programId, input.versionId);
       } catch (error) {
         return mapError(error);
       }

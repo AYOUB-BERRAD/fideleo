@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { PostgresEngagementSimulationSource } from '@fideleo/database';
 import type { FastifyInstance } from 'fastify';
 import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -385,5 +386,100 @@ describe('FID-45 engagement dry-run API', () => {
     });
     expect(foreignDefinition.statusCode).toBe(422);
     expect(foreignDefinition.json()).toMatchObject({ code: 'ENGAGEMENT_SIMULATION_INVALID' });
+  });
+
+  it('holds publication behind the atomic DRAFT snapshot until calculation completes', async () => {
+    const isolatedHeaders = { ...ownerHeaders, 'x-tenant-id': otherTenantId };
+    const program = await server.inject({
+      method: 'POST',
+      url: '/v1/business/programs',
+      headers: isolatedHeaders,
+      payload: { name: 'Atomic simulation lock' },
+    });
+    expect(program.statusCode, program.body).toBe(201);
+    const isolatedProgramId = program.json<{ id: string }>().id;
+    const version = await server.inject({
+      method: 'POST',
+      url: `/v1/business/programs/${isolatedProgramId}/versions`,
+      headers: isolatedHeaders,
+      payload: {
+        mode: 'POINTS',
+        timezone: 'Europe/Paris',
+        effectiveFrom: '2026-12-01T00:00:00.000Z',
+        expirationPolicy: { kind: 'NEVER' },
+      },
+    });
+    expect(version.statusCode, version.body).toBe(201);
+    const isolatedVersionId = version.json<{ id: string }>().id;
+    const rules = await server.inject({
+      method: 'PUT',
+      url: `/v1/business/programs/${isolatedProgramId}/versions/${isolatedVersionId}/rules`,
+      headers: isolatedHeaders,
+      payload: {
+        rules: [
+          {
+            priority: 1,
+            trigger: 'QUALIFYING_ACTIVITY',
+            config: { type: 'FIXED_POINTS', units: 1 },
+          },
+        ],
+      },
+    });
+    expect(rules.statusCode, rules.body).toBe(200);
+
+    const runtimePool = new Pool({ connectionString: runtimeUrl });
+    const source = new PostgresEngagementSimulationSource(runtimePool);
+    let enter!: () => void;
+    let release!: () => void;
+    const entered = new Promise<void>((resolve) => {
+      enter = resolve;
+    });
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    try {
+      const read = source.withDraft(
+        {
+          tenantId: otherTenantId,
+          programId: isolatedProgramId,
+          versionId: isolatedVersionId,
+          includeTiers: false,
+          includeChallenges: false,
+          includeStreaks: false,
+        },
+        async (draft) => {
+          expect(draft.snapshot.version.status).toBe('DRAFT');
+          expect(draft.tiers).toHaveLength(0);
+          expect(draft.challenges).toHaveLength(0);
+          expect(draft.streaks).toHaveLength(0);
+          enter();
+          await held;
+          return draft.snapshot.version.id;
+        },
+      );
+      await entered;
+
+      let publicationSettled = false;
+      const publication = server
+        .inject({
+          method: 'POST',
+          url: `/v1/business/programs/${isolatedProgramId}/versions/${isolatedVersionId}/publication`,
+          headers: { ...isolatedHeaders, 'if-match': '"published-0"' },
+        })
+        .then((response) => {
+          publicationSettled = true;
+          return response;
+        });
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(publicationSettled).toBe(false);
+
+      release();
+      expect(await read).toBe(isolatedVersionId);
+      const published = await publication;
+      expect(published.statusCode, published.body).toBe(200);
+    } finally {
+      release();
+      await runtimePool.end();
+    }
   });
 });

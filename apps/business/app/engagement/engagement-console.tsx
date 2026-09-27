@@ -249,6 +249,42 @@ export function EngagementConsole({
     setStreaks((current) => current.map((item) => ({ ...item, timezone })));
     setDirty((current) => ({ ...current, streaks: true }));
   };
+  const reconcileBenefitsForMode = (mode: BaseDraft['mode']) => {
+    if (mode === base.mode) return;
+    const hasTierBenefits = tiers.some((tier) =>
+      tier.benefits.some((benefit) => benefit.rewardVersionId !== ''),
+    );
+    const hasChallengeBenefits = challenges.some((challenge) => challenge.rewardVersionId !== '');
+    if (hasTierBenefits) {
+      setTiers((current) =>
+        current.map((tier) => ({
+          ...tier,
+          benefits: tier.benefits.map((benefit) => ({
+            ...benefit,
+            rewardVersionId: '',
+            expiresAfterDays: '',
+          })),
+        })),
+      );
+      setDirty((current) => ({ ...current, tiers: true }));
+    }
+    if (hasChallengeBenefits) {
+      setChallenges((current) =>
+        current.map((challenge) => ({
+          ...challenge,
+          rewardVersionId: '',
+          rewardExpiresAfterDays: '',
+        })),
+      );
+      setDirty((current) => ({ ...current, challenges: true }));
+    }
+    if (hasTierBenefits || hasChallengeBenefits) {
+      setNoticeError(false);
+      setNotice(
+        'Mode modifié : les RewardVersions des niveaux et challenges ont été retirées. Enregistrez ces sections après avoir vérifié les benefits compatibles.',
+      );
+    }
+  };
   const editTiers: typeof setTiers = (update) => {
     setProgramPreview(null);
     setSimulation(null);
@@ -318,21 +354,38 @@ export function EngagementConsole({
         if (!version) return;
         let configurationPayload: UpdateProgramDraftConfigurationRequest;
         try {
+          const configuredRules = version.rules.map((rule, index) => ({
+            priority: rule.priority,
+            trigger: rule.trigger,
+            config:
+              base.mode === 'POINTS'
+                ? {
+                    type: 'FIXED_POINTS' as const,
+                    units:
+                      index === 0 || rule.config.type !== 'FIXED_POINTS'
+                        ? Number(base.earningUnits)
+                        : rule.config.units,
+                  }
+                : { type: 'FIXED_VISIT' as const },
+          }));
           configurationPayload = {
             mode: base.mode,
             timezone: base.timezone,
             effectiveFrom: new Date(base.effectiveFrom).toISOString(),
             expirationPolicy: version.expirationPolicy,
-            rules: [
-              {
-                priority: 1,
-                trigger: 'QUALIFYING_ACTIVITY',
-                config:
-                  base.mode === 'POINTS'
-                    ? { type: 'FIXED_POINTS', units: Number(base.earningUnits) }
-                    : { type: 'FIXED_VISIT' },
-              },
-            ],
+            rules:
+              configuredRules.length > 0
+                ? configuredRules
+                : [
+                    {
+                      priority: 1,
+                      trigger: 'QUALIFYING_ACTIVITY',
+                      config:
+                        base.mode === 'POINTS'
+                          ? { type: 'FIXED_POINTS', units: Number(base.earningUnits) }
+                          : { type: 'FIXED_VISIT' },
+                    },
+                  ],
           };
           parseUpdateProgramDraftConfigurationRequest(configurationPayload);
         } catch {
@@ -599,6 +652,7 @@ export function EngagementConsole({
           <BaseFields
             value={base}
             setValue={editBase}
+            onModeChange={reconcileBenefitsForMode}
             onTimezoneChange={synchronizeStreakTimezones}
             disabled={pending !== null}
           />
@@ -613,6 +667,7 @@ export function EngagementConsole({
             <BaseFields
               value={base}
               setValue={editBase}
+              onModeChange={reconcileBenefitsForMode}
               onTimezoneChange={synchronizeStreakTimezones}
               disabled={!editable || pending !== null}
             />
@@ -851,11 +906,13 @@ export function EngagementConsole({
 function BaseFields({
   value,
   setValue,
+  onModeChange,
   onTimezoneChange,
   disabled,
 }: {
   value: BaseDraft;
   setValue: React.Dispatch<React.SetStateAction<typeof value>>;
+  onModeChange: (mode: BaseDraft['mode']) => void;
   onTimezoneChange: (timezone: string) => void;
   disabled: boolean;
 }) {
@@ -866,12 +923,14 @@ function BaseFields({
         <select
           disabled={disabled}
           value={value.mode}
-          onChange={(event) =>
+          onChange={(event) => {
+            const mode = event.target.value as BaseDraft['mode'];
             setValue((current) => ({
               ...current,
-              mode: event.target.value as BaseDraft['mode'],
-            }))
-          }
+              mode,
+            }));
+            onModeChange(mode);
+          }}
         >
           <option value="POINTS">Points</option>
           <option value="VISITS">Visites</option>

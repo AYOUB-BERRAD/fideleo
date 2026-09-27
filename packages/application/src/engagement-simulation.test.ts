@@ -70,10 +70,14 @@ function source(status: 'DRAFT' | 'PUBLISHED' | 'RETIRED' = 'DRAFT') {
     bonusUnits: 3n,
   };
   return {
-    getVersion: vi.fn(async () => snapshot(status)),
-    listTiers: vi.fn(async () => [tier]),
-    listChallenges: vi.fn(async () => [challenge]),
-    listStreaks: vi.fn(async () => [streak]),
+    withDraft: vi.fn(async (input, operation) =>
+      operation({
+        snapshot: snapshot(status),
+        tiers: input.includeTiers ? [tier] : [],
+        challenges: input.includeChallenges ? [challenge] : [],
+        streaks: input.includeStreaks ? [streak] : [],
+      }),
+    ),
   } satisfies EngagementSimulationSource;
 }
 
@@ -108,7 +112,7 @@ describe('SimulateEngagementDraft', () => {
       challenge: { completed: true },
       streak: { targetReached: true },
     });
-    expect(gateway.getVersion).toHaveBeenCalledTimes(2);
+    expect(gateway.withDraft).toHaveBeenCalledTimes(2);
   });
 
   it.each(['PUBLISHED', 'RETIRED'] as const)(
@@ -118,9 +122,7 @@ describe('SimulateEngagementDraft', () => {
       await expect(
         new SimulateEngagementDraft(gateway).execute({ tenantId, programId, versionId }),
       ).rejects.toMatchObject({ code: 'ENGAGEMENT_SIMULATION_NOT_DRAFT' });
-      expect(gateway.listTiers).not.toHaveBeenCalled();
-      expect(gateway.listChallenges).not.toHaveBeenCalled();
-      expect(gateway.listStreaks).not.toHaveBeenCalled();
+      expect(gateway.withDraft).toHaveBeenCalledOnce();
     },
   );
 

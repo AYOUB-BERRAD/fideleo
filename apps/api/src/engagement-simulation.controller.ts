@@ -1,9 +1,4 @@
-import { randomUUID } from 'node:crypto';
 import {
-  GetProgramVersion,
-  ListChallengeDefinitions,
-  ListStreakRuleDefinitions,
-  ListTierDefinitions,
   SimulateEngagementDraft,
   type EngagementSimulationCommand,
   type EngagementSimulationResult,
@@ -13,12 +8,7 @@ import {
   parseEngagementSimulationRequest,
   type EngagementSimulationResponse,
 } from '@fideleo/contracts';
-import {
-  PostgresChallengeGateway,
-  PostgresProgramRepository,
-  PostgresStreakGateway,
-  PostgresTierGateway,
-} from '@fideleo/database';
+import { PostgresEngagementSimulationSource } from '@fideleo/database';
 import { EngagementSimulationError, ProgramError, StaffAccessError } from '@fideleo/domain';
 import {
   Body,
@@ -47,26 +37,9 @@ export class EngagementSimulationDependencies
   private readonly pool = new Pool({
     connectionString: parseApiEnvironment(process.env).DATABASE_URL,
   });
-  private readonly program = new GetProgramVersion({
-    repository: new PostgresProgramRepository(this.pool),
-    newId: randomUUID,
-    now: () => new Date(),
-  });
-  private readonly tiers = new ListTierDefinitions(new PostgresTierGateway(this.pool));
-  private readonly challenges = new ListChallengeDefinitions(
-    new PostgresChallengeGateway(this.pool),
+  private readonly operation = new SimulateEngagementDraft(
+    new PostgresEngagementSimulationSource(this.pool),
   );
-  private readonly streaks = new ListStreakRuleDefinitions(new PostgresStreakGateway(this.pool));
-  private readonly operation = new SimulateEngagementDraft({
-    getVersion: (tenantId, programId, versionId) =>
-      this.program.execute(tenantId, programId, versionId),
-    listTiers: (tenantId, programId, versionId) =>
-      this.tiers.execute(tenantId, programId, versionId),
-    listChallenges: (tenantId, programId, versionId) =>
-      this.challenges.execute(tenantId, programId, versionId),
-    listStreaks: (tenantId, programId, versionId) =>
-      this.streaks.execute(tenantId, programId, versionId),
-  });
 
   simulate(command: EngagementSimulationCommand) {
     return this.operation.execute(command);

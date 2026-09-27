@@ -98,6 +98,43 @@ test('synchronizes streak timezones and keeps them dirty after a program timezon
   ).toBeDisabled();
 });
 
+test('preserves every earning rule when saving base configuration', async ({ mount, page }) => {
+  const component = await mount(<EngagementConsoleStory behavior="SUCCESS" withMultipleRules />);
+  await component.getByLabel('Fuseau IANA').fill('UTC');
+  await component.getByRole('button', { name: 'Enregistrer le DRAFT' }).click();
+  const rules = await page.evaluate(
+    () =>
+      (
+        window.engagementConfigurationBody as {
+          rules: Array<{ priority: number; config: { type: string; units?: number } }>;
+        }
+      ).rules,
+  );
+  expect(rules).toEqual([
+    { priority: 1, trigger: 'QUALIFYING_ACTIVITY', config: { type: 'FIXED_POINTS', units: 2 } },
+    { priority: 2, trigger: 'QUALIFYING_ACTIVITY', config: { type: 'FIXED_POINTS', units: 7 } },
+  ]);
+});
+
+test('clears mode-bound RewardVersion benefits and requires their sections to be saved', async ({
+  mount,
+}) => {
+  const component = await mount(<EngagementConsoleStory behavior="SUCCESS" withBenefits />);
+  const tier = component.getByRole('group', { name: 'Niveau 1' });
+  const challenge = component.getByRole('group', { name: 'Challenge 1' });
+  await expect(tier.getByLabel('RewardVersion UUID')).not.toHaveValue('');
+  await expect(challenge.getByLabel('RewardVersion UUID optionnelle')).not.toHaveValue('');
+  await component.getByLabel('Mode').selectOption('VISITS');
+  await expect(tier.getByLabel('RewardVersion UUID')).toHaveValue('');
+  await expect(challenge.getByLabel('RewardVersion UUID optionnelle')).toHaveValue('');
+  await expect(component.getByRole('status').filter({ hasText: 'RewardVersions' })).toBeVisible();
+  await component.getByRole('button', { name: 'Enregistrer le DRAFT' }).click();
+  await component.getByLabel(/Je confirme la publication/u).check();
+  await expect(
+    component.getByRole('button', { name: 'Publier cette ProgramVersion' }),
+  ).toBeDisabled();
+});
+
 test('validates base and rule payloads before the first mutation', async ({ mount, page }) => {
   const component = await mount(<EngagementConsoleStory behavior="COUNT" />);
   await component.getByLabel('Points entiers par activité').fill('0');

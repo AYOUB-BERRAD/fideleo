@@ -119,7 +119,7 @@ function postgresErrorCode(error: unknown): string | undefined {
 const versionColumns = `id, tenant_id, program_id, version, mode, status, timezone,
   effective_from, expires_after_days, created_at, updated_at, published_at, retired_at`;
 
-class PostgresProgramTransaction implements ProgramTransaction {
+export class PostgresProgramTransaction implements ProgramTransaction {
   constructor(private readonly client: PoolClient) {}
 
   async insertProgram(program: LoyaltyProgram): Promise<void> {
@@ -202,10 +202,14 @@ class PostgresProgramTransaction implements ProgramTransaction {
     );
   }
 
-  async findVersion(programId: string, versionId: string): Promise<ProgramVersion | null> {
+  async findVersion(
+    programId: string,
+    versionId: string,
+    lock = false,
+  ): Promise<ProgramVersion | null> {
     const result = await this.client.query<VersionRow>(
       `SELECT ${versionColumns} FROM program_version
-       WHERE program_id = $1 AND id = $2`,
+       WHERE program_id = $1 AND id = $2${lock ? ' FOR UPDATE' : ''}`,
       [programId, versionId],
     );
     return result.rows[0] ? toVersion(result.rows[0]) : null;
@@ -305,8 +309,12 @@ class PostgresProgramTransaction implements ProgramTransaction {
     }
   }
 
-  async findSnapshot(programId: string, versionId: string): Promise<ProgramVersionSnapshot | null> {
-    const version = await this.findVersion(programId, versionId);
+  async findSnapshot(
+    programId: string,
+    versionId: string,
+    lock = false,
+  ): Promise<ProgramVersionSnapshot | null> {
+    const version = await this.findVersion(programId, versionId, lock);
     return version ? { version, rules: await this.rulesFor(version) } : null;
   }
 

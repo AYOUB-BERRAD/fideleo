@@ -25,6 +25,7 @@ export { PostgresCustomerMerchantDirectoryRepository } from './customer-merchant
 export { PostgresCustomerLoyaltyHistoryRepository } from './customer-loyalty';
 export { PostgresConsentRepository } from './consents';
 export { PostgresProgramRepository } from './programs';
+export { PostgresEngagementSimulationSource } from './engagement-simulation';
 export {
   PostgresLoyaltyLedgerRepository,
   PostgresLoyaltyProjectionRebuilder,
