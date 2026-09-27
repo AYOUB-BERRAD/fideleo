@@ -36,7 +36,36 @@ import {
   parseUpsertPosStoreMappingRequest,
   parsePublishMerchantOnboardingRequest,
   parseUpdateMerchantOnboardingRequest,
+  parseReplaceTierDefinitionsRequest,
 } from './index';
+
+describe('FID-42 tier numeric contracts', () => {
+  const tier = (rank: number, threshold: string) => ({
+    rank,
+    name: 'Bounded tier',
+    threshold,
+    windowDays: 365,
+    benefits: [],
+  });
+
+  it('matches PostgreSQL bigint and integer bounds', () => {
+    expect(
+      parseReplaceTierDefinitionsRequest({
+        tiers: [tier(2_147_483_647, '9223372036854775807')],
+      }),
+    ).toBeDefined();
+    expect(() =>
+      parseReplaceTierDefinitionsRequest({
+        tiers: [tier(1, '9223372036854775808')],
+      }),
+    ).toThrow();
+    expect(() =>
+      parseReplaceTierDefinitionsRequest({
+        tiers: [tier(2_147_483_648, '1')],
+      }),
+    ).toThrow();
+  });
+});
 
 describe('FID-74 merchant onboarding contracts', () => {
   const hours = {
@@ -878,6 +907,17 @@ describe('Customer loyalty contracts', () => {
       debt: '0',
       activeHolds: '3',
       asOf: '2026-09-24T10:00:00.000Z',
+      tier: {
+        membershipId: '7755b135-2f6a-448d-a1d9-dff079678913',
+        programId: '5f6a3fc7-1ac3-4b2b-a8ca-3114378f48c8',
+        programVersionId: '318d3f88-9349-4d8e-aee4-d1514c1431e8',
+        qualifyingUnits: '7',
+        windowDays: 365 as const,
+        current: null,
+        next: null,
+        unitsToNext: null,
+        history: [],
+      },
       history: {
         items: [
           {

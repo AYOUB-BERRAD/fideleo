@@ -13,15 +13,35 @@ erDiagram
     bigint threshold
     int window_days
     jsonb benefits
+    timestamptz created_at
+    timestamptz updated_at
   }
   tier_assignment {
     uuid id PK
     uuid tenant_id FK
     uuid membership_id FK
+    uuid program_id FK
+    uuid program_version_id FK
     uuid tier_definition_id FK
     timestamptz starts_at
     timestamptz ends_at "nullable"
     bigint qualifying_units
+    timestamptz created_at
+  }
+  tier_reevaluation_state {
+    uuid tenant_id PK,FK
+    uuid membership_id PK,FK
+    uuid program_id FK
+    uuid program_version_id FK
+    timestamptz next_reevaluation_at "nullable"
+    timestamptz updated_at
+  }
+  tier_reevaluation_backfill {
+    boolean singleton PK
+    uuid after_tenant_id "nullable"
+    uuid after_membership_id "nullable"
+    boolean completed
+    timestamptz updated_at
   }
   challenge {
     uuid id PK
@@ -84,7 +104,13 @@ erDiagram
   program_version ||--o{ tier_definition : "program_version_id"
   tenant ||--o{ tier_assignment : "tenant_id"
   membership ||--o{ tier_assignment : "membership_id"
+  loyalty_program ||--o{ tier_assignment : "program_id"
+  program_version ||--o{ tier_assignment : "program_version_id"
   tier_definition ||--o{ tier_assignment : "tier_definition_id"
+  tenant ||--o{ tier_reevaluation_state : "tenant_id"
+  membership ||--o| tier_reevaluation_state : "membership_id"
+  loyalty_program ||--o{ tier_reevaluation_state : "program_id"
+  program_version ||--o{ tier_reevaluation_state : "program_version_id"
   tenant ||--o{ challenge : "tenant_id"
   program_version ||--o{ challenge : "program_version_id"
   reward_version |o--o{ challenge : "reward_version_id"
@@ -120,8 +146,11 @@ erDiagram
 | threshold | bigint | Non | — |
 | window_days | int | Non | — |
 | benefits | jsonb | Non | — |
+| created_at | timestamptz | Non | — |
+| updated_at | timestamptz | Non | — |
 
-Unicité : tenant_id,program_version_id,rank. Seuils strictement croissants à publication.
+Unicité : tenant_id,program_version_id,rank. Seuils strictement croissants à publication. Le JSONB
+V1 accepte uniquement `rewardGrants[]` avec RewardVersion et échéance optionnelle.
 
 ### tier_assignment
 
@@ -130,12 +159,46 @@ Unicité : tenant_id,program_version_id,rank. Seuils strictement croissants à p
 | id | uuid | Non | PK |
 | tenant_id | uuid | Non | tenant |
 | membership_id | uuid | Non | membership |
+| program_id | uuid | Non | loyalty_program |
+| program_version_id | uuid | Non | program_version |
 | tier_definition_id | uuid | Non | tier_definition |
 | starts_at | timestamptz | Non | — |
 | ends_at | timestamptz | Oui | — |
 | qualifying_units | bigint | Non | — |
+| created_at | timestamptz | Non | — |
 
-Unicité : PK ; autres index dans migration détaillée. Exclusion des périodes qui se chevauchent par membre/programme ; historique conservé.
+Unicité active : un seul `ends_at IS NULL` par tenant, Membership et programme. Les colonnes
+`program_id` et `program_version_id` sont l'écart technique minimal au modèle préparatoire : elles
+rendent la contrainte active et l'explication historique directes. L'historique fermé est conservé.
+
+### tier_reevaluation_state
+
+| Champ | Type | Nullable | Référence |
+|---|---|---|---|
+| tenant_id | uuid | Non | tenant, PK |
+| membership_id | uuid | Non | membership, PK |
+| program_id | uuid | Non | loyalty_program |
+| program_version_id | uuid | Non | program_version |
+| next_reevaluation_at | timestamptz | Oui | — |
+| updated_at | timestamptz | Non | — |
+
+Projection technique sans PII. L'index partiel sur `next_reevaluation_at` alimente le poller borné.
+`NULL` signifie que la Membership a été rapprochée et qu'aucune sortie de fenêtre future n'est due.
+
+### tier_reevaluation_backfill
+
+| Champ | Type | Nullable | Référence |
+|---|---|---|---|
+| singleton | boolean | Non | PK |
+| after_tenant_id | uuid | Oui | curseur opaque |
+| after_membership_id | uuid | Oui | curseur opaque |
+| completed | boolean | Non | — |
+| updated_at | timestamptz | Non | — |
+
+Curseur interne global sans donnée métier, utilisé par un seul worker à la fois pour amorcer les
+Memberships historiques par lots. Toute nouvelle publication de ProgramVersion le réinitialise,
+même sans définition de tier ; les Memberships avec assignment actif restent candidates afin de
+fermer une projection devenue obsolète.
 
 ### challenge
 

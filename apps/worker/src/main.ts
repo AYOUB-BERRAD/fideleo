@@ -7,6 +7,7 @@ import {
   PostgresPosInboxProcessor,
   PostgresPosInboxRepository,
   PostgresRedemptionExpirationProcessor,
+  PostgresTierReevaluationProcessor,
 } from '@fideleo/database';
 import { Module } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
@@ -22,6 +23,7 @@ import {
 import { LoyaltyExpirationPoller } from './expiration-poller';
 import { RedemptionExpirationPoller } from './redemption-expiration-poller';
 import { PosInboxPoller } from './pos-inbox-poller';
+import { TierReevaluationPoller } from './tier-reevaluation-poller';
 
 @Module({})
 class WorkerModule {}
@@ -61,6 +63,10 @@ async function bootstrap() {
       batchSize: environment.POS_INBOX_BATCH_SIZE,
     }),
   );
+  const tierReevaluationPoller = new TierReevaluationPoller(
+    new PostgresTierReevaluationProcessor(pool),
+    environment.TIER_REEVALUATION_BATCH_SIZE,
+  );
   let stopping = false;
   const stop = () => {
     stopping = true;
@@ -69,17 +75,20 @@ async function bootstrap() {
   process.once('SIGTERM', stop);
   try {
     while (!stopping) {
-      const [dispatchResult, expirationResult, redemptionResult, posResult] = await Promise.all([
-        dispatcher.dispatchOnce(),
-        expirationPoller.processOnce(),
-        redemptionExpirationPoller.processOnce(),
-        posInboxPoller.processOnce(),
-      ]);
+      const [dispatchResult, expirationResult, redemptionResult, posResult, tierResult] =
+        await Promise.all([
+          dispatcher.dispatchOnce(),
+          expirationPoller.processOnce(),
+          redemptionExpirationPoller.processOnce(),
+          posInboxPoller.processOnce(),
+          tierReevaluationPoller.processOnce(),
+        ]);
       if (
         dispatchResult.claimed === 0 &&
         expirationResult.claimedAccounts === 0 &&
         redemptionResult.claimed === 0 &&
-        posResult.claimed === 0
+        posResult.claimed === 0 &&
+        tierResult.claimed === 0
       ) {
         await new Promise((resolve) =>
           setTimeout(
@@ -88,6 +97,7 @@ async function bootstrap() {
               environment.OUTBOX_POLL_MS,
               environment.EXPIRATION_POLL_MS,
               environment.POS_INBOX_POLL_MS,
+              environment.TIER_REEVALUATION_POLL_MS,
             ),
           ),
         );

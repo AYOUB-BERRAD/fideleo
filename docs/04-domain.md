@@ -208,6 +208,44 @@ ne crée aucun ledger, lot, `loyalty_hold` ou mouvement de stock et ne rend pas 
 La lecture C10 est une projection Customer étroite par propriété du grant : elle peut restituer sa
 version devenue RETIRED sans élargir la policy générale du catalogue aux historiques ou aux DRAFTs.
 
+## FID-42 — niveaux de fidélité historisés
+
+Une `TierDefinition` appartient au tenant et à une `ProgramVersion`. Son rang est compris entre 1
+et la borne PostgreSQL `int4` 2147483647, son seuil entre 0 et la borne `bigint`
+9223372036854775807, son nom est non vide, sa fenêtre vaut exactement 365 jours et ses seuils sont
+strictement croissants par rang.
+Seul un DRAFT est configurable ; publication et retrait figent définitivement les définitions. Une
+version sans tiers reste valide et aucun Bronze implicite n'est créé.
+
+À `asOf`, les unités qualifiantes sont la somme des contributions nettes des `Activity ACCEPTED`
+dont `occurred_at` appartient à la fenêtre inclusive `[asOf - 365 jours, asOf]`. Chaque contribution
+vaut `max(earned_quantity - somme(RETURN/CORRECTION applicables), 0)`. Les débits de Reward, les
+expirations et le solde du compte n'interviennent jamais. Le tier courant est le plus haut seuil
+atteint dans la ProgramVersion applicable.
+
+Un changement ferme l'ancienne `TierAssignment` et ouvre la nouvelle au même instant, sans effacer
+l'historique. La réévaluation identique ne produit aucune écriture. PostgreSQL verrouille d'abord la
+Membership, puis la version/définitions et l'assignment actif ; un index partiel interdit deux tiers
+actifs pour le même Membership/programme. L'assignment, `tier.changed` v1 et les éventuels
+`RewardGrant` d'entrée sont atomiques. Le benefit V1 est volontairement limité à
+`REWARD_GRANT { rewardVersionId, expiresAfterDays }`; il ne modifie ni ledger ni stock et un
+downgrade ne révoque jamais un grant historique. La RewardVersion est une promesse figée : une
+version devenue `RETIRED` après publication du tier reste attribuable par la primitive interne
+`TIER`, sans assouplir FID-35 pour les autres sources. Elle doit appartenir au même programme et
+avoir été publiée. Une Reward encore référencée par un tier `PUBLISHED` ne peut pas être archivée.
+Les benefits de tier sont attribués uniquement lorsque la Membership est `ACTIVE` à l'instant de la
+transition. Une Membership `SUSPENDED` ou `CLOSED` conserve une projection et un historique de tier
+cohérents, mais ne reçoit aucun nouveau RewardGrant ; une Activity ou un RETURN englobant n'est pas
+annulé pour ce seul motif. La primitive de grant vérifie elle-même ce statut en défense en profondeur.
+
+Chaque réévaluation matérialise la prochaine sortie d'Activity à
+`occurred_at + 365 jours + 1 microseconde`, conséquence de la borne inclusive. Le worker traite ces
+échéances indexées par lots ; il ne scanne pas les Activities à chaque boucle. Deux workers
+verrouillent d'abord la Membership, et une réévaluation sans transition n'émet aucun événement.
+Chaque publication de ProgramVersion réinitialise aussi le parcours borné, y compris lorsque la
+nouvelle version ne contient aucun tier : l'ancien assignment est alors fermé, `tier.changed` est
+émis une fois et aucun Bronze implicite n'est créé.
+
 ## FID-55 — port POS provider-neutral
 
 Le port entrant POS V1 transporte exactement trois observations externes : `SaleObserved`,

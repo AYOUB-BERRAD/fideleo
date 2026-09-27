@@ -198,8 +198,27 @@ Membership possédée par le Customer authentifié. La réponse règle la positi
 de retourner `balance`, `available`, `debt`, `activeHolds` et une page du ledger. La pagination
 keyset suit `(occurredAt, ledgerEntryId)` en ordre décroissant. La provenance fermée distingue
 Activity, compensation liée à son Activity, fulfillment et expiration, sans exposer `source_key` ni
-donnée Staff. Toutes les quantités sont des chaînes décimales. Tiers, challenges et streaks restent
-absents tant qu'ADR-008 n'est pas accepté.
+donnée Staff. Toutes les quantités sont des chaînes décimales. FID-42 ajoute à cette réponse la
+projection `tier` Customer-scoped ; challenges et streaks restent hors périmètre.
+
+## FID-42 — tiers historisés
+
+- `GET|PUT /v1/business/programs/{programId}/versions/{versionId}/tiers` lit ou remplace les
+  définitions ordonnées. Le PUT exige la permission `programs.publish`, ne cible qu'un DRAFT et
+  remplace atomiquement la collection après validation des ranks, seuils, fenêtre et benefits.
+  `rank` est borné à `1..2147483647` et `threshold` à `0..9223372036854775807`; un dépassement
+  retourne 422 `TIER_INVALID`, jamais une erreur de cast PostgreSQL.
+- `GET /v1/business/memberships/{membershipId}/tier` exige `memberships.read` et retourne le tier
+  courant, le prochain seuil, les unités restantes, la fenêtre et l'historique dans le tenant Staff
+  autorisé.
+- `GET /v1/me/memberships/{membershipId}/loyalty` expose la même projection minimale au seul
+  Customer propriétaire, au même `asOf` que la position fidélité.
+
+Les quantités sont des chaînes décimales. Le calcul est reconstruit depuis Activity et
+ActivityReversal sur `[asOf-365 jours,asOf]`; aucune valeur ne provient du solde ledger. Il n'existe
+pas d'endpoint public de réévaluation : la primitive applicative interne est appelée après Activity
+et RETURN/CORRECTION. Le poller worker FID-42 consomme en plus les échéances temporelles indexées en
+lots afin de matérialiser les sorties naturelles de la fenêtre, sans exposer de nouvelle route.
 
 ## FID-36 — réservations Customer
 

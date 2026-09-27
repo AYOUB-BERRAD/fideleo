@@ -25,7 +25,9 @@ L’API et le worker refusent de démarrer si leurs URLs PostgreSQL/Redis sont i
 utilisent `DATABASE_MIGRATION_URL`, distinct de `DATABASE_URL` du rôle API. Le dispatcher et les
 consumers utilisent `DATABASE_WORKER_URL`; ce rôle séparé n'a que les fonctions étroites FID-31 et
 FID-33, sans accès brut aux tables de fiabilité, lots, allocations ou holds. Le poller d'expiration
-utilise `EXPIRATION_POLL_MS` (50..60000) et `EXPIRATION_BATCH_SIZE` (1..100).
+utilise `EXPIRATION_POLL_MS` (50..60000) et `EXPIRATION_BATCH_SIZE` (1..100). Le poller tiers utilise
+`TIER_REEVALUATION_POLL_MS` (50..60000) et `TIER_REEVALUATION_BATCH_SIZE` (1..100) ; il consomme une
+projection d'échéances sans accès brut tenant-owned.
 
 L'API protégée utilise `WORKOS_API_KEY`, `WORKOS_CLIENT_ID` et `WORKOS_AUTHKIT_ISSUER`. Les valeurs de
 `.env.example` sont des placeholders non fonctionnels : un environnement AuthKit sandbox doit fournir

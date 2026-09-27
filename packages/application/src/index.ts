@@ -15,6 +15,7 @@ export * from './loyalty-adjustments';
 export * from './loyalty-fifo';
 export * from './rewards';
 export * from './reward-grants';
+export * from './tiers';
 export * from './redemptions';
 export * from './pos';
 export * from './pos-webhook';

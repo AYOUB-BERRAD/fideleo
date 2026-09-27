@@ -1297,6 +1297,90 @@
         }
       }
     },
+    "/business/programs/{programId}/versions/{versionId}/tiers": {
+      "parameters": [
+        { "$ref": "#/components/parameters/BusinessTenantId" },
+        { "$ref": "#/components/parameters/ProgramId" },
+        { "$ref": "#/components/parameters/ProgramVersionId" }
+      ],
+      "get": {
+        "operationId": "listProgramVersionTiers",
+        "summary": "Liste les niveaux ordonnés d'une ProgramVersion",
+        "security": [{ "workOsBearer": [] }],
+        "responses": {
+          "200": {
+            "description": "Définitions de niveaux versionnées, ordonnées par rank",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/TierDefinitionList" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "403": { "$ref": "#/components/responses/AuthorizationProblem" },
+          "404": {
+            "description": "ProgramVersion absente du tenant autorisé",
+            "x-fideleo-error-codes": ["TIER_PROGRAM_UNAVAILABLE"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "422": {
+            "description": "Portée invalide",
+            "x-fideleo-error-codes": ["TIER_INVALID", "VALIDATION_FAILED"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "replaceProgramVersionTiers",
+        "summary": "Remplace atomiquement les niveaux d'une ProgramVersion DRAFT",
+        "security": [{ "workOsBearer": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/ReplaceTierDefinitionsRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Définitions remplacées après validation des seuils",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/TierDefinitionList" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "403": { "$ref": "#/components/responses/AuthorizationProblem" },
+          "404": {
+            "description": "ProgramVersion absente du tenant autorisé",
+            "x-fideleo-error-codes": ["TIER_PROGRAM_UNAVAILABLE"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "409": {
+            "description": "ProgramVersion publiée ou retirée et donc immuable",
+            "x-fideleo-error-codes": ["TIER_VERSION_IMMUTABLE"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "422": {
+            "description": "Ranks, seuils, fenêtre ou benefits invalides",
+            "x-fideleo-error-codes": ["TIER_INVALID", "VALIDATION_FAILED"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          }
+        }
+      }
+    },
     "/business/programs/{programId}/versions/{versionId}/preview": {
       "post": {
         "operationId": "previewProgramDraft",
@@ -1350,6 +1434,43 @@
           "422": { "$ref": "#/components/responses/ProgramValidationProblem" },
           "428": { "$ref": "#/components/responses/ProgramVersionRequiredProblem" },
           "503": { "$ref": "#/components/responses/IdentityProviderProblem" }
+        }
+      }
+    },
+    "/business/memberships/{membershipId}/tier": {
+      "get": {
+        "operationId": "getBusinessMembershipTier",
+        "summary": "Lit le niveau courant, le prochain seuil et l'historique d'un Membership",
+        "description": "La qualification est reconstruite depuis les Activity ACCEPTED nettes de leurs RETURN/CORRECTION sur la fenêtre inclusive de 365 jours; le solde ledger n'est jamais utilisé.",
+        "security": [{ "workOsBearer": [] }],
+        "x-fideleo-audience": "staff",
+        "parameters": [
+          { "$ref": "#/components/parameters/BusinessTenantId" },
+          { "$ref": "#/components/parameters/MembershipId" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Projection explicable du niveau du Membership",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/MembershipTier" } }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "403": { "$ref": "#/components/responses/AuthorizationProblem" },
+          "404": {
+            "description": "Membership ou programme absent du tenant autorisé",
+            "x-fideleo-error-codes": ["TIER_MEMBERSHIP_NOT_FOUND", "TIER_PROGRAM_UNAVAILABLE"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "422": {
+            "description": "Portée invalide",
+            "x-fideleo-error-codes": ["VALIDATION_FAILED"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          }
         }
       }
     },
@@ -3529,6 +3650,7 @@
           "debt",
           "activeHolds",
           "asOf",
+          "tier",
           "history"
         ],
         "properties": {
@@ -3542,6 +3664,7 @@
           "debt": { "type": "string", "pattern": "^(0|[1-9][0-9]*)$" },
           "activeHolds": { "type": "string", "pattern": "^(0|[1-9][0-9]*)$" },
           "asOf": { "type": "string", "format": "date-time" },
+          "tier": { "$ref": "#/components/schemas/MembershipTier" },
           "history": {
             "type": "object",
             "required": ["items", "nextCursor"],
@@ -4084,6 +4207,124 @@
           "explanations": {
             "type": "array",
             "items": { "$ref": "#/components/schemas/ProgramPreviewExplanation" }
+          }
+        },
+        "additionalProperties": false
+      },
+      "TierRewardGrantBenefit": {
+        "type": "object",
+        "required": ["type", "rewardVersionId", "expiresAfterDays"],
+        "properties": {
+          "type": { "const": "REWARD_GRANT" },
+          "rewardVersionId": { "type": "string", "format": "uuid" },
+          "expiresAfterDays": { "type": ["integer", "null"], "minimum": 1, "maximum": 36500 }
+        },
+        "additionalProperties": false
+      },
+      "TierDefinitionInput": {
+        "type": "object",
+        "required": ["rank", "name", "threshold", "windowDays", "benefits"],
+        "properties": {
+          "rank": { "type": "integer", "minimum": 1, "maximum": 2147483647 },
+          "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "threshold": {
+            "type": "string",
+            "pattern": "^(?:0|[1-9][0-9]{0,17}|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6]|9223372036854775807)$"
+          },
+          "windowDays": { "const": 365 },
+          "benefits": {
+            "type": "array",
+            "maxItems": 20,
+            "items": { "$ref": "#/components/schemas/TierRewardGrantBenefit" }
+          }
+        },
+        "additionalProperties": false
+      },
+      "ReplaceTierDefinitionsRequest": {
+        "type": "object",
+        "required": ["tiers"],
+        "properties": {
+          "tiers": {
+            "type": "array",
+            "maxItems": 50,
+            "items": { "$ref": "#/components/schemas/TierDefinitionInput" }
+          }
+        },
+        "additionalProperties": false
+      },
+      "TierDefinition": {
+        "allOf": [
+          { "$ref": "#/components/schemas/TierDefinitionInput" },
+          {
+            "type": "object",
+            "required": ["id", "programVersionId"],
+            "properties": {
+              "id": { "type": "string", "format": "uuid" },
+              "programVersionId": { "type": "string", "format": "uuid" }
+            }
+          }
+        ]
+      },
+      "TierDefinitionList": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/TierDefinition" }
+          }
+        },
+        "additionalProperties": false
+      },
+      "TierAssignment": {
+        "type": "object",
+        "required": [
+          "id",
+          "programVersionId",
+          "tierDefinitionId",
+          "startsAt",
+          "endsAt",
+          "qualifyingUnits"
+        ],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "programVersionId": { "type": "string", "format": "uuid" },
+          "tierDefinitionId": { "type": "string", "format": "uuid" },
+          "startsAt": { "type": "string", "format": "date-time" },
+          "endsAt": { "type": ["string", "null"], "format": "date-time" },
+          "qualifyingUnits": { "type": "string", "pattern": "^(0|[1-9][0-9]*)$" }
+        },
+        "additionalProperties": false
+      },
+      "MembershipTier": {
+        "type": "object",
+        "required": [
+          "membershipId",
+          "programId",
+          "programVersionId",
+          "qualifyingUnits",
+          "windowDays",
+          "current",
+          "next",
+          "unitsToNext",
+          "history"
+        ],
+        "properties": {
+          "membershipId": { "type": "string", "format": "uuid" },
+          "programId": { "type": "string", "format": "uuid" },
+          "programVersionId": { "type": "string", "format": "uuid" },
+          "qualifyingUnits": { "type": "string", "pattern": "^(0|[1-9][0-9]*)$" },
+          "windowDays": { "const": 365 },
+          "current": {
+            "oneOf": [{ "$ref": "#/components/schemas/TierDefinition" }, { "type": "null" }]
+          },
+          "next": {
+            "oneOf": [{ "$ref": "#/components/schemas/TierDefinition" }, { "type": "null" }]
+          },
+          "unitsToNext": { "type": ["string", "null"], "pattern": "^(0|[1-9][0-9]*)$" },
+          "history": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/TierAssignment" }
           }
         },
         "additionalProperties": false
@@ -5137,6 +5378,7 @@
           "PROGRAM_NOT_FOUND",
           "PROGRAM_RULE_INCOMPATIBLE",
           "PROGRAM_RULE_INVALID",
+          "PROGRAM_TIER_INVALID",
           "PROGRAM_VERSION_NOT_DRAFT",
           "PROGRAM_VERSION_NOT_FOUND",
           "PROGRAM_VERSION_PRECONDITION_FAILED",
@@ -5205,6 +5447,11 @@
           "TENANT_NOT_FOUND",
           "TENANT_NOT_OPERATIONAL",
           "TENANT_SLUG_CONFLICT",
+          "TIER_INVALID",
+          "TIER_MEMBERSHIP_NOT_FOUND",
+          "TIER_PROGRAM_UNAVAILABLE",
+          "TIER_REEVALUATION_OUT_OF_ORDER",
+          "TIER_VERSION_IMMUTABLE",
           "VALIDATION_FAILED"
         ],
         "x-fideleo-statuses": {
@@ -5249,6 +5496,7 @@
           "PROGRAM_NOT_FOUND": [404],
           "PROGRAM_RULE_INCOMPATIBLE": [422],
           "PROGRAM_RULE_INVALID": [422],
+          "PROGRAM_TIER_INVALID": [422],
           "PROGRAM_VERSION_NOT_DRAFT": [409],
           "PROGRAM_VERSION_NOT_FOUND": [404],
           "PROGRAM_VERSION_PRECONDITION_FAILED": [412],
@@ -5317,6 +5565,11 @@
           "TENANT_NOT_FOUND": [404, 422],
           "TENANT_NOT_OPERATIONAL": [409, 422],
           "TENANT_SLUG_CONFLICT": [409],
+          "TIER_INVALID": [422],
+          "TIER_MEMBERSHIP_NOT_FOUND": [404],
+          "TIER_PROGRAM_UNAVAILABLE": [404],
+          "TIER_REEVALUATION_OUT_OF_ORDER": [409],
+          "TIER_VERSION_IMMUTABLE": [409],
           "VALIDATION_FAILED": [422]
         }
       },

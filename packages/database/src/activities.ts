@@ -22,6 +22,7 @@ import {
 import type { Pool, PoolClient } from 'pg';
 import { PostgresAsyncCommandExecutor, type JsonValue } from './async-reliability';
 import { PostgresLoyaltyLedgerTransaction } from './loyalty-ledger';
+import { reevaluateMembershipTierIfAvailable } from './tiers';
 import { withTenantTransaction } from './tenant-context';
 
 interface ActivityRow {
@@ -427,6 +428,13 @@ export class PostgresActivityCommandGateway implements ActivityCommandGateway {
           },
         };
         await context.publish(event, []);
+        await reevaluateMembershipTierIfAvailable(context.client, {
+          tenantId: command.tenantId,
+          membershipId: command.membershipId,
+          asOf: activity.receivedAt,
+          actorRef: command.actorRef,
+          requestId: command.requestId,
+        });
         await this.failureHook?.('after-outbox', context.client);
 
         return {

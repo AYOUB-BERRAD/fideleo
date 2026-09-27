@@ -1,6 +1,7 @@
 import type { ActivityKind } from './activity';
 import type { ActivityReversalKind } from './adjustment';
 import type { LoyaltyEntryKind, LoyaltyUnit } from './ledger';
+import type { MembershipTierView } from '../engagement/tier';
 
 export type CustomerLoyaltyProgramStatus = 'ACTIVE' | 'RETIRED';
 
@@ -60,6 +61,7 @@ export interface CustomerLoyaltyView {
   debt: bigint;
   activeHolds: bigint;
   asOf: Date;
+  tier: MembershipTierView;
   history: CustomerLoyaltyHistoryPage;
 }
 
@@ -71,7 +73,7 @@ export interface CustomerLoyaltyHistoryRepository {
       limit: number;
       cursor: { occurredAt: Date; ledgerEntryId: string } | null;
     },
-  ): Promise<CustomerLoyaltyView>;
+  ): Promise<Omit<CustomerLoyaltyView, 'tier'>>;
 }
 
 export type CustomerLoyaltyHistoryErrorCode =

@@ -1536,10 +1536,22 @@
           "type": "jsonb",
           "nullable": false,
           "ref": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "ref": null
         }
       ],
       "unique": "tenant_id,program_version_id,rank",
-      "rules": "Seuils strictement croissants à publication."
+      "rules": "Seuils strictement croissants à publication; rank int4 et threshold bigint bornés; window_days=365; immutable hors DRAFT; benefit RewardGrant figé, même programme et Reward active à publication."
     },
     {
       "group": "Engagement",
@@ -1564,6 +1576,18 @@
           "ref": "membership"
         },
         {
+          "name": "program_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "loyalty_program"
+        },
+        {
+          "name": "program_version_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "program_version"
+        },
+        {
           "name": "tier_definition_id",
           "type": "uuid",
           "nullable": false,
@@ -1586,10 +1610,98 @@
           "type": "bigint",
           "nullable": false,
           "ref": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "ref": null
         }
       ],
-      "unique": "",
-      "rules": "Exclusion des périodes qui se chevauchent par membre/programme ; historique conservé."
+      "unique": "active tenant_id,membership_id,program_id",
+      "rules": "Un seul assignment actif; historique immutable sauf fermeture ends_at; program_id/program_version_id rendent la contrainte et l'explication directes."
+    },
+    {
+      "group": "Engagement",
+      "name": "tier_reevaluation_state",
+      "fields": [
+        {
+          "name": "tenant_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "tenant"
+        },
+        {
+          "name": "membership_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "membership"
+        },
+        {
+          "name": "program_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "loyalty_program"
+        },
+        {
+          "name": "program_version_id",
+          "type": "uuid",
+          "nullable": false,
+          "ref": "program_version"
+        },
+        {
+          "name": "next_reevaluation_at",
+          "type": "timestamptz",
+          "nullable": true,
+          "ref": null
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "ref": null
+        }
+      ],
+      "unique": "tenant_id,membership_id",
+      "rules": "Projection technique RLS sans PII; échéance indexée et traitée par lots avec verrou Membership préalable; une Membership inactive est matérialisée sans nouveau benefit."
+    },
+    {
+      "group": "Engagement",
+      "name": "tier_reevaluation_backfill",
+      "fields": [
+        {
+          "name": "singleton",
+          "type": "boolean",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "after_tenant_id",
+          "type": "uuid",
+          "nullable": true,
+          "ref": null
+        },
+        {
+          "name": "after_membership_id",
+          "type": "uuid",
+          "nullable": true,
+          "ref": null
+        },
+        {
+          "name": "completed",
+          "type": "boolean",
+          "nullable": false,
+          "ref": null
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "ref": null
+        }
+      ],
+      "unique": "singleton",
+      "rules": "Curseur opaque interne pour amorçage borné; réinitialisé à chaque publication de ProgramVersion, y compris sans tiers; les assignments actifs restent candidats."
     },
     {
       "group": "Engagement",

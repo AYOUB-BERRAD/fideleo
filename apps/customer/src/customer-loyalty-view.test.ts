@@ -13,6 +13,17 @@ const base: CustomerLoyalty = {
   debt: '0',
   activeHolds: '3',
   asOf: '2026-09-24T10:00:00.000Z',
+  tier: {
+    membershipId: '00000000-0000-4000-8000-000000000001',
+    programId: '00000000-0000-4000-8000-000000000010',
+    programVersionId: '00000000-0000-4000-8000-000000000011',
+    qualifyingUnits: '100',
+    windowDays: 365,
+    current: null,
+    next: null,
+    unitsToNext: null,
+    history: [],
+  },
   history: {
     items: [
       {

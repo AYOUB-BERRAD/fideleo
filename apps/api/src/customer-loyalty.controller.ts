@@ -1,7 +1,7 @@
 import { GetCustomerLoyalty } from '@fideleo/application';
 import { parseApiEnvironment } from '@fideleo/config';
 import { parseCustomerLoyaltyHistoryQuery, type CustomerLoyaltyResponse } from '@fideleo/contracts';
-import { PostgresCustomerLoyaltyHistoryRepository } from '@fideleo/database';
+import { PostgresCustomerLoyaltyHistoryRepository, PostgresTierGateway } from '@fideleo/database';
 import {
   CustomerError,
   CustomerLoyaltyHistoryError,
@@ -40,6 +40,7 @@ export class CustomerLoyaltyDependencies implements CustomerLoyaltyOperations, O
   });
   private readonly operation = new GetCustomerLoyalty(
     new PostgresCustomerLoyaltyHistoryRepository(this.pool),
+    new PostgresTierGateway(this.pool),
   );
 
   get: CustomerLoyaltyOperations['get'] = (customerId, membershipId, page) =>
@@ -81,6 +82,7 @@ function response(view: CustomerLoyaltyView): CustomerLoyaltyResponse {
     debt: view.debt.toString(),
     activeHolds: view.activeHolds.toString(),
     asOf: view.asOf.toISOString(),
+    tier: tierResponse(view.tier),
     history: {
       items: view.history.items.map((entry) => ({
         ledgerEntryId: entry.ledgerEntryId,
@@ -92,6 +94,36 @@ function response(view: CustomerLoyaltyView): CustomerLoyaltyResponse {
       })),
       nextCursor: view.history.nextCursor,
     },
+  };
+}
+
+function tierResponse(view: CustomerLoyaltyView['tier']) {
+  const item = (tier: NonNullable<CustomerLoyaltyView['tier']['current']>) => ({
+    id: tier.id,
+    programVersionId: tier.programVersionId,
+    rank: tier.rank,
+    name: tier.name,
+    threshold: tier.threshold.toString(),
+    windowDays: tier.windowDays,
+    benefits: [...tier.benefits],
+  });
+  return {
+    membershipId: view.membershipId,
+    programId: view.programId,
+    programVersionId: view.programVersionId,
+    qualifyingUnits: view.qualifyingUnits.toString(),
+    windowDays: view.windowDays,
+    current: view.current ? item(view.current) : null,
+    next: view.next ? item(view.next) : null,
+    unitsToNext: view.unitsToNext?.toString() ?? null,
+    history: view.history.map((entry) => ({
+      id: entry.id,
+      programVersionId: entry.programVersionId,
+      tierDefinitionId: entry.tierDefinitionId,
+      startsAt: entry.startsAt.toISOString(),
+      endsAt: entry.endsAt?.toISOString() ?? null,
+      qualifyingUnits: entry.qualifyingUnits.toString(),
+    })),
   };
 }
 

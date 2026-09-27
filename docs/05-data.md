@@ -173,6 +173,51 @@ L'attribution ajoute dans la même transaction l'audit `reward.granted` et l'out
 index `(tenant,membership,granted_at DESC,id DESC)` fournissent une pagination stable. Aucune table
 FID-36/FID-37 n'est créée par cette migration et aucun compteur de stock, ledger ou hold n'est modifié.
 
+## FID-42 — tiers versionnés et assignments historisés
+
+La migration `0030_fid_42_loyalty_tiers.sql` crée `tier_definition` et `tier_assignment`.
+`tier_definition` référence une ProgramVersion par FK composite tenant-safe ; `(tenant_id,
+program_version_id,rank)` est unique, `threshold>=0`, `rank>0` et `window_days=365`. Le JSONB
+`benefits` est fermé à une liste bornée de RewardGrants V1. Un trigger interdit toute modification
+ou suppression dès que la version n'est plus DRAFT, et la publication revalide l'ordre strict des
+seuils, les bornes `int4`/`bigint`, l'unité, le statut actif et l'appartenance au même programme des
+RewardVersions publiées référencées.
+
+`tier_assignment` ajoute `program_id` et `program_version_id` au modèle préparatoire afin de rendre
+l'historique explicable et l'unicité active exprimable sans jointure. Son contenu est immutable,
+sauf la fermeture unique de `ends_at`. L'index partiel `(tenant_id,membership_id,program_id) WHERE
+ends_at IS NULL` est la barrière PostgreSQL contre deux assignments actifs. Les colonnes techniques
+`created_at`/`updated_at` documentent la matérialisation sans muter les sources historiques.
+
+La fonction étroite `fideleo_reevaluate_membership_tier` reconstruit la qualification depuis
+Activity/ActivityReversal, verrouille Membership → version/définitions → assignment actif, puis
+écrit assignment, `tier.changed` et éventuels RewardGrants dans une transaction. Le rôle runtime
+n'a aucun CRUD brut ; RLS est activée et forcée. La projection Customer passe par
+`fideleo_read_customer_membership_tier`, `SECURITY DEFINER` sans droit PUBLIC, qui vérifie l'identité
+Customer et la propriété de la Membership avant toute lecture des sources.
+
+La migration additive `0031_fid_42_review_fixes.sql` conserve `0030` immutable. Elle ajoute
+`tier_reevaluation_state`, projection tenant-owned sans PII indexée par
+`next_reevaluation_at`, et un curseur technique global `tier_reevaluation_backfill` pour amorcer par
+lots les Memberships historiques. Ces tables ont RLS activée et forcée, sans CRUD pour les rôles
+app/worker. Le worker n'accède qu'à `fideleo_process_due_tier_reevaluations`, fonction
+`SECURITY DEFINER` bornée qui retourne uniquement les compteurs de traitement.
+
+`fideleo_insert_tier_reward_grant` vérifie assignment, définition, benefit ordinal,
+RewardVersion historiquement publiée, unité et programme avant d'écrire exactement un grant, un
+audit et un `reward.granted`. Les versions `RETIRED` restent valides uniquement pour cette source
+figée. `fideleo_archive_reward` refuse avec le conflit historique FID-34 toute Reward encore
+référencée par une TierDefinition d'une ProgramVersion `PUBLISHED`.
+
+La migration additive `0032_fid_42_second_review_fixes.sql` conserve `0030` et `0031` immutables.
+Elle réinitialise le curseur après chaque publication de ProgramVersion et programme aussi les
+Memberships portant encore un assignment actif lorsque la nouvelle version n'a aucun tier. Le
+parcours reste borné et cursor-based ; la réévaluation ferme l'ancien assignment et converge vers
+`null` sans scan périodique global des Activities. Elle sépare également la matérialisation du tier
+de l'éligibilité au benefit : seuls les membres `ACTIVE` à la transition reçoivent un RewardGrant.
+La primitive tier-specific refuse directement `SUSPENDED` et `CLOSED` avec `P3502`, tandis que la
+réévaluation évite cet appel afin de ne pas annuler une Activity ou un RETURN englobant.
+
 ## FID-36 — réservation atomique
 
 La migration `0019_fid_36_atomic_redemptions.sql` ajoute `redemption`. Ses FK composites relient

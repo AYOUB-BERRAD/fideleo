@@ -11,7 +11,7 @@ Chaque ADR a un statut explicite. Les ADR acceptés reflètent la demande utilis
 | ADR-005 | Isolation multi-tenant PostgreSQL | Accepté — RLS forcée et contexte tenant transactionnel, décision Mahir du 14 septembre 2026 |
 | ADR-006 | Unités, retours et expiration | Accepté — décision Mahir du 17 septembre 2026 |
 | ADR-007 | Réservation et remise des rewards | Accepté — décision Mahir du 19 septembre 2026 |
-| ADR-008 | Tiers, challenges et streaks | Proposé — validation Mahir |
+| ADR-008 | Tiers, challenges et streaks | Accepté — décision Mahir du 26 septembre 2026 |
 | ADR-009 | Campagnes, consentements et avis | Proposé — validation Mahir |
 | ADR-010 | Churn et Copilot assistif | Proposé — validation Mahir |
 | ADR-011 | Authentification et fournisseurs externes | Accepté — WorkOS AuthKit, décision Mahir du 14 septembre 2026 |

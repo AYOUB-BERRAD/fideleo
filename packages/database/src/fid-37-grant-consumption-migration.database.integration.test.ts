@@ -72,6 +72,9 @@ describe('FID-37 single-use grant migration upgrade from 0021', () => {
         '0027_fid_56_pos_rate_bucket_cleanup.sql',
         '0028_fid_57_pos_mapping_reconciliation.sql',
         '0029_fid_74_merchant_onboarding.sql',
+        '0030_fid_42_loyalty_tiers.sql',
+        '0031_fid_42_review_fixes.sql',
+        '0032_fid_42_second_review_fixes.sql',
       ],
       pending: [],
     });

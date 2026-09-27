@@ -27,6 +27,8 @@ const workerEnvironmentSchema = commonEnvironmentSchema.extend({
   POS_INBOX_LEASE_MS: z.coerce.number().int().min(1_000).max(600_000).default(30_000),
   POS_INBOX_RETRY_MS: z.coerce.number().int().min(100).max(86_400_000).default(5_000),
   POS_INBOX_BATCH_SIZE: z.coerce.number().int().min(1).max(100).default(25),
+  TIER_REEVALUATION_POLL_MS: z.coerce.number().int().min(50).max(60_000).default(1_000),
+  TIER_REEVALUATION_BATCH_SIZE: z.coerce.number().int().min(1).max(100).default(25),
 });
 
 const apiEnvironmentSchema = commonEnvironmentSchema.extend({
