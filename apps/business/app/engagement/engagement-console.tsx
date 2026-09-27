@@ -1,15 +1,17 @@
 'use client';
 
-import type {
-  ChallengeDefinitionListResponse,
-  EngagementSimulationRequest,
-  EngagementSimulationResponse,
-  LoyaltyProgramResponse,
-  ProgramPreviewResponse,
-  ProgramVersionListResponse,
-  ProgramVersionResponse,
-  StreakRuleListResponse,
-  TierDefinitionListResponse,
+import {
+  parseReplaceProgramRulesRequest,
+  parseUpdateProgramDraftRequest,
+  type ChallengeDefinitionListResponse,
+  type EngagementSimulationRequest,
+  type EngagementSimulationResponse,
+  type LoyaltyProgramResponse,
+  type ProgramPreviewResponse,
+  type ProgramVersionListResponse,
+  type ProgramVersionResponse,
+  type StreakRuleListResponse,
+  type TierDefinitionListResponse,
 } from '@fideleo/contracts';
 import { Feedback, Surface } from '@fideleo/ui-web';
 import { useMemo, useState } from 'react';
@@ -105,6 +107,13 @@ type BaseDraft = {
   earningUnits: string;
 };
 
+type DirtySections = {
+  base: boolean;
+  tiers: boolean;
+  challenges: boolean;
+  streaks: boolean;
+};
+
 export function localDateTimeInput(value: string): string {
   const instant = new Date(value);
   if (Number.isNaN(instant.getTime())) return '';
@@ -127,6 +136,9 @@ function messageFor(error: unknown): string {
     return error.message;
   }
   if (error instanceof Error && error.message.startsWith('Simulation Engagement calculée.')) {
+    return error.message;
+  }
+  if (error instanceof Error && error.message.startsWith('Version publiée et verrouillée.')) {
     return error.message;
   }
   return 'Réseau indisponible. La saisie est conservée ; réessayez.';
@@ -216,7 +228,31 @@ export function EngagementConsole({
   );
   const [programPreview, setProgramPreview] = useState<ProgramPreviewResponse | null>(null);
   const [simulation, setSimulation] = useState<EngagementSimulationResponse | null>(null);
+  const [dirty, setDirty] = useState<DirtySections>({
+    base: false,
+    tiers: false,
+    challenges: false,
+    streaks: false,
+  });
   const editable = version?.status === 'DRAFT';
+  const hasUnsavedConfiguration = Object.values(dirty).some(Boolean);
+
+  const editBase: typeof setBase = (update) => {
+    setDirty((current) => ({ ...current, base: true }));
+    setBase(update);
+  };
+  const editTiers: typeof setTiers = (update) => {
+    setDirty((current) => ({ ...current, tiers: true }));
+    setTiers(update);
+  };
+  const editChallenges: typeof setChallenges = (update) => {
+    setDirty((current) => ({ ...current, challenges: true }));
+    setChallenges(update);
+  };
+  const editStreaks: typeof setStreaks = (update) => {
+    setDirty((current) => ({ ...current, streaks: true }));
+    setStreaks(update);
+  };
 
   const run = async (key: string, operation: () => Promise<void>, success: string) => {
     setPending(key);
@@ -266,30 +302,43 @@ export function EngagementConsole({
       'base',
       async () => {
         if (!version) return;
+        const versionPayload = {
+          mode: base.mode,
+          timezone: base.timezone,
+          effectiveFrom: new Date(base.effectiveFrom).toISOString(),
+        };
+        const rulesPayload = {
+          rules: [
+            {
+              priority: 1,
+              trigger: 'QUALIFYING_ACTIVITY' as const,
+              config:
+                base.mode === 'POINTS'
+                  ? { type: 'FIXED_POINTS' as const, units: Number(base.earningUnits) }
+                  : { type: 'FIXED_VISIT' as const },
+            },
+          ],
+        };
+        try {
+          parseUpdateProgramDraftRequest(versionPayload);
+          parseReplaceProgramRulesRequest(rulesPayload);
+        } catch {
+          throw new EngagementTransportError(
+            422,
+            'VALIDATION_FAILED',
+            'Vérifiez le fuseau IANA, la prise d’effet et les points entiers (1 à 1 000 000).',
+          );
+        }
         const updated = await transport.request<ProgramVersionResponse>(versionPath, {
           method: 'PATCH',
-          body: JSON.stringify({
-            mode: base.mode,
-            timezone: base.timezone,
-            effectiveFrom: new Date(base.effectiveFrom).toISOString(),
-          }),
+          body: JSON.stringify(versionPayload),
         });
         const configured = await transport.request<ProgramVersionResponse>(`${versionPath}/rules`, {
           method: 'PUT',
-          body: JSON.stringify({
-            rules: [
-              {
-                priority: 1,
-                trigger: 'QUALIFYING_ACTIVITY',
-                config:
-                  base.mode === 'POINTS'
-                    ? { type: 'FIXED_POINTS', units: Number(base.earningUnits) }
-                    : { type: 'FIXED_VISIT' },
-              },
-            ],
-          }),
+          body: JSON.stringify(rulesPayload),
         });
         setVersion({ ...configured.data, timezone: updated.data.timezone });
+        setDirty((current) => ({ ...current, base: false }));
       },
       'Paramètres du DRAFT et règle de gain enregistrés.',
     );
@@ -329,6 +378,7 @@ export function EngagementConsole({
             })),
           })),
         );
+        setDirty((current) => ({ ...current, tiers: false }));
       },
       'Niveaux du DRAFT enregistrés.',
     );
@@ -373,6 +423,7 @@ export function EngagementConsole({
           })),
         );
         setChallengeId(saved.data.items[0]?.id ?? '');
+        setDirty((current) => ({ ...current, challenges: false }));
       },
       'Challenges du DRAFT enregistrés.',
     );
@@ -404,6 +455,7 @@ export function EngagementConsole({
           })),
         );
         setStreakId(saved.data.items[0]?.id ?? '');
+        setDirty((current) => ({ ...current, streaks: false }));
       },
       'Streaks du DRAFT enregistrés.',
     );
@@ -451,15 +503,22 @@ export function EngagementConsole({
     run(
       'publication',
       async () => {
-        if (!version || !confirmed) return;
+        if (!version || !confirmed || hasUnsavedConfiguration) return;
         const published = await transport.request<ProgramVersionResponse>(
           `${versionPath}/publication`,
           { method: 'POST', headers: { 'if-match': etag } },
         );
-        const reread = await transport.request<ProgramVersionResponse>(versionPath);
-        setVersion(reread.data);
         setEtag(published.etag ?? `"published-${published.data.version}"`);
+        setVersion(published.data);
         setConfirmed(false);
+        try {
+          const reread = await transport.request<ProgramVersionResponse>(versionPath);
+          setVersion(reread.data);
+        } catch {
+          throw new Error(
+            'Version publiée et verrouillée. La relecture réseau a échoué ; rechargez pour confirmer les données serveur.',
+          );
+        }
       },
       'Version publiée et relue ; elle est désormais en lecture seule.',
     );
@@ -525,7 +584,7 @@ export function EngagementConsole({
       {!version ? (
         <Surface>
           <h2>Créer le premier DRAFT</h2>
-          <BaseFields value={base} setValue={setBase} disabled={pending !== null} />
+          <BaseFields value={base} setValue={editBase} disabled={pending !== null} />
           <button type="button" disabled={pending !== null} onClick={() => void createDraft()}>
             {pending === 'create' ? 'Création…' : 'Créer le DRAFT'}
           </button>
@@ -534,7 +593,7 @@ export function EngagementConsole({
         <>
           <Surface>
             <h2>Programme et gain de base</h2>
-            <BaseFields value={base} setValue={setBase} disabled={!editable || pending !== null} />
+            <BaseFields value={base} setValue={editBase} disabled={!editable || pending !== null} />
             {editable ? (
               <button type="button" disabled={pending !== null} onClick={() => void saveBase()}>
                 {pending === 'base' ? 'Enregistrement…' : 'Enregistrer le DRAFT'}
@@ -544,21 +603,21 @@ export function EngagementConsole({
 
           <TierEditor
             items={tiers}
-            setItems={setTiers}
+            setItems={editTiers}
             editable={editable}
             pending={pending}
             save={saveTiers}
           />
           <ChallengeEditor
             items={challenges}
-            setItems={setChallenges}
+            setItems={editChallenges}
             editable={editable}
             pending={pending}
             save={saveChallenges}
           />
           <StreakEditor
             items={streaks}
-            setItems={setStreaks}
+            setItems={editStreaks}
             programTimezone={base.timezone}
             editable={editable}
             pending={pending}
@@ -727,6 +786,11 @@ export function EngagementConsole({
               La publication utilise exclusivement le workflow ProgramVersion et la précondition
               <code> If-Match: {etag}</code>. Un conflit conserve toutes les saisies ci-dessus.
             </p>
+            {editable && hasUnsavedConfiguration ? (
+              <Feedback tone="warning">
+                Enregistrez chaque section modifiée avant de publier cette version.
+              </Feedback>
+            ) : null}
             {editable ? (
               <>
                 <label className="engagement-confirmation">
@@ -739,7 +803,7 @@ export function EngagementConsole({
                 </label>
                 <button
                   type="button"
-                  disabled={!confirmed || pending !== null}
+                  disabled={!confirmed || pending !== null || hasUnsavedConfiguration}
                   onClick={() => void publish()}
                 >
                   {pending === 'publication' ? 'Publication…' : 'Publier cette ProgramVersion'}

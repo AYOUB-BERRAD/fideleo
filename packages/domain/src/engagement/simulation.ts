@@ -167,6 +167,12 @@ function localDateDistance(left: Date, right: Date): number {
   return Math.round((right.getTime() - left.getTime()) / (24 * 60 * 60 * 1000));
 }
 
+function addLocalDays(value: Date, days: number): string {
+  const result = new Date(value);
+  result.setUTCDate(result.getUTCDate() + days);
+  return result.toISOString().slice(0, 10);
+}
+
 export function simulateStreak(
   rule: StreakRuleDefinition,
   periods: readonly StreakSimulationPeriod[],
@@ -213,7 +219,7 @@ export function simulateStreak(
       }
       if (distance !== expectedDistance) {
         consecutive = 0;
-        lastBreakPeriodStartLocal = current.periodStartLocal;
+        lastBreakPeriodStartLocal = addLocalDays(previous.date, expectedDistance);
       }
     }
     if (current.success) {

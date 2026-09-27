@@ -7,6 +7,7 @@ import { EngagementConsole, EngagementTransportError } from '../app/engagement/e
 declare global {
   interface Window {
     engagementIfMatch?: string;
+    engagementRequestCount?: number;
   }
 }
 
@@ -75,17 +76,56 @@ export function EngagementConsoleStory({
   behavior = 'OFFLINE',
 }: {
   status?: 'DRAFT' | 'PUBLISHED' | 'RETIRED';
-  behavior?: 'VALIDATION_THEN_OFFLINE' | 'PRECONDITION' | 'OFFLINE';
+  behavior?:
+    | 'VALIDATION_THEN_OFFLINE'
+    | 'PRECONDITION'
+    | 'PUBLISH_REREAD_OFFLINE'
+    | 'COUNT'
+    | 'OFFLINE';
 }) {
+  window.engagementRequestCount = 0;
+  const data = initial(status);
   const transport: EngagementTransport = {
-    request: async (_path, request) => {
+    async request<T>(path: string, request?: RequestInit) {
+      window.engagementRequestCount = (window.engagementRequestCount ?? 0) + 1;
       if (behavior === 'PRECONDITION') {
-        window.engagementIfMatch = new Headers(request?.headers).get('if-match') ?? '';
-        throw new EngagementTransportError(
-          412,
-          'PROGRAM_VERSION_PRECONDITION_FAILED',
-          'Version publiée obsolète.',
-        );
+        if (path.endsWith('/tiers')) {
+          const payload = JSON.parse(String(request?.body)) as {
+            tiers: Array<{ rank: number; name: string; threshold: string; benefits: [] }>;
+          };
+          return {
+            data: {
+              items: payload.tiers.map((tier) => ({
+                ...tier,
+                id: '00000000-0000-4000-8000-000000000005',
+                programVersionId: versionId,
+                windowDays: 365,
+              })),
+            } as T,
+            etag: null,
+          };
+        }
+        if (path.endsWith('/publication')) {
+          window.engagementIfMatch = new Headers(request?.headers).get('if-match') ?? '';
+          throw new EngagementTransportError(
+            412,
+            'PROGRAM_VERSION_PRECONDITION_FAILED',
+            'Version publiée obsolète.',
+          );
+        }
+      }
+      if (behavior === 'PUBLISH_REREAD_OFFLINE') {
+        if (path.endsWith('/publication')) {
+          return {
+            data: {
+              ...data.selected!,
+              status: 'PUBLISHED',
+              publishedAt: now,
+            } as T,
+            etag: '"published-2"',
+          };
+        }
+        throw new Error('offline reread');
       }
       if (
         behavior === 'VALIDATION_THEN_OFFLINE' &&
@@ -93,8 +133,9 @@ export function EngagementConsoleStory({
       ) {
         throw new EngagementTransportError(422, 'TIER_INVALID', 'Seuil invalide.');
       }
+      if (behavior === 'COUNT') throw new Error('unexpected request');
       throw new Error('offline');
     },
   };
-  return <EngagementConsole tenantId={tenantId} initial={initial(status)} transport={transport} />;
+  return <EngagementConsole tenantId={tenantId} initial={data} transport={transport} />;
 }

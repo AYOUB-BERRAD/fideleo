@@ -116,4 +116,17 @@ describe('engagement dry-run simulation', () => {
       }),
     );
   });
+
+  it('reports the first missing local period as the break', () => {
+    const daily = { ...streak, period: 'DAILY' as const };
+    expect(
+      simulateStreak(daily, [
+        { periodStartLocal: '2026-10-01', success: true },
+        { periodStartLocal: '2026-10-03', success: true },
+      ]),
+    ).toMatchObject({
+      consecutiveSuccesses: 1,
+      lastBreakPeriodStartLocal: '2026-10-02',
+    });
+  });
 });
