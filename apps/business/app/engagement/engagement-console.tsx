@@ -105,8 +105,11 @@ type BaseDraft = {
   earningUnits: string;
 };
 
-function localInput(value: string): string {
-  return value.slice(0, 16);
+export function localDateTimeInput(value: string): string {
+  const instant = new Date(value);
+  if (Number.isNaN(instant.getTime())) return '';
+  const localWallClock = new Date(instant.getTime() - instant.getTimezoneOffset() * 60_000);
+  return localWallClock.toISOString().slice(0, 16);
 }
 
 function examplePeriods(period: 'DAILY' | 'WEEKLY' = 'DAILY') {
@@ -166,8 +169,8 @@ export function EngagementConsole({
       name: item.name,
       metric: item.metric,
       target: item.target,
-      startsAt: localInput(item.startsAt),
-      endsAt: localInput(item.endsAt),
+      startsAt: localDateTimeInput(item.startsAt),
+      endsAt: localDateTimeInput(item.endsAt),
       bonusUnits: item.bonusUnits,
       rewardVersionId: item.rewardVersionId ?? '',
       rewardExpiresAfterDays: item.rewardExpiresAfterDays?.toString() ?? '',
@@ -187,8 +190,8 @@ export function EngagementConsole({
     mode: version?.mode ?? 'POINTS',
     timezone: version?.timezone ?? 'UTC',
     effectiveFrom: version
-      ? localInput(version.effectiveFrom)
-      : localInput(new Date().toISOString()),
+      ? localDateTimeInput(version.effectiveFrom)
+      : localDateTimeInput(new Date().toISOString()),
     earningUnits:
       version?.rules[0]?.config.type === 'FIXED_POINTS'
         ? String(version.rules[0].config.units)
@@ -202,7 +205,7 @@ export function EngagementConsole({
   const [challengeId, setChallengeId] = useState(initial.challenges.items[0]?.id ?? '');
   const [challengeAt, setChallengeAt] = useState(
     initial.challenges.items[0]
-      ? localInput(initial.challenges.items[0].startsAt)
+      ? localDateTimeInput(initial.challenges.items[0].startsAt)
       : '2026-10-01T12:00',
   );
   const [activityCount, setActivityCount] = useState('1');
@@ -362,8 +365,8 @@ export function EngagementConsole({
             name: item.name,
             metric: item.metric,
             target: item.target,
-            startsAt: localInput(item.startsAt),
-            endsAt: localInput(item.endsAt),
+            startsAt: localDateTimeInput(item.startsAt),
+            endsAt: localDateTimeInput(item.endsAt),
             bonusUnits: item.bonusUnits,
             rewardVersionId: item.rewardVersionId ?? '',
             rewardExpiresAfterDays: item.rewardExpiresAfterDays?.toString() ?? '',
@@ -1202,8 +1205,8 @@ function ChallengeEditor({
                   name: '',
                   metric: 'ACTIVITY_COUNT',
                   target: '1',
-                  startsAt: localInput(new Date().toISOString()),
-                  endsAt: localInput(new Date(Date.now() + 86_400_000).toISOString()),
+                  startsAt: localDateTimeInput(new Date().toISOString()),
+                  endsAt: localDateTimeInput(new Date(Date.now() + 86_400_000).toISOString()),
                   bonusUnits: '0',
                   rewardVersionId: '',
                   rewardExpiresAfterDays: '',

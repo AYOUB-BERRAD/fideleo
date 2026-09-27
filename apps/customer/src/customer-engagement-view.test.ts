@@ -56,7 +56,7 @@ describe('Customer engagement presentation', () => {
     };
     expect(customerTierViewModel(tier, 'fr')).toMatchObject({
       title: 'Niveau actuel : Bronze',
-      nextLabel: 'Prochain niveau : Or, encore 25 unités',
+      nextLabel: 'Prochain niveau : Or, 25 unités restantes',
     });
     expect(customerTierViewModel(tier, 'fr').benefits[0]).toContain('30 jours');
     expect(customerTierViewModel({ ...tier, current: null }, 'fr').title).toBe(
@@ -163,10 +163,60 @@ describe('Customer engagement presentation', () => {
       ],
     };
     const model = customerStreakViewModels(view, 'ar')[0]!;
-    expect(model.period).toContain('semaine dès lundi');
-    expect(model.series).toContain('dernière rupture');
-    expect(model.deadline).toContain('Prochaine échéance locale');
+    expect(model.period).toContain('يبدأ الأسبوع يوم الاثنين');
+    expect(model.series).toContain('آخر انقطاع');
+    expect(model.deadline).toContain('الموعد المحلي التالي');
     expect(model.reviews[0]).toContain('PENDING');
     expect(historicalStreakReviews(view, 'ar')).toHaveLength(1);
+  });
+
+  it('routes dynamic tier and challenge copy through the Arabic catalogue', () => {
+    const tier: CustomerLoyalty['tier'] = {
+      membershipId,
+      programId: '00000000-0000-4000-8000-000000000003',
+      programVersionId,
+      qualifyingUnits: '0',
+      windowDays: 365,
+      current: null,
+      next: null,
+      unitsToNext: null,
+      history: [],
+    };
+    expect(customerTierViewModel(tier, 'ar')).toMatchObject({
+      title: 'لا يوجد مستوى حالي',
+      nextLabel: 'لا يوجد مستوى أعلى معدّ',
+    });
+
+    const challenges = customerChallengeViewModels(
+      {
+        membershipId,
+        programVersionId,
+        items: [
+          {
+            id: '00000000-0000-4000-8000-000000000030',
+            programVersionId,
+            name: 'زيارة',
+            metric: 'ACTIVITY_COUNT',
+            target: '2',
+            startsAt: '2026-10-01T00:00:00Z',
+            endsAt: '2026-11-01T00:00:00Z',
+            bonusUnits: '0',
+            rewardVersionId: null,
+            rewardExpiresAfterDays: null,
+            state: 'UPCOMING',
+            progress: '0',
+            completedAt: null,
+            disqualifiedAt: null,
+            rewardRevoked: false,
+          },
+        ],
+      },
+      'ar',
+    );
+    expect(challenges[0]).toMatchObject({
+      condition: expect.stringContaining('الأنشطة'),
+      status: 'قادم',
+      reward: 'لا توجد مكافأة معدّة',
+    });
   });
 });

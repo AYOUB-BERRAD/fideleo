@@ -51,3 +51,22 @@ test('controls are keyboard reachable and expose labelled errors', async ({ moun
   await component.getByRole('button', { name: 'Enregistrer les niveaux' }).click();
   await expect(component.getByRole('alert')).toBeVisible();
 });
+
+test.describe('local datetime fields', () => {
+  test.use({ timezoneId: 'Europe/Paris' });
+
+  test('round-trips server instants without shifting them in a non-UTC browser', async ({
+    mount,
+  }) => {
+    const component = await mount(<EngagementConsoleStory />);
+    const effectiveFrom = component.getByLabel('Prise d’effet');
+    await expect(effectiveFrom).toHaveValue('2026-10-01T02:00');
+    await expect
+      .poll(() =>
+        effectiveFrom.evaluate((element) =>
+          new Date((element as HTMLInputElement).value).toISOString(),
+        ),
+      )
+      .toBe('2026-10-01T00:00:00.000Z');
+  });
+});

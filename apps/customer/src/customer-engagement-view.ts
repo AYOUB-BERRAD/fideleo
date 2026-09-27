@@ -1,5 +1,5 @@
 import type { CustomerChallenges, CustomerLoyalty, CustomerStreaks } from './api';
-import { formatCustomerDate, type CustomerLocale } from './i18n';
+import { formatCustomerDate, translate, type CustomerLocale } from './i18n';
 
 export type CustomerTierViewModel = {
   title: string;
@@ -15,26 +15,30 @@ export function customerTierViewModel(
   locale: CustomerLocale,
 ): CustomerTierViewModel {
   return {
-    title: tier.current ? `Niveau actuel : ${tier.current.name}` : 'Aucun niveau actuel',
-    qualifyingLabel: `${tier.qualifyingUnits} unités qualifiantes`,
-    windowLabel: `Fenêtre glissante : ${tier.windowDays} jours`,
+    title: tier.current
+      ? `${translate(locale, 'currentTier')} : ${tier.current.name}`
+      : translate(locale, 'noCurrentTier'),
+    qualifyingLabel: `${tier.qualifyingUnits} ${translate(locale, 'qualifyingUnits')}`,
+    windowLabel: `${translate(locale, 'rollingWindow')} : ${tier.windowDays} ${translate(locale, 'days')}`,
     benefits:
       tier.current?.benefits.map(
         (benefit) =>
-          `Avantage Reward ${benefit.rewardVersionId}${
+          `${translate(locale, 'rewardBenefit')} ${benefit.rewardVersionId}${
             benefit.expiresAfterDays === null
-              ? ' sans expiration configurée'
-              : ` valable ${benefit.expiresAfterDays} jours`
+              ? ` ${translate(locale, 'noConfiguredExpiry')}`
+              : ` ${translate(locale, 'validFor')} ${benefit.expiresAfterDays} ${translate(locale, 'days')}`
           }`,
       ) ?? [],
     nextLabel: tier.next
-      ? `Prochain niveau : ${tier.next.name}, encore ${tier.unitsToNext ?? '0'} unités`
-      : 'Aucun niveau supérieur configuré',
+      ? `${translate(locale, 'nextTier')} : ${tier.next.name}, ${tier.unitsToNext ?? '0'} ${translate(locale, 'remainingUnits')}`
+      : translate(locale, 'noHigherTier'),
     history: tier.history.map(
       (assignment) =>
         `${formatCustomerDate(assignment.startsAt, locale)} — ${
-          assignment.endsAt ? formatCustomerDate(assignment.endsAt, locale) : 'en cours'
-        } · ${assignment.qualifyingUnits} unités qualifiantes`,
+          assignment.endsAt
+            ? formatCustomerDate(assignment.endsAt, locale)
+            : translate(locale, 'current')
+        } · ${assignment.qualifyingUnits} ${translate(locale, 'qualifyingUnits')}`,
     ),
   };
 }
@@ -56,28 +60,35 @@ export function customerChallengeViewModels(
   return view.items.map((item) => ({
     id: item.id,
     title: item.name,
-    condition: `${item.metric === 'ACTIVITY_COUNT' ? 'Activités' : 'Unités gagnées'} : ${item.progress} / ${item.target}`,
+    condition: `${translate(
+      locale,
+      item.metric === 'ACTIVITY_COUNT' ? 'activityMetric' : 'earnedUnitsMetric',
+    )} : ${item.progress} / ${item.target}`,
     period: `${formatCustomerDate(item.startsAt, locale)} → ${formatCustomerDate(item.endsAt, locale)}`,
     status: item.completedAt
-      ? `Complété le ${formatCustomerDate(item.completedAt, locale)}`
+      ? `${translate(locale, 'completedOn')} ${formatCustomerDate(item.completedAt, locale)}`
       : item.state === 'UPCOMING'
-        ? 'À venir'
+        ? translate(locale, 'upcoming')
         : item.state === 'ACTIVE'
-          ? 'En cours'
-          : 'Terminé',
+          ? translate(locale, 'active')
+          : translate(locale, 'ended'),
     reward:
       [
-        item.bonusUnits !== '0' ? `Bonus prévu : ${item.bonusUnits} unités` : null,
-        item.rewardVersionId ? `Reward prévu : ${item.rewardVersionId}` : null,
+        item.bonusUnits !== '0'
+          ? `${translate(locale, 'plannedBonus')} : ${item.bonusUnits} ${translate(locale, 'units')}`
+          : null,
+        item.rewardVersionId
+          ? `${translate(locale, 'plannedReward')} : ${item.rewardVersionId}`
+          : null,
       ]
         .filter(Boolean)
-        .join(' · ') || 'Aucun bonus configuré',
+        .join(' · ') || translate(locale, 'noConfiguredBonus'),
     warning: item.disqualifiedAt
-      ? `Disqualifié après correction le ${formatCustomerDate(item.disqualifiedAt, locale)}${
-          item.rewardRevoked ? ' · droit Reward révoqué avant remise' : ''
+      ? `${translate(locale, 'disqualifiedAfterCorrection')} ${formatCustomerDate(item.disqualifiedAt, locale)}${
+          item.rewardRevoked ? ` · ${translate(locale, 'rewardRevoked')}` : ''
         }`
       : item.rewardRevoked
-        ? 'Droit Reward révoqué avant remise'
+        ? translate(locale, 'rewardRevoked')
         : null,
   }));
 }
@@ -100,19 +111,28 @@ export function customerStreakViewModels(
   return view.items.map((item) => ({
     id: item.id,
     title: item.name,
-    period: `${item.period === 'DAILY' ? 'Quotidien' : 'Hebdomadaire, semaine dès lundi'} · ${item.timezone}`,
-    current: `${item.currentPeriodStartLocal} · ${item.currentPeriodSuccess ? 'succès validé' : 'pas encore de succès'}`,
-    series: `${item.consecutiveSuccesses} succès consécutif(s) · record ${item.longestStreak}${
-      item.seriesStartedOn ? ` · série commencée le ${item.seriesStartedOn}` : ''
-    }${item.lastBreakPeriodStartLocal ? ` · dernière rupture ${item.lastBreakPeriodStartLocal}` : ''}`,
-    deadline: `Prochaine échéance locale : ${formatCustomerDate(item.currentPeriodEndsAt, locale)}`,
+    period: `${translate(locale, item.period === 'DAILY' ? 'daily' : 'weeklyMonday')} · ${item.timezone}`,
+    current: `${item.currentPeriodStartLocal} · ${translate(
+      locale,
+      item.currentPeriodSuccess ? 'currentPeriodSuccess' : 'noCurrentPeriodSuccess',
+    )}`,
+    series: `${item.consecutiveSuccesses} ${translate(locale, 'consecutiveSuccesses')} · ${translate(locale, 'record')} ${item.longestStreak}${
+      item.seriesStartedOn
+        ? ` · ${translate(locale, 'seriesStartedOn')} ${item.seriesStartedOn}`
+        : ''
+    }${
+      item.lastBreakPeriodStartLocal
+        ? ` · ${translate(locale, 'lastBreak')} ${item.lastBreakPeriodStartLocal}`
+        : ''
+    }`,
+    deadline: `${translate(locale, 'nextLocalDeadline')} : ${formatCustomerDate(item.currentPeriodEndsAt, locale)}`,
     history: item.history.map(
       (period) =>
-        `${period.periodStartLocal} · ${period.success ? 'succès' : 'rupture'} · série ${period.consecutiveSuccesses}`,
+        `${period.periodStartLocal} · ${translate(locale, period.success ? 'success' : 'break')} · ${translate(locale, 'series')} ${period.consecutiveSuccesses}`,
     ),
     reviews: item.lateReviews.map(
       (review) =>
-        `Revue PENDING pour ${review.periodStartLocal}, reçue le ${formatCustomerDate(review.receivedAt, locale)}`,
+        `${translate(locale, 'pendingReview')} ${review.periodStartLocal}, ${translate(locale, 'receivedOn')} ${formatCustomerDate(review.receivedAt, locale)}`,
     ),
   }));
 }
@@ -120,6 +140,6 @@ export function customerStreakViewModels(
 export function historicalStreakReviews(view: CustomerStreaks, locale: CustomerLocale): string[] {
   return view.historicalLateReviews.map(
     (review) =>
-      `Revue historique PENDING pour ${review.periodStartLocal}, reçue le ${formatCustomerDate(review.receivedAt, locale)}`,
+      `${translate(locale, 'historicalPendingReview')} ${review.periodStartLocal}, ${translate(locale, 'receivedOn')} ${formatCustomerDate(review.receivedAt, locale)}`,
   );
 }

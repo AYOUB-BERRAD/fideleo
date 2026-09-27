@@ -910,6 +910,8 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
     if (!selectedMembership) return;
     const membershipId = selectedMembership;
     const requestToken = startRequest('engagement');
+    setChallenges(null);
+    setStreaks(null);
     setScreen('engagement');
     try {
       const accessToken = await sessions.accessToken();
@@ -918,19 +920,23 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
         return;
       }
       if (!customerContext.current.isCurrent(requestToken)) return;
-      const [challengeView, streakView] = await Promise.all([
+      const [loyaltyView, challengeView, streakView] = await Promise.all([
+        api.loyalty(accessToken, membershipId),
         api.challenges(accessToken, membershipId),
         api.streaks(accessToken, membershipId),
       ]);
       if (!customerContext.current.isCurrent(requestToken)) return;
+      setLoyalty(loyaltyView);
       setChallenges(challengeView);
       setStreaks(streakView);
-      setMessage('Votre engagement est à jour depuis le serveur.');
+      markLoyaltyFreshness(requestToken, 'CURRENT');
+      setMessage(translate(locale, 'engagementUpdated'));
     } catch {
       if (!customerContext.current.isCurrent(requestToken)) return;
       setChallenges(null);
       setStreaks(null);
-      setMessage('Votre engagement est indisponible ou non autorisé. Réessayez.');
+      markLoyaltyFreshness(requestToken, 'REFRESH_REQUIRED');
+      setMessage(translate(locale, 'engagementUnavailableMessage'));
     } finally {
       if (customerContext.current.isCurrent(requestToken)) setLoading(null);
     }
@@ -1765,7 +1771,8 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
   if (session && screen === 'engagement') {
     const membership = memberships.find((item) => item.membershipId === selectedMembership);
     const merchant = membership ? merchantForTenant(membership.tenantId) : undefined;
-    const tierModel = loyalty ? customerTierViewModel(loyalty.tier, locale) : null;
+    const tierModel =
+      loyalty && challenges && streaks ? customerTierViewModel(loyalty.tier, locale) : null;
     const challengeModels = challenges ? customerChallengeViewModels(challenges, locale) : [];
     const streakModels = streaks ? customerStreakViewModels(streaks, locale) : [];
     const historicalReviews = streaks ? historicalStreakReviews(streaks, locale) : [];
@@ -1773,7 +1780,9 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
     return (
       <View style={{ backgroundColor: colors.background, direction, flex: 1 }}>
         <FlatList<never>
-          accessibilityLabel={`Engagement ${merchant?.name ?? 'enseigne sélectionnée'}`}
+          accessibilityLabel={`${translate(locale, 'engagementScreenLabel')} ${
+            merchant?.name ?? ''
+          }`.trim()}
           contentContainerStyle={{ gap: spacing.md, padding: spacing.xl }}
           data={[]}
           renderItem={() => null}
@@ -1783,15 +1792,19 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
                 accessibilityRole="header"
                 style={{ color: colors.textPrimary, fontSize: typography.size.heading }}
               >
-                Mon engagement · {merchant?.name ?? 'enseigne sélectionnée'}
+                {translate(locale, 'engagementTitle')} · {merchant?.name ?? ''}
               </Text>
               <Text style={{ color: colors.textSecondary }}>
-                Ces données concernent uniquement l’adhésion sélectionnée.
+                {translate(locale, 'engagementScope')}
               </Text>
               {tierModel ? (
                 <Card elevated>
-                  <View accessible accessibilityLabel="Mon niveau" style={{ gap: spacing.sm }}>
-                    <Text accessibilityRole="header">Niveau</Text>
+                  <View
+                    accessible
+                    accessibilityLabel={translate(locale, 'tierHeading')}
+                    style={{ gap: spacing.sm }}
+                  >
+                    <Text accessibilityRole="header">{translate(locale, 'tierHeading')}</Text>
                     <Text>{tierModel.title}</Text>
                     <Text>{tierModel.qualifyingLabel}</Text>
                     <Text>{tierModel.windowLabel}</Text>
@@ -1799,37 +1812,44 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
                     {tierModel.benefits.length > 0 ? (
                       tierModel.benefits.map((benefit) => <Text key={benefit}>{benefit}</Text>)
                     ) : (
-                      <Text>Aucun avantage de niveau configuré.</Text>
+                      <Text>{translate(locale, 'noTierBenefit')}</Text>
                     )}
-                    <Text accessibilityRole="header">Historique des niveaux</Text>
+                    <Text accessibilityRole="header">{translate(locale, 'tierHistory')}</Text>
                     {tierModel.history.length > 0 ? (
                       tierModel.history.map((entry) => <Text key={entry}>{entry}</Text>)
                     ) : (
-                      <Text>Aucun assignment historisé.</Text>
+                      <Text>{translate(locale, 'noTierAssignment')}</Text>
                     )}
                     <Feedback tone="information">
-                      Un déclassement modifie la projection de niveau ; il ne retire pas votre solde
-                      disponible.
+                      {translate(locale, 'downgradeExplanation')}
                     </Feedback>
                   </View>
                 </Card>
               ) : null}
               {loading === 'engagement' ? (
-                <LoadingState title="Chargement des challenges et streaks" direction={direction} />
+                <LoadingState
+                  title={translate(locale, 'loadingEngagement')}
+                  direction={direction}
+                />
               ) : unavailable ? (
                 <ErrorState
-                  title="Engagement indisponible"
+                  title={translate(locale, 'engagementUnavailableTitle')}
                   description={message}
                   direction={direction}
-                  action={<DesignButton label="Réessayer" onPress={() => void loadEngagement()} />}
+                  action={
+                    <DesignButton
+                      label={translate(locale, 'refresh')}
+                      onPress={() => void loadEngagement()}
+                    />
+                  }
                 />
               ) : (
                 <>
-                  <Text accessibilityRole="header">Challenges</Text>
+                  <Text accessibilityRole="header">{translate(locale, 'challengesHeading')}</Text>
                   {challengeModels.length === 0 ? (
                     <EmptyState
-                      title="Aucun challenge"
-                      description="Aucun challenge publié pour cette adhésion."
+                      title={translate(locale, 'noChallengesTitle')}
+                      description={translate(locale, 'noChallengesDescription')}
                       direction={direction}
                     />
                   ) : (
@@ -1837,7 +1857,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
                       <Card key={challenge.id}>
                         <View
                           accessible
-                          accessibilityLabel={`Challenge ${challenge.title}`}
+                          accessibilityLabel={`${translate(locale, 'challengesHeading')} ${challenge.title}`}
                           style={{ gap: spacing.xs }}
                         >
                           <Text accessibilityRole="header">{challenge.title}</Text>
@@ -1852,11 +1872,11 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
                       </Card>
                     ))
                   )}
-                  <Text accessibilityRole="header">Streaks</Text>
+                  <Text accessibilityRole="header">{translate(locale, 'streaksHeading')}</Text>
                   {streakModels.length === 0 ? (
                     <EmptyState
-                      title="Aucun streak"
-                      description="Aucune règle de série publiée pour cette adhésion."
+                      title={translate(locale, 'noStreaksTitle')}
+                      description={translate(locale, 'noStreaksDescription')}
                       direction={direction}
                     />
                   ) : (
@@ -1864,7 +1884,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
                       <Card key={streak.id}>
                         <View
                           accessible
-                          accessibilityLabel={`Streak ${streak.title}`}
+                          accessibilityLabel={`${translate(locale, 'streaksHeading')} ${streak.title}`}
                           style={{ gap: spacing.xs }}
                         >
                           <Text accessibilityRole="header">{streak.title}</Text>
@@ -1890,10 +1910,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
                     </Feedback>
                   ))}
                   {historicalReviews.length > 0 ? (
-                    <Text>
-                      Ces revues de retard restent PENDING ; aucune approbation n’est disponible
-                      ici.
-                    </Text>
+                    <Text>{translate(locale, 'pendingReviewExplanation')}</Text>
                   ) : null}
                 </>
               )}
@@ -1903,13 +1920,13 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
             <View style={{ gap: spacing.sm, paddingTop: spacing.md }}>
               {challenges && streaks ? (
                 <DesignButton
-                  label="Actualiser depuis le serveur"
+                  label={translate(locale, 'refreshFromServer')}
                   variant="secondary"
                   onPress={() => void loadEngagement()}
                 />
               ) : null}
               <DesignButton
-                label="Retour à ma fidélité"
+                label={translate(locale, 'backToLoyalty')}
                 variant="secondary"
                 onPress={() => setScreen('loyalty')}
               />
