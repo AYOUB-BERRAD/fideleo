@@ -269,3 +269,8 @@ Couvrir au minimum :
 - P2 re-review finale : une lecture historique pouvait inclure des périodes postérieures à `asOf`.
   Correction : historique, longest streak et revues courantes/historiques sont tous bornés au même
   instant de lecture.
+- P2 re-review du SHA corrigé : l'état mutable courant d'une période antérieure pouvait encore
+  réécrire une lecture `asOf` lorsqu'une Activity était reçue ou un RETURN enregistré plus tard.
+  Correction : la lecture reconstruit succès, séries, ruptures, longest streak et historique depuis
+  les contributions/transitions append-only dont `recorded_at`/`changed_at <= asOf`. Deux
+  régressions couvrent une Activity métier passée reçue après l'instant lu et un RETURN postérieur.

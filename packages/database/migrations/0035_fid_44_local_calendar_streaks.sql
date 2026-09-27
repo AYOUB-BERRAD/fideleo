@@ -650,6 +650,126 @@ BEGIN
 END;
 $$;
 
+-- Rebuild the projection at the caller's knowledge instant. streak_period is the
+-- current, mutable fast path; the append-only contribution/transition facts are
+-- authoritative for historical reads so later arrivals and reversals cannot
+-- rewrite an earlier asOf response.
+CREATE FUNCTION fideleo_streak_state_as_of(
+  input_tenant_id uuid,input_progress_id uuid,input_period text,
+  input_as_of timestamptz,input_current_period_start_local date
+)
+RETURNS TABLE (
+  current_period_success boolean,
+  latest_success_period_start_local date,
+  latest_success_consecutive integer,
+  latest_success_series_started_on date,
+  longest_streak integer,
+  last_break_period_start_local date,
+  history jsonb
+)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog AS $$
+  WITH contribution_state AS (
+    SELECT period.id,period.period_start_local,period.starts_at,period.ends_at,
+      sum(contribution.quantity)::integer AS net_quantity
+    FROM public.streak_period period
+    JOIN public.streak_contribution contribution
+      ON contribution.tenant_id=period.tenant_id
+      AND contribution.streak_period_id=period.id
+      AND contribution.recorded_at<=input_as_of
+    WHERE period.tenant_id=input_tenant_id
+      AND period.streak_progress_id=input_progress_id
+      AND period.period_start_local<=input_current_period_start_local
+    GROUP BY period.id,period.period_start_local,period.starts_at,period.ends_at
+  ), transition_state AS (
+    SELECT transition.streak_period_id,
+      min(transition.changed_at) FILTER (WHERE transition.to_success) AS first_succeeded_at,
+      max(transition.changed_at) FILTER (WHERE NOT transition.to_success) AS invalidated_at
+    FROM public.streak_period_transition transition
+    WHERE transition.tenant_id=input_tenant_id
+      AND transition.streak_progress_id=input_progress_id
+      AND transition.changed_at<=input_as_of
+    GROUP BY transition.streak_period_id
+  ), period_state AS (
+    SELECT contribution.id,contribution.period_start_local,contribution.starts_at,
+      contribution.ends_at,contribution.net_quantity>0 AS success,
+      transition.first_succeeded_at,
+      CASE WHEN contribution.net_quantity>0 THEN NULL ELSE transition.invalidated_at END
+        AS invalidated_at
+    FROM contribution_state contribution
+    LEFT JOIN transition_state transition ON transition.streak_period_id=contribution.id
+  ), successful_ordered AS (
+    SELECT state.*,
+      CASE WHEN lag(state.period_start_local) OVER (ORDER BY state.period_start_local)
+        =state.period_start_local-CASE input_period WHEN 'DAILY' THEN 1 ELSE 7 END
+        THEN 0 ELSE 1 END AS new_series
+    FROM period_state state WHERE state.success
+  ), successful_grouped AS (
+    SELECT ordered.*,
+      sum(ordered.new_series) OVER (ORDER BY ordered.period_start_local) AS series_number
+    FROM successful_ordered ordered
+  ), successful_projected AS (
+    SELECT grouped.id,
+      row_number() OVER (
+        PARTITION BY grouped.series_number ORDER BY grouped.period_start_local
+      )::integer AS consecutive_successes,
+      min(grouped.period_start_local) OVER (
+        PARTITION BY grouped.series_number
+      ) AS series_started_on
+    FROM successful_grouped grouped
+  ), reconstructed AS (
+    SELECT state.id,state.period_start_local,state.starts_at,state.ends_at,state.success,
+      COALESCE(projected.consecutive_successes,0) AS consecutive_successes,
+      projected.series_started_on,state.first_succeeded_at,state.invalidated_at
+    FROM period_state state
+    LEFT JOIN successful_projected projected ON projected.id=state.id
+  ), latest_success AS (
+    SELECT state.period_start_local,state.consecutive_successes,state.series_started_on
+    FROM reconstructed state WHERE state.success
+    ORDER BY state.period_start_local DESC LIMIT 1
+  )
+  SELECT
+    COALESCE((SELECT state.success FROM reconstructed state
+      WHERE state.period_start_local=input_current_period_start_local),false),
+    (SELECT latest.period_start_local FROM latest_success latest),
+    (SELECT latest.consecutive_successes FROM latest_success latest),
+    (SELECT latest.series_started_on FROM latest_success latest),
+    COALESCE((SELECT max(state.consecutive_successes)
+      FROM reconstructed state WHERE state.success),0)::integer,
+    (SELECT max(candidate.break_start)::date FROM (
+      SELECT failed.period_start_local AS break_start
+      FROM reconstructed failed
+      WHERE NOT failed.success
+        AND failed.period_start_local<input_current_period_start_local
+      UNION ALL
+      SELECT adjacent.period_start_local+
+        CASE input_period WHEN 'DAILY' THEN 1 ELSE 7 END
+      FROM (SELECT successful.period_start_local,
+          lead(successful.period_start_local) OVER (
+            ORDER BY successful.period_start_local
+          ) AS following_start
+        FROM reconstructed successful WHERE successful.success) adjacent
+      WHERE adjacent.following_start>adjacent.period_start_local+
+        CASE input_period WHEN 'DAILY' THEN 1 ELSE 7 END
+      UNION ALL
+      SELECT latest.period_start_local+
+        CASE input_period WHEN 'DAILY' THEN 1 ELSE 7 END
+      FROM latest_success latest
+      WHERE latest.period_start_local<input_current_period_start_local-
+        CASE input_period WHEN 'DAILY' THEN 1 ELSE 7 END
+    ) candidate),
+    COALESCE((SELECT jsonb_agg(jsonb_build_object(
+        'periodStartLocal',state.period_start_local,
+        'startsAt',state.starts_at,'endsAt',state.ends_at,
+        'success',state.success,
+        'consecutiveSuccesses',state.consecutive_successes,
+        'seriesStartedOn',state.series_started_on,
+        'firstSucceededAt',state.first_succeeded_at,
+        'invalidatedAt',state.invalidated_at
+      ) ORDER BY state.period_start_local DESC)
+      FROM (SELECT item.* FROM reconstructed item
+        ORDER BY item.period_start_local DESC LIMIT 50) state),'[]'::jsonb)
+$$;
+
 CREATE FUNCTION fideleo_read_membership_streaks(
   input_tenant_id uuid,input_membership_id uuid,input_as_of timestamptz,input_customer_id uuid
 )
@@ -683,69 +803,29 @@ BEGIN
       'timezone',rule.timezone,'targetPeriods',rule.target_periods,
       'bonusUnits',rule.bonus_units::text,'currentPeriodStartLocal',bounds.period_start_local,
       'currentPeriodStartsAt',bounds.starts_at,'currentPeriodEndsAt',bounds.ends_at,
-      'currentPeriodSuccess',COALESCE(current_period.success,false),
-      'consecutiveSuccesses',CASE WHEN latest_success.period_start_local IS NULL THEN 0
-        WHEN latest_success.period_start_local=bounds.period_start_local
-          OR latest_success.period_start_local=bounds.period_start_local-
+      'currentPeriodSuccess',state_info.current_period_success,
+      'consecutiveSuccesses',CASE WHEN state_info.latest_success_period_start_local IS NULL THEN 0
+        WHEN state_info.latest_success_period_start_local=bounds.period_start_local
+          OR state_info.latest_success_period_start_local=bounds.period_start_local-
             CASE rule.period WHEN 'DAILY' THEN 1 ELSE 7 END
-        THEN latest_success.consecutive_successes ELSE 0 END,
-      'longestStreak',COALESCE((SELECT max(longest.consecutive_successes)
-        FROM public.streak_period longest WHERE longest.tenant_id=progress.tenant_id
-          AND longest.streak_progress_id=progress.id AND longest.success
-          AND longest.period_start_local<=bounds.period_start_local),0),
-      'seriesStartedOn',CASE WHEN latest_success.period_start_local IS NULL THEN NULL
-        WHEN latest_success.period_start_local=bounds.period_start_local
-          OR latest_success.period_start_local=bounds.period_start_local-
+        THEN state_info.latest_success_consecutive ELSE 0 END,
+      'longestStreak',state_info.longest_streak,
+      'seriesStartedOn',CASE WHEN state_info.latest_success_period_start_local IS NULL THEN NULL
+        WHEN state_info.latest_success_period_start_local=bounds.period_start_local
+          OR state_info.latest_success_period_start_local=bounds.period_start_local-
             CASE rule.period WHEN 'DAILY' THEN 1 ELSE 7 END
-        THEN latest_success.series_started_on ELSE NULL END,
-      'lastBreakPeriodStartLocal',break_info.period_start_local,
+        THEN state_info.latest_success_series_started_on ELSE NULL END,
+      'lastBreakPeriodStartLocal',state_info.last_break_period_start_local,
       'pendingReviewCount',COALESCE(review_info.pending_count,0),
-      'history',COALESCE(history.items,'[]'::jsonb),
+      'history',state_info.history,
       'lateReviews',COALESCE(review_info.items,'[]'::jsonb)) ORDER BY rule.id),'[]'::jsonb))
   INTO result
   FROM public.streak_rule rule
   CROSS JOIN LATERAL public.fideleo_streak_period_bounds(input_as_of,rule.timezone,rule.period) bounds
   LEFT JOIN public.streak_progress progress ON progress.tenant_id=rule.tenant_id
     AND progress.streak_rule_id=rule.id AND progress.membership_id=input_membership_id
-  LEFT JOIN public.streak_period current_period ON current_period.tenant_id=progress.tenant_id
-    AND current_period.streak_progress_id=progress.id
-    AND current_period.period_start_local=bounds.period_start_local
-  LEFT JOIN LATERAL (SELECT period.period_start_local,period.consecutive_successes,
-      period.series_started_on FROM public.streak_period period
-    WHERE period.tenant_id=progress.tenant_id AND period.streak_progress_id=progress.id
-      AND period.success AND period.period_start_local<=bounds.period_start_local
-    ORDER BY period.period_start_local DESC LIMIT 1) latest_success ON true
-  LEFT JOIN LATERAL (SELECT max(candidate.break_start)::date AS period_start_local FROM (
-      SELECT failed.period_start_local AS break_start FROM public.streak_period failed
-      WHERE failed.tenant_id=progress.tenant_id AND failed.streak_progress_id=progress.id
-        AND NOT failed.success AND failed.period_start_local<bounds.period_start_local
-      UNION ALL
-      SELECT adjacent.period_start_local+CASE rule.period WHEN 'DAILY' THEN 1 ELSE 7 END
-      FROM (SELECT successful.period_start_local,
-          lead(successful.period_start_local) OVER (ORDER BY successful.period_start_local)
-            AS following_start
-        FROM public.streak_period successful
-        WHERE successful.tenant_id=progress.tenant_id
-          AND successful.streak_progress_id=progress.id AND successful.success
-          AND successful.period_start_local<=bounds.period_start_local) adjacent
-      WHERE adjacent.following_start>adjacent.period_start_local+
-        CASE rule.period WHEN 'DAILY' THEN 1 ELSE 7 END
-      UNION ALL
-      SELECT latest_success.period_start_local+
-        CASE rule.period WHEN 'DAILY' THEN 1 ELSE 7 END
-      WHERE latest_success.period_start_local<bounds.period_start_local-
-        CASE rule.period WHEN 'DAILY' THEN 1 ELSE 7 END
-    ) candidate) break_info ON true
-  LEFT JOIN LATERAL (SELECT jsonb_agg(jsonb_build_object(
-      'periodStartLocal',period.period_start_local,'startsAt',period.starts_at,'endsAt',period.ends_at,
-      'success',period.success,'consecutiveSuccesses',period.consecutive_successes,
-      'seriesStartedOn',period.series_started_on,'firstSucceededAt',period.first_succeeded_at,
-      'invalidatedAt',period.invalidated_at) ORDER BY period.period_start_local DESC) AS items
-    FROM (SELECT * FROM public.streak_period history_period
-      WHERE history_period.tenant_id=progress.tenant_id
-        AND history_period.streak_progress_id=progress.id
-        AND history_period.period_start_local<=bounds.period_start_local
-      ORDER BY history_period.period_start_local DESC LIMIT 50) period) history ON true
+  LEFT JOIN LATERAL public.fideleo_streak_state_as_of(input_tenant_id,progress.id,rule.period,
+    input_as_of,bounds.period_start_local) state_info ON true
   LEFT JOIN LATERAL (SELECT
       (SELECT count(*)::integer FROM public.streak_late_review review_count
         WHERE review_count.tenant_id=rule.tenant_id AND review_count.streak_rule_id=rule.id
@@ -801,6 +881,8 @@ REVOKE ALL ON FUNCTION fideleo_process_activity_streaks(uuid,uuid,text,uuid) FRO
 GRANT EXECUTE ON FUNCTION fideleo_process_activity_streaks(uuid,uuid,text,uuid) TO fideleo_app;
 REVOKE ALL ON FUNCTION fideleo_process_reversal_streaks(uuid,uuid,text,uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION fideleo_process_reversal_streaks(uuid,uuid,text,uuid) TO fideleo_app;
+REVOKE ALL ON FUNCTION fideleo_streak_state_as_of(uuid,uuid,text,timestamptz,date)
+  FROM PUBLIC,fideleo_app,fideleo_worker;
 REVOKE ALL ON FUNCTION fideleo_read_membership_streaks(uuid,uuid,timestamptz,uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION fideleo_read_membership_streaks(uuid,uuid,timestamptz,uuid) TO fideleo_app;
 REVOKE ALL ON FUNCTION fideleo_streak_definition_guard() FROM PUBLIC;

@@ -288,6 +288,16 @@ describe('PostgreSQL local-calendar streaks', () => {
       [dailyRuleId, `${prefix}:late-after`],
     );
     expect(facts.rows[0]).toEqual({ exact_period: '1', late_period: '0', reviews: '1' });
+    const beforeDelayedReceipt = await streaks.getBusiness(
+      tenantId,
+      membershipId,
+      new Date('2026-03-11T20:00:00Z'),
+    );
+    const historicalDaily = beforeDelayedReceipt.items.find((item) => item.id === dailyRuleId);
+    expect(
+      historicalDaily?.history.some((period) => period.periodStartLocal === '2026-03-10'),
+    ).toBe(false);
+    expect(historicalDaily?.currentPeriodSuccess).toBe(false);
     const replay = await record(
       'late-after',
       new Date('2026-03-11T16:00:00Z'),
@@ -351,6 +361,21 @@ describe('PostgreSQL local-calendar streaks', () => {
     );
     expect(afterLast.rows[0]!.success).toBe(false);
     expect(afterLast.rows[0]!.invalidated_at).not.toBeNull();
+
+    const beforeReversal = await streaks.getBusiness(
+      tenantId,
+      membershipId,
+      new Date('2026-03-20T17:00:00Z'),
+    );
+    const historicalPeriod = beforeReversal.items
+      .find((item) => item.id === dailyRuleId)
+      ?.history.find((period) => period.periodStartLocal === '2026-03-20');
+    expect(historicalPeriod).toMatchObject({
+      success: true,
+      consecutiveSuccesses: 1,
+      seriesStartedOn: '2026-03-20',
+      invalidatedAt: null,
+    });
   });
 
   it('lets an in-tolerance out-of-order Activity complete one new series without duplicate bonus', async () => {
