@@ -28,6 +28,7 @@ export interface TierAssignment {
   programId: string;
   programVersionId: string;
   tierDefinitionId: string;
+  tierName: string;
   startsAt: Date;
   endsAt: Date | null;
   qualifyingUnits: bigint;

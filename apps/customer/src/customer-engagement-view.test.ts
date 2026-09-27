@@ -49,6 +49,7 @@ describe('Customer engagement presentation', () => {
           id: '00000000-0000-4000-8000-000000000007',
           programVersionId,
           tierDefinitionId: '00000000-0000-4000-8000-000000000004',
+          tierName: 'Bronze',
           startsAt: '2026-01-01T00:00:00Z',
           endsAt: null,
           qualifyingUnits: '75',
@@ -59,6 +60,7 @@ describe('Customer engagement presentation', () => {
       title: 'Niveau actuel : Bronze',
       nextLabel: 'Prochain niveau : Or, 25 unités restantes',
     });
+    expect(customerTierViewModel(tier, 'fr').history[0]).toContain('Bronze');
     expect(customerTierViewModel(tier, 'fr').benefits[0]).toContain('30 jours');
     expect(customerTierViewModel({ ...tier, current: null }, 'fr').title).toBe(
       'Aucun niveau actuel',

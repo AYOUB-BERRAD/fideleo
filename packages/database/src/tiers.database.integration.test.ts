@@ -351,6 +351,10 @@ describe('PostgreSQL historized loyalty tiers', () => {
     expect(view.current?.id).toBe(silverId);
     expect(view.history).toHaveLength(2);
     expect(view.history.filter((item) => item.endsAt === null)).toHaveLength(1);
+    const customerView = await tiers.getCustomer(customerA, membershipA, now());
+    expect(customerView.history.map((item) => item.tierName)).toEqual(
+      expect.arrayContaining(['Silver', 'Gold']),
+    );
     const proof = await owner.query<{ events: string; grants: string }>(
       `SELECT
       (SELECT count(*) FROM outbox_event

@@ -5116,6 +5116,7 @@
           "id",
           "programVersionId",
           "tierDefinitionId",
+          "tierName",
           "startsAt",
           "endsAt",
           "qualifyingUnits"
@@ -5124,6 +5125,7 @@
           "id": { "type": "string", "format": "uuid" },
           "programVersionId": { "type": "string", "format": "uuid" },
           "tierDefinitionId": { "type": "string", "format": "uuid" },
+          "tierName": { "type": "string", "minLength": 1, "maxLength": 120 },
           "startsAt": { "type": "string", "format": "date-time" },
           "endsAt": { "type": ["string", "null"], "format": "date-time" },
           "qualifyingUnits": { "type": "string", "pattern": "^(0|[1-9][0-9]*)$" }

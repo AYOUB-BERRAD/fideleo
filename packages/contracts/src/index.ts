@@ -1022,6 +1022,7 @@ export const tierAssignmentResponseSchema = z
     id: z.string().uuid(),
     programVersionId: z.string().uuid(),
     tierDefinitionId: z.string().uuid(),
+    tierName: z.string().trim().min(1).max(120),
     startsAt: z.string().datetime({ offset: true }),
     endsAt: z.string().datetime({ offset: true }).nullable(),
     qualifyingUnits: nonNegativeDecimalIntegerSchema,

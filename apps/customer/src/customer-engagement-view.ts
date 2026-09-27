@@ -38,7 +38,7 @@ export function customerTierViewModel(
       .slice(0, CUSTOMER_TIER_HISTORY_LIMIT)
       .map(
         (assignment) =>
-          `${formatCustomerDate(assignment.startsAt, locale)} — ${
+          `${assignment.tierName} · ${formatCustomerDate(assignment.startsAt, locale)} — ${
             assignment.endsAt
               ? formatCustomerDate(assignment.endsAt, locale)
               : translate(locale, 'current')

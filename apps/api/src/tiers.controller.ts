@@ -83,6 +83,7 @@ function membershipResponse(view: MembershipTierView): MembershipTierResponse {
       id: item.id,
       programVersionId: item.programVersionId,
       tierDefinitionId: item.tierDefinitionId,
+      tierName: item.tierName,
       startsAt: item.startsAt.toISOString(),
       endsAt: item.endsAt?.toISOString() ?? null,
       qualifyingUnits: item.qualifyingUnits.toString(),

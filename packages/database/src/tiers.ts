@@ -28,6 +28,7 @@ interface AssignmentRow {
   program_id: string;
   program_version_id: string;
   tier_definition_id: string;
+  tier_name: string;
   starts_at: Date;
   ends_at: Date | null;
   qualifying_units: string;
@@ -42,7 +43,7 @@ interface CustomerTierJson {
   next: (Omit<TierDefinition, 'threshold'> & { threshold: string }) | null;
   unitsToNext: string | null;
   history: Array<
-    Omit<TierAssignment, 'startsAt' | 'endsAt' | 'qualifyingUnits'> & {
+    Omit<TierAssignment, 'startsAt' | 'endsAt' | 'qualifyingUnits' | 'tierName'> & {
       startsAt: string;
       endsAt: string | null;
       qualifyingUnits: string;
@@ -97,13 +98,17 @@ function assignment(row: AssignmentRow): TierAssignment {
     programId: row.program_id,
     programVersionId: row.program_version_id,
     tierDefinitionId: row.tier_definition_id,
+    tierName: row.tier_name,
     startsAt: row.starts_at,
     endsAt: row.ends_at,
     qualifyingUnits: BigInt(row.qualifying_units),
   };
 }
 
-function customerView(value: CustomerTierJson): MembershipTierView {
+function customerView(
+  value: CustomerTierJson,
+  tierNames: ReadonlyMap<string, string>,
+): MembershipTierView {
   const tier = (item: CustomerTierJson['current']): TierDefinition | null =>
     item === null ? null : { ...item, threshold: BigInt(item.threshold), windowDays: 365 };
   return {
@@ -117,6 +122,7 @@ function customerView(value: CustomerTierJson): MembershipTierView {
     unitsToNext: value.unitsToNext === null ? null : BigInt(value.unitsToNext),
     history: value.history.map((item) => ({
       ...item,
+      tierName: tierNames.get(item.tierDefinitionId) ?? item.tierDefinitionId,
       startsAt: new Date(item.startsAt),
       endsAt: item.endsAt === null ? null : new Date(item.endsAt),
       qualifyingUnits: BigInt(item.qualifyingUnits),
@@ -211,9 +217,14 @@ async function readView(
       .sort((a, b) => b.rank - a.rank)[0] ?? null;
   const next = all.find((item) => item.threshold > qualifyingUnits) ?? null;
   const history = await client.query<AssignmentRow>(
-    `SELECT id,tenant_id,membership_id,program_id,program_version_id,tier_definition_id,
-            starts_at,ends_at,qualifying_units
-     FROM tier_assignment WHERE membership_id=$1 AND program_id=$2 ORDER BY starts_at DESC,id DESC`,
+    `SELECT assignment.id,assignment.tenant_id,assignment.membership_id,assignment.program_id,
+            assignment.program_version_id,assignment.tier_definition_id,definition.name AS tier_name,
+            assignment.starts_at,assignment.ends_at,assignment.qualifying_units
+     FROM tier_assignment assignment
+     JOIN tier_definition definition
+       ON definition.tenant_id=assignment.tenant_id AND definition.id=assignment.tier_definition_id
+     WHERE assignment.membership_id=$1 AND assignment.program_id=$2
+     ORDER BY assignment.starts_at DESC,assignment.id DESC`,
     [membershipId, selected.program_id],
   );
   return {
@@ -310,18 +321,30 @@ export class PostgresTierGateway implements TierGateway {
       readView(client, membershipId, asOf),
     );
   }
-  getCustomer(customerId: string, membershipId: string, asOf: Date) {
-    return withCustomerTransaction(this.pool, customerId, async (client) => {
+  async getCustomer(customerId: string, membershipId: string, asOf: Date) {
+    const raw = await withCustomerTransaction(this.pool, customerId, async (client) => {
       try {
         const result = await client.query<{ result: CustomerTierJson }>(
           'SELECT fideleo_read_customer_membership_tier($1,$2,$3) AS result',
           [customerId, membershipId, asOf],
         );
-        return customerView(result.rows[0]!.result);
+        return result.rows[0]!.result;
       } catch (error) {
         return mapError(error);
       }
     });
+    if (raw.history.length === 0) return customerView(raw, new Map());
+    const tenantId = raw.history[0]!.tenantId;
+    const definitionIds = [...new Set(raw.history.map((item) => item.tierDefinitionId))];
+    const names = await withTenantTransaction(this.pool, tenantId, async (client) => {
+      const result = await client.query<{ id: string; name: string }>(
+        `SELECT id,name FROM tier_definition
+         WHERE tenant_id=$1 AND id=ANY($2::uuid[])`,
+        [tenantId, definitionIds],
+      );
+      return new Map(result.rows.map((item) => [item.id, item.name]));
+    });
+    return customerView(raw, names);
   }
 }
 

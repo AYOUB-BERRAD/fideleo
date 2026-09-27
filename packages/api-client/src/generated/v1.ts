@@ -2986,6 +2986,7 @@ export interface components {
       startsAt: string;
       /** Format: uuid */
       tierDefinitionId: string;
+      tierName: string;
     };
     TierDefinition: components['schemas']['TierDefinitionInput'] & {
       /** Format: uuid */

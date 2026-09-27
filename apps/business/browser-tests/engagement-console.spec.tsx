@@ -35,6 +35,7 @@ test('publication sends the observed If-Match and keeps form input after 412', a
   const component = await mount(<EngagementConsoleStory behavior="PRECONDITION" />);
   await component.getByRole('group', { name: 'Niveau 1' }).getByLabel('Nom').fill('Or local');
   await component.getByRole('button', { name: 'Enregistrer les niveaux' }).click();
+  await component.getByRole('button', { name: 'Lancer la preview et la simulation' }).click();
   await component.getByLabel(/Je confirme la publication/u).check();
   await component.getByRole('button', { name: 'Publier cette ProgramVersion' }).click();
   await expect(component.getByRole('alert')).toContainText('412');
@@ -56,6 +57,7 @@ test('blocks publication while a configuration section is dirty', async ({ mount
 
 test('locks a published version even when its follow-up reread is offline', async ({ mount }) => {
   const component = await mount(<EngagementConsoleStory behavior="PUBLISH_REREAD_OFFLINE" />);
+  await component.getByRole('button', { name: 'Lancer la preview et la simulation' }).click();
   await component.getByLabel(/Je confirme la publication/u).check();
   await component.getByRole('button', { name: 'Publier cette ProgramVersion' }).click();
   await expect(component.getByText('PUBLISHED · v2')).toBeVisible();
@@ -63,6 +65,37 @@ test('locks a published version even when its follow-up reread is offline', asyn
   await expect(component.getByRole('button', { name: 'Publier cette ProgramVersion' })).toHaveCount(
     0,
   );
+});
+
+test('requires a fresh simulation after a saved configuration change', async ({ mount }) => {
+  const component = await mount(<EngagementConsoleStory behavior="PRECONDITION" />);
+  await component.getByRole('group', { name: 'Niveau 1' }).getByLabel('Nom').fill('Or local');
+  await component.getByRole('button', { name: 'Enregistrer les niveaux' }).click();
+  await component.getByLabel(/Je confirme la publication/u).check();
+  await expect(component.getByText(/simulation fraîches avant de publier/u)).toBeVisible();
+  await expect(
+    component.getByRole('button', { name: 'Publier cette ProgramVersion' }),
+  ).toBeDisabled();
+  await component.getByRole('button', { name: 'Lancer la preview et la simulation' }).click();
+  await expect(
+    component.getByRole('button', { name: 'Publier cette ProgramVersion' }),
+  ).toBeEnabled();
+});
+
+test('synchronizes streak timezones and keeps them dirty after a program timezone change', async ({
+  mount,
+}) => {
+  const component = await mount(<EngagementConsoleStory behavior="SUCCESS" withStreak />);
+  const base = component.getByRole('heading', { name: 'Programme et gain de base' }).locator('..');
+  const streak = component.getByRole('group', { name: 'Streak 1' });
+  await base.getByLabel('Fuseau IANA').fill('UTC');
+  await expect(streak.getByLabel('Fuseau IANA')).toHaveValue('UTC');
+  await base.getByRole('button', { name: 'Enregistrer le DRAFT' }).click();
+  await expect(component.getByText(/Enregistrez chaque section modifiée/u)).toBeVisible();
+  await component.getByLabel(/Je confirme la publication/u).check();
+  await expect(
+    component.getByRole('button', { name: 'Publier cette ProgramVersion' }),
+  ).toBeDisabled();
 });
 
 test('validates base and rule payloads before the first mutation', async ({ mount, page }) => {

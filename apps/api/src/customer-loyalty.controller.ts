@@ -120,6 +120,7 @@ function tierResponse(view: CustomerLoyaltyView['tier']) {
       id: entry.id,
       programVersionId: entry.programVersionId,
       tierDefinitionId: entry.tierDefinitionId,
+      tierName: entry.tierName,
       startsAt: entry.startsAt.toISOString(),
       endsAt: entry.endsAt?.toISOString() ?? null,
       qualifyingUnits: entry.qualifyingUnits.toString(),

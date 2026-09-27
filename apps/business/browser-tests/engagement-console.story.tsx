@@ -16,7 +16,10 @@ const programId = '00000000-0000-4000-8000-000000000002';
 const versionId = '00000000-0000-4000-8000-000000000003';
 const now = '2026-09-27T00:00:00.000Z';
 
-function initial(status: 'DRAFT' | 'PUBLISHED' | 'RETIRED'): EngagementInitialData {
+function initial(
+  status: 'DRAFT' | 'PUBLISHED' | 'RETIRED',
+  withStreak: boolean,
+): EngagementInitialData {
   const version = {
     id: versionId,
     programId,
@@ -67,13 +70,28 @@ function initial(status: 'DRAFT' | 'PUBLISHED' | 'RETIRED'): EngagementInitialDa
       ],
     },
     challenges: { items: [] },
-    streaks: { items: [] },
+    streaks: {
+      items: withStreak
+        ? [
+            {
+              id: '00000000-0000-4000-8000-000000000006',
+              programVersionId: versionId,
+              name: 'Habitude',
+              period: 'DAILY',
+              timezone: 'Europe/Paris',
+              targetPeriods: 3,
+              bonusUnits: '10',
+            },
+          ]
+        : [],
+    },
   };
 }
 
 export function EngagementConsoleStory({
   status = 'DRAFT',
   behavior = 'OFFLINE',
+  withStreak = false,
 }: {
   status?: 'DRAFT' | 'PUBLISHED' | 'RETIRED';
   behavior?:
@@ -81,13 +99,62 @@ export function EngagementConsoleStory({
     | 'PRECONDITION'
     | 'PUBLISH_REREAD_OFFLINE'
     | 'COUNT'
+    | 'SUCCESS'
     | 'OFFLINE';
+  withStreak?: boolean;
 }) {
   window.engagementRequestCount = 0;
-  const data = initial(status);
+  const data = initial(status, withStreak);
   const transport: EngagementTransport = {
     async request<T>(path: string, request?: RequestInit) {
       window.engagementRequestCount = (window.engagementRequestCount ?? 0) + 1;
+      if (path.endsWith('/preview')) {
+        return {
+          data: {
+            mode: 'POINTS',
+            units: 2,
+            explanations: [],
+          } as T,
+          etag: null,
+        };
+      }
+      if (path.endsWith('/engagement-simulation')) {
+        return {
+          data: {
+            programVersionId: versionId,
+            assumptions: ['dry-run'],
+            tier: {
+              assumptions: [],
+              explanations: [],
+              qualifyingUnits: '0',
+              current: data.tiers.items[0] ?? null,
+              next: null,
+              unitsToNext: null,
+            },
+            challenge: null,
+            streak: null,
+          } as T,
+          etag: null,
+        };
+      }
+      if (behavior === 'SUCCESS' && path.endsWith('/configuration')) {
+        const payload = JSON.parse(String(request?.body)) as {
+          mode: 'POINTS' | 'VISITS';
+          timezone: string;
+          effectiveFrom: string;
+          rules: NonNullable<EngagementInitialData['selected']>['rules'];
+        };
+        return {
+          data: {
+            ...data.selected!,
+            mode: payload.mode,
+            timezone: payload.timezone,
+            effectiveFrom: payload.effectiveFrom,
+            rules: payload.rules,
+          } as T,
+          etag: null,
+        };
+      }
       if (behavior === 'PRECONDITION') {
         if (path.endsWith('/tiers')) {
           const payload = JSON.parse(String(request?.body)) as {

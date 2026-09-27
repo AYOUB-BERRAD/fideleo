@@ -236,12 +236,18 @@ export function EngagementConsole({
   });
   const editable = version?.status === 'DRAFT';
   const hasUnsavedConfiguration = Object.values(dirty).some(Boolean);
+  const hasFreshSimulation = programPreview !== null && simulation !== null;
 
   const editBase: typeof setBase = (update) => {
     setProgramPreview(null);
     setSimulation(null);
     setDirty((current) => ({ ...current, base: true }));
     setBase(update);
+  };
+  const synchronizeStreakTimezones = (timezone: string) => {
+    if (!streaks.some((item) => item.timezone !== timezone)) return;
+    setStreaks((current) => current.map((item) => ({ ...item, timezone })));
+    setDirty((current) => ({ ...current, streaks: true }));
   };
   const editTiers: typeof setTiers = (update) => {
     setProgramPreview(null);
@@ -509,7 +515,7 @@ export function EngagementConsole({
     run(
       'publication',
       async () => {
-        if (!version || !confirmed || hasUnsavedConfiguration) return;
+        if (!version || !confirmed || hasUnsavedConfiguration || !hasFreshSimulation) return;
         const published = await transport.request<ProgramVersionResponse>(
           `${versionPath}/publication`,
           { method: 'POST', headers: { 'if-match': etag } },
@@ -590,7 +596,12 @@ export function EngagementConsole({
       {!version ? (
         <Surface>
           <h2>Créer le premier DRAFT</h2>
-          <BaseFields value={base} setValue={editBase} disabled={pending !== null} />
+          <BaseFields
+            value={base}
+            setValue={editBase}
+            onTimezoneChange={synchronizeStreakTimezones}
+            disabled={pending !== null}
+          />
           <button type="button" disabled={pending !== null} onClick={() => void createDraft()}>
             {pending === 'create' ? 'Création…' : 'Créer le DRAFT'}
           </button>
@@ -599,7 +610,12 @@ export function EngagementConsole({
         <>
           <Surface>
             <h2>Programme et gain de base</h2>
-            <BaseFields value={base} setValue={editBase} disabled={!editable || pending !== null} />
+            <BaseFields
+              value={base}
+              setValue={editBase}
+              onTimezoneChange={synchronizeStreakTimezones}
+              disabled={!editable || pending !== null}
+            />
             {editable ? (
               <button type="button" disabled={pending !== null} onClick={() => void saveBase()}>
                 {pending === 'base' ? 'Enregistrement…' : 'Enregistrer le DRAFT'}
@@ -797,6 +813,11 @@ export function EngagementConsole({
                 Enregistrez chaque section modifiée avant de publier cette version.
               </Feedback>
             ) : null}
+            {editable && !hasUnsavedConfiguration && !hasFreshSimulation ? (
+              <Feedback tone="warning">
+                Lancez une preview et une simulation fraîches avant de publier cette version.
+              </Feedback>
+            ) : null}
             {editable ? (
               <>
                 <label className="engagement-confirmation">
@@ -809,7 +830,9 @@ export function EngagementConsole({
                 </label>
                 <button
                   type="button"
-                  disabled={!confirmed || pending !== null || hasUnsavedConfiguration}
+                  disabled={
+                    !confirmed || pending !== null || hasUnsavedConfiguration || !hasFreshSimulation
+                  }
                   onClick={() => void publish()}
                 >
                   {pending === 'publication' ? 'Publication…' : 'Publier cette ProgramVersion'}
@@ -828,10 +851,12 @@ export function EngagementConsole({
 function BaseFields({
   value,
   setValue,
+  onTimezoneChange,
   disabled,
 }: {
   value: BaseDraft;
   setValue: React.Dispatch<React.SetStateAction<typeof value>>;
+  onTimezoneChange: (timezone: string) => void;
   disabled: boolean;
 }) {
   return (
@@ -858,9 +883,10 @@ function BaseFields({
           disabled={disabled}
           required
           value={value.timezone}
-          onChange={(event) =>
-            setValue((current) => ({ ...current, timezone: event.target.value }))
-          }
+          onChange={(event) => {
+            setValue((current) => ({ ...current, timezone: event.target.value }));
+            onTimezoneChange(event.target.value);
+          }}
         />
       </label>
       <label>
