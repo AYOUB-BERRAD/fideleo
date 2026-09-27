@@ -1981,6 +1981,8 @@ export interface components {
       /** Format: uuid */
       grantId: string;
       name: string;
+      /** @description True lorsque ce droit de challenge a été révoqué par une compensation avant fulfillment. */
+      revoked?: boolean;
       /** Format: uuid */
       rewardId: string;
       rewardVersion: number;
@@ -1988,7 +1990,7 @@ export interface components {
       rewardVersionId: string;
       unit: components['schemas']['ProgramMode'];
       /** @enum {string} */
-      validity: 'NOT_YET_VALID' | 'VALID' | 'EXPIRED' | 'REVOKED';
+      validity: 'NOT_YET_VALID' | 'VALID' | 'EXPIRED';
     };
     CustomerRewardGrantList: {
       items: components['schemas']['CustomerRewardGrant'][];

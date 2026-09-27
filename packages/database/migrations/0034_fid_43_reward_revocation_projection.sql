@@ -1,5 +1,5 @@
 -- FID-43: expose append-only challenge revocations without mutating RewardGrant history.
-CREATE OR REPLACE FUNCTION fideleo_list_customer_reward_grants_v2(
+CREATE FUNCTION fideleo_list_customer_reward_grants_v3(
   input_membership_id uuid,input_limit integer,input_cursor_granted_at timestamptz,
   input_cursor_id uuid,input_now timestamptz
 )
@@ -7,7 +7,7 @@ RETURNS TABLE (
   grant_id uuid,tenant_id uuid,membership_id uuid,reward_version_id uuid,
   granted_at timestamptz,expires_at timestamptz,grant_status text,created_at timestamptz,
   reward_id uuid,reward_name text,reward_version integer,description text,unit text,
-  cost_units bigint,conditions jsonb,validity text,consumed boolean
+  cost_units bigint,conditions jsonb,validity text,revoked boolean,consumed boolean
 )
 LANGUAGE plpgsql SECURITY DEFINER STABLE SET search_path = pg_catalog AS $$
 DECLARE scoped_customer_id uuid; scoped_tenant_id uuid;
@@ -26,10 +26,10 @@ BEGIN
     grant_row.reward_version_id,grant_row.granted_at,grant_row.expires_at,grant_row.status,
     grant_row.created_at,reward.id,reward.name,version.version,version.description,version.unit,
     version.cost_units,version.conditions,
-    CASE WHEN revocation.id IS NOT NULL THEN 'REVOKED'
-      WHEN input_now<grant_row.granted_at THEN 'NOT_YET_VALID'
+    CASE WHEN input_now<grant_row.granted_at THEN 'NOT_YET_VALID'
       WHEN grant_row.expires_at IS NOT NULL AND input_now>=grant_row.expires_at THEN 'EXPIRED'
       ELSE 'VALID' END,
+    revocation.id IS NOT NULL,
     EXISTS (SELECT 1 FROM public.redemption redemption
       WHERE redemption.tenant_id=grant_row.tenant_id AND redemption.grant_id=grant_row.id
         AND redemption.status='FULFILLED')
@@ -46,9 +46,9 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION fideleo_list_customer_reward_grants_v2(
+REVOKE ALL ON FUNCTION fideleo_list_customer_reward_grants_v3(
   uuid,integer,timestamptz,uuid,timestamptz
 ) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION fideleo_list_customer_reward_grants_v2(
+GRANT EXECUTE ON FUNCTION fideleo_list_customer_reward_grants_v3(
   uuid,integer,timestamptz,uuid,timestamptz
 ) TO fideleo_app;

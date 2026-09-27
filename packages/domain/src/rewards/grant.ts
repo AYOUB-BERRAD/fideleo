@@ -4,7 +4,7 @@ import type { RewardConditions } from './reward';
 export const rewardGrantStatuses = ['ACTIVE'] as const;
 export type RewardGrantStatus = (typeof rewardGrantStatuses)[number];
 
-export const rewardGrantValidities = ['NOT_YET_VALID', 'VALID', 'EXPIRED', 'REVOKED'] as const;
+export const rewardGrantValidities = ['NOT_YET_VALID', 'VALID', 'EXPIRED'] as const;
 export type RewardGrantValidity = (typeof rewardGrantValidities)[number];
 
 export interface RewardGrant {
@@ -30,6 +30,7 @@ export interface CustomerRewardGrant {
   costUnits: bigint;
   conditions: RewardConditions;
   validity: RewardGrantValidity;
+  revoked: boolean;
   consumed: boolean;
 }
 

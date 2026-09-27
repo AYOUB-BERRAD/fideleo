@@ -485,8 +485,8 @@ describe('PostgreSQL dated challenges', () => {
     });
     expect(grants.items).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ validity: 'REVOKED', consumed: false }),
-        expect.objectContaining({ validity: 'VALID', consumed: true }),
+        expect.objectContaining({ validity: 'VALID', revoked: true, consumed: false }),
+        expect.objectContaining({ validity: 'VALID', revoked: false, consumed: true }),
       ]),
     );
     await withTenantTransaction(runtime, otherTenantId, async (client) => {

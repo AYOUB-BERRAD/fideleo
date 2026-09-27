@@ -1259,7 +1259,7 @@ export const customerRewardListResponseSchema = z
   .strict();
 export type CustomerRewardListResponse = z.infer<typeof customerRewardListResponseSchema>;
 
-export const rewardGrantValiditySchema = z.enum(['NOT_YET_VALID', 'VALID', 'EXPIRED', 'REVOKED']);
+export const rewardGrantValiditySchema = z.enum(['NOT_YET_VALID', 'VALID', 'EXPIRED']);
 
 export const customerRewardGrantResponseSchema = z
   .object({
@@ -1275,6 +1275,7 @@ export const customerRewardGrantResponseSchema = z
     grantedAt: z.string().datetime({ offset: true }),
     expiresAt: z.string().datetime({ offset: true }).nullable(),
     validity: rewardGrantValiditySchema,
+    revoked: z.boolean().optional(),
     consumed: z.boolean().optional(),
   })
   .strict();

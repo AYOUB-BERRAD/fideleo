@@ -86,8 +86,10 @@ describe('FID-43 dated challenge migrations upgrade from 0032', () => {
       contribution_table: string;
       revocation_table: string;
       process_function: string;
+      projection_function: string;
       public_process: boolean;
       app_process: boolean;
+      app_projection: boolean;
       app_insert_grant: boolean;
       challenge_rls: boolean;
       progress_rls: boolean;
@@ -99,8 +101,10 @@ describe('FID-43 dated challenge migrations upgrade from 0032', () => {
        to_regclass('challenge_contribution')::text contribution_table,
        to_regclass('reward_grant_revocation')::text revocation_table,
        to_regprocedure('fideleo_process_activity_challenges(uuid,uuid,text,uuid)')::text process_function,
+       to_regprocedure('fideleo_list_customer_reward_grants_v3(uuid,integer,timestamptz,uuid,timestamptz)')::text projection_function,
        has_function_privilege('public','fideleo_process_activity_challenges(uuid,uuid,text,uuid)','EXECUTE') public_process,
        has_function_privilege('fideleo_app','fideleo_process_activity_challenges(uuid,uuid,text,uuid)','EXECUTE') app_process,
+       has_function_privilege('fideleo_app','fideleo_list_customer_reward_grants_v3(uuid,integer,timestamptz,uuid,timestamptz)','EXECUTE') app_projection,
        has_function_privilege('fideleo_app','fideleo_insert_challenge_reward_grant(uuid,uuid,timestamptz,text,uuid,uuid,uuid,timestamptz)','EXECUTE') app_insert_grant,
        (SELECT relrowsecurity AND relforcerowsecurity FROM pg_class WHERE oid='challenge'::regclass) challenge_rls,
        (SELECT relrowsecurity AND relforcerowsecurity FROM pg_class WHERE oid='challenge_progress'::regclass) progress_rls`,
@@ -113,8 +117,11 @@ describe('FID-43 dated challenge migrations upgrade from 0032', () => {
       contribution_table: 'challenge_contribution',
       revocation_table: 'reward_grant_revocation',
       process_function: 'fideleo_process_activity_challenges(uuid,uuid,text,uuid)',
+      projection_function:
+        'fideleo_list_customer_reward_grants_v3(uuid,integer,timestamp with time zone,uuid,timestamp with time zone)',
       public_process: false,
       app_process: true,
+      app_projection: true,
       app_insert_grant: false,
       challenge_rls: true,
       progress_rls: true,
