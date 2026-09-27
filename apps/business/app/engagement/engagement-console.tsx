@@ -133,6 +133,19 @@ function localDateTimeInstant(value: string, originalInstant?: string | null): s
   return localDateTimeInput(parsedInstant) === value ? parsedInstant : null;
 }
 
+function rewardExpiryDays(value: string): number | null {
+  if (value === '') return null;
+  const days = Number(value);
+  if (!Number.isFinite(days) || !Number.isInteger(days) || days < 1 || days > 36_500) {
+    throw new EngagementTransportError(
+      422,
+      'BENEFIT_INVALID',
+      'L’expiration Reward doit être un nombre entier de 1 à 36 500 jours.',
+    );
+  }
+  return days;
+}
+
 function examplePeriods(period: 'DAILY' | 'WEEKLY' = 'DAILY') {
   return (
     period === 'WEEKLY'
@@ -470,9 +483,7 @@ export function EngagementConsole({
                 .map((benefit) => ({
                   type: 'REWARD_GRANT',
                   rewardVersionId: benefit.rewardVersionId,
-                  expiresAfterDays: benefit.expiresAfterDays
-                    ? Number(benefit.expiresAfterDays)
-                    : null,
+                  expiresAfterDays: rewardExpiryDays(benefit.expiresAfterDays),
                 })),
             })),
           }),
@@ -516,9 +527,7 @@ export function EngagementConsole({
             bonusUnits: challenge.bonusUnits,
             rewardVersionId: challenge.rewardVersionId || null,
             rewardExpiresAfterDays: challenge.rewardVersionId
-              ? challenge.rewardExpiresAfterDays
-                ? Number(challenge.rewardExpiresAfterDays)
-                : null
+              ? rewardExpiryDays(challenge.rewardExpiresAfterDays)
               : null,
           };
         });

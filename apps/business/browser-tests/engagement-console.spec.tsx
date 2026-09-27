@@ -184,6 +184,30 @@ test('validates challenge dates before ISO conversion or network mutation', asyn
   expect(await page.evaluate(() => window.engagementRequestCount)).toBe(0);
 });
 
+test('rejects invalid Reward expiry instead of serializing it as a perpetual benefit', async ({
+  mount,
+  page,
+}) => {
+  const component = await mount(<EngagementConsoleStory behavior="COUNT" withBenefits />);
+  await component
+    .getByRole('group', { name: 'Niveau 1' })
+    .getByLabel('Expiration (jours)')
+    .fill('abc');
+  await component.getByRole('button', { name: 'Enregistrer les niveaux' }).click();
+  await expect(component.getByRole('alert')).toContainText('422');
+  await expect(component.getByRole('alert')).toContainText('nombre entier');
+  expect(await page.evaluate(() => window.engagementRequestCount)).toBe(0);
+
+  await component
+    .getByRole('group', { name: 'Challenge 1' })
+    .getByLabel('Expiration Reward (jours)')
+    .fill('Infinity');
+  await component.getByRole('button', { name: 'Enregistrer les challenges' }).click();
+  await expect(component.getByRole('alert')).toContainText('422');
+  await expect(component.getByRole('alert')).toContainText('nombre entier');
+  expect(await page.evaluate(() => window.engagementRequestCount)).toBe(0);
+});
+
 test('invalidates stale previews and validates an empty simulation instant locally', async ({
   mount,
   page,
