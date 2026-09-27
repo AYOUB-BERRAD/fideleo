@@ -196,7 +196,9 @@ Projection technique sans PII. L'index partiel sur `next_reevaluation_at` alimen
 | updated_at | timestamptz | Non | — |
 
 Curseur interne global sans donnée métier, utilisé par un seul worker à la fois pour amorcer les
-Memberships historiques par lots. Une nouvelle publication de tiers réinitialise ce curseur.
+Memberships historiques par lots. Toute nouvelle publication de ProgramVersion le réinitialise,
+même sans définition de tier ; les Memberships avec assignment actif restent candidates afin de
+fermer une projection devenue obsolète.
 
 ### challenge
 

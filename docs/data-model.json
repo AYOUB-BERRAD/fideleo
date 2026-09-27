@@ -1663,7 +1663,7 @@
         }
       ],
       "unique": "tenant_id,membership_id",
-      "rules": "Projection technique RLS sans PII; échéance indexée et traitée par lots avec verrou Membership préalable."
+      "rules": "Projection technique RLS sans PII; échéance indexée et traitée par lots avec verrou Membership préalable; une Membership inactive est matérialisée sans nouveau benefit."
     },
     {
       "group": "Engagement",
@@ -1701,7 +1701,7 @@
         }
       ],
       "unique": "singleton",
-      "rules": "Curseur opaque interne pour amorçage borné; réinitialisé à chaque publication de tiers."
+      "rules": "Curseur opaque interne pour amorçage borné; réinitialisé à chaque publication de ProgramVersion, y compris sans tiers; les assignments actifs restent candidats."
     },
     {
       "group": "Engagement",

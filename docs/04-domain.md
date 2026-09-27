@@ -233,11 +233,18 @@ downgrade ne révoque jamais un grant historique. La RewardVersion est une prome
 version devenue `RETIRED` après publication du tier reste attribuable par la primitive interne
 `TIER`, sans assouplir FID-35 pour les autres sources. Elle doit appartenir au même programme et
 avoir été publiée. Une Reward encore référencée par un tier `PUBLISHED` ne peut pas être archivée.
+Les benefits de tier sont attribués uniquement lorsque la Membership est `ACTIVE` à l'instant de la
+transition. Une Membership `SUSPENDED` ou `CLOSED` conserve une projection et un historique de tier
+cohérents, mais ne reçoit aucun nouveau RewardGrant ; une Activity ou un RETURN englobant n'est pas
+annulé pour ce seul motif. La primitive de grant vérifie elle-même ce statut en défense en profondeur.
 
 Chaque réévaluation matérialise la prochaine sortie d'Activity à
 `occurred_at + 365 jours + 1 microseconde`, conséquence de la borne inclusive. Le worker traite ces
 échéances indexées par lots ; il ne scanne pas les Activities à chaque boucle. Deux workers
 verrouillent d'abord la Membership, et une réévaluation sans transition n'émet aucun événement.
+Chaque publication de ProgramVersion réinitialise aussi le parcours borné, y compris lorsque la
+nouvelle version ne contient aucun tier : l'ancien assignment est alors fermé, `tier.changed` est
+émis une fois et aucun Bronze implicite n'est créé.
 
 ## FID-55 — port POS provider-neutral
 

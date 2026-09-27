@@ -40,26 +40,33 @@
   Activities à chaque boucle.
 - Les entrées numériques sont bornées de bout en bout à `int4` pour rank et `bigint` pour threshold.
   La fonction SQL valide les chaînes avant tout cast et retourne `P4201` en cas de dépassement.
+- Toute publication de ProgramVersion réinitialise le backfill borné, même sans tier. Les
+  Memberships portant un assignment actif restent candidates afin que le worker ferme l'ancien
+  assignment et converge vers `null` avec un unique `tier.changed`.
+- Les benefits de tier sont accordés uniquement si la Membership est `ACTIVE` au moment de la
+  transition. La projection reste historisée pour `SUSPENDED`/`CLOSED`, sans grant et sans rollback
+  d'une Activity ou d'un RETURN ; la primitive directe conserve une garde `P3502`.
 
 ## État
 
 - Sources de vérité et implémentations FID-28/29/31/32/33/35 relues.
 - Statut documentaire ADR-008 mis à jour avant l'implémentation métier.
-- Migrations 0030 et additive 0031, domaine/application, réévaluation Activity/Reversal et
+- Migrations 0030 et additives 0031/0032, domaine/application, réévaluation Activity/Reversal et
   temporelle, outbox, RewardGrant V1 figé, API Business, projection Customer, OpenAPI/client et
   documentation implémentés. Le SHA de 0030 reste
-  `aa99193250e1cf0c96810e9a2169afa251b4113f4df5c2db2257861a6d7dc262`.
+  `aa99193250e1cf0c96810e9a2169afa251b4113f4df5c2db2257861a6d7dc262`; le SHA de 0031 reste
+  `211e5377ef7c62040c6afd98212406fcd05a008d43b94e1945af029ae209513c`.
 - FID-43, FID-44, FID-45 et FID-76 ne sont pas modifiés.
 
 ## Validation
 
-- Migration complète 0001→0031, seconde exécution et `migrate:status` : succès sur base PostgreSQL
+- Migration complète 0001→0032, seconde exécution et `migrate:status` : succès sur base PostgreSQL
   vierge dédiée, aucune migration en attente.
-- Tests ciblés review : 10 fichiers / 128 tests, incluant domaine, contrats, DB, concurrence worker,
-  Rewards/RewardGrants, Activity/RETURN et API : succès.
+- Tests ciblés second review : 11 fichiers / 83 tests, incluant DB tiers, concurrence worker,
+  RewardGrants, Activity/RETURN et API : succès.
 - `pnpm generate:api-client` et `pnpm check:api-client` : succès.
 - `pnpm install --frozen-lockfile` : succès (pnpm 10.34.5).
-- `pnpm check` : succès, 127 fichiers / 818 tests.
+- `pnpm check` : succès, 127 fichiers / 820 tests.
 - `pnpm build` : succès, 12 tâches Turbo.
 
 ## Risques et handoff

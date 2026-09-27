@@ -81,6 +81,7 @@ describe('FID-36 review-fix migration upgrade from 0019', () => {
         '0029_fid_74_merchant_onboarding.sql',
         '0030_fid_42_loyalty_tiers.sql',
         '0031_fid_42_review_fixes.sql',
+        '0032_fid_42_second_review_fixes.sql',
       ],
       pending: [],
     });

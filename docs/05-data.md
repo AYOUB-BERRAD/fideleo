@@ -209,6 +209,15 @@ audit et un `reward.granted`. Les versions `RETIRED` restent valides uniquement 
 figée. `fideleo_archive_reward` refuse avec le conflit historique FID-34 toute Reward encore
 référencée par une TierDefinition d'une ProgramVersion `PUBLISHED`.
 
+La migration additive `0032_fid_42_second_review_fixes.sql` conserve `0030` et `0031` immutables.
+Elle réinitialise le curseur après chaque publication de ProgramVersion et programme aussi les
+Memberships portant encore un assignment actif lorsque la nouvelle version n'a aucun tier. Le
+parcours reste borné et cursor-based ; la réévaluation ferme l'ancien assignment et converge vers
+`null` sans scan périodique global des Activities. Elle sépare également la matérialisation du tier
+de l'éligibilité au benefit : seuls les membres `ACTIVE` à la transition reçoivent un RewardGrant.
+La primitive tier-specific refuse directement `SUSPENDED` et `CLOSED` avec `P3502`, tandis que la
+réévaluation évite cet appel afin de ne pas annuler une Activity ou un RETURN englobant.
+
 ## FID-36 — réservation atomique
 
 La migration `0019_fid_36_atomic_redemptions.sql` ajoute `redemption`. Ses FK composites relient
