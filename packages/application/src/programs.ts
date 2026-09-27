@@ -68,12 +68,17 @@ export interface PublishDraftCommand {
   programId: string;
   versionId: string;
   expectedPublishedVersion: number;
+  expectedDraftUpdatedAt?: number;
 }
 
 function assertDraft(snapshot: ProgramVersionSnapshot): void {
   if (snapshot.version.status !== 'DRAFT') {
     throw new ProgramError('PROGRAM_VERSION_NOT_DRAFT', 'Only a DRAFT can be modified.');
   }
+}
+
+function nextDraftRevision(current: Date, observedNow: Date): Date {
+  return new Date(Math.max(observedNow.getTime(), current.getTime() + 1));
 }
 
 export class CreateLoyaltyProgram {
@@ -174,7 +179,7 @@ export class UpdateProgramDraft {
           command.expiresAfterDays === undefined
             ? snapshot.version.expiresAfterDays
             : command.expiresAfterDays,
-        updatedAt: this.dependencies.now(),
+        updatedAt: nextDraftRevision(snapshot.version.updatedAt, this.dependencies.now()),
       });
       for (const rule of snapshot.rules) {
         createEarningRule({ ...rule, mode: updated.mode, now: rule.createdAt });
@@ -197,7 +202,7 @@ export class ReplaceProgramRules {
         throw new ProgramError('PROGRAM_VERSION_NOT_FOUND', 'Program version was not found.');
       assertDraft(snapshot);
       const priorities = new Set<number>();
-      const timestamp = this.dependencies.now();
+      const timestamp = nextDraftRevision(snapshot.version.updatedAt, this.dependencies.now());
       const rules = command.rules.map((input) => {
         if (priorities.has(input.priority))
           throw new ProgramError('PROGRAM_RULE_INVALID', 'Earning rule priorities must be unique.');
@@ -211,8 +216,13 @@ export class ReplaceProgramRules {
           now: timestamp,
         });
       });
-      await transaction.replaceRules(snapshot.version, rules);
-      return { version: snapshot.version, rules };
+      const updated = reconstituteProgramVersion({
+        ...snapshot.version,
+        updatedAt: timestamp,
+      });
+      await transaction.updateDraft(updated);
+      await transaction.replaceRules(updated, rules);
+      return { version: updated, rules };
     });
   }
 }
@@ -228,7 +238,7 @@ export class UpdateProgramDraftConfiguration {
       if (!snapshot)
         throw new ProgramError('PROGRAM_VERSION_NOT_FOUND', 'Program version was not found.');
       assertDraft(snapshot);
-      const timestamp = this.dependencies.now();
+      const timestamp = nextDraftRevision(snapshot.version.updatedAt, this.dependencies.now());
       const updated = reconstituteProgramVersion({
         ...snapshot.version,
         mode: command.mode ?? snapshot.version.mode,
@@ -264,17 +274,28 @@ export class UpdateProgramDraftConfiguration {
   }
 }
 
+export interface ProgramPreviewWithRevision extends ProgramPreview {
+  draftUpdatedAt: Date;
+}
+
 export class PreviewProgramDraft {
   constructor(private readonly dependencies: ProgramUseCaseDependencies) {}
 
-  execute(tenantId: string, programId: string, versionId: string): Promise<ProgramPreview> {
+  execute(
+    tenantId: string,
+    programId: string,
+    versionId: string,
+  ): Promise<ProgramPreviewWithRevision> {
     return this.dependencies.repository.transaction(tenantId, async (transaction) => {
       const program = await transaction.findProgram(programId, true);
       if (!program) throw new ProgramError('PROGRAM_NOT_FOUND', 'Loyalty program was not found.');
       const snapshot = await transaction.findSnapshot(programId, versionId);
       if (!snapshot)
         throw new ProgramError('PROGRAM_VERSION_NOT_FOUND', 'Program version was not found.');
-      return previewProgramVersion(snapshot);
+      return {
+        ...previewProgramVersion(snapshot),
+        draftUpdatedAt: snapshot.version.updatedAt,
+      };
     });
   }
 }
@@ -290,6 +311,15 @@ export class PublishProgramDraft {
       if (!draft)
         throw new ProgramError('PROGRAM_VERSION_NOT_FOUND', 'Program version was not found.');
       assertDraft(draft);
+      if (
+        command.expectedDraftUpdatedAt !== undefined &&
+        draft.version.updatedAt.getTime() !== command.expectedDraftUpdatedAt
+      ) {
+        throw new ProgramError(
+          'PROGRAM_VERSION_PRECONDITION_FAILED',
+          'DRAFT revision does not match If-Draft-Match.',
+        );
+      }
       previewProgramVersion(draft);
       const now = this.dependencies.now();
       await transaction.publishDraft(

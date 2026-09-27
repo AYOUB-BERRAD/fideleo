@@ -20,7 +20,9 @@ import {
   type OnModuleDestroy,
   Param,
   Post,
+  Res,
 } from '@nestjs/common';
+import type { FastifyReply } from 'fastify';
 import { Pool } from 'pg';
 import { AuthenticationError, CurrentIdentity, type AuthenticatedIdentity } from './authentication';
 import { asValidationErrors, isUuid, problem, requestId } from './problem';
@@ -147,6 +149,7 @@ export class EngagementSimulationController {
     @Param('versionId') versionId: string,
     @Body() body: unknown,
     @CurrentIdentity() identity: AuthenticatedIdentity,
+    @Res({ passthrough: true }) reply: FastifyReply,
     @Headers('x-request-id') requestIdHeader?: string,
   ): Promise<EngagementSimulationResponse> {
     const currentRequestId = requestId(requestIdHeader);
@@ -176,30 +179,28 @@ export class EngagementSimulationController {
       await this.authorization.authorize(identity, tenantHeader, 'programs.publish', {
         sensitive: false,
       });
-      return response(
-        await this.simulations.simulate({
-          tenantId: tenantHeader,
-          programId,
-          versionId,
-          tier: payload.tier
-            ? { qualifyingUnits: BigInt(payload.tier.qualifyingUnits) }
-            : undefined,
-          challenge: payload.challenge
-            ? {
-                challengeDefinitionId: payload.challenge.challengeDefinitionId,
-                occurredAt: new Date(payload.challenge.occurredAt),
-                activityCount: BigInt(payload.challenge.activityCount),
-                earnedUnits: BigInt(payload.challenge.earnedUnits),
-              }
-            : undefined,
-          streak: payload.streak
-            ? {
-                streakRuleId: payload.streak.streakRuleId,
-                periods: payload.streak.periods,
-              }
-            : undefined,
-        }),
-      );
+      const result = await this.simulations.simulate({
+        tenantId: tenantHeader,
+        programId,
+        versionId,
+        tier: payload.tier ? { qualifyingUnits: BigInt(payload.tier.qualifyingUnits) } : undefined,
+        challenge: payload.challenge
+          ? {
+              challengeDefinitionId: payload.challenge.challengeDefinitionId,
+              occurredAt: new Date(payload.challenge.occurredAt),
+              activityCount: BigInt(payload.challenge.activityCount),
+              earnedUnits: BigInt(payload.challenge.earnedUnits),
+            }
+          : undefined,
+        streak: payload.streak
+          ? {
+              streakRuleId: payload.streak.streakRuleId,
+              periods: payload.streak.periods,
+            }
+          : undefined,
+      });
+      reply.header('ETag', `"draft-${result.draftUpdatedAt.getTime()}"`);
+      return response(result);
     } catch (error) {
       if (error instanceof StaffAccessError || error instanceof AuthenticationError) {
         return mapAccessError(error, currentRequestId);

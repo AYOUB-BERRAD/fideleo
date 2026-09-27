@@ -151,10 +151,20 @@ describe('FID-42 loyalty tiers API', () => {
     });
     expect(hidden.statusCode, hidden.body).toBe(404);
 
+    const preview = await server.inject({
+      method: 'POST',
+      url: `/v1/business/programs/${programId}/versions/${versionId}/preview`,
+      headers: { ...headers, 'x-tenant-id': tenantA },
+    });
     const published = await server.inject({
       method: 'POST',
       url: `/v1/business/programs/${programId}/versions/${versionId}/publication`,
-      headers: { ...headers, 'x-tenant-id': tenantA, 'if-match': '"published-0"' },
+      headers: {
+        ...headers,
+        'x-tenant-id': tenantA,
+        'if-match': '"published-0"',
+        'if-draft-match': preview.headers.etag!,
+      },
     });
     expect(published.statusCode, published.body).toBe(200);
 

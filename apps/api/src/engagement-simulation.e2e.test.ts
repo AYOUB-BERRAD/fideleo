@@ -164,10 +164,19 @@ describe('FID-45 engagement dry-run API', () => {
     };
 
     publishedVersionId = await createVersion('2026-01-01T00:00:00.000Z');
+    const publishedPreview = await server.inject({
+      method: 'POST',
+      url: `/v1/business/programs/${programId}/versions/${publishedVersionId}/preview`,
+      headers: businessHeaders(),
+    });
     const published = await server.inject({
       method: 'POST',
       url: `/v1/business/programs/${programId}/versions/${publishedVersionId}/publication`,
-      headers: { ...businessHeaders(), 'if-match': '"published-0"' },
+      headers: {
+        ...businessHeaders(),
+        'if-match': '"published-0"',
+        'if-draft-match': publishedPreview.headers.etag!,
+      },
     });
     expect(published.statusCode, published.body).toBe(200);
     draftVersionId = await createVersion('2026-10-01T00:00:00.000Z');
@@ -297,6 +306,8 @@ describe('FID-45 engagement dry-run API', () => {
     const second = await simulate();
     expect(first.statusCode, first.body).toBe(200);
     expect(second.statusCode, second.body).toBe(200);
+    expect(first.headers.etag).toMatch(/^"draft-\d+"$/u);
+    expect(second.headers.etag).toBe(first.headers.etag);
     expect(first.json()).toEqual(second.json());
     expect(first.json()).toMatchObject({
       tier: { current: { name: 'Bronze' }, next: { name: 'Or' }, unitsToNext: '25' },
@@ -309,6 +320,38 @@ describe('FID-45 engagement dry-run API', () => {
       },
     });
     expect(await counts()).toEqual(before);
+  });
+
+  it('binds both previews to the same revision and advances it after an engagement save', async () => {
+    const simulationBefore = await simulate();
+    const programBefore = await server.inject({
+      method: 'POST',
+      url: `/v1/business/programs/${programId}/versions/${draftVersionId}/preview`,
+      headers: businessHeaders(),
+    });
+    expect(programBefore.headers.etag).toBe(simulationBefore.headers.etag);
+
+    const saved = await server.inject({
+      method: 'PUT',
+      url: `/v1/business/programs/${programId}/versions/${draftVersionId}/tiers`,
+      headers: businessHeaders(),
+      payload: {
+        tiers: [
+          { rank: 1, name: 'Bronze', threshold: '0', windowDays: 365, benefits: [] },
+          { rank: 2, name: 'Or', threshold: '100', windowDays: 365, benefits: [] },
+        ],
+      },
+    });
+    expect(saved.statusCode, saved.body).toBe(200);
+
+    const simulationAfter = await simulate();
+    const programAfter = await server.inject({
+      method: 'POST',
+      url: `/v1/business/programs/${programId}/versions/${draftVersionId}/preview`,
+      headers: businessHeaders(),
+    });
+    expect(simulationAfter.headers.etag).not.toBe(simulationBefore.headers.etag);
+    expect(programAfter.headers.etag).toBe(simulationAfter.headers.etag);
   });
 
   it('stays read-only and deterministic while a real Activity commits concurrently', async () => {
@@ -438,6 +481,12 @@ describe('FID-45 engagement dry-run API', () => {
       release = resolve;
     });
     try {
+      const isolatedPreview = await server.inject({
+        method: 'POST',
+        url: `/v1/business/programs/${isolatedProgramId}/versions/${isolatedVersionId}/preview`,
+        headers: isolatedHeaders,
+      });
+      expect(isolatedPreview.statusCode, isolatedPreview.body).toBe(200);
       const read = source.withDraft(
         {
           tenantId: otherTenantId,
@@ -464,7 +513,11 @@ describe('FID-45 engagement dry-run API', () => {
         .inject({
           method: 'POST',
           url: `/v1/business/programs/${isolatedProgramId}/versions/${isolatedVersionId}/publication`,
-          headers: { ...isolatedHeaders, 'if-match': '"published-0"' },
+          headers: {
+            ...isolatedHeaders,
+            'if-match': '"published-0"',
+            'if-draft-match': isolatedPreview.headers.etag!,
+          },
         })
         .then((response) => {
           publicationSettled = true;

@@ -43,6 +43,17 @@ test('publication sends the observed If-Match and keeps form input after 412', a
     'Or local',
   );
   expect(await page.evaluate(() => window.engagementIfMatch)).toBe('"published-1"');
+  expect(await page.evaluate(() => window.engagementDraftIfMatch)).toBe('"draft-1790467200000"');
+});
+
+test('rejects previews from different DRAFT revisions before publication', async ({ mount }) => {
+  const component = await mount(<EngagementConsoleStory behavior="PREVIEW_REVISION_MISMATCH" />);
+  await component.getByRole('button', { name: 'Lancer la preview et la simulation' }).click();
+  await expect(component.getByRole('alert')).toContainText('DRAFT a changé');
+  await component.getByLabel(/Je confirme la publication/u).check();
+  await expect(
+    component.getByRole('button', { name: 'Publier cette ProgramVersion' }),
+  ).toBeDisabled();
 });
 
 test('blocks publication while a configuration section is dirty', async ({ mount }) => {
@@ -65,6 +76,11 @@ test('locks a published version even when its follow-up reread is offline', asyn
   await expect(component.getByRole('button', { name: 'Publier cette ProgramVersion' })).toHaveCount(
     0,
   );
+  await expect(component.getByRole('link', { name: 'v2 · PUBLISHED' })).toBeVisible();
+  await expect(component.getByRole('link', { name: 'v2 · DRAFT' })).toHaveCount(0);
+  await expect(
+    component.getByRole('button', { name: 'Créer une nouvelle ProgramVersion DRAFT' }),
+  ).toBeVisible();
 });
 
 test('requires a fresh simulation after a saved configuration change', async ({ mount }) => {

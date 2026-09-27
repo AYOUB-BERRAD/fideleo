@@ -553,8 +553,8 @@ export interface paths {
     get?: never;
     put?: never;
     /**
-     * Publie atomiquement un DRAFT sous précondition de version publiée
-     * @description Le verrou porte sur loyalty_program. If-Match vaut exactement "published-N", où N est le numéro métier program_version.version actuellement PUBLISHED, ou zéro avant la première publication. Un échec 412 ne modifie aucune version.
+     * Publie atomiquement un DRAFT sous préconditions de versions publiée et prévisualisée
+     * @description Le verrou porte sur loyalty_program. If-Match vaut exactement "published-N", où N est le numéro métier program_version.version actuellement PUBLISHED, ou zéro avant la première publication. If-Draft-Match reprend l'ETag du DRAFT renvoyé par les previews. Un échec 412 ne modifie aucune version.
      */
     post: operations['publishProgramDraft'];
     delete?: never;
@@ -3224,7 +3224,7 @@ export interface components {
         'application/problem+json': components['schemas']['Problem'];
       };
     };
-    /** @description If-Match est obligatoire pour publier */
+    /** @description If-Match et If-Draft-Match sont obligatoires pour publier */
     ProgramVersionRequiredProblem: {
       headers: {
         [name: string]: unknown;
@@ -3309,6 +3309,8 @@ export interface components {
   parameters: {
     /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et la permission requise par l'opération sont relus côté serveur. */
     BusinessTenantId: string;
+    /** @description ETag exact du DRAFT observé par les previews immédiatement avant publication */
+    DraftProgramIfMatch: string;
     /** @description Clé opaque de retry HTTP; distincte de l'identité durable source/sourceRef */
     IdempotencyKey: string;
     MembershipId: string;
@@ -3339,6 +3341,8 @@ export interface components {
   };
   requestBodies: never;
   headers: {
+    /** @description Révision exacte du DRAFT verrouillé pendant la preview */
+    DraftProgramETag: string;
     /** @description Version serveur du brouillon partagé */
     OnboardingETag: string;
     /** @description Numéro métier de la version actuellement PUBLISHED, distinct de tout updatedAt ou compteur artificiel */
@@ -4557,6 +4561,7 @@ export interface operations {
       /** @description Résultat explicatif sans effet de bord */
       200: {
         headers: {
+          ETag: components['headers']['DraftProgramETag'];
           [name: string]: unknown;
         };
         content: {
@@ -4605,6 +4610,7 @@ export interface operations {
       /** @description Unités entières simulées et explication ordonnée des règles appliquées */
       200: {
         headers: {
+          ETag: components['headers']['DraftProgramETag'];
           [name: string]: unknown;
         };
         content: {
@@ -4622,6 +4628,8 @@ export interface operations {
     parameters: {
       query?: never;
       header: {
+        /** @description ETag exact du DRAFT observé par les previews immédiatement avant publication */
+        'If-Draft-Match': components['parameters']['DraftProgramIfMatch'];
         /** @description Précondition optimiste: "published-N", N étant program_version.version actuellement publié; utiliser "published-0" avant la première publication */
         'If-Match': components['parameters']['PublishedProgramIfMatch'];
         /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et la permission requise par l'opération sont relus côté serveur. */

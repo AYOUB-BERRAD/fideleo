@@ -200,6 +200,7 @@ describe('versioned loyalty programs API', () => {
     });
     expect(preview.statusCode).toBe(200);
     expect(preview.json()).toMatchObject({ mode: 'POINTS', units: 7 });
+    expect(preview.headers.etag).toMatch(/^"draft-\d+"$/u);
 
     const missingPrecondition = await server.inject({
       method: 'POST',
@@ -209,6 +210,18 @@ describe('versioned loyalty programs API', () => {
     expect(missingPrecondition.statusCode).toBe(428);
     expect(missingPrecondition.json()).toMatchObject({ code: 'PROGRAM_VERSION_REQUIRED' });
 
+    const missingDraftPrecondition = await server.inject({
+      method: 'POST',
+      url: `/v1/business/programs/${programId}/versions/${firstVersionId}/publication`,
+      headers: {
+        ...ownerHeaders,
+        'x-tenant-id': tenantA,
+        'if-match': '"published-0"',
+      },
+    });
+    expect(missingDraftPrecondition.statusCode).toBe(428);
+    expect(missingDraftPrecondition.json()).toMatchObject({ code: 'PROGRAM_VERSION_REQUIRED' });
+
     const published = await server.inject({
       method: 'POST',
       url: `/v1/business/programs/${programId}/versions/${firstVersionId}/publication`,
@@ -216,6 +229,7 @@ describe('versioned loyalty programs API', () => {
         ...ownerHeaders,
         'x-tenant-id': tenantA,
         'if-match': '"published-0"',
+        'if-draft-match': preview.headers.etag!,
       },
     });
     expect(published.statusCode).toBe(200);
@@ -252,6 +266,12 @@ describe('versioned loyalty programs API', () => {
         rules: [{ priority: 1, trigger: 'QUALIFYING_ACTIVITY', config: { type: 'FIXED_VISIT' } }],
       },
     });
+    const preview = await server.inject({
+      method: 'POST',
+      url: `/v1/business/programs/${programId}/versions/${versionId}/preview`,
+      headers: { ...ownerHeaders, 'x-tenant-id': tenantA },
+    });
+    expect(preview.statusCode, preview.body).toBe(200);
     const stale = await server.inject({
       method: 'POST',
       url: `/v1/business/programs/${programId}/versions/${versionId}/publication`,
@@ -259,10 +279,30 @@ describe('versioned loyalty programs API', () => {
         ...ownerHeaders,
         'x-tenant-id': tenantA,
         'if-match': '"published-0"',
+        'if-draft-match': preview.headers.etag!,
       },
     });
     expect(stale.statusCode).toBe(412);
     expect(stale.json()).toMatchObject({ code: 'PROGRAM_VERSION_PRECONDITION_FAILED' });
+    const changed = await server.inject({
+      method: 'PATCH',
+      url: `/v1/business/programs/${programId}/versions/${versionId}`,
+      headers: { ...ownerHeaders, 'x-tenant-id': tenantA },
+      payload: { timezone: 'Africa/Nouakchott' },
+    });
+    expect(changed.statusCode, changed.body).toBe(200);
+    const staleDraft = await server.inject({
+      method: 'POST',
+      url: `/v1/business/programs/${programId}/versions/${versionId}/publication`,
+      headers: {
+        ...ownerHeaders,
+        'x-tenant-id': tenantA,
+        'if-match': '"published-1"',
+        'if-draft-match': preview.headers.etag!,
+      },
+    });
+    expect(staleDraft.statusCode).toBe(412);
+    expect(staleDraft.json()).toMatchObject({ code: 'PROGRAM_VERSION_PRECONDITION_FAILED' });
     const active = await server.inject({
       method: 'GET',
       url: '/v1/business/programs',

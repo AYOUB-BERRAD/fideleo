@@ -1596,6 +1596,7 @@
         "responses": {
           "200": {
             "description": "Unités entières simulées et explication ordonnée des règles appliquées",
+            "headers": { "ETag": { "$ref": "#/components/headers/DraftProgramETag" } },
             "content": {
               "application/json": { "schema": { "$ref": "#/components/schemas/ProgramPreview" } }
             }
@@ -1630,6 +1631,7 @@
         "responses": {
           "200": {
             "description": "Résultat explicatif sans effet de bord",
+            "headers": { "ETag": { "$ref": "#/components/headers/DraftProgramETag" } },
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/EngagementSimulation" }
@@ -1660,14 +1662,15 @@
     "/business/programs/{programId}/versions/{versionId}/publication": {
       "post": {
         "operationId": "publishProgramDraft",
-        "summary": "Publie atomiquement un DRAFT sous précondition de version publiée",
-        "description": "Le verrou porte sur loyalty_program. If-Match vaut exactement \"published-N\", où N est le numéro métier program_version.version actuellement PUBLISHED, ou zéro avant la première publication. Un échec 412 ne modifie aucune version.",
+        "summary": "Publie atomiquement un DRAFT sous préconditions de versions publiée et prévisualisée",
+        "description": "Le verrou porte sur loyalty_program. If-Match vaut exactement \"published-N\", où N est le numéro métier program_version.version actuellement PUBLISHED, ou zéro avant la première publication. If-Draft-Match reprend l'ETag du DRAFT renvoyé par les previews. Un échec 412 ne modifie aucune version.",
         "security": [{ "workOsBearer": [] }],
         "parameters": [
           { "$ref": "#/components/parameters/BusinessTenantId" },
           { "$ref": "#/components/parameters/ProgramId" },
           { "$ref": "#/components/parameters/ProgramVersionId" },
-          { "$ref": "#/components/parameters/PublishedProgramIfMatch" }
+          { "$ref": "#/components/parameters/PublishedProgramIfMatch" },
+          { "$ref": "#/components/parameters/DraftProgramIfMatch" }
         ],
         "responses": {
           "200": {
@@ -3131,6 +3134,14 @@
           "example": "\"published-2\""
         }
       },
+      "DraftProgramETag": {
+        "description": "Révision exacte du DRAFT verrouillé pendant la preview",
+        "schema": {
+          "type": "string",
+          "pattern": "^\"draft-(0|[1-9][0-9]*)\"$",
+          "example": "\"draft-1790467200000\""
+        }
+      },
       "OnboardingETag": {
         "description": "Version serveur du brouillon partagé",
         "schema": { "type": "string", "pattern": "^\"[1-9][0-9]*\"$", "example": "\"4\"" }
@@ -3247,7 +3258,7 @@
         }
       },
       "ProgramVersionRequiredProblem": {
-        "description": "If-Match est obligatoire pour publier",
+        "description": "If-Match et If-Draft-Match sont obligatoires pour publier",
         "x-fideleo-error-codes": ["PROGRAM_VERSION_REQUIRED"],
         "content": {
           "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
@@ -3402,6 +3413,13 @@
         "required": true,
         "description": "Précondition optimiste: \"published-N\", N étant program_version.version actuellement publié; utiliser \"published-0\" avant la première publication",
         "schema": { "type": "string", "pattern": "^\"published-(0|[1-9][0-9]*)\"$" }
+      },
+      "DraftProgramIfMatch": {
+        "name": "If-Draft-Match",
+        "in": "header",
+        "required": true,
+        "description": "ETag exact du DRAFT observé par les previews immédiatement avant publication",
+        "schema": { "type": "string", "pattern": "^\"draft-(0|[1-9][0-9]*)\"$" }
       },
       "RewardId": {
         "name": "rewardId",

@@ -53,6 +53,7 @@ export interface EngagementSimulationCommand {
 
 export interface EngagementSimulationResult {
   programVersionId: string;
+  draftUpdatedAt: Date;
   tier: TierSimulation | null;
   challenge: ChallengeSimulation | null;
   streak: StreakSimulation | null;
@@ -101,6 +102,7 @@ export class SimulateEngagementDraft {
 
         return {
           programVersionId: snapshot.version.id,
+          draftUpdatedAt: snapshot.version.updatedAt,
           tier: command.tier ? simulateTier(tiers, command.tier.qualifyingUnits) : null,
           challenge:
             command.challenge && challengeDefinition

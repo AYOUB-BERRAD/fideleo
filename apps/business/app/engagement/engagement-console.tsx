@@ -163,6 +163,7 @@ export function EngagementConsole({
     [suppliedTransport, tenantId],
   );
   const [version, setVersion] = useState(initial.selected);
+  const [versions, setVersions] = useState(initial.versions.items);
   const [etag, setEtag] = useState(initial.publishedEtag);
   const [tiers, setTiers] = useState<TierDraft[]>(
     initial.tiers.items.map((item) => ({
@@ -228,6 +229,7 @@ export function EngagementConsole({
   );
   const [programPreview, setProgramPreview] = useState<ProgramPreviewResponse | null>(null);
   const [simulation, setSimulation] = useState<EngagementSimulationResponse | null>(null);
+  const [draftPreviewEtag, setDraftPreviewEtag] = useState<string | null>(null);
   const [dirty, setDirty] = useState<DirtySections>({
     base: false,
     tiers: false,
@@ -241,6 +243,7 @@ export function EngagementConsole({
   const editBase: typeof setBase = (update) => {
     setProgramPreview(null);
     setSimulation(null);
+    setDraftPreviewEtag(null);
     setDirty((current) => ({ ...current, base: true }));
     setBase(update);
   };
@@ -288,18 +291,21 @@ export function EngagementConsole({
   const editTiers: typeof setTiers = (update) => {
     setProgramPreview(null);
     setSimulation(null);
+    setDraftPreviewEtag(null);
     setDirty((current) => ({ ...current, tiers: true }));
     setTiers(update);
   };
   const editChallenges: typeof setChallenges = (update) => {
     setProgramPreview(null);
     setSimulation(null);
+    setDraftPreviewEtag(null);
     setDirty((current) => ({ ...current, challenges: true }));
     setChallenges(update);
   };
   const editStreaks: typeof setStreaks = (update) => {
     setProgramPreview(null);
     setSimulation(null);
+    setDraftPreviewEtag(null);
     setDirty((current) => ({ ...current, streaks: true }));
     setStreaks(update);
   };
@@ -552,14 +558,31 @@ export function EngagementConsole({
           }),
         ]);
         if (engagement.status === 'rejected') throw engagement.reason;
-        setSimulation(engagement.value.data);
-        if (program.status === 'fulfilled') setProgramPreview(program.value.data);
-        else {
+        if (program.status === 'rejected') {
           setProgramPreview(null);
+          setSimulation(null);
+          setDraftPreviewEtag(null);
           throw new Error(
             `Simulation Engagement calculée. Preview du gain indisponible : ${messageFor(program.reason)}`,
           );
         }
+        if (
+          !program.value.etag ||
+          !engagement.value.etag ||
+          program.value.etag !== engagement.value.etag
+        ) {
+          setProgramPreview(null);
+          setSimulation(null);
+          setDraftPreviewEtag(null);
+          throw new EngagementTransportError(
+            412,
+            'PROGRAM_VERSION_PRECONDITION_FAILED',
+            'Le DRAFT a changé pendant les previews. Relancez-les avant de publier.',
+          );
+        }
+        setProgramPreview(program.value.data);
+        setSimulation(engagement.value.data);
+        setDraftPreviewEtag(program.value.etag);
       },
       'Simulation répétable terminée sans écriture métier.',
     );
@@ -568,17 +591,42 @@ export function EngagementConsole({
     run(
       'publication',
       async () => {
-        if (!version || !confirmed || hasUnsavedConfiguration || !hasFreshSimulation) return;
+        if (
+          !version ||
+          !confirmed ||
+          hasUnsavedConfiguration ||
+          !hasFreshSimulation ||
+          !draftPreviewEtag
+        )
+          return;
         const published = await transport.request<ProgramVersionResponse>(
           `${versionPath}/publication`,
-          { method: 'POST', headers: { 'if-match': etag } },
+          {
+            method: 'POST',
+            headers: { 'if-match': etag, 'if-draft-match': draftPreviewEtag },
+          },
         );
         setEtag(published.etag ?? `"published-${published.data.version}"`);
         setVersion(published.data);
+        setVersions((current) =>
+          current.map((item) =>
+            item.id === published.data.id
+              ? published.data
+              : item.status === 'PUBLISHED'
+                ? { ...item, status: 'RETIRED', retiredAt: published.data.publishedAt }
+                : item,
+          ),
+        );
         setConfirmed(false);
         try {
-          const reread = await transport.request<ProgramVersionResponse>(versionPath);
+          const [reread, listed] = await Promise.all([
+            transport.request<ProgramVersionResponse>(versionPath),
+            transport.request<ProgramVersionListResponse>(
+              `programs/${initial.program.id}/versions`,
+            ),
+          ]);
           setVersion(reread.data);
+          setVersions(listed.data.items);
         } catch {
           throw new Error(
             'Version publiée et verrouillée. La relecture réseau a échoué ; rechargez pour confirmer les données serveur.',
@@ -614,7 +662,7 @@ export function EngagementConsole({
           ) : null}
         </div>
         <nav aria-label="Versions du programme" className="engagement-version-list">
-          {initial.versions.items.map((item) => (
+          {versions.map((item) => (
             <a
               aria-current={item.id === version?.id ? 'page' : undefined}
               href={`/engagement?tenantId=${encodeURIComponent(tenantId)}&versionId=${item.id}`}
@@ -633,7 +681,7 @@ export function EngagementConsole({
 
       <MutationFeedback message={notice} error={noticeError} />
 
-      {version && !editable && !initial.versions.items.some((item) => item.status === 'DRAFT') ? (
+      {version && !editable && !versions.some((item) => item.status === 'DRAFT') ? (
         <Surface>
           <h2>Nouvelle version</h2>
           <p>

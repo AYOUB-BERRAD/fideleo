@@ -16,6 +16,9 @@ async function forward(request: Request, context: RouteContext, method: string) 
       'x-tenant-id': tenantId,
       ...(body !== undefined ? { 'content-type': 'application/json' } : {}),
       ...(request.headers.get('if-match') ? { 'if-match': request.headers.get('if-match')! } : {}),
+      ...(request.headers.get('if-draft-match')
+        ? { 'if-draft-match': request.headers.get('if-draft-match')! }
+        : {}),
     },
     body,
   });

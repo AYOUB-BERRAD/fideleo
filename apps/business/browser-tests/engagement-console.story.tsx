@@ -7,6 +7,7 @@ import { EngagementConsole, EngagementTransportError } from '../app/engagement/e
 declare global {
   interface Window {
     engagementIfMatch?: string;
+    engagementDraftIfMatch?: string;
     engagementRequestCount?: number;
     engagementConfigurationBody?: unknown;
   }
@@ -139,6 +140,7 @@ export function EngagementConsoleStory({
   behavior?:
     | 'VALIDATION_THEN_OFFLINE'
     | 'PRECONDITION'
+    | 'PREVIEW_REVISION_MISMATCH'
     | 'PUBLISH_REREAD_OFFLINE'
     | 'COUNT'
     | 'SUCCESS'
@@ -160,7 +162,7 @@ export function EngagementConsoleStory({
             units: 2,
             explanations: [],
           } as T,
-          etag: null,
+          etag: '"draft-1790467200000"',
         };
       }
       if (path.endsWith('/engagement-simulation')) {
@@ -179,7 +181,10 @@ export function EngagementConsoleStory({
             challenge: null,
             streak: null,
           } as T,
-          etag: null,
+          etag:
+            behavior === 'PREVIEW_REVISION_MISMATCH'
+              ? '"draft-1790467200001"'
+              : '"draft-1790467200000"',
         };
       }
       if (behavior === 'SUCCESS' && path.endsWith('/configuration')) {
@@ -219,7 +224,9 @@ export function EngagementConsoleStory({
           };
         }
         if (path.endsWith('/publication')) {
-          window.engagementIfMatch = new Headers(request?.headers).get('if-match') ?? '';
+          const headers = new Headers(request?.headers);
+          window.engagementIfMatch = headers.get('if-match') ?? '';
+          window.engagementDraftIfMatch = headers.get('if-draft-match') ?? '';
           throw new EngagementTransportError(
             412,
             'PROGRAM_VERSION_PRECONDITION_FAILED',

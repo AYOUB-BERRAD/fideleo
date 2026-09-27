@@ -184,6 +184,7 @@ export class PostgresChallengeGateway implements ChallengeGateway {
     challenges: readonly ChallengeDefinition[];
   }) {
     return withTenantTransaction(this.pool, input.tenantId, async (client) => {
+      const timestamp = this.now();
       try {
         await client.query('SELECT fideleo_replace_challenges($1,$2,$3,$4,$5)', [
           input.tenantId,
@@ -202,8 +203,14 @@ export class PostgresChallengeGateway implements ChallengeGateway {
               rewardExpiresAfterDays: item.rewardExpiresAfterDays,
             })),
           ),
-          this.now(),
+          timestamp,
         ]);
+        await client.query(
+          `UPDATE program_version
+           SET updated_at = GREATEST(updated_at + interval '1 millisecond', $4)
+           WHERE tenant_id = $1 AND program_id = $2 AND id = $3 AND status = 'DRAFT'`,
+          [input.tenantId, input.programId, input.versionId, timestamp],
+        );
         return listChallengeDefinitionsInTransaction(client, input.programId, input.versionId);
       } catch (error) {
         return mapError(error);
