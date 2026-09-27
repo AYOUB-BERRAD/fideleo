@@ -2173,32 +2173,28 @@ export interface components {
       streak: components['schemas']['StreakSimulation'] | null;
       tier: components['schemas']['TierSimulation'] | null;
     };
-    EngagementSimulationRequest:
-      | {
-          challenge?: {
-            activityCount: components['schemas']['PostgresNonNegativeBigint'];
-            /** Format: uuid */
-            challengeDefinitionId: string;
-            earnedUnits: components['schemas']['PostgresNonNegativeBigint'];
-            /** Format: date-time */
-            occurredAt: string;
-          };
-          streak?: {
-            periods: {
-              /** Format: date */
-              periodStartLocal: string;
-              success: boolean;
-            }[];
-            /** Format: uuid */
-            streakRuleId: string;
-          };
-          tier?: {
-            qualifyingUnits: components['schemas']['PostgresNonNegativeBigint'];
-          };
-        }
-      | unknown
-      | unknown
-      | unknown;
+    EngagementSimulationRequest: {
+      challenge?: {
+        activityCount: components['schemas']['PostgresNonNegativeBigint'];
+        /** Format: uuid */
+        challengeDefinitionId: string;
+        earnedUnits: components['schemas']['PostgresNonNegativeBigint'];
+        /** Format: date-time */
+        occurredAt: string;
+      };
+      streak?: {
+        periods: {
+          /** Format: date */
+          periodStartLocal: string;
+          success: boolean;
+        }[];
+        /** Format: uuid */
+        streakRuleId: string;
+      };
+      tier?: {
+        qualifyingUnits: components['schemas']['PostgresNonNegativeBigint'];
+      };
+    };
     /** @description Politique figée sur la ProgramVersion. AFTER_DAYS est une durée UTC écoulée exacte depuis occurredAt. */
     ExpirationPolicy:
       | {

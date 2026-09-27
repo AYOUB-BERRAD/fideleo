@@ -4632,11 +4632,7 @@
       },
       "EngagementSimulationRequest": {
         "type": "object",
-        "anyOf": [
-          { "required": ["tier"] },
-          { "required": ["challenge"] },
-          { "required": ["streak"] }
-        ],
+        "minProperties": 1,
         "properties": {
           "tier": {
             "type": "object",
