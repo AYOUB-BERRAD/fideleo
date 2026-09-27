@@ -17,6 +17,7 @@ import { PostgresAsyncCommandExecutor, type JsonValue } from './async-reliabilit
 import { PostgresLoyaltyLedgerTransaction } from './loyalty-ledger';
 import { reevaluateMembershipTierIfAvailable } from './tiers';
 import { processReversalChallengesIfAvailable } from './challenges';
+import { processReversalStreaksIfAvailable } from './streaks';
 import { withTenantTransaction } from './tenant-context';
 
 interface ReversalRow {
@@ -327,6 +328,12 @@ export class PostgresLoyaltyAdjustmentCommandGateway implements LoyaltyAdjustmen
         };
         await context.publish(event, []);
         await processReversalChallengesIfAvailable(context.client, {
+          tenantId: command.tenantId,
+          reversalId: reversal.id,
+          actorRef: command.actorRef,
+          requestId: command.requestId,
+        });
+        await processReversalStreaksIfAvailable(context.client, {
           tenantId: command.tenantId,
           reversalId: reversal.id,
           actorRef: command.actorRef,

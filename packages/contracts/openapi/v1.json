@@ -1382,6 +1382,87 @@
         }
       }
     },
+    "/business/programs/{programId}/versions/{versionId}/streaks": {
+      "parameters": [
+        { "$ref": "#/components/parameters/BusinessTenantId" },
+        { "$ref": "#/components/parameters/ProgramId" },
+        { "$ref": "#/components/parameters/ProgramVersionId" }
+      ],
+      "get": {
+        "operationId": "listProgramVersionStreaks",
+        "summary": "Liste les règles de streak d'une ProgramVersion",
+        "security": [{ "workOsBearer": [] }],
+        "responses": {
+          "200": {
+            "description": "Règles de streak historisées",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/StreakRuleList" } }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "403": { "$ref": "#/components/responses/AuthorizationProblem" },
+          "404": {
+            "description": "ProgramVersion absente",
+            "x-fideleo-error-codes": ["STREAK_PROGRAM_UNAVAILABLE"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "422": {
+            "description": "Portée invalide",
+            "x-fideleo-error-codes": ["STREAK_INVALID", "VALIDATION_FAILED"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "replaceProgramVersionStreaks",
+        "summary": "Remplace atomiquement les règles de streak d'une ProgramVersion DRAFT",
+        "description": "Le fuseau IANA doit être celui de la ProgramVersion. Les semaines commencent le lundi local.",
+        "security": [{ "workOsBearer": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/ReplaceStreakRulesRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Règles remplacées",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/StreakRuleList" } }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "403": { "$ref": "#/components/responses/AuthorizationProblem" },
+          "404": {
+            "description": "ProgramVersion absente",
+            "x-fideleo-error-codes": ["STREAK_PROGRAM_UNAVAILABLE"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "409": {
+            "description": "ProgramVersion publiée ou retirée",
+            "x-fideleo-error-codes": ["STREAK_VERSION_IMMUTABLE"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "422": {
+            "description": "Définition invalide",
+            "x-fideleo-error-codes": ["STREAK_INVALID", "VALIDATION_FAILED"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          }
+        }
+      }
+    },
     "/business/programs/{programId}/versions/{versionId}/tiers": {
       "parameters": [
         { "$ref": "#/components/parameters/BusinessTenantId" },
@@ -1549,6 +1630,44 @@
               "CHALLENGE_MEMBERSHIP_NOT_FOUND",
               "CHALLENGE_PROGRAM_UNAVAILABLE"
             ],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "422": {
+            "description": "Portée invalide",
+            "x-fideleo-error-codes": ["VALIDATION_FAILED"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          }
+        }
+      }
+    },
+    "/business/memberships/{membershipId}/streaks": {
+      "get": {
+        "operationId": "getBusinessMembershipStreaks",
+        "summary": "Lit les streaks locaux d'une Membership",
+        "security": [{ "workOsBearer": [] }],
+        "x-fideleo-audience": "staff",
+        "parameters": [
+          { "$ref": "#/components/parameters/BusinessTenantId" },
+          { "$ref": "#/components/parameters/MembershipId" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Projection streak de la version courante",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/MembershipStreakList" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "403": { "$ref": "#/components/responses/AuthorizationProblem" },
+          "404": {
+            "description": "Membership ou programme absent",
+            "x-fideleo-error-codes": ["STREAK_MEMBERSHIP_NOT_FOUND", "STREAK_PROGRAM_UNAVAILABLE"],
             "content": {
               "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
             }
@@ -2036,6 +2155,41 @@
               "CHALLENGE_MEMBERSHIP_NOT_FOUND",
               "CHALLENGE_PROGRAM_UNAVAILABLE"
             ],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "422": {
+            "description": "Portée invalide",
+            "x-fideleo-error-codes": ["VALIDATION_FAILED"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          }
+        }
+      }
+    },
+    "/me/memberships/{membershipId}/streaks": {
+      "get": {
+        "operationId": "getMyMembershipStreaks",
+        "summary": "Lit mes streaks en calendrier local",
+        "security": [{ "workOsBearer": [] }],
+        "x-fideleo-audience": "customer",
+        "parameters": [{ "$ref": "#/components/parameters/MembershipId" }],
+        "responses": {
+          "200": {
+            "description": "Projection Customer-scoped des streaks",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/MembershipStreakList" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "403": { "$ref": "#/components/responses/AuthorizationProblem" },
+          "404": {
+            "description": "Membership ou programme absent",
+            "x-fideleo-error-codes": ["STREAK_MEMBERSHIP_NOT_FOUND", "STREAK_PROGRAM_UNAVAILABLE"],
             "content": {
               "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
             }
@@ -4464,6 +4618,172 @@
         },
         "additionalProperties": false
       },
+      "StreakRuleInput": {
+        "type": "object",
+        "required": ["name", "period", "timezone", "targetPeriods", "bonusUnits"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "period": { "enum": ["DAILY", "WEEKLY"] },
+          "timezone": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "targetPeriods": { "type": "integer", "minimum": 1, "maximum": 2147483647 },
+          "bonusUnits": { "$ref": "#/components/schemas/PostgresNonNegativeBigint" }
+        },
+        "additionalProperties": false
+      },
+      "ReplaceStreakRulesRequest": {
+        "type": "object",
+        "required": ["rules"],
+        "properties": {
+          "rules": {
+            "type": "array",
+            "maxItems": 100,
+            "items": { "$ref": "#/components/schemas/StreakRuleInput" }
+          }
+        },
+        "additionalProperties": false
+      },
+      "StreakRule": {
+        "allOf": [
+          { "$ref": "#/components/schemas/StreakRuleInput" },
+          {
+            "type": "object",
+            "required": ["id", "programVersionId"],
+            "properties": {
+              "id": { "type": "string", "format": "uuid" },
+              "programVersionId": { "type": "string", "format": "uuid" }
+            }
+          }
+        ]
+      },
+      "StreakRuleList": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {
+          "items": { "type": "array", "items": { "$ref": "#/components/schemas/StreakRule" } }
+        },
+        "additionalProperties": false
+      },
+      "StreakPeriodHistory": {
+        "type": "object",
+        "required": [
+          "periodStartLocal",
+          "startsAt",
+          "endsAt",
+          "success",
+          "consecutiveSuccesses",
+          "seriesStartedOn",
+          "firstSucceededAt",
+          "invalidatedAt"
+        ],
+        "properties": {
+          "periodStartLocal": { "type": "string", "format": "date" },
+          "startsAt": { "type": "string", "format": "date-time" },
+          "endsAt": { "type": "string", "format": "date-time" },
+          "success": { "type": "boolean" },
+          "consecutiveSuccesses": { "type": "integer", "minimum": 0 },
+          "seriesStartedOn": { "type": ["string", "null"], "format": "date" },
+          "firstSucceededAt": { "type": ["string", "null"], "format": "date-time" },
+          "invalidatedAt": { "type": ["string", "null"], "format": "date-time" }
+        },
+        "additionalProperties": false
+      },
+      "StreakLateReview": {
+        "type": "object",
+        "required": [
+          "id",
+          "activityId",
+          "periodStartLocal",
+          "periodEndsAt",
+          "receivedAt",
+          "status"
+        ],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "activityId": { "type": "string", "format": "uuid" },
+          "periodStartLocal": { "type": "string", "format": "date" },
+          "periodEndsAt": { "type": "string", "format": "date-time" },
+          "receivedAt": { "type": "string", "format": "date-time" },
+          "status": { "const": "PENDING" }
+        },
+        "additionalProperties": false
+      },
+      "HistoricalStreakLateReview": {
+        "allOf": [
+          { "$ref": "#/components/schemas/StreakLateReview" },
+          {
+            "type": "object",
+            "required": ["streakRuleId", "programVersionId"],
+            "properties": {
+              "streakRuleId": { "type": "string", "format": "uuid" },
+              "programVersionId": { "type": "string", "format": "uuid" }
+            }
+          }
+        ]
+      },
+      "MembershipStreak": {
+        "allOf": [
+          { "$ref": "#/components/schemas/StreakRule" },
+          {
+            "type": "object",
+            "required": [
+              "currentPeriodStartLocal",
+              "currentPeriodStartsAt",
+              "currentPeriodEndsAt",
+              "currentPeriodSuccess",
+              "consecutiveSuccesses",
+              "longestStreak",
+              "seriesStartedOn",
+              "lastBreakPeriodStartLocal",
+              "pendingReviewCount",
+              "history",
+              "lateReviews"
+            ],
+            "properties": {
+              "currentPeriodStartLocal": { "type": "string", "format": "date" },
+              "currentPeriodStartsAt": { "type": "string", "format": "date-time" },
+              "currentPeriodEndsAt": { "type": "string", "format": "date-time" },
+              "currentPeriodSuccess": { "type": "boolean" },
+              "consecutiveSuccesses": { "type": "integer", "minimum": 0 },
+              "longestStreak": { "type": "integer", "minimum": 0 },
+              "seriesStartedOn": { "type": ["string", "null"], "format": "date" },
+              "lastBreakPeriodStartLocal": { "type": ["string", "null"], "format": "date" },
+              "pendingReviewCount": { "type": "integer", "minimum": 0 },
+              "history": {
+                "type": "array",
+                "maxItems": 50,
+                "items": { "$ref": "#/components/schemas/StreakPeriodHistory" }
+              },
+              "lateReviews": {
+                "type": "array",
+                "maxItems": 20,
+                "items": { "$ref": "#/components/schemas/StreakLateReview" }
+              }
+            }
+          }
+        ]
+      },
+      "MembershipStreakList": {
+        "type": "object",
+        "required": [
+          "membershipId",
+          "programVersionId",
+          "historicalPendingReviewCount",
+          "historicalLateReviews",
+          "items"
+        ],
+        "properties": {
+          "membershipId": { "type": "string", "format": "uuid" },
+          "programVersionId": { "type": "string", "format": "uuid" },
+          "historicalPendingReviewCount": { "type": "integer", "minimum": 0 },
+          "historicalLateReviews": {
+            "type": "array",
+            "maxItems": 20,
+            "items": { "$ref": "#/components/schemas/HistoricalStreakLateReview" }
+          },
+          "items": { "type": "array", "items": { "$ref": "#/components/schemas/MembershipStreak" } }
+        },
+        "additionalProperties": false
+      },
       "TierRewardGrantBenefit": {
         "type": "object",
         "required": ["type", "rewardVersionId", "expiresAfterDays"],
@@ -5716,6 +6036,10 @@
           "STORE_NOT_OPERATIONAL",
           "STORE_VERSION_CONFLICT",
           "STORE_VERSION_REQUIRED",
+          "STREAK_INVALID",
+          "STREAK_MEMBERSHIP_NOT_FOUND",
+          "STREAK_PROGRAM_UNAVAILABLE",
+          "STREAK_VERSION_IMMUTABLE",
           "TENANT_INVALID",
           "TENANT_NOT_FOUND",
           "TENANT_NOT_OPERATIONAL",
@@ -5839,6 +6163,10 @@
           "STORE_NOT_OPERATIONAL": [409],
           "STORE_VERSION_CONFLICT": [412],
           "STORE_VERSION_REQUIRED": [428],
+          "STREAK_INVALID": [422],
+          "STREAK_MEMBERSHIP_NOT_FOUND": [404],
+          "STREAK_PROGRAM_UNAVAILABLE": [404],
+          "STREAK_VERSION_IMMUTABLE": [409],
           "TENANT_INVALID": [422],
           "TENANT_NOT_FOUND": [404, 422],
           "TENANT_NOT_OPERATIONAL": [409, 422],

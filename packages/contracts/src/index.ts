@@ -1096,6 +1096,84 @@ export function parseReplaceChallengeDefinitionsRequest(
   return replaceChallengeDefinitionsRequestSchema.parse(value);
 }
 
+export const streakPeriodicitySchema = z.enum(['DAILY', 'WEEKLY']);
+const localDateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/u);
+const streakRuleFieldsSchema = z
+  .object({
+    name: z.string().trim().min(1).max(120),
+    period: streakPeriodicitySchema,
+    timezone: z.string().trim().min(1).max(100),
+    targetPeriods: z.number().int().min(1).max(2_147_483_647),
+    bonusUnits: postgresNonNegativeBigintSchema,
+  })
+  .strict();
+export const streakRuleInputSchema = streakRuleFieldsSchema;
+export const replaceStreakRulesRequestSchema = z
+  .object({ rules: z.array(streakRuleInputSchema).max(100) })
+  .strict();
+export type ReplaceStreakRulesRequest = z.infer<typeof replaceStreakRulesRequestSchema>;
+export const streakRuleResponseSchema = streakRuleFieldsSchema.extend({
+  id: z.string().uuid(),
+  programVersionId: z.string().uuid(),
+});
+export const streakRuleListResponseSchema = z
+  .object({ items: z.array(streakRuleResponseSchema) })
+  .strict();
+export type StreakRuleListResponse = z.infer<typeof streakRuleListResponseSchema>;
+export const streakPeriodHistorySchema = z
+  .object({
+    periodStartLocal: localDateSchema,
+    startsAt: z.string().datetime({ offset: true }),
+    endsAt: z.string().datetime({ offset: true }),
+    success: z.boolean(),
+    consecutiveSuccesses: z.number().int().nonnegative(),
+    seriesStartedOn: localDateSchema.nullable(),
+    firstSucceededAt: z.string().datetime({ offset: true }).nullable(),
+    invalidatedAt: z.string().datetime({ offset: true }).nullable(),
+  })
+  .strict();
+export const streakLateReviewSchema = z
+  .object({
+    id: z.string().uuid(),
+    activityId: z.string().uuid(),
+    periodStartLocal: localDateSchema,
+    periodEndsAt: z.string().datetime({ offset: true }),
+    receivedAt: z.string().datetime({ offset: true }),
+    status: z.literal('PENDING'),
+  })
+  .strict();
+export const historicalStreakLateReviewSchema = streakLateReviewSchema.extend({
+  streakRuleId: z.string().uuid(),
+  programVersionId: z.string().uuid(),
+});
+export const membershipStreakResponseSchema = streakRuleResponseSchema.extend({
+  currentPeriodStartLocal: localDateSchema,
+  currentPeriodStartsAt: z.string().datetime({ offset: true }),
+  currentPeriodEndsAt: z.string().datetime({ offset: true }),
+  currentPeriodSuccess: z.boolean(),
+  consecutiveSuccesses: z.number().int().nonnegative(),
+  longestStreak: z.number().int().nonnegative(),
+  seriesStartedOn: localDateSchema.nullable(),
+  lastBreakPeriodStartLocal: localDateSchema.nullable(),
+  pendingReviewCount: z.number().int().nonnegative(),
+  history: z.array(streakPeriodHistorySchema).max(50),
+  lateReviews: z.array(streakLateReviewSchema).max(20),
+});
+export const membershipStreakListResponseSchema = z
+  .object({
+    membershipId: z.string().uuid(),
+    programVersionId: z.string().uuid(),
+    historicalPendingReviewCount: z.number().int().nonnegative(),
+    historicalLateReviews: z.array(historicalStreakLateReviewSchema).max(20),
+    items: z.array(membershipStreakResponseSchema),
+  })
+  .strict();
+export type MembershipStreakListResponse = z.infer<typeof membershipStreakListResponseSchema>;
+
+export function parseReplaceStreakRulesRequest(value: unknown): ReplaceStreakRulesRequest {
+  return replaceStreakRulesRequestSchema.parse(value);
+}
+
 export function parseReplaceTierDefinitionsRequest(value: unknown): ReplaceTierDefinitionsRequest {
   return replaceTierDefinitionsRequestSchema.parse(value);
 }
@@ -1606,6 +1684,10 @@ export const apiErrorCodeValues = [
   'STORE_NOT_OPERATIONAL',
   'STORE_VERSION_CONFLICT',
   'STORE_VERSION_REQUIRED',
+  'STREAK_INVALID',
+  'STREAK_MEMBERSHIP_NOT_FOUND',
+  'STREAK_PROGRAM_UNAVAILABLE',
+  'STREAK_VERSION_IMMUTABLE',
   'TENANT_INVALID',
   'TENANT_NOT_FOUND',
   'TENANT_NOT_OPERATIONAL',
@@ -1733,6 +1815,10 @@ export const apiErrorStatuses = {
   STORE_NOT_OPERATIONAL: [409],
   STORE_VERSION_CONFLICT: [412],
   STORE_VERSION_REQUIRED: [428],
+  STREAK_INVALID: [422],
+  STREAK_MEMBERSHIP_NOT_FOUND: [404],
+  STREAK_PROGRAM_UNAVAILABLE: [404],
+  STREAK_VERSION_IMMUTABLE: [409],
   TENANT_INVALID: [422],
   TENANT_NOT_FOUND: [404, 422],
   TENANT_NOT_OPERATIONAL: [409, 422],
@@ -1918,6 +2004,22 @@ export const challengeCompletedEventV1PayloadSchema = z
   })
   .strict();
 
+export const streakChangedEventV1PayloadSchema = z
+  .object({
+    streakRuleId: z.string().uuid(),
+    streakProgressId: z.string().uuid(),
+    streakPeriodId: z.string().uuid(),
+    membershipId: z.string().uuid(),
+    programVersionId: z.string().uuid(),
+    periodStartLocal: localDateSchema,
+    success: z.boolean(),
+    consecutiveSuccesses: z.number().int().nonnegative(),
+    seriesStartedOn: localDateSchema.nullable(),
+    changedAt: z.string().datetime({ offset: true }),
+    bonusLedgerEntryId: z.string().uuid().nullable(),
+  })
+  .strict();
+
 export const redemptionEventV1PayloadSchema = z
   .object({
     redemptionId: z.string().uuid(),
@@ -2059,6 +2161,16 @@ export const challengeCompletedEventV1Schema = domainEventMetadataSchema
   })
   .strict();
 
+export const streakChangedEventV1Schema = domainEventMetadataSchema
+  .extend({
+    type: z.literal('streak.changed'),
+    schemaVersion: z.literal(1),
+    tenantId: z.string().uuid(),
+    aggregateType: z.literal('membership-streak'),
+    payload: streakChangedEventV1PayloadSchema,
+  })
+  .strict();
+
 const redemptionEventBaseSchema = domainEventMetadataSchema.extend({
   schemaVersion: z.literal(1),
   tenantId: z.string().uuid(),
@@ -2127,6 +2239,12 @@ export const domainEventRegistry = {
       payloadSchema: challengeCompletedEventV1PayloadSchema,
     },
   },
+  'streak.changed': {
+    1: {
+      eventSchema: streakChangedEventV1Schema,
+      payloadSchema: streakChangedEventV1PayloadSchema,
+    },
+  },
   'redemption.reserved': {
     1: {
       eventSchema: redemptionReservedEventV1Schema,
@@ -2183,6 +2301,7 @@ export const domainEventEnvelopeSchema = z.union([
   rewardGrantedEventV1Schema,
   tierChangedEventV1Schema,
   challengeCompletedEventV1Schema,
+  streakChangedEventV1Schema,
   redemptionReservedEventV1Schema,
   redemptionCancelledEventV1Schema,
   redemptionExpiredEventV1Schema,
@@ -2223,6 +2342,8 @@ export type ChallengeCompletedEventV1Payload = z.infer<
   typeof challengeCompletedEventV1PayloadSchema
 >;
 export type ChallengeCompletedEventV1 = z.infer<typeof challengeCompletedEventV1Schema>;
+export type StreakChangedEventV1Payload = z.infer<typeof streakChangedEventV1PayloadSchema>;
+export type StreakChangedEventV1 = z.infer<typeof streakChangedEventV1Schema>;
 export type RedemptionReservedEventV1 = z.infer<typeof redemptionReservedEventV1Schema>;
 export type RedemptionCancelledEventV1 = z.infer<typeof redemptionCancelledEventV1Schema>;
 export type RedemptionExpiredEventV1 = z.infer<typeof redemptionExpiredEventV1Schema>;

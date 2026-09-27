@@ -1,0 +1,127 @@
+import { randomUUID } from 'node:crypto';
+import { copyFile, mkdtemp, readdir, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { Pool } from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { closePoolsAndDropTestDatabase } from './migration-test-teardown';
+import { runMigrations } from './migrations';
+
+const ownerUrl =
+  process.env.DATABASE_MIGRATION_URL ??
+  'postgresql://fideleo_owner:local_owner_only@localhost:5432/fideleo';
+const databaseName = `fideleo_fid44_upgrade_${randomUUID().replaceAll('-', '')}`;
+
+function inDatabase(connectionString: string, database: string): string {
+  const url = new URL(connectionString);
+  url.pathname = `/${database}`;
+  return url.toString();
+}
+
+describe('FID-44 streak migration upgrade from 0034', () => {
+  const adminPool = new Pool({ connectionString: inDatabase(ownerUrl, 'fideleo') });
+  let ownerPool: Pool;
+  let previousDirectory: string;
+  const migrationsDirectory = path.resolve('packages/database/migrations');
+
+  beforeAll(async () => {
+    await adminPool.query(`CREATE DATABASE ${databaseName}`);
+    ownerPool = new Pool({ connectionString: inDatabase(ownerUrl, databaseName) });
+    previousDirectory = await mkdtemp(path.join(tmpdir(), 'fideleo-fid44-pre-'));
+    const filenames = (await readdir(migrationsDirectory)).filter(
+      (filename) => filename.endsWith('.sql') && filename < '0035_',
+    );
+    await Promise.all(
+      filenames.map((filename) =>
+        copyFile(path.join(migrationsDirectory, filename), path.join(previousDirectory, filename)),
+      ),
+    );
+    const migrated = await runMigrations(ownerPool, previousDirectory);
+    expect(migrated.applied.at(-1)).toBe('0034_fid_43_reward_revocation_projection.sql');
+  }, 30_000);
+
+  afterAll(async () => {
+    const errors: unknown[] = [];
+    try {
+      await closePoolsAndDropTestDatabase(adminPool, databaseName, ownerPool ? [ownerPool] : []);
+    } catch (error) {
+      errors.push(error);
+    }
+    try {
+      await adminPool.end();
+    } catch (error) {
+      errors.push(error);
+    }
+    try {
+      if (previousDirectory) await rm(previousDirectory, { recursive: true, force: true });
+    } catch (error) {
+      errors.push(error);
+    }
+    if (errors.length) throw new AggregateError(errors, 'FID-44 migration teardown failed.');
+  });
+
+  it('applies additively, preserves data, restricts writes, and reruns cleanly', async () => {
+    const tenantId = randomUUID();
+    await ownerPool.query(
+      `INSERT INTO tenant(id,name,slug,status,locale,brand_config,created_at,updated_at,suspended_at)
+       VALUES($1,'FID-44 existing tenant',$2,'ACTIVE','fr-FR',$3,clock_timestamp(),clock_timestamp(),NULL)`,
+      [tenantId, `fid44-upgrade-${tenantId.slice(0, 8)}`, { primaryColor: '#123ABC' }],
+    );
+    expect(await runMigrations(ownerPool, migrationsDirectory)).toEqual({
+      applied: ['0035_fid_44_local_calendar_streaks.sql'],
+      pending: [],
+    });
+    expect(await runMigrations(ownerPool, migrationsDirectory)).toEqual({
+      applied: [],
+      pending: [],
+    });
+    expect(await runMigrations(ownerPool, migrationsDirectory, false)).toEqual({
+      applied: [],
+      pending: [],
+    });
+    const proof = await ownerPool.query<{
+      tenants: string;
+      rule_table: string;
+      period_table: string;
+      contribution_table: string;
+      review_table: string;
+      process_function: string;
+      projection_function: string;
+      public_process: boolean;
+      app_process: boolean;
+      app_projection: boolean;
+      rule_rls: boolean;
+      period_rls: boolean;
+    }>(
+      `SELECT
+       (SELECT count(*) FROM tenant WHERE id=$1)::text tenants,
+       to_regclass('streak_rule')::text rule_table,
+       to_regclass('streak_period')::text period_table,
+       to_regclass('streak_contribution')::text contribution_table,
+       to_regclass('streak_late_review')::text review_table,
+       to_regprocedure('fideleo_process_activity_streaks(uuid,uuid,text,uuid)')::text process_function,
+       to_regprocedure('fideleo_read_membership_streaks(uuid,uuid,timestamptz,uuid)')::text projection_function,
+       has_function_privilege('public','fideleo_process_activity_streaks(uuid,uuid,text,uuid)','EXECUTE') public_process,
+       has_function_privilege('fideleo_app','fideleo_process_activity_streaks(uuid,uuid,text,uuid)','EXECUTE') app_process,
+       has_function_privilege('fideleo_app','fideleo_read_membership_streaks(uuid,uuid,timestamptz,uuid)','EXECUTE') app_projection,
+       (SELECT relrowsecurity AND relforcerowsecurity FROM pg_class WHERE oid='streak_rule'::regclass) rule_rls,
+       (SELECT relrowsecurity AND relforcerowsecurity FROM pg_class WHERE oid='streak_period'::regclass) period_rls`,
+      [tenantId],
+    );
+    expect(proof.rows[0]).toEqual({
+      tenants: '1',
+      rule_table: 'streak_rule',
+      period_table: 'streak_period',
+      contribution_table: 'streak_contribution',
+      review_table: 'streak_late_review',
+      process_function: 'fideleo_process_activity_streaks(uuid,uuid,text,uuid)',
+      projection_function:
+        'fideleo_read_membership_streaks(uuid,uuid,timestamp with time zone,uuid)',
+      public_process: false,
+      app_process: true,
+      app_projection: true,
+      rule_rls: true,
+      period_rls: true,
+    });
+  }, 30_000);
+});

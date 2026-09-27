@@ -24,6 +24,7 @@ import { PostgresAsyncCommandExecutor, type JsonValue } from './async-reliabilit
 import { PostgresLoyaltyLedgerTransaction } from './loyalty-ledger';
 import { reevaluateMembershipTierIfAvailable } from './tiers';
 import { processActivityChallengesIfAvailable } from './challenges';
+import { processActivityStreaksIfAvailable } from './streaks';
 import { withTenantTransaction } from './tenant-context';
 
 interface ActivityRow {
@@ -314,6 +315,14 @@ export class PostgresActivityCommandGateway implements ActivityCommandGateway {
            )`,
           [command.tenantId, command.source, command.sourceRef],
         );
+        // Membership is the common lock root for account and engagement projections. Serialize
+        // distinct sources before PostgreSQL upgrades the Membership lock in ensureAccount.
+        await context.client.query(
+          `SELECT pg_advisory_xact_lock(
+             hashtextextended(jsonb_build_array('activity-membership', $1::text, $2::text)::text, 0)
+           )`,
+          [command.tenantId, command.membershipId],
+        );
         const replay = await this.replayExisting(context.client, command, context.replayFrom);
         if (replay) return replay;
 
@@ -430,6 +439,12 @@ export class PostgresActivityCommandGateway implements ActivityCommandGateway {
         };
         await context.publish(event, []);
         await processActivityChallengesIfAvailable(context.client, {
+          tenantId: command.tenantId,
+          activityId: activity.id,
+          actorRef: command.actorRef,
+          requestId: command.requestId,
+        });
+        await processActivityStreaksIfAvailable(context.client, {
           tenantId: command.tenantId,
           activityId: activity.id,
           actorRef: command.actorRef,

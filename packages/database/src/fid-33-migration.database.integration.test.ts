@@ -322,6 +322,7 @@ describe('FID-33 migration backfill from FID-32 data', () => {
         '0032_fid_42_second_review_fixes.sql',
         '0033_fid_43_dated_challenges.sql',
         '0034_fid_43_reward_revocation_projection.sql',
+        '0035_fid_44_local_calendar_streaks.sql',
       ],
       pending: [],
     });
