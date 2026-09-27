@@ -506,26 +506,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  '/business/programs/{programId}/versions/{versionId}/engagement-publication': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Publie atomiquement le DRAFT exactement prévisualisé par la surface Engagement
-     * @description Réutilise le workflow ProgramVersion et son verrou loyalty_program. If-Match protège la version publiée et If-Draft-Match doit reprendre l'ETag identique renvoyé par les deux previews. Une révision DRAFT différente produit 412 sans mutation.
-     */
-    post: operations['publishProgramEngagementDraft'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   '/business/programs/{programId}/versions/{versionId}/engagement-simulation': {
     parameters: {
       query?: never;
@@ -3349,8 +3329,6 @@ export interface components {
     PublishedProgramIfMatch: string;
     PublishedRewardIfMatch: string;
     RedemptionId: string;
-    /** @description ETag exact du DRAFT observé par les deux previews Engagement immédiatement avant publication */
-    RequiredDraftProgramIfMatch: string;
     RewardCursor: string;
     RewardId: string;
     RewardIfMatch: string;
@@ -4558,45 +4536,6 @@ export interface operations {
       404: components['responses']['ProgramNotFoundProblem'];
       409: components['responses']['ProgramConflictProblem'];
       422: components['responses']['ProgramValidationProblem'];
-      503: components['responses']['IdentityProviderProblem'];
-    };
-  };
-  publishProgramEngagementDraft: {
-    parameters: {
-      query?: never;
-      header: {
-        /** @description ETag exact du DRAFT observé par les deux previews Engagement immédiatement avant publication */
-        'If-Draft-Match': components['parameters']['RequiredDraftProgramIfMatch'];
-        /** @description Précondition optimiste: "published-N", N étant program_version.version actuellement publié; utiliser "published-0" avant la première publication */
-        'If-Match': components['parameters']['PublishedProgramIfMatch'];
-        /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et la permission requise par l'opération sont relus côté serveur. */
-        'X-Tenant-Id': components['parameters']['BusinessTenantId'];
-      };
-      path: {
-        programId: components['parameters']['ProgramId'];
-        versionId: components['parameters']['ProgramVersionId'];
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description DRAFT prévisualisé publié et éventuelle ancienne version retirée dans la même transaction */
-      200: {
-        headers: {
-          ETag: components['headers']['PublishedProgramETag'];
-          [name: string]: unknown;
-        };
-        content: {
-          'application/json': components['schemas']['ProgramVersion'];
-        };
-      };
-      401: components['responses']['AuthenticationProblem'];
-      403: components['responses']['AuthorizationProblem'];
-      404: components['responses']['ProgramNotFoundProblem'];
-      409: components['responses']['ProgramConflictProblem'];
-      412: components['responses']['ProgramPreconditionProblem'];
-      422: components['responses']['ProgramValidationProblem'];
-      428: components['responses']['ProgramVersionRequiredProblem'];
       503: components['responses']['IdentityProviderProblem'];
     };
   };

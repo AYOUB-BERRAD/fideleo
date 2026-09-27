@@ -458,26 +458,40 @@ export function EngagementConsole({
     run(
       'challenges',
       async () => {
+        const payloadChallenges = challenges.map((challenge) => {
+          const startsAt = new Date(challenge.startsAt);
+          const endsAt = new Date(challenge.endsAt);
+          if (
+            Number.isNaN(startsAt.getTime()) ||
+            Number.isNaN(endsAt.getTime()) ||
+            startsAt >= endsAt
+          ) {
+            throw new EngagementTransportError(
+              422,
+              'CHALLENGE_INVALID',
+              'Vérifiez les dates de début et de fin du challenge ; la fin doit être postérieure au début.',
+            );
+          }
+          return {
+            name: challenge.name,
+            metric: challenge.metric,
+            target: challenge.target,
+            startsAt: startsAt.toISOString(),
+            endsAt: endsAt.toISOString(),
+            bonusUnits: challenge.bonusUnits,
+            rewardVersionId: challenge.rewardVersionId || null,
+            rewardExpiresAfterDays: challenge.rewardVersionId
+              ? challenge.rewardExpiresAfterDays
+                ? Number(challenge.rewardExpiresAfterDays)
+                : null
+              : null,
+          };
+        });
         const saved = await transport.request<ChallengeDefinitionListResponse>(
           `${versionPath}/challenges`,
           {
             method: 'PUT',
-            body: JSON.stringify({
-              challenges: challenges.map((challenge) => ({
-                name: challenge.name,
-                metric: challenge.metric,
-                target: challenge.target,
-                startsAt: new Date(challenge.startsAt).toISOString(),
-                endsAt: new Date(challenge.endsAt).toISOString(),
-                bonusUnits: challenge.bonusUnits,
-                rewardVersionId: challenge.rewardVersionId || null,
-                rewardExpiresAfterDays: challenge.rewardVersionId
-                  ? challenge.rewardExpiresAfterDays
-                    ? Number(challenge.rewardExpiresAfterDays)
-                    : null
-                  : null,
-              })),
-            }),
+            body: JSON.stringify({ challenges: payloadChallenges }),
           },
         );
         setChallenges(
@@ -600,7 +614,7 @@ export function EngagementConsole({
         )
           return;
         const published = await transport.request<ProgramVersionResponse>(
-          `${versionPath}/engagement-publication`,
+          `${versionPath}/publication`,
           {
             method: 'POST',
             headers: { 'if-match': etag, 'if-draft-match': draftPreviewEtag },

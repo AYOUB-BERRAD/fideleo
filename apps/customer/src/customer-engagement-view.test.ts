@@ -6,6 +6,7 @@ import {
   customerTierViewModel,
   CUSTOMER_TIER_HISTORY_LIMIT,
   historicalStreakReviews,
+  historicalStreakReviewCountLabel,
 } from './customer-engagement-view';
 import { formatCustomerDate } from './i18n';
 
@@ -136,7 +137,7 @@ describe('Customer engagement presentation', () => {
     const view: CustomerStreaks = {
       membershipId,
       programVersionId,
-      historicalPendingReviewCount: 1,
+      historicalPendingReviewCount: 30,
       historicalLateReviews: [
         {
           ...lateReview,
@@ -161,7 +162,7 @@ describe('Customer engagement presentation', () => {
           longestStreak: 4,
           seriesStartedOn: '2026-10-12',
           lastBreakPeriodStartLocal: '2026-10-05',
-          pendingReviewCount: 1,
+          pendingReviewCount: 25,
           history: [
             {
               periodStartLocal: '2026-10-19',
@@ -186,7 +187,11 @@ describe('Customer engagement presentation', () => {
       formatCustomerDate('2026-11-01T23:00:00Z', 'ar', 'Europe/Paris'),
     );
     expect(model.reviews[0]).toContain('PENDING');
+    expect(model.reviewCountLabel).toContain('25');
+    expect(model.reviewCountLabel).toContain('1 تفاصيل');
     expect(historicalStreakReviews(view, 'ar')).toHaveLength(1);
+    expect(historicalStreakReviewCountLabel(view, 'ar')).toContain('30');
+    expect(historicalStreakReviewCountLabel(view, 'ar')).toContain('1 تفاصيل');
   });
 
   it('routes dynamic tier and challenge copy through the Arabic catalogue', () => {

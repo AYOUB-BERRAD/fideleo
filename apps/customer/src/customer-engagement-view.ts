@@ -110,6 +110,7 @@ export type CustomerStreakViewModel = {
   deadline: string;
   history: readonly string[];
   reviews: readonly string[];
+  reviewCountLabel: string | null;
 };
 
 export function customerStreakViewModels(
@@ -146,6 +147,10 @@ export function customerStreakViewModels(
       (review) =>
         `${translate(locale, 'pendingReview')} ${review.periodStartLocal}, ${translate(locale, 'receivedOn')} ${formatCustomerDate(review.receivedAt, locale)}`,
     ),
+    reviewCountLabel:
+      item.pendingReviewCount > 0
+        ? `${translate(locale, 'pendingReviewTotal')} : ${item.pendingReviewCount} · ${item.lateReviews.length} ${translate(locale, 'reviewDetailsShown')}`
+        : null,
   }));
 }
 
@@ -154,4 +159,13 @@ export function historicalStreakReviews(view: CustomerStreaks, locale: CustomerL
     (review) =>
       `${translate(locale, 'historicalPendingReview')} ${review.periodStartLocal}, ${translate(locale, 'receivedOn')} ${formatCustomerDate(review.receivedAt, locale)}`,
   );
+}
+
+export function historicalStreakReviewCountLabel(
+  view: CustomerStreaks,
+  locale: CustomerLocale,
+): string | null {
+  return view.historicalPendingReviewCount > 0
+    ? `${translate(locale, 'historicalPendingReviewTotal')} : ${view.historicalPendingReviewCount} · ${view.historicalLateReviews.length} ${translate(locale, 'reviewDetailsShown')}`
+    : null;
 }

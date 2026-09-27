@@ -70,6 +70,7 @@ import {
   customerStreakViewModels,
   customerTierViewModel,
   historicalStreakReviews,
+  historicalStreakReviewCountLabel,
 } from './src/customer-engagement-view';
 import {
   ExpoSecureCustomerAuthorizationStorage,
@@ -1776,6 +1777,9 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
     const challengeModels = challenges ? customerChallengeViewModels(challenges, locale) : [];
     const streakModels = streaks ? customerStreakViewModels(streaks, locale) : [];
     const historicalReviews = streaks ? historicalStreakReviews(streaks, locale) : [];
+    const historicalReviewCountLabel = streaks
+      ? historicalStreakReviewCountLabel(streaks, locale)
+      : null;
     const unavailable = loading !== 'engagement' && (!challenges || !streaks);
     return (
       <View style={{ backgroundColor: colors.background, direction, flex: 1 }}>
@@ -1900,6 +1904,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
                               {review}
                             </Feedback>
                           ))}
+                          {streak.reviewCountLabel ? <Text>{streak.reviewCountLabel}</Text> : null}
                         </View>
                       </Card>
                     ))
@@ -1909,6 +1914,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
                       {review}
                     </Feedback>
                   ))}
+                  {historicalReviewCountLabel ? <Text>{historicalReviewCountLabel}</Text> : null}
                   {historicalReviews.length > 0 ? (
                     <Text>{translate(locale, 'pendingReviewExplanation')}</Text>
                   ) : null}

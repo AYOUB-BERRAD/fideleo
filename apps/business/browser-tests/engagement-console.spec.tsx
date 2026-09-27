@@ -159,6 +159,19 @@ test('validates base and rule payloads before the first mutation', async ({ moun
   expect(await page.evaluate(() => window.engagementRequestCount)).toBe(0);
 });
 
+test('validates challenge dates before ISO conversion or network mutation', async ({
+  mount,
+  page,
+}) => {
+  const component = await mount(<EngagementConsoleStory behavior="COUNT" withBenefits />);
+  const challenge = component.getByRole('group', { name: 'Challenge 1' });
+  await challenge.getByLabel('Début').fill('');
+  await component.getByRole('button', { name: 'Enregistrer les challenges' }).click();
+  await expect(component.getByRole('alert')).toContainText('422');
+  await expect(component.getByRole('alert')).toContainText('dates de début et de fin');
+  expect(await page.evaluate(() => window.engagementRequestCount)).toBe(0);
+});
+
 test('controls are keyboard reachable and expose labelled errors', async ({ mount, page }) => {
   const component = await mount(<EngagementConsoleStory />);
   await component.getByLabel('Mode').focus();

@@ -1691,38 +1691,6 @@
         }
       }
     },
-    "/business/programs/{programId}/versions/{versionId}/engagement-publication": {
-      "post": {
-        "operationId": "publishProgramEngagementDraft",
-        "summary": "Publie atomiquement le DRAFT exactement prévisualisé par la surface Engagement",
-        "description": "Réutilise le workflow ProgramVersion et son verrou loyalty_program. If-Match protège la version publiée et If-Draft-Match doit reprendre l'ETag identique renvoyé par les deux previews. Une révision DRAFT différente produit 412 sans mutation.",
-        "security": [{ "workOsBearer": [] }],
-        "parameters": [
-          { "$ref": "#/components/parameters/BusinessTenantId" },
-          { "$ref": "#/components/parameters/ProgramId" },
-          { "$ref": "#/components/parameters/ProgramVersionId" },
-          { "$ref": "#/components/parameters/PublishedProgramIfMatch" },
-          { "$ref": "#/components/parameters/RequiredDraftProgramIfMatch" }
-        ],
-        "responses": {
-          "200": {
-            "description": "DRAFT prévisualisé publié et éventuelle ancienne version retirée dans la même transaction",
-            "headers": { "ETag": { "$ref": "#/components/headers/PublishedProgramETag" } },
-            "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/ProgramVersion" } }
-            }
-          },
-          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
-          "403": { "$ref": "#/components/responses/AuthorizationProblem" },
-          "404": { "$ref": "#/components/responses/ProgramNotFoundProblem" },
-          "409": { "$ref": "#/components/responses/ProgramConflictProblem" },
-          "412": { "$ref": "#/components/responses/ProgramPreconditionProblem" },
-          "422": { "$ref": "#/components/responses/ProgramValidationProblem" },
-          "428": { "$ref": "#/components/responses/ProgramVersionRequiredProblem" },
-          "503": { "$ref": "#/components/responses/IdentityProviderProblem" }
-        }
-      }
-    },
     "/business/memberships/{membershipId}/challenges": {
       "get": {
         "operationId": "getBusinessMembershipChallenges",
@@ -3451,13 +3419,6 @@
         "in": "header",
         "required": false,
         "description": "Renforcement optionnel du workflow historique avec l'ETag du DRAFT observé",
-        "schema": { "type": "string", "pattern": "^\"draft-(0|[1-9][0-9]*)\"$" }
-      },
-      "RequiredDraftProgramIfMatch": {
-        "name": "If-Draft-Match",
-        "in": "header",
-        "required": true,
-        "description": "ETag exact du DRAFT observé par les deux previews Engagement immédiatement avant publication",
         "schema": { "type": "string", "pattern": "^\"draft-(0|[1-9][0-9]*)\"$" }
       },
       "RewardId": {
