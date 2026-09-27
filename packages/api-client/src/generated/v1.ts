@@ -112,6 +112,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/business/memberships/{membershipId}/challenges': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Lit la progression challenge d'une Membership */
+    get: operations['getBusinessMembershipChallenges'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/business/memberships/{membershipId}/tier': {
     parameters: {
       query?: never;
@@ -426,6 +443,33 @@ export interface paths {
     head?: never;
     /** Modifie uniquement mode, fuseau ou date effective d'un DRAFT */
     patch: operations['updateProgramDraft'];
+    trace?: never;
+  };
+  '/business/programs/{programId}/versions/{versionId}/challenges': {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et la permission requise par l'opération sont relus côté serveur. */
+        'X-Tenant-Id': components['parameters']['BusinessTenantId'];
+      };
+      path: {
+        programId: components['parameters']['ProgramId'];
+        versionId: components['parameters']['ProgramVersionId'];
+      };
+      cookie?: never;
+    };
+    /** Liste les challenges datés d'une ProgramVersion */
+    get: operations['listProgramVersionChallenges'];
+    /**
+     * Remplace atomiquement les challenges d'une ProgramVersion DRAFT
+     * @description Les périodes sont semi-ouvertes [startsAt, endsAt) et évaluées sur Activity.occurredAt.
+     */
+    put: operations['replaceProgramVersionChallenges'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
     trace?: never;
   };
   '/business/programs/{programId}/versions/{versionId}/preview': {
@@ -854,6 +898,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/me/memberships/{membershipId}/challenges': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Lit mes challenges datés et leur progression */
+    get: operations['getMyMembershipChallenges'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/me/memberships/{membershipId}/closure': {
     parameters: {
       query?: never;
@@ -1250,6 +1311,11 @@ export interface components {
       | 'ADJUSTMENT_ACTIVITY_NOT_FOUND'
       | 'ADJUSTMENT_INVALID'
       | 'ADJUSTMENT_SOURCE_CONFLICT'
+      | 'CHALLENGE_INVALID'
+      | 'CHALLENGE_MEMBERSHIP_NOT_ELIGIBLE'
+      | 'CHALLENGE_MEMBERSHIP_NOT_FOUND'
+      | 'CHALLENGE_PROGRAM_UNAVAILABLE'
+      | 'CHALLENGE_VERSION_IMMUTABLE'
       | 'ACTIVITY_INVALID'
       | 'ACTIVITY_MEMBERSHIP_NOT_ELIGIBLE'
       | 'ACTIVITY_SOURCE_CONFLICT'
@@ -1536,6 +1602,29 @@ export interface components {
         id: string;
         name: string;
       }[];
+    };
+    ChallengeDefinition: components['schemas']['ChallengeDefinitionInput'] & {
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      programVersionId: string;
+    };
+    ChallengeDefinitionInput: {
+      bonusUnits: components['schemas']['PostgresNonNegativeBigint'];
+      /** Format: date-time */
+      endsAt: string;
+      /** @enum {unknown} */
+      metric: 'ACTIVITY_COUNT' | 'EARNED_UNITS';
+      name: string;
+      rewardExpiresAfterDays: number | null;
+      /** Format: uuid */
+      rewardVersionId: string | null;
+      /** Format: date-time */
+      startsAt: string;
+      target: components['schemas']['PostgresPositiveBigint'];
+    };
+    ChallengeDefinitionList: {
+      items: components['schemas']['ChallengeDefinition'][];
     };
     /** @enum {string} */
     ConsentChannel: 'EMAIL';
@@ -1899,7 +1988,7 @@ export interface components {
       rewardVersionId: string;
       unit: components['schemas']['ProgramMode'];
       /** @enum {string} */
-      validity: 'NOT_YET_VALID' | 'VALID' | 'EXPIRED';
+      validity: 'NOT_YET_VALID' | 'VALID' | 'EXPIRED' | 'REVOKED';
     };
     CustomerRewardGrantList: {
       items: components['schemas']['CustomerRewardGrant'][];
@@ -2049,6 +2138,23 @@ export interface components {
       tenantId: string;
       /** Format: date-time */
       updatedAt: string;
+    };
+    MembershipChallenge: components['schemas']['ChallengeDefinition'] & {
+      /** Format: date-time */
+      completedAt: string | null;
+      /** Format: date-time */
+      disqualifiedAt: string | null;
+      progress: components['schemas']['PostgresNonNegativeBigint'];
+      rewardRevoked: boolean;
+      /** @enum {unknown} */
+      state: 'UPCOMING' | 'ACTIVE' | 'ENDED';
+    };
+    MembershipChallengeList: {
+      items: components['schemas']['MembershipChallenge'][];
+      /** Format: uuid */
+      membershipId: string;
+      /** Format: uuid */
+      programVersionId: string;
     };
     MembershipList: {
       items: components['schemas']['Membership'][];
@@ -2388,6 +2494,8 @@ export interface components {
       /** @constant */
       type: 'SaleReversed';
     };
+    PostgresNonNegativeBigint: string;
+    PostgresPositiveBigint: string;
     PosVisitActivityRequest: components['schemas']['ActivityCommon'] & {
       /** @constant */
       kind: 'VISIT';
@@ -2501,6 +2609,9 @@ export interface components {
     RecordConsentDecisionRequest: {
       decision: components['schemas']['ConsentDecision'];
       policyVersion: string;
+    };
+    ReplaceChallengeDefinitionsRequest: {
+      challenges: components['schemas']['ChallengeDefinitionInput'][];
     };
     ReplaceProgramRulesRequest: {
       rules: components['schemas']['EarningRuleInput'][];
@@ -3210,6 +3321,51 @@ export interface operations {
         };
       };
       503: components['responses']['IdentityProviderProblem'];
+    };
+  };
+  getBusinessMembershipChallenges: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et la permission requise par l'opération sont relus côté serveur. */
+        'X-Tenant-Id': components['parameters']['BusinessTenantId'];
+      };
+      path: {
+        membershipId: components['parameters']['MembershipId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Progression des challenges de la version courante */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['MembershipChallengeList'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['AuthorizationProblem'];
+      /** @description Membership ou programme absent */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Portée invalide */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
     };
   };
   getBusinessMembershipTier: {
@@ -3927,6 +4083,111 @@ export interface operations {
       409: components['responses']['ProgramConflictProblem'];
       422: components['responses']['ProgramValidationProblem'];
       503: components['responses']['IdentityProviderProblem'];
+    };
+  };
+  listProgramVersionChallenges: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et la permission requise par l'opération sont relus côté serveur. */
+        'X-Tenant-Id': components['parameters']['BusinessTenantId'];
+      };
+      path: {
+        programId: components['parameters']['ProgramId'];
+        versionId: components['parameters']['ProgramVersionId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Définitions de challenges historisées */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ChallengeDefinitionList'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['AuthorizationProblem'];
+      /** @description ProgramVersion absente */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Portée invalide */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  replaceProgramVersionChallenges: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et la permission requise par l'opération sont relus côté serveur. */
+        'X-Tenant-Id': components['parameters']['BusinessTenantId'];
+      };
+      path: {
+        programId: components['parameters']['ProgramId'];
+        versionId: components['parameters']['ProgramVersionId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['ReplaceChallengeDefinitionsRequest'];
+      };
+    };
+    responses: {
+      /** @description Définitions remplacées */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ChallengeDefinitionList'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['AuthorizationProblem'];
+      /** @description ProgramVersion absente */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description ProgramVersion publiée ou retirée */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Définition invalide */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
     };
   };
   previewProgramDraft: {
@@ -4842,6 +5103,48 @@ export interface operations {
         };
       };
       503: components['responses']['IdentityProviderProblem'];
+    };
+  };
+  getMyMembershipChallenges: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        membershipId: components['parameters']['MembershipId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Projection Customer-scoped des challenges */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['MembershipChallengeList'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['AuthorizationProblem'];
+      /** @description Membership ou programme absent */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Portée invalide */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
     };
   };
   closeMyMembership: {

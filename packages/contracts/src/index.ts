@@ -1029,6 +1029,73 @@ export const membershipTierResponseSchema = z
   .strict();
 export type MembershipTierResponse = z.infer<typeof membershipTierResponseSchema>;
 
+export const challengeMetricSchema = z.enum(['ACTIVITY_COUNT', 'EARNED_UNITS']);
+const challengeDefinitionFieldsSchema = z
+  .object({
+    name: z.string().trim().min(1).max(120),
+    metric: challengeMetricSchema,
+    target: postgresPositiveBigintSchema,
+    startsAt: z.string().datetime({ offset: true }),
+    endsAt: z.string().datetime({ offset: true }),
+    bonusUnits: postgresNonNegativeBigintSchema,
+    rewardVersionId: z.string().uuid().nullable(),
+    rewardExpiresAfterDays: z.number().int().min(1).max(36_500).nullable(),
+  })
+  .strict();
+export const challengeDefinitionInputSchema = challengeDefinitionFieldsSchema.superRefine(
+  (value, context) => {
+    if (value.startsAt >= value.endsAt) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['endsAt'],
+        message: 'endsAt must be strictly after startsAt.',
+      });
+    }
+    if (value.rewardVersionId === null && value.rewardExpiresAfterDays !== null) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['rewardExpiresAfterDays'],
+        message: 'Reward expiration requires a RewardVersion.',
+      });
+    }
+  },
+);
+export const replaceChallengeDefinitionsRequestSchema = z
+  .object({ challenges: z.array(challengeDefinitionInputSchema).max(100) })
+  .strict();
+export type ReplaceChallengeDefinitionsRequest = z.infer<
+  typeof replaceChallengeDefinitionsRequestSchema
+>;
+export const challengeDefinitionResponseSchema = challengeDefinitionFieldsSchema.extend({
+  id: z.string().uuid(),
+  programVersionId: z.string().uuid(),
+});
+export const challengeDefinitionListResponseSchema = z
+  .object({ items: z.array(challengeDefinitionResponseSchema) })
+  .strict();
+export type ChallengeDefinitionListResponse = z.infer<typeof challengeDefinitionListResponseSchema>;
+export const membershipChallengeResponseSchema = challengeDefinitionResponseSchema.extend({
+  state: z.enum(['UPCOMING', 'ACTIVE', 'ENDED']),
+  progress: nonNegativeDecimalIntegerSchema,
+  completedAt: z.string().datetime({ offset: true }).nullable(),
+  disqualifiedAt: z.string().datetime({ offset: true }).nullable(),
+  rewardRevoked: z.boolean(),
+});
+export const membershipChallengeListResponseSchema = z
+  .object({
+    membershipId: z.string().uuid(),
+    programVersionId: z.string().uuid(),
+    items: z.array(membershipChallengeResponseSchema),
+  })
+  .strict();
+export type MembershipChallengeListResponse = z.infer<typeof membershipChallengeListResponseSchema>;
+
+export function parseReplaceChallengeDefinitionsRequest(
+  value: unknown,
+): ReplaceChallengeDefinitionsRequest {
+  return replaceChallengeDefinitionsRequestSchema.parse(value);
+}
+
 export function parseReplaceTierDefinitionsRequest(value: unknown): ReplaceTierDefinitionsRequest {
   return replaceTierDefinitionsRequestSchema.parse(value);
 }
@@ -1192,7 +1259,7 @@ export const customerRewardListResponseSchema = z
   .strict();
 export type CustomerRewardListResponse = z.infer<typeof customerRewardListResponseSchema>;
 
-export const rewardGrantValiditySchema = z.enum(['NOT_YET_VALID', 'VALID', 'EXPIRED']);
+export const rewardGrantValiditySchema = z.enum(['NOT_YET_VALID', 'VALID', 'EXPIRED', 'REVOKED']);
 
 export const customerRewardGrantResponseSchema = z
   .object({
@@ -1430,6 +1497,11 @@ export const apiErrorCodeValues = [
   'ADJUSTMENT_ACTIVITY_NOT_FOUND',
   'ADJUSTMENT_INVALID',
   'ADJUSTMENT_SOURCE_CONFLICT',
+  'CHALLENGE_INVALID',
+  'CHALLENGE_MEMBERSHIP_NOT_ELIGIBLE',
+  'CHALLENGE_MEMBERSHIP_NOT_FOUND',
+  'CHALLENGE_PROGRAM_UNAVAILABLE',
+  'CHALLENGE_VERSION_IMMUTABLE',
   'ACTIVITY_INVALID',
   'ACTIVITY_MEMBERSHIP_NOT_ELIGIBLE',
   'ACTIVITY_SOURCE_CONFLICT',
@@ -1552,6 +1624,11 @@ export const apiErrorStatuses = {
   ADJUSTMENT_ACTIVITY_NOT_FOUND: [404],
   ADJUSTMENT_INVALID: [422],
   ADJUSTMENT_SOURCE_CONFLICT: [409],
+  CHALLENGE_INVALID: [422],
+  CHALLENGE_MEMBERSHIP_NOT_ELIGIBLE: [422],
+  CHALLENGE_MEMBERSHIP_NOT_FOUND: [404],
+  CHALLENGE_PROGRAM_UNAVAILABLE: [404],
+  CHALLENGE_VERSION_IMMUTABLE: [409],
   ACTIVITY_INVALID: [422],
   ACTIVITY_MEMBERSHIP_NOT_ELIGIBLE: [409],
   ACTIVITY_SOURCE_CONFLICT: [409],
@@ -1825,6 +1902,21 @@ export const tierChangedEventV1PayloadSchema = z
   })
   .strict();
 
+export const challengeCompletedEventV1PayloadSchema = z
+  .object({
+    challengeId: z.string().uuid(),
+    challengeProgressId: z.string().uuid(),
+    membershipId: z.string().uuid(),
+    programVersionId: z.string().uuid(),
+    progress: nonNegativeDecimalIntegerSchema,
+    target: positiveDecimalIntegerSchema,
+    completedAt: z.string().datetime({ offset: true }),
+    bonusUnits: nonNegativeDecimalIntegerSchema,
+    bonusLedgerEntryId: z.string().uuid().nullable(),
+    rewardGrantId: z.string().uuid().nullable(),
+  })
+  .strict();
+
 export const redemptionEventV1PayloadSchema = z
   .object({
     redemptionId: z.string().uuid(),
@@ -1956,6 +2048,16 @@ export const tierChangedEventV1Schema = domainEventMetadataSchema
   })
   .strict();
 
+export const challengeCompletedEventV1Schema = domainEventMetadataSchema
+  .extend({
+    type: z.literal('challenge.completed'),
+    schemaVersion: z.literal(1),
+    tenantId: z.string().uuid(),
+    aggregateType: z.literal('challenge-progress'),
+    payload: challengeCompletedEventV1PayloadSchema,
+  })
+  .strict();
+
 const redemptionEventBaseSchema = domainEventMetadataSchema.extend({
   schemaVersion: z.literal(1),
   tenantId: z.string().uuid(),
@@ -2018,6 +2120,12 @@ export const domainEventRegistry = {
   'tier.changed': {
     1: { eventSchema: tierChangedEventV1Schema, payloadSchema: tierChangedEventV1PayloadSchema },
   },
+  'challenge.completed': {
+    1: {
+      eventSchema: challengeCompletedEventV1Schema,
+      payloadSchema: challengeCompletedEventV1PayloadSchema,
+    },
+  },
   'redemption.reserved': {
     1: {
       eventSchema: redemptionReservedEventV1Schema,
@@ -2073,6 +2181,7 @@ export const domainEventEnvelopeSchema = z.union([
   rewardStockUpdatedEventV1Schema,
   rewardGrantedEventV1Schema,
   tierChangedEventV1Schema,
+  challengeCompletedEventV1Schema,
   redemptionReservedEventV1Schema,
   redemptionCancelledEventV1Schema,
   redemptionExpiredEventV1Schema,
@@ -2109,6 +2218,10 @@ export type RewardGrantedEventV1Payload = z.infer<typeof rewardGrantedEventV1Pay
 export type RewardGrantedEventV1 = z.infer<typeof rewardGrantedEventV1Schema>;
 export type TierChangedEventV1Payload = z.infer<typeof tierChangedEventV1PayloadSchema>;
 export type TierChangedEventV1 = z.infer<typeof tierChangedEventV1Schema>;
+export type ChallengeCompletedEventV1Payload = z.infer<
+  typeof challengeCompletedEventV1PayloadSchema
+>;
+export type ChallengeCompletedEventV1 = z.infer<typeof challengeCompletedEventV1Schema>;
 export type RedemptionReservedEventV1 = z.infer<typeof redemptionReservedEventV1Schema>;
 export type RedemptionCancelledEventV1 = z.infer<typeof redemptionCancelledEventV1Schema>;
 export type RedemptionExpiredEventV1 = z.infer<typeof redemptionExpiredEventV1Schema>;

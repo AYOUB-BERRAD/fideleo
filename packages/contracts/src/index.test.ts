@@ -37,7 +37,35 @@ import {
   parsePublishMerchantOnboardingRequest,
   parseUpdateMerchantOnboardingRequest,
   parseReplaceTierDefinitionsRequest,
+  parseReplaceChallengeDefinitionsRequest,
 } from './index';
+
+describe('FID-43 dated challenge contracts', () => {
+  const valid = {
+    name: 'Deux visites datées',
+    metric: 'ACTIVITY_COUNT',
+    target: '2',
+    startsAt: '2026-01-01T00:00:00.000Z',
+    endsAt: '2026-02-01T00:00:00.000Z',
+    bonusUnits: '10',
+    rewardVersionId: null,
+    rewardExpiresAfterDays: null,
+  };
+
+  it('keeps periods strict and bigint values lossless', () => {
+    expect(parseReplaceChallengeDefinitionsRequest({ challenges: [valid] })).toBeDefined();
+    expect(() =>
+      parseReplaceChallengeDefinitionsRequest({
+        challenges: [{ ...valid, target: '9223372036854775808' }],
+      }),
+    ).toThrow();
+    expect(() =>
+      parseReplaceChallengeDefinitionsRequest({
+        challenges: [{ ...valid, endsAt: valid.startsAt }],
+      }),
+    ).toThrow();
+  });
+});
 
 describe('FID-42 tier numeric contracts', () => {
   const tier = (rank: number, threshold: string) => ({
@@ -167,6 +195,28 @@ const envelope = {
 } as const;
 
 describe('parseDomainEvent', () => {
+  it('registers challenge.completed v1 with lossless effects and no PII', () => {
+    const event = {
+      ...envelope,
+      type: 'challenge.completed',
+      aggregateType: 'challenge-progress',
+      payload: {
+        challengeId: '82e35f7f-4ae7-4687-a22a-837221acac18',
+        challengeProgressId: envelope.aggregateId,
+        membershipId: '1d84350f-8923-43c7-a05a-fc74ef579ac9',
+        programVersionId: '29cc5eab-02da-4161-ab33-5591955fe405',
+        progress: '9007199254740993',
+        target: '2',
+        completedAt: '2026-09-20T10:00:00Z',
+        bonusUnits: '10',
+        bonusLedgerEntryId: 'c3a140f2-7c30-4121-a5a5-6ec8582f96c1',
+        rewardGrantId: null,
+      },
+    } as const;
+    expect(parseDomainEvent(event)).toEqual(event);
+    expect(JSON.stringify(event.payload)).not.toMatch(/email|phone|subject|source/iu);
+  });
+
   it('registers reward.granted v1 without source references or PII', () => {
     const event = {
       ...envelope,

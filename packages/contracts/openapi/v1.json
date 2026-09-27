@@ -1297,6 +1297,91 @@
         }
       }
     },
+    "/business/programs/{programId}/versions/{versionId}/challenges": {
+      "parameters": [
+        { "$ref": "#/components/parameters/BusinessTenantId" },
+        { "$ref": "#/components/parameters/ProgramId" },
+        { "$ref": "#/components/parameters/ProgramVersionId" }
+      ],
+      "get": {
+        "operationId": "listProgramVersionChallenges",
+        "summary": "Liste les challenges datés d'une ProgramVersion",
+        "security": [{ "workOsBearer": [] }],
+        "responses": {
+          "200": {
+            "description": "Définitions de challenges historisées",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ChallengeDefinitionList" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "403": { "$ref": "#/components/responses/AuthorizationProblem" },
+          "404": {
+            "description": "ProgramVersion absente",
+            "x-fideleo-error-codes": ["CHALLENGE_PROGRAM_UNAVAILABLE"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "422": {
+            "description": "Portée invalide",
+            "x-fideleo-error-codes": ["CHALLENGE_INVALID", "VALIDATION_FAILED"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "replaceProgramVersionChallenges",
+        "summary": "Remplace atomiquement les challenges d'une ProgramVersion DRAFT",
+        "description": "Les périodes sont semi-ouvertes [startsAt, endsAt) et évaluées sur Activity.occurredAt.",
+        "security": [{ "workOsBearer": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/ReplaceChallengeDefinitionsRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Définitions remplacées",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ChallengeDefinitionList" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "403": { "$ref": "#/components/responses/AuthorizationProblem" },
+          "404": {
+            "description": "ProgramVersion absente",
+            "x-fideleo-error-codes": ["CHALLENGE_PROGRAM_UNAVAILABLE"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "409": {
+            "description": "ProgramVersion publiée ou retirée",
+            "x-fideleo-error-codes": ["CHALLENGE_VERSION_IMMUTABLE"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "422": {
+            "description": "Définition invalide",
+            "x-fideleo-error-codes": ["CHALLENGE_INVALID", "VALIDATION_FAILED"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          }
+        }
+      }
+    },
     "/business/programs/{programId}/versions/{versionId}/tiers": {
       "parameters": [
         { "$ref": "#/components/parameters/BusinessTenantId" },
@@ -1434,6 +1519,47 @@
           "422": { "$ref": "#/components/responses/ProgramValidationProblem" },
           "428": { "$ref": "#/components/responses/ProgramVersionRequiredProblem" },
           "503": { "$ref": "#/components/responses/IdentityProviderProblem" }
+        }
+      }
+    },
+    "/business/memberships/{membershipId}/challenges": {
+      "get": {
+        "operationId": "getBusinessMembershipChallenges",
+        "summary": "Lit la progression challenge d'une Membership",
+        "security": [{ "workOsBearer": [] }],
+        "x-fideleo-audience": "staff",
+        "parameters": [
+          { "$ref": "#/components/parameters/BusinessTenantId" },
+          { "$ref": "#/components/parameters/MembershipId" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Progression des challenges de la version courante",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/MembershipChallengeList" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "403": { "$ref": "#/components/responses/AuthorizationProblem" },
+          "404": {
+            "description": "Membership ou programme absent",
+            "x-fideleo-error-codes": [
+              "CHALLENGE_MEMBERSHIP_NOT_FOUND",
+              "CHALLENGE_PROGRAM_UNAVAILABLE"
+            ],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "422": {
+            "description": "Portée invalide",
+            "x-fideleo-error-codes": ["VALIDATION_FAILED"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          }
         }
       }
     },
@@ -1883,6 +2009,44 @@
           "409": { "$ref": "#/components/responses/CustomerClosedProblem" },
           "422": { "$ref": "#/components/responses/RewardValidationProblem" },
           "503": { "$ref": "#/components/responses/IdentityProviderProblem" }
+        }
+      }
+    },
+    "/me/memberships/{membershipId}/challenges": {
+      "get": {
+        "operationId": "getMyMembershipChallenges",
+        "summary": "Lit mes challenges datés et leur progression",
+        "security": [{ "workOsBearer": [] }],
+        "x-fideleo-audience": "customer",
+        "parameters": [{ "$ref": "#/components/parameters/MembershipId" }],
+        "responses": {
+          "200": {
+            "description": "Projection Customer-scoped des challenges",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/MembershipChallengeList" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "403": { "$ref": "#/components/responses/AuthorizationProblem" },
+          "404": {
+            "description": "Membership ou programme absent",
+            "x-fideleo-error-codes": [
+              "CHALLENGE_MEMBERSHIP_NOT_FOUND",
+              "CHALLENGE_PROGRAM_UNAVAILABLE"
+            ],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "422": {
+            "description": "Portée invalide",
+            "x-fideleo-error-codes": ["VALIDATION_FAILED"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          }
         }
       }
     },
@@ -4211,6 +4375,95 @@
         },
         "additionalProperties": false
       },
+      "ChallengeDefinitionInput": {
+        "type": "object",
+        "required": [
+          "name",
+          "metric",
+          "target",
+          "startsAt",
+          "endsAt",
+          "bonusUnits",
+          "rewardVersionId",
+          "rewardExpiresAfterDays"
+        ],
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "metric": { "enum": ["ACTIVITY_COUNT", "EARNED_UNITS"] },
+          "target": { "$ref": "#/components/schemas/PostgresPositiveBigint" },
+          "startsAt": { "type": "string", "format": "date-time" },
+          "endsAt": { "type": "string", "format": "date-time" },
+          "bonusUnits": { "$ref": "#/components/schemas/PostgresNonNegativeBigint" },
+          "rewardVersionId": { "type": ["string", "null"], "format": "uuid" },
+          "rewardExpiresAfterDays": { "type": ["integer", "null"], "minimum": 1, "maximum": 36500 }
+        },
+        "additionalProperties": false
+      },
+      "ReplaceChallengeDefinitionsRequest": {
+        "type": "object",
+        "required": ["challenges"],
+        "properties": {
+          "challenges": {
+            "type": "array",
+            "maxItems": 100,
+            "items": { "$ref": "#/components/schemas/ChallengeDefinitionInput" }
+          }
+        },
+        "additionalProperties": false
+      },
+      "ChallengeDefinition": {
+        "allOf": [
+          { "$ref": "#/components/schemas/ChallengeDefinitionInput" },
+          {
+            "type": "object",
+            "required": ["id", "programVersionId"],
+            "properties": {
+              "id": { "type": "string", "format": "uuid" },
+              "programVersionId": { "type": "string", "format": "uuid" }
+            }
+          }
+        ]
+      },
+      "ChallengeDefinitionList": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/ChallengeDefinition" }
+          }
+        },
+        "additionalProperties": false
+      },
+      "MembershipChallenge": {
+        "allOf": [
+          { "$ref": "#/components/schemas/ChallengeDefinition" },
+          {
+            "type": "object",
+            "required": ["state", "progress", "completedAt", "disqualifiedAt", "rewardRevoked"],
+            "properties": {
+              "state": { "enum": ["UPCOMING", "ACTIVE", "ENDED"] },
+              "progress": { "$ref": "#/components/schemas/PostgresNonNegativeBigint" },
+              "completedAt": { "type": ["string", "null"], "format": "date-time" },
+              "disqualifiedAt": { "type": ["string", "null"], "format": "date-time" },
+              "rewardRevoked": { "type": "boolean" }
+            }
+          }
+        ]
+      },
+      "MembershipChallengeList": {
+        "type": "object",
+        "required": ["membershipId", "programVersionId", "items"],
+        "properties": {
+          "membershipId": { "type": "string", "format": "uuid" },
+          "programVersionId": { "type": "string", "format": "uuid" },
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/MembershipChallenge" }
+          }
+        },
+        "additionalProperties": false
+      },
       "TierRewardGrantBenefit": {
         "type": "object",
         "required": ["type", "rewardVersionId", "expiresAfterDays"],
@@ -4770,7 +5023,10 @@
           "conditions": { "$ref": "#/components/schemas/RewardConditions" },
           "grantedAt": { "type": "string", "format": "date-time" },
           "expiresAt": { "type": ["string", "null"], "format": "date-time" },
-          "validity": { "type": "string", "enum": ["NOT_YET_VALID", "VALID", "EXPIRED"] },
+          "validity": {
+            "type": "string",
+            "enum": ["NOT_YET_VALID", "VALID", "EXPIRED", "REVOKED"]
+          },
           "consumed": {
             "type": "boolean",
             "description": "True lorsque ce droit a déjà produit une Redemption FULFILLED et ne peut plus être réservé."
@@ -4808,6 +5064,14 @@
           "nonce": { "type": "string", "pattern": "^[A-Za-z0-9_-]{32}$" }
         },
         "additionalProperties": false
+      },
+      "PostgresPositiveBigint": {
+        "type": "string",
+        "pattern": "^(?:[1-9][0-9]{0,17}|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6]|9223372036854775807)$"
+      },
+      "PostgresNonNegativeBigint": {
+        "type": "string",
+        "pattern": "^(?:0|[1-9][0-9]{0,17}|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6]|9223372036854775807)$"
       },
       "PosExternalReference": {
         "type": "string",
@@ -5340,6 +5604,11 @@
           "ADJUSTMENT_ACTIVITY_NOT_FOUND",
           "ADJUSTMENT_INVALID",
           "ADJUSTMENT_SOURCE_CONFLICT",
+          "CHALLENGE_INVALID",
+          "CHALLENGE_MEMBERSHIP_NOT_ELIGIBLE",
+          "CHALLENGE_MEMBERSHIP_NOT_FOUND",
+          "CHALLENGE_PROGRAM_UNAVAILABLE",
+          "CHALLENGE_VERSION_IMMUTABLE",
           "ACTIVITY_INVALID",
           "ACTIVITY_MEMBERSHIP_NOT_ELIGIBLE",
           "ACTIVITY_SOURCE_CONFLICT",
@@ -5458,6 +5727,11 @@
           "ADJUSTMENT_ACTIVITY_NOT_FOUND": [404],
           "ADJUSTMENT_INVALID": [422],
           "ADJUSTMENT_SOURCE_CONFLICT": [409],
+          "CHALLENGE_INVALID": [422],
+          "CHALLENGE_MEMBERSHIP_NOT_ELIGIBLE": [422],
+          "CHALLENGE_MEMBERSHIP_NOT_FOUND": [404],
+          "CHALLENGE_PROGRAM_UNAVAILABLE": [404],
+          "CHALLENGE_VERSION_IMMUTABLE": [409],
           "ACTIVITY_INVALID": [422],
           "ACTIVITY_MEMBERSHIP_NOT_ELIGIBLE": [409],
           "ACTIVITY_SOURCE_CONFLICT": [409],

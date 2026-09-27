@@ -17,4 +17,5 @@ export * from './rewards/reward';
 export * from './rewards/grant';
 export * from './rewards/redemption';
 export * from './engagement/tier';
+export * from './engagement/challenge';
 export * from './integrations/pos';

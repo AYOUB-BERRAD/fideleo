@@ -23,5 +23,7 @@ export function rewardGrantValidityLabel(validity: CustomerRewardGrant['validity
       return 'Droit expiré';
     case 'NOT_YET_VALID':
       return 'Droit pas encore valide';
+    case 'REVOKED':
+      return 'Droit révoqué';
   }
 }

@@ -47,6 +47,7 @@ describe('C10 reward grant view model', () => {
     ['VALID', 'Droit valide'],
     ['EXPIRED', 'Droit expiré'],
     ['NOT_YET_VALID', 'Droit pas encore valide'],
+    ['REVOKED', 'Droit révoqué'],
   ] as const)('renders %s explicitly', (validity, label) => {
     expect(rewardGrantValidityLabel(validity)).toBe(label);
   });

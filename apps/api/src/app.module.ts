@@ -105,6 +105,13 @@ import {
   TierDependencies,
   type TierOperations,
 } from './tiers.controller';
+import {
+  BusinessChallengeDefinitionsController,
+  BusinessMembershipChallengesController,
+  ChallengeDependencies,
+  CustomerMembershipChallengesController,
+  type ChallengeOperations,
+} from './challenges.controller';
 
 @Controller('health')
 @PublicRoute()
@@ -145,6 +152,7 @@ export class AppModule {
       posWebhookOperations?: PosWebhookOperations;
       businessPosOperations?: BusinessPosOperations;
       tierOperations?: TierOperations;
+      challengeOperations?: ChallengeOperations;
     } = {},
   ): DynamicModule {
     return {
@@ -179,6 +187,9 @@ export class AppModule {
         MerchantOnboardingController,
         BusinessTierDefinitionsController,
         BusinessMembershipTierController,
+        BusinessChallengeDefinitionsController,
+        BusinessMembershipChallengesController,
+        CustomerMembershipChallengesController,
       ],
       providers: [
         TenantDependencies,
@@ -189,6 +200,9 @@ export class AppModule {
         options.tierOperations
           ? { provide: TierDependencies, useValue: options.tierOperations }
           : TierDependencies,
+        options.challengeOperations
+          ? { provide: ChallengeDependencies, useValue: options.challengeOperations }
+          : ChallengeDependencies,
         options.activityOperations
           ? { provide: ActivityDependencies, useValue: options.activityOperations }
           : ActivityDependencies,
