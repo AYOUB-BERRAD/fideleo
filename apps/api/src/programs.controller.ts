@@ -9,6 +9,7 @@ import {
   PublishProgramDraft,
   ReplaceProgramRules,
   UpdateProgramDraft,
+  UpdateProgramDraftConfiguration,
 } from '@fideleo/application';
 import { parseApiEnvironment } from '@fideleo/config';
 import {
@@ -16,6 +17,7 @@ import {
   parseCreateProgramDraftRequest,
   parseReplaceProgramRulesRequest,
   parseUpdateProgramDraftRequest,
+  parseUpdateProgramDraftConfigurationRequest,
   type LoyaltyProgramResponse,
   type ProgramPreviewResponse,
   type ProgramVersionListResponse,
@@ -213,6 +215,7 @@ export class ProgramDependencies implements OnModuleDestroy {
   readonly createDraft: CreateProgramDraft;
   readonly getVersion: GetProgramVersion;
   readonly updateDraft: UpdateProgramDraft;
+  readonly updateDraftConfiguration: UpdateProgramDraftConfiguration;
   readonly replaceRules: ReplaceProgramRules;
   readonly previewDraft: PreviewProgramDraft;
   readonly publishDraft: PublishProgramDraft;
@@ -231,6 +234,7 @@ export class ProgramDependencies implements OnModuleDestroy {
     this.createDraft = new CreateProgramDraft(dependencies);
     this.getVersion = new GetProgramVersion(dependencies);
     this.updateDraft = new UpdateProgramDraft(dependencies);
+    this.updateDraftConfiguration = new UpdateProgramDraftConfiguration(dependencies);
     this.replaceRules = new ReplaceProgramRules(dependencies);
     this.previewDraft = new PreviewProgramDraft(dependencies);
     this.publishDraft = new PublishProgramDraft(dependencies);
@@ -460,6 +464,54 @@ export class ProgramsController {
           programId,
           versionId,
           ...payload,
+        }),
+      );
+    } catch (error) {
+      return this.map(error, currentRequestId);
+    }
+  }
+
+  @Put(':programId/versions/:versionId/configuration')
+  async updateDraftConfiguration(
+    @Headers('x-tenant-id') tenantIdHeader: string | undefined,
+    @Param('programId') programId: string,
+    @Param('versionId') versionId: string,
+    @Body() body: unknown,
+    @CurrentIdentity() identity: AuthenticatedIdentity,
+    @Headers('x-request-id') requestIdHeader?: string,
+  ): Promise<ProgramVersionResponse> {
+    const currentRequestId = requestId(requestIdHeader);
+    const tenantId = validateScope(tenantIdHeader, [programId, versionId], currentRequestId);
+    let payload;
+    try {
+      payload = parseUpdateProgramDraftConfigurationRequest(body);
+    } catch (error) {
+      throw problem(
+        422,
+        'VALIDATION_FAILED',
+        'Request validation failed',
+        'The ProgramVersion configuration and earning rules are invalid.',
+        currentRequestId,
+        asValidationErrors(error),
+      );
+    }
+    try {
+      await this.authorize(identity, tenantId, true);
+      return versionResponse(
+        await this.dependencies.updateDraftConfiguration.execute({
+          tenantId,
+          programId,
+          versionId,
+          mode: payload.mode,
+          timezone: payload.timezone,
+          effectiveFrom: new Date(payload.effectiveFrom),
+          expiresAfterDays:
+            payload.expirationPolicy === undefined
+              ? undefined
+              : payload.expirationPolicy.kind === 'AFTER_DAYS'
+                ? payload.expirationPolicy.days
+                : null,
+          rules: payload.rules,
         }),
       );
     } catch (error) {

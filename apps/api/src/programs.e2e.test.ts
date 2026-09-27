@@ -151,6 +151,48 @@ describe('versioned loyalty programs API', () => {
     });
     expect(rules.statusCode).toBe(200);
 
+    const visitsConfiguration = await server.inject({
+      method: 'PUT',
+      url: `/v1/business/programs/${programId}/versions/${firstVersionId}/configuration`,
+      headers: { ...ownerHeaders, 'x-tenant-id': tenantA },
+      payload: {
+        mode: 'VISITS',
+        timezone: 'Africa/Nouakchott',
+        effectiveFrom: '2026-10-01T00:00:00.000Z',
+        expirationPolicy: { kind: 'NEVER' },
+        rules: [{ priority: 1, trigger: 'QUALIFYING_ACTIVITY', config: { type: 'FIXED_VISIT' } }],
+      },
+    });
+    expect(visitsConfiguration.statusCode, visitsConfiguration.body).toBe(200);
+    expect(visitsConfiguration.json()).toMatchObject({
+      mode: 'VISITS',
+      rules: [{ config: { type: 'FIXED_VISIT' } }],
+    });
+
+    const pointsConfiguration = await server.inject({
+      method: 'PUT',
+      url: `/v1/business/programs/${programId}/versions/${firstVersionId}/configuration`,
+      headers: { ...ownerHeaders, 'x-tenant-id': tenantA },
+      payload: {
+        mode: 'POINTS',
+        timezone: 'Africa/Nouakchott',
+        effectiveFrom: '2026-10-01T00:00:00.000Z',
+        expirationPolicy: { kind: 'NEVER' },
+        rules: [
+          {
+            priority: 1,
+            trigger: 'QUALIFYING_ACTIVITY',
+            config: { type: 'FIXED_POINTS', units: 7 },
+          },
+        ],
+      },
+    });
+    expect(pointsConfiguration.statusCode, pointsConfiguration.body).toBe(200);
+    expect(pointsConfiguration.json()).toMatchObject({
+      mode: 'POINTS',
+      rules: [{ config: { type: 'FIXED_POINTS', units: 7 } }],
+    });
+
     const preview = await server.inject({
       method: 'POST',
       url: `/v1/business/programs/${programId}/versions/${firstVersionId}/preview`,

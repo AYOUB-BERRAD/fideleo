@@ -1,8 +1,7 @@
 'use client';
 
 import {
-  parseReplaceProgramRulesRequest,
-  parseUpdateProgramDraftRequest,
+  parseUpdateProgramDraftConfigurationRequest,
   type ChallengeDefinitionListResponse,
   type EngagementSimulationRequest,
   type EngagementSimulationResponse,
@@ -12,6 +11,7 @@ import {
   type ProgramVersionResponse,
   type StreakRuleListResponse,
   type TierDefinitionListResponse,
+  type UpdateProgramDraftConfigurationRequest,
 } from '@fideleo/contracts';
 import { Feedback, Surface } from '@fideleo/ui-web';
 import { useMemo, useState } from 'react';
@@ -238,18 +238,26 @@ export function EngagementConsole({
   const hasUnsavedConfiguration = Object.values(dirty).some(Boolean);
 
   const editBase: typeof setBase = (update) => {
+    setProgramPreview(null);
+    setSimulation(null);
     setDirty((current) => ({ ...current, base: true }));
     setBase(update);
   };
   const editTiers: typeof setTiers = (update) => {
+    setProgramPreview(null);
+    setSimulation(null);
     setDirty((current) => ({ ...current, tiers: true }));
     setTiers(update);
   };
   const editChallenges: typeof setChallenges = (update) => {
+    setProgramPreview(null);
+    setSimulation(null);
     setDirty((current) => ({ ...current, challenges: true }));
     setChallenges(update);
   };
   const editStreaks: typeof setStreaks = (update) => {
+    setProgramPreview(null);
+    setSimulation(null);
     setDirty((current) => ({ ...current, streaks: true }));
     setStreaks(update);
   };
@@ -302,26 +310,25 @@ export function EngagementConsole({
       'base',
       async () => {
         if (!version) return;
-        const versionPayload = {
-          mode: base.mode,
-          timezone: base.timezone,
-          effectiveFrom: new Date(base.effectiveFrom).toISOString(),
-        };
-        const rulesPayload = {
-          rules: [
-            {
-              priority: 1,
-              trigger: 'QUALIFYING_ACTIVITY' as const,
-              config:
-                base.mode === 'POINTS'
-                  ? { type: 'FIXED_POINTS' as const, units: Number(base.earningUnits) }
-                  : { type: 'FIXED_VISIT' as const },
-            },
-          ],
-        };
+        let configurationPayload: UpdateProgramDraftConfigurationRequest;
         try {
-          parseUpdateProgramDraftRequest(versionPayload);
-          parseReplaceProgramRulesRequest(rulesPayload);
+          configurationPayload = {
+            mode: base.mode,
+            timezone: base.timezone,
+            effectiveFrom: new Date(base.effectiveFrom).toISOString(),
+            expirationPolicy: version.expirationPolicy,
+            rules: [
+              {
+                priority: 1,
+                trigger: 'QUALIFYING_ACTIVITY',
+                config:
+                  base.mode === 'POINTS'
+                    ? { type: 'FIXED_POINTS', units: Number(base.earningUnits) }
+                    : { type: 'FIXED_VISIT' },
+              },
+            ],
+          };
+          parseUpdateProgramDraftConfigurationRequest(configurationPayload);
         } catch {
           throw new EngagementTransportError(
             422,
@@ -329,15 +336,14 @@ export function EngagementConsole({
             'Vérifiez le fuseau IANA, la prise d’effet et les points entiers (1 à 1 000 000).',
           );
         }
-        const updated = await transport.request<ProgramVersionResponse>(versionPath, {
-          method: 'PATCH',
-          body: JSON.stringify(versionPayload),
-        });
-        const configured = await transport.request<ProgramVersionResponse>(`${versionPath}/rules`, {
-          method: 'PUT',
-          body: JSON.stringify(rulesPayload),
-        });
-        setVersion({ ...configured.data, timezone: updated.data.timezone });
+        const configured = await transport.request<ProgramVersionResponse>(
+          `${versionPath}/configuration`,
+          {
+            method: 'PUT',
+            body: JSON.stringify(configurationPayload),
+          },
+        );
+        setVersion(configured.data);
         setDirty((current) => ({ ...current, base: false }));
       },
       'Paramètres du DRAFT et règle de gain enregistrés.',
@@ -763,7 +769,7 @@ export function EngagementConsole({
             </fieldset>
             <button
               type="button"
-              disabled={!editable || pending !== null}
+              disabled={!editable || pending !== null || hasUnsavedConfiguration}
               onClick={() => void simulate()}
             >
               {pending === 'simulation' ? 'Simulation…' : 'Lancer la preview et la simulation'}

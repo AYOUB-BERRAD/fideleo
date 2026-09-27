@@ -59,6 +59,10 @@ export interface ReplaceRulesCommand {
   rules: readonly EarningRuleInput[];
 }
 
+export interface UpdateDraftConfigurationCommand extends UpdateDraftCommand {
+  rules: readonly EarningRuleInput[];
+}
+
 export interface PublishDraftCommand {
   tenantId: string;
   programId: string;
@@ -209,6 +213,53 @@ export class ReplaceProgramRules {
       });
       await transaction.replaceRules(snapshot.version, rules);
       return { version: snapshot.version, rules };
+    });
+  }
+}
+
+export class UpdateProgramDraftConfiguration {
+  constructor(private readonly dependencies: ProgramUseCaseDependencies) {}
+
+  execute(command: UpdateDraftConfigurationCommand): Promise<ProgramVersionSnapshot> {
+    return this.dependencies.repository.transaction(command.tenantId, async (transaction) => {
+      const program = await transaction.findProgram(command.programId, true);
+      if (!program) throw new ProgramError('PROGRAM_NOT_FOUND', 'Loyalty program was not found.');
+      const snapshot = await transaction.findSnapshot(command.programId, command.versionId);
+      if (!snapshot)
+        throw new ProgramError('PROGRAM_VERSION_NOT_FOUND', 'Program version was not found.');
+      assertDraft(snapshot);
+      const timestamp = this.dependencies.now();
+      const updated = reconstituteProgramVersion({
+        ...snapshot.version,
+        mode: command.mode ?? snapshot.version.mode,
+        timezone: command.timezone ?? snapshot.version.timezone,
+        effectiveFrom: command.effectiveFrom ?? snapshot.version.effectiveFrom,
+        expiresAfterDays:
+          command.expiresAfterDays === undefined
+            ? snapshot.version.expiresAfterDays
+            : command.expiresAfterDays,
+        updatedAt: timestamp,
+      });
+      const priorities = new Set<number>();
+      const rules = command.rules.map((input) => {
+        if (priorities.has(input.priority))
+          throw new ProgramError('PROGRAM_RULE_INVALID', 'Earning rule priorities must be unique.');
+        priorities.add(input.priority);
+        return createEarningRule({
+          ...input,
+          id: this.dependencies.newId(),
+          tenantId: command.tenantId,
+          programVersionId: command.versionId,
+          mode: updated.mode,
+          now: timestamp,
+        });
+      });
+      // Remove mode-bound rules inside the same transaction before changing the
+      // ProgramVersion mode; the final replacement below restores them atomically.
+      await transaction.replaceRules(snapshot.version, []);
+      await transaction.updateDraft(updated);
+      await transaction.replaceRules(updated, rules);
+      return { version: updated, rules };
     });
   }
 }

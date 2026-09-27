@@ -489,6 +489,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/business/programs/{programId}/versions/{versionId}/configuration': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Met à jour atomiquement la ProgramVersion DRAFT et ses règles de gain */
+    put: operations['updateProgramDraftConfiguration'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/business/programs/{programId}/versions/{versionId}/engagement-simulation': {
     parameters: {
       query?: never;
@@ -3005,6 +3022,14 @@ export interface components {
       currentStep: 'BRAND' | 'STORE' | 'PROGRAM' | 'REWARD' | 'TEAM' | 'REVIEW';
       draft: components['schemas']['MerchantOnboardingDraft'];
     };
+    UpdateProgramDraftConfigurationRequest: {
+      /** Format: date-time */
+      effectiveFrom: string;
+      expirationPolicy?: components['schemas']['ExpirationPolicy'];
+      mode: components['schemas']['ProgramMode'];
+      rules: components['schemas']['EarningRuleInput'][];
+      timezone: string;
+    };
     UpdateProgramDraftRequest: {
       /** Format: date-time */
       effectiveFrom?: string;
@@ -4475,6 +4500,42 @@ export interface operations {
           'application/problem+json': components['schemas']['Problem'];
         };
       };
+    };
+  };
+  updateProgramDraftConfiguration: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et la permission requise par l'opération sont relus côté serveur. */
+        'X-Tenant-Id': components['parameters']['BusinessTenantId'];
+      };
+      path: {
+        programId: components['parameters']['ProgramId'];
+        versionId: components['parameters']['ProgramVersionId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UpdateProgramDraftConfigurationRequest'];
+      };
+    };
+    responses: {
+      /** @description Configuration DRAFT et règles remplacées dans une transaction */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ProgramVersion'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['AuthorizationProblem'];
+      404: components['responses']['ProgramNotFoundProblem'];
+      409: components['responses']['ProgramConflictProblem'];
+      422: components['responses']['ProgramValidationProblem'];
+      503: components['responses']['IdentityProviderProblem'];
     };
   };
   simulateProgramDraftEngagement: {

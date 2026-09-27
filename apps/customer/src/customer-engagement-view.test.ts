@@ -4,6 +4,7 @@ import {
   customerChallengeViewModels,
   customerStreakViewModels,
   customerTierViewModel,
+  CUSTOMER_TIER_HISTORY_LIMIT,
   historicalStreakReviews,
 } from './customer-engagement-view';
 
@@ -62,6 +63,18 @@ describe('Customer engagement presentation', () => {
     expect(customerTierViewModel({ ...tier, current: null }, 'fr').title).toBe(
       'Aucun niveau actuel',
     );
+    expect(
+      customerTierViewModel(
+        {
+          ...tier,
+          history: Array.from({ length: CUSTOMER_TIER_HISTORY_LIMIT + 5 }, (_, index) => ({
+            ...tier.history[0]!,
+            id: `assignment-${index}`,
+          })),
+        },
+        'fr',
+      ).history,
+    ).toHaveLength(CUSTOMER_TIER_HISTORY_LIMIT);
   });
 
   it('presents every challenge state, compensation and revoked reward', () => {

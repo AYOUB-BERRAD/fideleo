@@ -1,6 +1,8 @@
 import type { CustomerChallenges, CustomerLoyalty, CustomerStreaks } from './api';
 import { formatCustomerDate, translate, type CustomerLocale } from './i18n';
 
+export const CUSTOMER_TIER_HISTORY_LIMIT = 20;
+
 export type CustomerTierViewModel = {
   title: string;
   qualifyingLabel: string;
@@ -32,14 +34,16 @@ export function customerTierViewModel(
     nextLabel: tier.next
       ? `${translate(locale, 'nextTier')} : ${tier.next.name}, ${tier.unitsToNext ?? '0'} ${translate(locale, 'remainingUnits')}`
       : translate(locale, 'noHigherTier'),
-    history: tier.history.map(
-      (assignment) =>
-        `${formatCustomerDate(assignment.startsAt, locale)} — ${
-          assignment.endsAt
-            ? formatCustomerDate(assignment.endsAt, locale)
-            : translate(locale, 'current')
-        } · ${assignment.qualifyingUnits} ${translate(locale, 'qualifyingUnits')}`,
-    ),
+    history: tier.history
+      .slice(0, CUSTOMER_TIER_HISTORY_LIMIT)
+      .map(
+        (assignment) =>
+          `${formatCustomerDate(assignment.startsAt, locale)} — ${
+            assignment.endsAt
+              ? formatCustomerDate(assignment.endsAt, locale)
+              : translate(locale, 'current')
+          } · ${assignment.qualifyingUnits} ${translate(locale, 'qualifyingUnits')}`,
+      ),
   };
 }
 

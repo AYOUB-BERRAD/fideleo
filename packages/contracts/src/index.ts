@@ -894,6 +894,19 @@ export const replaceProgramRulesRequestSchema = z
   });
 export type ReplaceProgramRulesRequest = z.infer<typeof replaceProgramRulesRequestSchema>;
 
+export const updateProgramDraftConfigurationRequestSchema = z
+  .object({
+    mode: programModeSchema,
+    timezone: timezoneSchema,
+    effectiveFrom: z.string().datetime({ offset: true }),
+    expirationPolicy: expirationPolicySchema.optional(),
+    rules: z.array(earningRuleInputSchema).max(100),
+  })
+  .strict();
+export type UpdateProgramDraftConfigurationRequest = z.infer<
+  typeof updateProgramDraftConfigurationRequestSchema
+>;
+
 export const loyaltyProgramResponseSchema = z
   .object({
     id: z.string().uuid(),
@@ -1648,6 +1661,12 @@ export function parseUpdateProgramDraftRequest(value: unknown): UpdateProgramDra
 
 export function parseReplaceProgramRulesRequest(value: unknown): ReplaceProgramRulesRequest {
   return replaceProgramRulesRequestSchema.parse(value);
+}
+
+export function parseUpdateProgramDraftConfigurationRequest(
+  value: unknown,
+): UpdateProgramDraftConfigurationRequest {
+  return updateProgramDraftConfigurationRequestSchema.parse(value);
 }
 
 export const apiErrorCodeValues = [
