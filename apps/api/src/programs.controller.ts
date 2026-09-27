@@ -148,8 +148,13 @@ function parsePublishedPrecondition(value: string | undefined, currentRequestId:
   return parsed;
 }
 
-function parseDraftPrecondition(value: string | undefined, currentRequestId: string): number {
+function parseDraftPrecondition(
+  value: string | undefined,
+  currentRequestId: string,
+  required: boolean,
+): number | undefined {
   if (value === undefined) {
+    if (!required) return undefined;
     throw problem(
       428,
       'PROGRAM_VERSION_REQUIRED',
@@ -585,7 +590,39 @@ export class ProgramsController {
     const currentRequestId = requestId(requestIdHeader);
     const tenantId = validateScope(tenantIdHeader, [programId, versionId], currentRequestId);
     const expectedPublishedVersion = parsePublishedPrecondition(ifMatch, currentRequestId);
-    const expectedDraftUpdatedAt = parseDraftPrecondition(ifDraftMatch, currentRequestId);
+    const expectedDraftUpdatedAt = parseDraftPrecondition(ifDraftMatch, currentRequestId, false);
+    try {
+      await this.authorize(identity, tenantId, true);
+      const result = await this.dependencies.publishDraft.execute({
+        tenantId,
+        programId,
+        versionId,
+        expectedPublishedVersion,
+        expectedDraftUpdatedAt,
+      });
+      reply.header('ETag', `"published-${result.version.version}"`);
+      return versionResponse(result);
+    } catch (error) {
+      return this.map(error, currentRequestId);
+    }
+  }
+
+  @Post(':programId/versions/:versionId/engagement-publication')
+  @HttpCode(200)
+  async publishEngagementDraft(
+    @Headers('x-tenant-id') tenantIdHeader: string | undefined,
+    @Param('programId') programId: string,
+    @Param('versionId') versionId: string,
+    @Headers('if-match') ifMatch: string | undefined,
+    @Headers('if-draft-match') ifDraftMatch: string | undefined,
+    @CurrentIdentity() identity: AuthenticatedIdentity,
+    @Res({ passthrough: true }) reply: FastifyReply,
+    @Headers('x-request-id') requestIdHeader?: string,
+  ): Promise<ProgramVersionResponse> {
+    const currentRequestId = requestId(requestIdHeader);
+    const tenantId = validateScope(tenantIdHeader, [programId, versionId], currentRequestId);
+    const expectedPublishedVersion = parsePublishedPrecondition(ifMatch, currentRequestId);
+    const expectedDraftUpdatedAt = parseDraftPrecondition(ifDraftMatch, currentRequestId, true);
     try {
       await this.authorize(identity, tenantId, true);
       const result = await this.dependencies.publishDraft.execute({

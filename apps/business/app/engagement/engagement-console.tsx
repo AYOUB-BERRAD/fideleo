@@ -600,7 +600,7 @@ export function EngagementConsole({
         )
           return;
         const published = await transport.request<ProgramVersionResponse>(
-          `${versionPath}/publication`,
+          `${versionPath}/engagement-publication`,
           {
             method: 'POST',
             headers: { 'if-match': etag, 'if-draft-match': draftPreviewEtag },

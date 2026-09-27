@@ -506,6 +506,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/business/programs/{programId}/versions/{versionId}/engagement-publication': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Publie atomiquement le DRAFT exactement prévisualisé par la surface Engagement
+     * @description Réutilise le workflow ProgramVersion et son verrou loyalty_program. If-Match protège la version publiée et If-Draft-Match doit reprendre l'ETag identique renvoyé par les deux previews. Une révision DRAFT différente produit 412 sans mutation.
+     */
+    post: operations['publishProgramEngagementDraft'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/business/programs/{programId}/versions/{versionId}/engagement-simulation': {
     parameters: {
       query?: never;
@@ -553,8 +573,8 @@ export interface paths {
     get?: never;
     put?: never;
     /**
-     * Publie atomiquement un DRAFT sous préconditions de versions publiée et prévisualisée
-     * @description Le verrou porte sur loyalty_program. If-Match vaut exactement "published-N", où N est le numéro métier program_version.version actuellement PUBLISHED, ou zéro avant la première publication. If-Draft-Match reprend l'ETag du DRAFT renvoyé par les previews. Un échec 412 ne modifie aucune version.
+     * Publie atomiquement un DRAFT sous précondition de version publiée
+     * @description Workflow historique compatible. Le verrou porte sur loyalty_program. If-Match vaut exactement "published-N", où N est le numéro métier program_version.version actuellement PUBLISHED, ou zéro avant la première publication. If-Draft-Match peut renforcer un client existant. Un échec 412 ne modifie aucune version.
      */
     post: operations['publishProgramDraft'];
     delete?: never;
@@ -3224,7 +3244,7 @@ export interface components {
         'application/problem+json': components['schemas']['Problem'];
       };
     };
-    /** @description If-Match et If-Draft-Match sont obligatoires pour publier */
+    /** @description Une précondition de version obligatoire pour ce workflow est absente */
     ProgramVersionRequiredProblem: {
       headers: {
         [name: string]: unknown;
@@ -3309,7 +3329,7 @@ export interface components {
   parameters: {
     /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et la permission requise par l'opération sont relus côté serveur. */
     BusinessTenantId: string;
-    /** @description ETag exact du DRAFT observé par les previews immédiatement avant publication */
+    /** @description Renforcement optionnel du workflow historique avec l'ETag du DRAFT observé */
     DraftProgramIfMatch: string;
     /** @description Clé opaque de retry HTTP; distincte de l'identité durable source/sourceRef */
     IdempotencyKey: string;
@@ -3329,6 +3349,8 @@ export interface components {
     PublishedProgramIfMatch: string;
     PublishedRewardIfMatch: string;
     RedemptionId: string;
+    /** @description ETag exact du DRAFT observé par les deux previews Engagement immédiatement avant publication */
+    RequiredDraftProgramIfMatch: string;
     RewardCursor: string;
     RewardId: string;
     RewardIfMatch: string;
@@ -4539,6 +4561,45 @@ export interface operations {
       503: components['responses']['IdentityProviderProblem'];
     };
   };
+  publishProgramEngagementDraft: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description ETag exact du DRAFT observé par les deux previews Engagement immédiatement avant publication */
+        'If-Draft-Match': components['parameters']['RequiredDraftProgramIfMatch'];
+        /** @description Précondition optimiste: "published-N", N étant program_version.version actuellement publié; utiliser "published-0" avant la première publication */
+        'If-Match': components['parameters']['PublishedProgramIfMatch'];
+        /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et la permission requise par l'opération sont relus côté serveur. */
+        'X-Tenant-Id': components['parameters']['BusinessTenantId'];
+      };
+      path: {
+        programId: components['parameters']['ProgramId'];
+        versionId: components['parameters']['ProgramVersionId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description DRAFT prévisualisé publié et éventuelle ancienne version retirée dans la même transaction */
+      200: {
+        headers: {
+          ETag: components['headers']['PublishedProgramETag'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ProgramVersion'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['AuthorizationProblem'];
+      404: components['responses']['ProgramNotFoundProblem'];
+      409: components['responses']['ProgramConflictProblem'];
+      412: components['responses']['ProgramPreconditionProblem'];
+      422: components['responses']['ProgramValidationProblem'];
+      428: components['responses']['ProgramVersionRequiredProblem'];
+      503: components['responses']['IdentityProviderProblem'];
+    };
+  };
   simulateProgramDraftEngagement: {
     parameters: {
       query?: never;
@@ -4628,8 +4689,8 @@ export interface operations {
     parameters: {
       query?: never;
       header: {
-        /** @description ETag exact du DRAFT observé par les previews immédiatement avant publication */
-        'If-Draft-Match': components['parameters']['DraftProgramIfMatch'];
+        /** @description Renforcement optionnel du workflow historique avec l'ETag du DRAFT observé */
+        'If-Draft-Match'?: components['parameters']['DraftProgramIfMatch'];
         /** @description Précondition optimiste: "published-N", N étant program_version.version actuellement publié; utiliser "published-0" avant la première publication */
         'If-Match': components['parameters']['PublishedProgramIfMatch'];
         /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et la permission requise par l'opération sont relus côté serveur. */

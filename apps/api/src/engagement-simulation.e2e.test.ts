@@ -512,7 +512,7 @@ describe('FID-45 engagement dry-run API', () => {
       const publication = server
         .inject({
           method: 'POST',
-          url: `/v1/business/programs/${isolatedProgramId}/versions/${isolatedVersionId}/publication`,
+          url: `/v1/business/programs/${isolatedProgramId}/versions/${isolatedVersionId}/engagement-publication`,
           headers: {
             ...isolatedHeaders,
             'if-match': '"published-0"',

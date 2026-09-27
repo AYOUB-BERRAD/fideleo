@@ -204,7 +204,7 @@ describe('versioned loyalty programs API', () => {
 
     const missingPrecondition = await server.inject({
       method: 'POST',
-      url: `/v1/business/programs/${programId}/versions/${firstVersionId}/publication`,
+      url: `/v1/business/programs/${programId}/versions/${firstVersionId}/engagement-publication`,
       headers: { ...ownerHeaders, 'x-tenant-id': tenantA },
     });
     expect(missingPrecondition.statusCode).toBe(428);
@@ -212,7 +212,7 @@ describe('versioned loyalty programs API', () => {
 
     const missingDraftPrecondition = await server.inject({
       method: 'POST',
-      url: `/v1/business/programs/${programId}/versions/${firstVersionId}/publication`,
+      url: `/v1/business/programs/${programId}/versions/${firstVersionId}/engagement-publication`,
       headers: {
         ...ownerHeaders,
         'x-tenant-id': tenantA,
@@ -224,7 +224,7 @@ describe('versioned loyalty programs API', () => {
 
     const published = await server.inject({
       method: 'POST',
-      url: `/v1/business/programs/${programId}/versions/${firstVersionId}/publication`,
+      url: `/v1/business/programs/${programId}/versions/${firstVersionId}/engagement-publication`,
       headers: {
         ...ownerHeaders,
         'x-tenant-id': tenantA,
@@ -274,7 +274,7 @@ describe('versioned loyalty programs API', () => {
     expect(preview.statusCode, preview.body).toBe(200);
     const stale = await server.inject({
       method: 'POST',
-      url: `/v1/business/programs/${programId}/versions/${versionId}/publication`,
+      url: `/v1/business/programs/${programId}/versions/${versionId}/engagement-publication`,
       headers: {
         ...ownerHeaders,
         'x-tenant-id': tenantA,
@@ -293,7 +293,7 @@ describe('versioned loyalty programs API', () => {
     expect(changed.statusCode, changed.body).toBe(200);
     const staleDraft = await server.inject({
       method: 'POST',
-      url: `/v1/business/programs/${programId}/versions/${versionId}/publication`,
+      url: `/v1/business/programs/${programId}/versions/${versionId}/engagement-publication`,
       headers: {
         ...ownerHeaders,
         'x-tenant-id': tenantA,

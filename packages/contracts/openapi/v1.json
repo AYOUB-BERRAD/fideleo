@@ -1662,8 +1662,8 @@
     "/business/programs/{programId}/versions/{versionId}/publication": {
       "post": {
         "operationId": "publishProgramDraft",
-        "summary": "Publie atomiquement un DRAFT sous préconditions de versions publiée et prévisualisée",
-        "description": "Le verrou porte sur loyalty_program. If-Match vaut exactement \"published-N\", où N est le numéro métier program_version.version actuellement PUBLISHED, ou zéro avant la première publication. If-Draft-Match reprend l'ETag du DRAFT renvoyé par les previews. Un échec 412 ne modifie aucune version.",
+        "summary": "Publie atomiquement un DRAFT sous précondition de version publiée",
+        "description": "Workflow historique compatible. Le verrou porte sur loyalty_program. If-Match vaut exactement \"published-N\", où N est le numéro métier program_version.version actuellement PUBLISHED, ou zéro avant la première publication. If-Draft-Match peut renforcer un client existant. Un échec 412 ne modifie aucune version.",
         "security": [{ "workOsBearer": [] }],
         "parameters": [
           { "$ref": "#/components/parameters/BusinessTenantId" },
@@ -1675,6 +1675,38 @@
         "responses": {
           "200": {
             "description": "DRAFT publié et éventuelle ancienne version retirée dans la même transaction",
+            "headers": { "ETag": { "$ref": "#/components/headers/PublishedProgramETag" } },
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ProgramVersion" } }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "403": { "$ref": "#/components/responses/AuthorizationProblem" },
+          "404": { "$ref": "#/components/responses/ProgramNotFoundProblem" },
+          "409": { "$ref": "#/components/responses/ProgramConflictProblem" },
+          "412": { "$ref": "#/components/responses/ProgramPreconditionProblem" },
+          "422": { "$ref": "#/components/responses/ProgramValidationProblem" },
+          "428": { "$ref": "#/components/responses/ProgramVersionRequiredProblem" },
+          "503": { "$ref": "#/components/responses/IdentityProviderProblem" }
+        }
+      }
+    },
+    "/business/programs/{programId}/versions/{versionId}/engagement-publication": {
+      "post": {
+        "operationId": "publishProgramEngagementDraft",
+        "summary": "Publie atomiquement le DRAFT exactement prévisualisé par la surface Engagement",
+        "description": "Réutilise le workflow ProgramVersion et son verrou loyalty_program. If-Match protège la version publiée et If-Draft-Match doit reprendre l'ETag identique renvoyé par les deux previews. Une révision DRAFT différente produit 412 sans mutation.",
+        "security": [{ "workOsBearer": [] }],
+        "parameters": [
+          { "$ref": "#/components/parameters/BusinessTenantId" },
+          { "$ref": "#/components/parameters/ProgramId" },
+          { "$ref": "#/components/parameters/ProgramVersionId" },
+          { "$ref": "#/components/parameters/PublishedProgramIfMatch" },
+          { "$ref": "#/components/parameters/RequiredDraftProgramIfMatch" }
+        ],
+        "responses": {
+          "200": {
+            "description": "DRAFT prévisualisé publié et éventuelle ancienne version retirée dans la même transaction",
             "headers": { "ETag": { "$ref": "#/components/headers/PublishedProgramETag" } },
             "content": {
               "application/json": { "schema": { "$ref": "#/components/schemas/ProgramVersion" } }
@@ -3258,7 +3290,7 @@
         }
       },
       "ProgramVersionRequiredProblem": {
-        "description": "If-Match et If-Draft-Match sont obligatoires pour publier",
+        "description": "Une précondition de version obligatoire pour ce workflow est absente",
         "x-fideleo-error-codes": ["PROGRAM_VERSION_REQUIRED"],
         "content": {
           "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
@@ -3417,8 +3449,15 @@
       "DraftProgramIfMatch": {
         "name": "If-Draft-Match",
         "in": "header",
+        "required": false,
+        "description": "Renforcement optionnel du workflow historique avec l'ETag du DRAFT observé",
+        "schema": { "type": "string", "pattern": "^\"draft-(0|[1-9][0-9]*)\"$" }
+      },
+      "RequiredDraftProgramIfMatch": {
+        "name": "If-Draft-Match",
+        "in": "header",
         "required": true,
-        "description": "ETag exact du DRAFT observé par les previews immédiatement avant publication",
+        "description": "ETag exact du DRAFT observé par les deux previews Engagement immédiatement avant publication",
         "schema": { "type": "string", "pattern": "^\"draft-(0|[1-9][0-9]*)\"$" }
       },
       "RewardId": {

@@ -223,7 +223,7 @@ export function EngagementConsoleStory({
             etag: null,
           };
         }
-        if (path.endsWith('/publication')) {
+        if (path.endsWith('/engagement-publication')) {
           const headers = new Headers(request?.headers);
           window.engagementIfMatch = headers.get('if-match') ?? '';
           window.engagementDraftIfMatch = headers.get('if-draft-match') ?? '';
@@ -235,7 +235,7 @@ export function EngagementConsoleStory({
         }
       }
       if (behavior === 'PUBLISH_REREAD_OFFLINE') {
-        if (path.endsWith('/publication')) {
+        if (path.endsWith('/engagement-publication')) {
           return {
             data: {
               ...data.selected!,
