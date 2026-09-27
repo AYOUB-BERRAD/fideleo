@@ -54,6 +54,17 @@ describe('FID-43 dated challenge contracts', () => {
 
   it('keeps periods strict and bigint values lossless', () => {
     expect(parseReplaceChallengeDefinitionsRequest({ challenges: [valid] })).toBeDefined();
+    expect(
+      parseReplaceChallengeDefinitionsRequest({
+        challenges: [
+          {
+            ...valid,
+            startsAt: '2026-01-01T10:00:00.000+02:00',
+            endsAt: '2026-01-01T09:00:00.000Z',
+          },
+        ],
+      }),
+    ).toBeDefined();
     expect(() =>
       parseReplaceChallengeDefinitionsRequest({
         challenges: [{ ...valid, target: '9223372036854775808' }],

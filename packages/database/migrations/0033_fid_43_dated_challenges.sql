@@ -536,15 +536,22 @@ BEGIN
       WHERE grant_item.tenant_id=input_tenant_id
         AND grant_item.source_type='CHALLENGE'
         AND grant_item.source_ref='progress:'||item.progress_id::text FOR KEY SHARE;
-      IF FOUND AND NOT EXISTS (SELECT 1 FROM public.redemption redemption
-        WHERE redemption.tenant_id=input_tenant_id AND redemption.grant_id=grant_row.id
-          AND redemption.status='FULFILLED')
-      THEN
-        INSERT INTO public.reward_grant_revocation(id,tenant_id,reward_grant_id,
-          challenge_progress_id,activity_reversal_id,revoked_at,created_at)
-        VALUES(gen_random_uuid(),input_tenant_id,grant_row.id,item.progress_id,reversal.id,
-          reversal.recorded_at,reversal.recorded_at)
-        ON CONFLICT (tenant_id,reward_grant_id) DO NOTHING;
+      IF FOUND THEN
+        -- Reservation, fulfillment and revocation share this transaction-scoped lock. After a
+        -- wait, the fulfilled check is repeated from the current committed state.
+        PERFORM pg_advisory_xact_lock(hashtextextended(jsonb_build_array(
+          'reward-grant-revocation',input_tenant_id::text,grant_row.id::text
+        )::text,0));
+        IF NOT EXISTS (SELECT 1 FROM public.redemption redemption
+          WHERE redemption.tenant_id=input_tenant_id AND redemption.grant_id=grant_row.id
+            AND redemption.status='FULFILLED')
+        THEN
+          INSERT INTO public.reward_grant_revocation(id,tenant_id,reward_grant_id,
+            challenge_progress_id,activity_reversal_id,revoked_at,created_at)
+          VALUES(gen_random_uuid(),input_tenant_id,grant_row.id,item.progress_id,reversal.id,
+            reversal.recorded_at,reversal.recorded_at)
+          ON CONFLICT (tenant_id,reward_grant_id) DO NOTHING;
+        END IF;
       END IF;
     END IF;
     changed_count:=changed_count+1;
@@ -558,11 +565,14 @@ $$;
 CREATE OR REPLACE FUNCTION fideleo_assert_reward_grant_usable(
   input_tenant_id uuid,input_grant_id uuid,input_membership_id uuid,input_now timestamptz
 )
-RETURNS void LANGUAGE plpgsql SECURITY DEFINER STABLE SET search_path = pg_catalog AS $$
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
 BEGIN
   IF public.fideleo_current_customer_id() IS NOT NULL
     OR input_tenant_id IS DISTINCT FROM public.fideleo_current_tenant_id() OR input_now IS NULL
   THEN RAISE EXCEPTION 'Reward grant scope is invalid.' USING ERRCODE='insufficient_privilege'; END IF;
+  PERFORM pg_advisory_xact_lock(hashtextextended(jsonb_build_array(
+    'reward-grant-revocation',input_tenant_id::text,input_grant_id::text
+  )::text,0));
   PERFORM 1 FROM public.reward_grant grant_row
   WHERE grant_row.tenant_id=input_tenant_id AND grant_row.id=input_grant_id
     AND grant_row.membership_id=input_membership_id AND grant_row.status='ACTIVE'
@@ -579,10 +589,14 @@ $$;
 CREATE FUNCTION fideleo_challenge_revoked_fulfillment_guard()
 RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog AS $$
 BEGIN
-  IF NEW.status='FULFILLED' AND OLD.status='RESERVED' AND NEW.grant_id IS NOT NULL
-    AND EXISTS (SELECT 1 FROM public.reward_grant_revocation revocation
+  IF NEW.status='FULFILLED' AND OLD.status='RESERVED' AND NEW.grant_id IS NOT NULL THEN
+    PERFORM pg_advisory_xact_lock(hashtextextended(jsonb_build_array(
+      'reward-grant-revocation',NEW.tenant_id::text,NEW.grant_id::text
+    )::text,0));
+    IF EXISTS (SELECT 1 FROM public.reward_grant_revocation revocation
       WHERE revocation.tenant_id=NEW.tenant_id AND revocation.reward_grant_id=NEW.grant_id)
-  THEN RAISE EXCEPTION 'Reward grant is not usable.' USING ERRCODE='P3507'; END IF;
+    THEN RAISE EXCEPTION 'Reward grant is not usable.' USING ERRCODE='P3507'; END IF;
+  END IF;
   RETURN NEW;
 END;
 $$;
@@ -663,7 +677,7 @@ BEGIN
     JOIN public.program_version program_version ON program_version.tenant_id=configured.tenant_id
       AND program_version.id=configured.program_version_id
     WHERE version.tenant_id=input_tenant_id AND version.reward_id=input_reward_id
-      AND program_version.status='PUBLISHED'
+      AND program_version.status IN ('PUBLISHED','RETIRED')
   ) THEN RAISE EXCEPTION 'Reward is referenced by an applicable published program configuration.'
     USING ERRCODE='P3408'; END IF;
   UPDATE public.reward SET status='ARCHIVED',archived_at=input_now,updated_at=input_now,

@@ -1044,7 +1044,7 @@ const challengeDefinitionFieldsSchema = z
   .strict();
 export const challengeDefinitionInputSchema = challengeDefinitionFieldsSchema.superRefine(
   (value, context) => {
-    if (value.startsAt >= value.endsAt) {
+    if (new Date(value.startsAt).getTime() >= new Date(value.endsAt).getTime()) {
       context.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['endsAt'],

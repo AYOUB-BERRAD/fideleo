@@ -667,6 +667,145 @@ describe('PostgreSQL dated challenges', () => {
     ).rejects.toMatchObject({ code: 'CHALLENGE_INVALID' });
   });
 
+  it('keeps a Reward protected while a RETIRED challenge version accepts late Activities', async () => {
+    const successor = randomUUID();
+    const publishedAt = now();
+    await owner.query(
+      `INSERT INTO program_version(id,tenant_id,program_id,version,mode,status,timezone,effective_from,
+        expires_after_days,created_at,updated_at,published_at,retired_at)
+       VALUES($1,$2,$3,5,'POINTS','DRAFT','UTC',$4,NULL,$4,$4,NULL,NULL)`,
+      [successor, tenantId, programId, createdAt],
+    );
+    await owner.query(
+      `INSERT INTO earning_rule(id,tenant_id,program_version_id,priority,trigger,config,created_at,updated_at)
+       VALUES($1,$2,$3,1,'QUALIFYING_ACTIVITY',$4,$5,$5)`,
+      [randomUUID(), tenantId, successor, { type: 'FIXED_POINTS', units: 5 }, createdAt],
+    );
+    await withTenantTransaction(runtime, tenantId, (client) =>
+      client.query('SELECT fideleo_publish_program_version($1,$2,$3,2,$4)', [
+        tenantId,
+        programId,
+        successor,
+        publishedAt,
+      ]),
+    );
+    expect(
+      (
+        await owner.query<{ status: string; retired_at: Date }>(
+          'SELECT status,retired_at FROM program_version WHERE id=$1',
+          [versionId],
+        )
+      ).rows[0],
+    ).toMatchObject({ status: 'RETIRED', retired_at: publishedAt });
+    const reward = await rewards.getBusiness(tenantId, rewardId);
+    await expect(
+      rewards.archive({
+        tenantId,
+        rewardId,
+        expectedRevision: reward!.reward.revision,
+        idempotencyKey: randomUUID(),
+        actorRef,
+        requestId: randomUUID(),
+      }),
+    ).rejects.toMatchObject({ code: 'REWARD_VERSION_PROTECTED' });
+  });
+
+  it('serializes a challenge revocation racing with fulfillment', async () => {
+    const customer = randomUUID();
+    const membership = randomUUID();
+    await owner.query(
+      `INSERT INTO customer(id,provider,subject,verified_email,email_verified_at,status,created_at,updated_at,closed_at)
+       VALUES($1,'workos',$2,$3,$4,'ACTIVE',$4,$4,NULL)`,
+      [customer, `${prefix}-race`, `${prefix}-race@example.test`, createdAt],
+    );
+    await owner.query(
+      `INSERT INTO membership(id,tenant_id,customer_id,status,created_at,updated_at,suspended_at,closed_at,reactivated_at)
+       VALUES($1,$2,$3,'ACTIVE',$4,$4,NULL,NULL,NULL)`,
+      [membership, tenantId, customer, createdAt],
+    );
+    const activity = (suffix: string, occurredAt: Date) =>
+      activities.record({
+        tenantId,
+        membershipId: membership,
+        storeId,
+        kind: 'VISIT',
+        source: 'STAFF',
+        sourceRef: `${prefix}-race:${suffix}`,
+        occurredAt,
+        observedMinor: null,
+        currency: null,
+        idempotencyKey: randomUUID(),
+        actorRef,
+        requestId: randomUUID(),
+      });
+    const first = await activity('first', new Date('2026-01-10T10:40:00.000Z'));
+    await activity('final', new Date('2026-01-10T10:41:00.000Z'));
+    const grant = await owner.query<{ id: string }>(
+      `SELECT grant_row.id FROM reward_grant grant_row
+       JOIN challenge_progress progress ON grant_row.source_ref='progress:'||progress.id::text
+       WHERE grant_row.tenant_id=$1 AND progress.challenge_id=$2 AND progress.membership_id=$3`,
+      [tenantId, challengeId, membership],
+    );
+    const reservation = await redemptions.reserve({
+      customerId: customer,
+      membershipId: membership,
+      rewardVersionId,
+      storeId,
+      grantId: grant.rows[0]!.id,
+      intentKey: randomUUID(),
+      idempotencyKey: randomUUID(),
+      actorRef: `customer:${customer}`,
+      requestId: randomUUID(),
+    });
+    const [adjustmentResult, fulfillmentResult] = await Promise.allSettled([
+      adjustments.record({
+        tenantId,
+        activityId: first.result.activityId,
+        kind: 'RETURN',
+        sourceRef: `${prefix}-race:return`,
+        quantity: 5n,
+        reason: 'Race challenge revocation with fulfillment',
+        idempotencyKey: randomUUID(),
+        actorRef,
+        requestId: randomUUID(),
+      }),
+      redemptions.fulfill({
+        tenantId,
+        storeId,
+        staffMembershipId,
+        nonce: reservation.result.fulfillmentNonce!,
+        idempotencyKey: randomUUID(),
+        actorRef: `staff-membership:${staffMembershipId}`,
+        requestId: randomUUID(),
+      }),
+    ]);
+    expect(adjustmentResult.status).toBe('fulfilled');
+    const outcome = await owner.query<{ revoked: string; status: string }>(
+      `SELECT
+       (SELECT count(*)::text FROM reward_grant_revocation
+        WHERE tenant_id=$1 AND reward_grant_id=$2) revoked,
+       (SELECT status FROM redemption WHERE tenant_id=$1 AND id=$3) status`,
+      [tenantId, grant.rows[0]!.id, reservation.result.id],
+    );
+    expect([
+      { revoked: '0', status: 'FULFILLED' },
+      { revoked: '1', status: 'RESERVED' },
+    ]).toContainEqual(outcome.rows[0]);
+    expect(fulfillmentResult.status).toBe(
+      outcome.rows[0]!.status === 'FULFILLED' ? 'fulfilled' : 'rejected',
+    );
+    if (outcome.rows[0]!.status === 'RESERVED') {
+      await redemptions.cancel({
+        customerId: customer,
+        membershipId: membership,
+        redemptionId: reservation.result.id,
+        idempotencyKey: randomUUID(),
+        actorRef: `customer:${customer}`,
+        requestId: randomUUID(),
+      });
+    }
+  });
+
   it.each(['SUSPENDED', 'CLOSED'] as const)(
     'historizes completion without benefits and defends the primitive for a %s Membership',
     async (status) => {
