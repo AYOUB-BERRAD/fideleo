@@ -13,4 +13,8 @@ describe('Customer FID-41 i18n', () => {
     expect(customerDirection('fr')).toBe('ltr');
     expect(formatCustomerDate('2026-09-24T12:00:00.000Z', 'fr')).not.toContain('2026-09-24T');
   });
+
+  it('localizes the engagement entry action in Arabic', () => {
+    expect(translate('ar', 'viewEngagement')).toBe('عرض مستوياتي وتحدياتي وسلاسلي');
+  });
 });

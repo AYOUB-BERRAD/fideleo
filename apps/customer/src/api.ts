@@ -14,6 +14,8 @@ export type CustomerRewardGrantList = components['schemas']['CustomerRewardGrant
 export type CustomerRedemption = components['schemas']['CustomerRedemption'];
 export type CustomerRedemptionList = components['schemas']['CustomerRedemptionList'];
 export type CustomerLoyalty = components['schemas']['CustomerLoyalty'];
+export type CustomerChallenges = components['schemas']['MembershipChallengeList'];
+export type CustomerStreaks = components['schemas']['MembershipStreakList'];
 export type ConsentPolicyList = components['schemas']['ConsentPolicyList'];
 export type CurrentConsentList = components['schemas']['CurrentConsentList'];
 export type CurrentConsent = components['schemas']['CurrentConsent'];
@@ -147,6 +149,22 @@ export class GeneratedCustomerApi implements CustomerApi {
       headers: { authorization: `Bearer ${accessToken}` },
     });
     return successful(data, error, 'Customer loyalty');
+  }
+
+  async challenges(accessToken: string, membershipId: string): Promise<CustomerChallenges> {
+    const { data, error } = await this.client.GET('/me/memberships/{membershipId}/challenges', {
+      params: { path: { membershipId } },
+      headers: { authorization: `Bearer ${accessToken}` },
+    });
+    return successful(data, error, 'Customer challenges');
+  }
+
+  async streaks(accessToken: string, membershipId: string): Promise<CustomerStreaks> {
+    const { data, error } = await this.client.GET('/me/memberships/{membershipId}/streaks', {
+      params: { path: { membershipId } },
+      headers: { authorization: `Bearer ${accessToken}` },
+    });
+    return successful(data, error, 'Customer streaks');
   }
 
   async rewardGrants(

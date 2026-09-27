@@ -9,6 +9,7 @@ import {
   PublishProgramDraft,
   ReplaceProgramRules,
   UpdateProgramDraft,
+  UpdateProgramDraftConfiguration,
 } from '@fideleo/application';
 import { parseApiEnvironment } from '@fideleo/config';
 import {
@@ -16,6 +17,7 @@ import {
   parseCreateProgramDraftRequest,
   parseReplaceProgramRulesRequest,
   parseUpdateProgramDraftRequest,
+  parseUpdateProgramDraftConfigurationRequest,
   type LoyaltyProgramResponse,
   type ProgramPreviewResponse,
   type ProgramVersionListResponse,
@@ -146,6 +148,30 @@ function parsePublishedPrecondition(value: string | undefined, currentRequestId:
   return parsed;
 }
 
+function parseDraftPrecondition(
+  value: string | undefined,
+  currentRequestId: string,
+): number | undefined {
+  if (value === undefined) return undefined;
+  const match = /^"draft-(0|[1-9]\d*)"$/u.exec(value);
+  const parsed = match?.[1] ? Number(match[1]) : Number.NaN;
+  if (!Number.isSafeInteger(parsed)) {
+    throw problem(
+      422,
+      'VALIDATION_FAILED',
+      'Request validation failed',
+      'If-Draft-Match must use the exact form "draft-N".',
+      currentRequestId,
+      [{ path: 'If-Draft-Match', code: 'INVALID_VERSION' }],
+    );
+  }
+  return parsed;
+}
+
+function draftEtag(updatedAt: Date): string {
+  return `"draft-${updatedAt.getTime()}"`;
+}
+
 function publishedEtag(snapshots: readonly ProgramVersionSnapshot[]): string {
   const current = snapshots.find(({ version }) => version.status === 'PUBLISHED');
   return `"published-${current?.version.version ?? 0}"`;
@@ -213,6 +239,7 @@ export class ProgramDependencies implements OnModuleDestroy {
   readonly createDraft: CreateProgramDraft;
   readonly getVersion: GetProgramVersion;
   readonly updateDraft: UpdateProgramDraft;
+  readonly updateDraftConfiguration: UpdateProgramDraftConfiguration;
   readonly replaceRules: ReplaceProgramRules;
   readonly previewDraft: PreviewProgramDraft;
   readonly publishDraft: PublishProgramDraft;
@@ -231,6 +258,7 @@ export class ProgramDependencies implements OnModuleDestroy {
     this.createDraft = new CreateProgramDraft(dependencies);
     this.getVersion = new GetProgramVersion(dependencies);
     this.updateDraft = new UpdateProgramDraft(dependencies);
+    this.updateDraftConfiguration = new UpdateProgramDraftConfiguration(dependencies);
     this.replaceRules = new ReplaceProgramRules(dependencies);
     this.previewDraft = new PreviewProgramDraft(dependencies);
     this.publishDraft = new PublishProgramDraft(dependencies);
@@ -467,6 +495,54 @@ export class ProgramsController {
     }
   }
 
+  @Put(':programId/versions/:versionId/configuration')
+  async updateDraftConfiguration(
+    @Headers('x-tenant-id') tenantIdHeader: string | undefined,
+    @Param('programId') programId: string,
+    @Param('versionId') versionId: string,
+    @Body() body: unknown,
+    @CurrentIdentity() identity: AuthenticatedIdentity,
+    @Headers('x-request-id') requestIdHeader?: string,
+  ): Promise<ProgramVersionResponse> {
+    const currentRequestId = requestId(requestIdHeader);
+    const tenantId = validateScope(tenantIdHeader, [programId, versionId], currentRequestId);
+    let payload;
+    try {
+      payload = parseUpdateProgramDraftConfigurationRequest(body);
+    } catch (error) {
+      throw problem(
+        422,
+        'VALIDATION_FAILED',
+        'Request validation failed',
+        'The ProgramVersion configuration and earning rules are invalid.',
+        currentRequestId,
+        asValidationErrors(error),
+      );
+    }
+    try {
+      await this.authorize(identity, tenantId, true);
+      return versionResponse(
+        await this.dependencies.updateDraftConfiguration.execute({
+          tenantId,
+          programId,
+          versionId,
+          mode: payload.mode,
+          timezone: payload.timezone,
+          effectiveFrom: new Date(payload.effectiveFrom),
+          expiresAfterDays:
+            payload.expirationPolicy === undefined
+              ? undefined
+              : payload.expirationPolicy.kind === 'AFTER_DAYS'
+                ? payload.expirationPolicy.days
+                : null,
+          rules: payload.rules,
+        }),
+      );
+    } catch (error) {
+      return this.map(error, currentRequestId);
+    }
+  }
+
   @Post(':programId/versions/:versionId/preview')
   @HttpCode(200)
   async preview(
@@ -474,15 +550,16 @@ export class ProgramsController {
     @Param('programId') programId: string,
     @Param('versionId') versionId: string,
     @CurrentIdentity() identity: AuthenticatedIdentity,
+    @Res({ passthrough: true }) reply: FastifyReply,
     @Headers('x-request-id') requestIdHeader?: string,
   ): Promise<ProgramPreviewResponse> {
     const currentRequestId = requestId(requestIdHeader);
     const tenantId = validateScope(tenantIdHeader, [programId, versionId], currentRequestId);
     try {
       await this.authorize(identity, tenantId, false);
-      return previewResponse(
-        await this.dependencies.previewDraft.execute(tenantId, programId, versionId),
-      );
+      const result = await this.dependencies.previewDraft.execute(tenantId, programId, versionId);
+      reply.header('ETag', draftEtag(result.draftUpdatedAt));
+      return previewResponse(result);
     } catch (error) {
       return this.map(error, currentRequestId);
     }
@@ -495,6 +572,7 @@ export class ProgramsController {
     @Param('programId') programId: string,
     @Param('versionId') versionId: string,
     @Headers('if-match') ifMatch: string | undefined,
+    @Headers('if-draft-match') ifDraftMatch: string | undefined,
     @CurrentIdentity() identity: AuthenticatedIdentity,
     @Res({ passthrough: true }) reply: FastifyReply,
     @Headers('x-request-id') requestIdHeader?: string,
@@ -502,6 +580,7 @@ export class ProgramsController {
     const currentRequestId = requestId(requestIdHeader);
     const tenantId = validateScope(tenantIdHeader, [programId, versionId], currentRequestId);
     const expectedPublishedVersion = parsePublishedPrecondition(ifMatch, currentRequestId);
+    const expectedDraftUpdatedAt = parseDraftPrecondition(ifDraftMatch, currentRequestId);
     try {
       await this.authorize(identity, tenantId, true);
       const result = await this.dependencies.publishDraft.execute({
@@ -509,6 +588,7 @@ export class ProgramsController {
         programId,
         versionId,
         expectedPublishedVersion,
+        expectedDraftUpdatedAt,
       });
       reply.header('ETag', `"published-${result.version.version}"`);
       return versionResponse(result);

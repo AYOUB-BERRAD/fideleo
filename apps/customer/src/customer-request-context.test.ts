@@ -22,4 +22,17 @@ describe('CustomerRequestContext session snapshots', () => {
 
     expect(context.isSameSession(sessionA)).toBe(false);
   });
+
+  it('rejects a stale engagement response after a rapid Membership change', () => {
+    const context = new CustomerRequestContext();
+    context.changeCustomer('customer-a');
+    context.selectMembership('membership-a');
+    const requestA = context.start('engagement');
+
+    context.selectMembership('membership-b');
+    const requestB = context.start('engagement');
+
+    expect(context.isCurrent(requestA)).toBe(false);
+    expect(context.isCurrent(requestB)).toBe(true);
+  });
 });

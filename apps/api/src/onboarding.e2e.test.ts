@@ -85,6 +85,20 @@ describe('FID-74 merchant onboarding API', () => {
     return result.json<{ id: string }>().id;
   };
 
+  const previewProgramDraft = async (
+    targetTenantId: string,
+    programId: string,
+    versionId: string,
+  ) => {
+    const result = await server.inject({
+      method: 'POST',
+      url: `/v1/business/programs/${programId}/versions/${versionId}/preview`,
+      headers: { ...headers, 'x-tenant-id': targetTenantId },
+    });
+    expect(result.statusCode, result.body).toBe(200);
+    return result.headers.etag!;
+  };
+
   const addOwner = async (targetTenantId: string, token: string, label: string) => {
     const staffUserId = randomUUID();
     const subject = `${label}-${database}`;
@@ -392,10 +406,20 @@ describe('FID-74 merchant onboarding API', () => {
       ).rows[0],
     ).toEqual({ mode: 'UNLIMITED', remaining_quantity: null });
 
+    const draftEtag = await previewProgramDraft(
+      otherTenantId,
+      state.resources.programId!,
+      state.resources.programVersionId!,
+    );
     const programCommitted = await server.inject({
       method: 'POST',
       url: `/v1/business/programs/${state.resources.programId}/versions/${state.resources.programVersionId}/publication`,
-      headers: { ...headers, 'x-tenant-id': otherTenantId, 'if-match': '"published-0"' },
+      headers: {
+        ...headers,
+        'x-tenant-id': otherTenantId,
+        'if-match': '"published-0"',
+        'if-draft-match': draftEtag,
+      },
     });
     expect(programCommitted.statusCode).toBe(200);
     const beforeRetry = await server.inject({
@@ -939,6 +963,11 @@ describe('FID-74 merchant onboarding API', () => {
       requestId: randomUUID(),
       now: new Date(),
     });
+    const programDraftEtag = await previewProgramDraft(
+      programCrashTenantId,
+      programReserved.programId!,
+      programReserved.programVersionId!,
+    );
     const programPublished = await server.inject({
       method: 'POST',
       url: `/v1/business/programs/${programReserved.programId}/versions/${programReserved.programVersionId}/publication`,
@@ -946,6 +975,7 @@ describe('FID-74 merchant onboarding API', () => {
         ...headers,
         'x-tenant-id': programCrashTenantId,
         'if-match': '"published-0"',
+        'if-draft-match': programDraftEtag,
       },
     });
     expect(programPublished.statusCode, programPublished.body).toBe(200);
@@ -970,6 +1000,11 @@ describe('FID-74 merchant onboarding API', () => {
       requestId: randomUUID(),
       now: new Date(),
     });
+    const rewardProgramDraftEtag = await previewProgramDraft(
+      rewardCrashTenantId,
+      rewardReserved.programId!,
+      rewardReserved.programVersionId!,
+    );
     const committedProgram = await server.inject({
       method: 'POST',
       url: `/v1/business/programs/${rewardReserved.programId}/versions/${rewardReserved.programVersionId}/publication`,
@@ -977,6 +1012,7 @@ describe('FID-74 merchant onboarding API', () => {
         ...headers,
         'x-tenant-id': rewardCrashTenantId,
         'if-match': '"published-0"',
+        'if-draft-match': rewardProgramDraftEtag,
       },
     });
     expect(committedProgram.statusCode, committedProgram.body).toBe(200);

@@ -22,6 +22,8 @@ import {
   type CustomerExportGrant,
   type CustomerMerchantList,
   type CustomerLoyalty,
+  type CustomerChallenges,
+  type CustomerStreaks,
   type CustomerQrToken,
   type CustomerRewardGrantList,
   type CustomerRewardList,
@@ -63,6 +65,13 @@ import {
   type CustomerRequestToken,
 } from './src/customer-request-context';
 import { mergeRewardGrantPage, rewardGrantValidityLabel } from './src/reward-grants-view';
+import {
+  customerChallengeViewModels,
+  customerStreakViewModels,
+  customerTierViewModel,
+  historicalStreakReviews,
+  historicalStreakReviewCountLabel,
+} from './src/customer-engagement-view';
 import {
   ExpoSecureCustomerAuthorizationStorage,
   ExpoSecureCustomerRedemptionIntentStorage,
@@ -121,6 +130,8 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
   const [benefits, setBenefits] = useState<CustomerRewardGrantList | null>(null);
   const [redemptions, setRedemptions] = useState<CustomerRedemptionList | null>(null);
   const [loyalty, setLoyalty] = useState<CustomerLoyalty | null>(null);
+  const [challenges, setChallenges] = useState<CustomerChallenges | null>(null);
+  const [streaks, setStreaks] = useState<CustomerStreaks | null>(null);
   const [loyaltyFreshness, setLoyaltyFreshness] = useState<LoyaltyFreshness | null>(null);
   const [consentPolicies, setConsentPolicies] = useState<ConsentPolicyList | null>(null);
   const [currentConsents, setCurrentConsents] = useState<CurrentConsentList | null>(null);
@@ -190,6 +201,8 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
     setBenefits(null);
     setRedemptions(null);
     setLoyalty(null);
+    setChallenges(null);
+    setStreaks(null);
     setLoyaltyFreshness(null);
     setConsentPolicies(null);
     setCurrentConsents(null);
@@ -894,6 +907,42 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
     }
   };
 
+  const loadEngagement = async () => {
+    if (!selectedMembership) return;
+    const membershipId = selectedMembership;
+    const requestToken = startRequest('engagement');
+    setChallenges(null);
+    setStreaks(null);
+    setScreen('engagement');
+    try {
+      const accessToken = await sessions.accessToken();
+      if (!accessToken) {
+        replaceSession(null, 'Votre session a expiré. Reconnectez-vous.');
+        return;
+      }
+      if (!customerContext.current.isCurrent(requestToken)) return;
+      const [loyaltyView, challengeView, streakView] = await Promise.all([
+        api.loyalty(accessToken, membershipId),
+        api.challenges(accessToken, membershipId),
+        api.streaks(accessToken, membershipId),
+      ]);
+      if (!customerContext.current.isCurrent(requestToken)) return;
+      setLoyalty(loyaltyView);
+      setChallenges(challengeView);
+      setStreaks(streakView);
+      markLoyaltyFreshness(requestToken, 'CURRENT');
+      setMessage(translate(locale, 'engagementUpdated'));
+    } catch {
+      if (!customerContext.current.isCurrent(requestToken)) return;
+      setChallenges(null);
+      setStreaks(null);
+      markLoyaltyFreshness(requestToken, 'REFRESH_REQUIRED');
+      setMessage(translate(locale, 'engagementUnavailableMessage'));
+    } finally {
+      if (customerContext.current.isCurrent(requestToken)) setLoading(null);
+    }
+  };
+
   const reserve = async (rewardVersionId: string, storeId: string, grantId: string | null) => {
     if (!selectedMembership || !session) return;
     const membershipId = selectedMembership;
@@ -1012,6 +1061,8 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
     setBenefits(null);
     setRedemptions(null);
     setLoyalty(null);
+    setChallenges(null);
+    setStreaks(null);
     setLoyaltyFreshness(null);
     setContentMode(null);
     setSelectedGrant(null);
@@ -1660,6 +1711,11 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
                     onPress={() => setScreen('history')}
                   />
                   <DesignButton
+                    label={translate(locale, 'viewEngagement')}
+                    variant="secondary"
+                    onPress={() => void loadEngagement()}
+                  />
+                  <DesignButton
                     label="Afficher les récompenses"
                     disabled={
                       loyalty.membershipStatus !== 'ACTIVE' || loyalty.programStatus !== 'ACTIVE'
@@ -1705,6 +1761,180 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
                 label="Retour à l’accueil"
                 variant="secondary"
                 onPress={() => setScreen('home')}
+              />
+            </View>
+          }
+        />
+      </View>
+    );
+  }
+
+  if (session && screen === 'engagement') {
+    const membership = memberships.find((item) => item.membershipId === selectedMembership);
+    const merchant = membership ? merchantForTenant(membership.tenantId) : undefined;
+    const tierModel =
+      loyalty && challenges && streaks ? customerTierViewModel(loyalty.tier, locale) : null;
+    const challengeModels = challenges ? customerChallengeViewModels(challenges, locale) : [];
+    const streakModels = streaks ? customerStreakViewModels(streaks, locale) : [];
+    const historicalReviews = streaks ? historicalStreakReviews(streaks, locale) : [];
+    const historicalReviewCountLabel = streaks
+      ? historicalStreakReviewCountLabel(streaks, locale)
+      : null;
+    const unavailable = loading !== 'engagement' && (!challenges || !streaks);
+    return (
+      <View style={{ backgroundColor: colors.background, direction, flex: 1 }}>
+        <FlatList<never>
+          accessibilityLabel={`${translate(locale, 'engagementScreenLabel')} ${
+            merchant?.name ?? ''
+          }`.trim()}
+          contentContainerStyle={{ gap: spacing.md, padding: spacing.xl }}
+          data={[]}
+          renderItem={() => null}
+          ListHeaderComponent={
+            <View style={{ gap: spacing.md }}>
+              <Text
+                accessibilityRole="header"
+                style={{ color: colors.textPrimary, fontSize: typography.size.heading }}
+              >
+                {translate(locale, 'engagementTitle')} · {merchant?.name ?? ''}
+              </Text>
+              <Text style={{ color: colors.textSecondary }}>
+                {translate(locale, 'engagementScope')}
+              </Text>
+              {tierModel ? (
+                <Card elevated>
+                  <View
+                    accessible
+                    accessibilityLabel={translate(locale, 'tierHeading')}
+                    style={{ gap: spacing.sm }}
+                  >
+                    <Text accessibilityRole="header">{translate(locale, 'tierHeading')}</Text>
+                    <Text>{tierModel.title}</Text>
+                    <Text>{tierModel.qualifyingLabel}</Text>
+                    <Text>{tierModel.windowLabel}</Text>
+                    <Text>{tierModel.nextLabel}</Text>
+                    {tierModel.benefits.length > 0 ? (
+                      tierModel.benefits.map((benefit) => <Text key={benefit}>{benefit}</Text>)
+                    ) : (
+                      <Text>{translate(locale, 'noTierBenefit')}</Text>
+                    )}
+                    <Text accessibilityRole="header">{translate(locale, 'tierHistory')}</Text>
+                    {tierModel.history.length > 0 ? (
+                      tierModel.history.map((entry) => <Text key={entry}>{entry}</Text>)
+                    ) : (
+                      <Text>{translate(locale, 'noTierAssignment')}</Text>
+                    )}
+                    <Feedback tone="information">
+                      {translate(locale, 'downgradeExplanation')}
+                    </Feedback>
+                  </View>
+                </Card>
+              ) : null}
+              {loading === 'engagement' ? (
+                <LoadingState
+                  title={translate(locale, 'loadingEngagement')}
+                  direction={direction}
+                />
+              ) : unavailable ? (
+                <ErrorState
+                  title={translate(locale, 'engagementUnavailableTitle')}
+                  description={message}
+                  direction={direction}
+                  action={
+                    <DesignButton
+                      label={translate(locale, 'refresh')}
+                      onPress={() => void loadEngagement()}
+                    />
+                  }
+                />
+              ) : (
+                <>
+                  <Text accessibilityRole="header">{translate(locale, 'challengesHeading')}</Text>
+                  {challengeModels.length === 0 ? (
+                    <EmptyState
+                      title={translate(locale, 'noChallengesTitle')}
+                      description={translate(locale, 'noChallengesDescription')}
+                      direction={direction}
+                    />
+                  ) : (
+                    challengeModels.map((challenge) => (
+                      <Card key={challenge.id}>
+                        <View
+                          accessible
+                          accessibilityLabel={`${translate(locale, 'challengesHeading')} ${challenge.title}`}
+                          style={{ gap: spacing.xs }}
+                        >
+                          <Text accessibilityRole="header">{challenge.title}</Text>
+                          <Text>{challenge.condition}</Text>
+                          <Text>{challenge.period}</Text>
+                          <Text>{challenge.status}</Text>
+                          <Text>{challenge.reward}</Text>
+                          {challenge.warning ? (
+                            <Feedback tone="warning">{challenge.warning}</Feedback>
+                          ) : null}
+                        </View>
+                      </Card>
+                    ))
+                  )}
+                  <Text accessibilityRole="header">{translate(locale, 'streaksHeading')}</Text>
+                  {streakModels.length === 0 ? (
+                    <EmptyState
+                      title={translate(locale, 'noStreaksTitle')}
+                      description={translate(locale, 'noStreaksDescription')}
+                      direction={direction}
+                    />
+                  ) : (
+                    streakModels.map((streak) => (
+                      <Card key={streak.id}>
+                        <View
+                          accessible
+                          accessibilityLabel={`${translate(locale, 'streaksHeading')} ${streak.title}`}
+                          style={{ gap: spacing.xs }}
+                        >
+                          <Text accessibilityRole="header">{streak.title}</Text>
+                          <Text>{streak.period}</Text>
+                          <Text>{streak.current}</Text>
+                          <Text>{streak.series}</Text>
+                          <Text>{streak.deadline}</Text>
+                          {streak.history.map((entry) => (
+                            <Text key={entry}>{entry}</Text>
+                          ))}
+                          {streak.reviews.map((review) => (
+                            <Feedback key={review} tone="warning">
+                              {review}
+                            </Feedback>
+                          ))}
+                          {streak.reviewCountLabel ? <Text>{streak.reviewCountLabel}</Text> : null}
+                        </View>
+                      </Card>
+                    ))
+                  )}
+                  {historicalReviews.map((review) => (
+                    <Feedback key={review} tone="warning">
+                      {review}
+                    </Feedback>
+                  ))}
+                  {historicalReviewCountLabel ? <Text>{historicalReviewCountLabel}</Text> : null}
+                  {historicalReviews.length > 0 ? (
+                    <Text>{translate(locale, 'pendingReviewExplanation')}</Text>
+                  ) : null}
+                </>
+              )}
+            </View>
+          }
+          ListFooterComponent={
+            <View style={{ gap: spacing.sm, paddingTop: spacing.md }}>
+              {challenges && streaks ? (
+                <DesignButton
+                  label={translate(locale, 'refreshFromServer')}
+                  variant="secondary"
+                  onPress={() => void loadEngagement()}
+                />
+              ) : null}
+              <DesignButton
+                label={translate(locale, 'backToLoyalty')}
+                variant="secondary"
+                onPress={() => setScreen('loyalty')}
               />
             </View>
           }

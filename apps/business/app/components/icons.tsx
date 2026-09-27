@@ -5,6 +5,7 @@ export type IconName =
   | 'onboarding'
   | 'operations'
   | 'rewards'
+  | 'engagement'
   | 'integrations'
   | 'settings'
   | 'menu'
@@ -36,6 +37,12 @@ export function Icon({ name, ...props }: SVGProps<SVGSVGElement> & { name: IconN
       <>
         <path d="M20 12v9H4v-9M2 7h20v5H2zM12 7v14" />
         <path d="M12 7H7.5A2.5 2.5 0 1 1 10 4.5C10 7 12 7 12 7Zm0 0h4.5A2.5 2.5 0 1 0 14 4.5C14 7 12 7 12 7Z" />
+      </>
+    ),
+    engagement: (
+      <>
+        <path d="M4 19V9m6 10V5m6 14v-7m4 7H2" />
+        <path d="m3 7 6-4 6 6 5-4" />
       </>
     ),
     integrations: (

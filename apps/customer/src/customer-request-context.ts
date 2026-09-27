@@ -6,6 +6,7 @@ export type CustomerRequestKind =
   | 'benefits'
   | 'redemptions'
   | 'loyalty'
+  | 'engagement'
   | 'mutation'
   | 'profile'
   | 'consents'

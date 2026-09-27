@@ -1297,6 +1297,42 @@
         }
       }
     },
+    "/business/programs/{programId}/versions/{versionId}/configuration": {
+      "put": {
+        "operationId": "updateProgramDraftConfiguration",
+        "summary": "Met à jour atomiquement la ProgramVersion DRAFT et ses règles de gain",
+        "security": [{ "workOsBearer": [] }],
+        "parameters": [
+          { "$ref": "#/components/parameters/BusinessTenantId" },
+          { "$ref": "#/components/parameters/ProgramId" },
+          { "$ref": "#/components/parameters/ProgramVersionId" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateProgramDraftConfigurationRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Configuration DRAFT et règles remplacées dans une transaction",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ProgramVersion" } }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "403": { "$ref": "#/components/responses/AuthorizationProblem" },
+          "404": { "$ref": "#/components/responses/ProgramNotFoundProblem" },
+          "409": { "$ref": "#/components/responses/ProgramConflictProblem" },
+          "422": { "$ref": "#/components/responses/ProgramValidationProblem" },
+          "503": { "$ref": "#/components/responses/IdentityProviderProblem" }
+        }
+      }
+    },
     "/business/programs/{programId}/versions/{versionId}/challenges": {
       "parameters": [
         { "$ref": "#/components/parameters/BusinessTenantId" },
@@ -1560,6 +1596,7 @@
         "responses": {
           "200": {
             "description": "Unités entières simulées et explication ordonnée des règles appliquées",
+            "headers": { "ETag": { "$ref": "#/components/headers/DraftProgramETag" } },
             "content": {
               "application/json": { "schema": { "$ref": "#/components/schemas/ProgramPreview" } }
             }
@@ -1572,17 +1609,68 @@
         }
       }
     },
+    "/business/programs/{programId}/versions/{versionId}/engagement-simulation": {
+      "post": {
+        "operationId": "simulateProgramDraftEngagement",
+        "summary": "Simule sans écriture les tiers, challenges et streaks d'un DRAFT",
+        "description": "Dry-run déterministe fondé exclusivement sur les définitions du DRAFT et des fonctions pures. Il ne crée aucune Activity, écriture ledger, projection d'engagement, récompense, audit, outbox ou idempotency record.",
+        "security": [{ "workOsBearer": [] }],
+        "parameters": [
+          { "$ref": "#/components/parameters/BusinessTenantId" },
+          { "$ref": "#/components/parameters/ProgramId" },
+          { "$ref": "#/components/parameters/ProgramVersionId" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/EngagementSimulationRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Résultat explicatif sans effet de bord",
+            "headers": { "ETag": { "$ref": "#/components/headers/DraftProgramETag" } },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/EngagementSimulation" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "403": { "$ref": "#/components/responses/AuthorizationProblem" },
+          "404": { "$ref": "#/components/responses/ProgramNotFoundProblem" },
+          "409": {
+            "description": "La ProgramVersion n'est pas un DRAFT",
+            "x-fideleo-error-codes": ["ENGAGEMENT_SIMULATION_NOT_DRAFT"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "422": {
+            "description": "Portée ou hypothèses invalides",
+            "x-fideleo-error-codes": ["ENGAGEMENT_SIMULATION_INVALID", "VALIDATION_FAILED"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "503": { "$ref": "#/components/responses/IdentityProviderProblem" }
+        }
+      }
+    },
     "/business/programs/{programId}/versions/{versionId}/publication": {
       "post": {
         "operationId": "publishProgramDraft",
         "summary": "Publie atomiquement un DRAFT sous précondition de version publiée",
-        "description": "Le verrou porte sur loyalty_program. If-Match vaut exactement \"published-N\", où N est le numéro métier program_version.version actuellement PUBLISHED, ou zéro avant la première publication. Un échec 412 ne modifie aucune version.",
+        "description": "Workflow historique compatible. Le verrou porte sur loyalty_program. If-Match vaut exactement \"published-N\", où N est le numéro métier program_version.version actuellement PUBLISHED, ou zéro avant la première publication. If-Draft-Match peut renforcer un client existant. Un échec 412 ne modifie aucune version.",
         "security": [{ "workOsBearer": [] }],
         "parameters": [
           { "$ref": "#/components/parameters/BusinessTenantId" },
           { "$ref": "#/components/parameters/ProgramId" },
           { "$ref": "#/components/parameters/ProgramVersionId" },
-          { "$ref": "#/components/parameters/PublishedProgramIfMatch" }
+          { "$ref": "#/components/parameters/PublishedProgramIfMatch" },
+          { "$ref": "#/components/parameters/DraftProgramIfMatch" }
         ],
         "responses": {
           "200": {
@@ -3046,6 +3134,14 @@
           "example": "\"published-2\""
         }
       },
+      "DraftProgramETag": {
+        "description": "Révision exacte du DRAFT verrouillé pendant la preview",
+        "schema": {
+          "type": "string",
+          "pattern": "^\"draft-(0|[1-9][0-9]*)\"$",
+          "example": "\"draft-1790467200000\""
+        }
+      },
       "OnboardingETag": {
         "description": "Version serveur du brouillon partagé",
         "schema": { "type": "string", "pattern": "^\"[1-9][0-9]*\"$", "example": "\"4\"" }
@@ -3162,7 +3258,7 @@
         }
       },
       "ProgramVersionRequiredProblem": {
-        "description": "If-Match est obligatoire pour publier",
+        "description": "Une précondition de version obligatoire pour ce workflow est absente",
         "x-fideleo-error-codes": ["PROGRAM_VERSION_REQUIRED"],
         "content": {
           "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
@@ -3317,6 +3413,13 @@
         "required": true,
         "description": "Précondition optimiste: \"published-N\", N étant program_version.version actuellement publié; utiliser \"published-0\" avant la première publication",
         "schema": { "type": "string", "pattern": "^\"published-(0|[1-9][0-9]*)\"$" }
+      },
+      "DraftProgramIfMatch": {
+        "name": "If-Draft-Match",
+        "in": "header",
+        "required": false,
+        "description": "Renforcement optionnel du workflow historique avec l'ETag du DRAFT observé",
+        "schema": { "type": "string", "pattern": "^\"draft-(0|[1-9][0-9]*)\"$" }
       },
       "RewardId": {
         "name": "rewardId",
@@ -4431,6 +4534,22 @@
         },
         "additionalProperties": false
       },
+      "UpdateProgramDraftConfigurationRequest": {
+        "type": "object",
+        "required": ["mode", "timezone", "effectiveFrom", "rules"],
+        "properties": {
+          "mode": { "$ref": "#/components/schemas/ProgramMode" },
+          "timezone": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "effectiveFrom": { "type": "string", "format": "date-time" },
+          "expirationPolicy": { "$ref": "#/components/schemas/ExpirationPolicy" },
+          "rules": {
+            "type": "array",
+            "maxItems": 100,
+            "items": { "$ref": "#/components/schemas/EarningRuleInput" }
+          }
+        },
+        "additionalProperties": false
+      },
       "ExpirationPolicy": {
         "description": "Politique figée sur la ProgramVersion. AFTER_DAYS est une durée UTC écoulée exacte depuis occurredAt.",
         "oneOf": [
@@ -4525,6 +4644,162 @@
           "explanations": {
             "type": "array",
             "items": { "$ref": "#/components/schemas/ProgramPreviewExplanation" }
+          }
+        },
+        "additionalProperties": false
+      },
+      "EngagementSimulationRequest": {
+        "type": "object",
+        "minProperties": 1,
+        "properties": {
+          "tier": {
+            "type": "object",
+            "required": ["qualifyingUnits"],
+            "properties": {
+              "qualifyingUnits": { "$ref": "#/components/schemas/PostgresNonNegativeBigint" }
+            },
+            "additionalProperties": false
+          },
+          "challenge": {
+            "type": "object",
+            "required": ["challengeDefinitionId", "occurredAt", "activityCount", "earnedUnits"],
+            "properties": {
+              "challengeDefinitionId": { "type": "string", "format": "uuid" },
+              "occurredAt": { "type": "string", "format": "date-time" },
+              "activityCount": { "$ref": "#/components/schemas/PostgresNonNegativeBigint" },
+              "earnedUnits": { "$ref": "#/components/schemas/PostgresNonNegativeBigint" }
+            },
+            "additionalProperties": false
+          },
+          "streak": {
+            "type": "object",
+            "required": ["streakRuleId", "periods"],
+            "properties": {
+              "streakRuleId": { "type": "string", "format": "uuid" },
+              "periods": {
+                "type": "array",
+                "maxItems": 366,
+                "items": {
+                  "type": "object",
+                  "required": ["periodStartLocal", "success"],
+                  "properties": {
+                    "periodStartLocal": { "type": "string", "format": "date" },
+                    "success": { "type": "boolean" }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      },
+      "SimulationNarrative": {
+        "type": "object",
+        "required": ["assumptions", "explanations"],
+        "properties": {
+          "assumptions": { "type": "array", "items": { "type": "string" } },
+          "explanations": { "type": "array", "items": { "type": "string" } }
+        }
+      },
+      "TierSimulation": {
+        "allOf": [
+          { "$ref": "#/components/schemas/SimulationNarrative" },
+          {
+            "type": "object",
+            "required": ["qualifyingUnits", "current", "next", "unitsToNext"],
+            "properties": {
+              "qualifyingUnits": { "$ref": "#/components/schemas/PostgresNonNegativeBigint" },
+              "current": {
+                "oneOf": [{ "$ref": "#/components/schemas/TierDefinition" }, { "type": "null" }]
+              },
+              "next": {
+                "oneOf": [{ "$ref": "#/components/schemas/TierDefinition" }, { "type": "null" }]
+              },
+              "unitsToNext": {
+                "oneOf": [
+                  { "$ref": "#/components/schemas/PostgresNonNegativeBigint" },
+                  { "type": "null" }
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "ChallengeSimulation": {
+        "allOf": [
+          { "$ref": "#/components/schemas/SimulationNarrative" },
+          {
+            "type": "object",
+            "required": [
+              "challengeDefinitionId",
+              "state",
+              "metric",
+              "hypotheticalQuantity",
+              "progress",
+              "completed",
+              "wouldGrantBonus"
+            ],
+            "properties": {
+              "challengeDefinitionId": { "type": "string", "format": "uuid" },
+              "state": { "enum": ["UPCOMING", "ACTIVE", "ENDED"] },
+              "metric": { "enum": ["ACTIVITY_COUNT", "EARNED_UNITS"] },
+              "hypotheticalQuantity": {
+                "$ref": "#/components/schemas/PostgresNonNegativeBigint"
+              },
+              "progress": { "$ref": "#/components/schemas/PostgresNonNegativeBigint" },
+              "completed": { "type": "boolean" },
+              "wouldGrantBonus": { "type": "boolean" }
+            }
+          }
+        ]
+      },
+      "StreakSimulation": {
+        "allOf": [
+          { "$ref": "#/components/schemas/SimulationNarrative" },
+          {
+            "type": "object",
+            "required": [
+              "streakRuleId",
+              "period",
+              "consecutiveSuccesses",
+              "longestStreak",
+              "targetReached",
+              "targetReachedOn",
+              "lastBreakPeriodStartLocal",
+              "wouldGrantBonus"
+            ],
+            "properties": {
+              "streakRuleId": { "type": "string", "format": "uuid" },
+              "period": { "enum": ["DAILY", "WEEKLY"] },
+              "consecutiveSuccesses": { "type": "integer", "minimum": 0 },
+              "longestStreak": { "type": "integer", "minimum": 0 },
+              "targetReached": { "type": "boolean" },
+              "targetReachedOn": { "type": ["string", "null"], "format": "date" },
+              "lastBreakPeriodStartLocal": {
+                "type": ["string", "null"],
+                "format": "date"
+              },
+              "wouldGrantBonus": { "type": "boolean" }
+            }
+          }
+        ]
+      },
+      "EngagementSimulation": {
+        "type": "object",
+        "required": ["programVersionId", "assumptions", "tier", "challenge", "streak"],
+        "properties": {
+          "programVersionId": { "type": "string", "format": "uuid" },
+          "assumptions": { "type": "array", "items": { "type": "string" } },
+          "tier": {
+            "oneOf": [{ "$ref": "#/components/schemas/TierSimulation" }, { "type": "null" }]
+          },
+          "challenge": {
+            "oneOf": [{ "$ref": "#/components/schemas/ChallengeSimulation" }, { "type": "null" }]
+          },
+          "streak": {
+            "oneOf": [{ "$ref": "#/components/schemas/StreakSimulation" }, { "type": "null" }]
           }
         },
         "additionalProperties": false
@@ -4855,6 +5130,7 @@
           "id",
           "programVersionId",
           "tierDefinitionId",
+          "tierName",
           "startsAt",
           "endsAt",
           "qualifyingUnits"
@@ -4863,6 +5139,7 @@
           "id": { "type": "string", "format": "uuid" },
           "programVersionId": { "type": "string", "format": "uuid" },
           "tierDefinitionId": { "type": "string", "format": "uuid" },
+          "tierName": { "type": "string", "minLength": 1, "maxLength": 120 },
           "startsAt": { "type": "string", "format": "date-time" },
           "endsAt": { "type": ["string", "null"], "format": "date-time" },
           "qualifyingUnits": { "type": "string", "pattern": "^(0|[1-9][0-9]*)$" }
@@ -5948,6 +6225,8 @@
           "CUSTOMER_LOYALTY_INVALID",
           "CUSTOMER_LOYALTY_NOT_FOUND",
           "CUSTOMER_LOYALTY_PROGRAM_UNAVAILABLE",
+          "ENGAGEMENT_SIMULATION_INVALID",
+          "ENGAGEMENT_SIMULATION_NOT_DRAFT",
           "IDENTITY_PROVIDER_UNAVAILABLE",
           "IDEMPOTENCY_KEY_REUSED",
           "IDEMPOTENCY_NOT_REPLAYABLE",
@@ -6075,6 +6354,8 @@
           "CUSTOMER_LOYALTY_INVALID": [422],
           "CUSTOMER_LOYALTY_NOT_FOUND": [404],
           "CUSTOMER_LOYALTY_PROGRAM_UNAVAILABLE": [409],
+          "ENGAGEMENT_SIMULATION_INVALID": [422],
+          "ENGAGEMENT_SIMULATION_NOT_DRAFT": [409],
           "IDENTITY_PROVIDER_UNAVAILABLE": [503],
           "IDEMPOTENCY_KEY_REUSED": [409],
           "IDEMPOTENCY_NOT_REPLAYABLE": [409],

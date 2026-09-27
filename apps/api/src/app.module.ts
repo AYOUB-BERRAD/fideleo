@@ -119,6 +119,11 @@ import {
   StreakDependencies,
   type StreakOperations,
 } from './streaks.controller';
+import {
+  EngagementSimulationController,
+  EngagementSimulationDependencies,
+  type EngagementSimulationOperations,
+} from './engagement-simulation.controller';
 
 @Controller('health')
 @PublicRoute()
@@ -161,6 +166,7 @@ export class AppModule {
       tierOperations?: TierOperations;
       challengeOperations?: ChallengeOperations;
       streakOperations?: StreakOperations;
+      engagementSimulationOperations?: EngagementSimulationOperations;
     } = {},
   ): DynamicModule {
     return {
@@ -201,6 +207,7 @@ export class AppModule {
         BusinessStreakRuleDefinitionsController,
         BusinessMembershipStreaksController,
         CustomerMembershipStreaksController,
+        EngagementSimulationController,
       ],
       providers: [
         TenantDependencies,
@@ -217,6 +224,12 @@ export class AppModule {
         options.streakOperations
           ? { provide: StreakDependencies, useValue: options.streakOperations }
           : StreakDependencies,
+        options.engagementSimulationOperations
+          ? {
+              provide: EngagementSimulationDependencies,
+              useValue: options.engagementSimulationOperations,
+            }
+          : EngagementSimulationDependencies,
         options.activityOperations
           ? { provide: ActivityDependencies, useValue: options.activityOperations }
           : ActivityDependencies,

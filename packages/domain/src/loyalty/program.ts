@@ -347,11 +347,15 @@ export interface ProgramTransaction {
   findProgram(programId: string, lock?: boolean): Promise<LoyaltyProgram | null>;
   nextVersion(programId: string): Promise<number>;
   insertVersion(version: ProgramVersion): Promise<void>;
-  findVersion(programId: string, versionId: string): Promise<ProgramVersion | null>;
+  findVersion(programId: string, versionId: string, lock?: boolean): Promise<ProgramVersion | null>;
   listVersions(programId: string): Promise<ProgramVersionSnapshot[]>;
   updateDraft(version: ProgramVersion): Promise<void>;
   replaceRules(version: ProgramVersion, rules: readonly EarningRule[]): Promise<void>;
-  findSnapshot(programId: string, versionId: string): Promise<ProgramVersionSnapshot | null>;
+  findSnapshot(
+    programId: string,
+    versionId: string,
+    lock?: boolean,
+  ): Promise<ProgramVersionSnapshot | null>;
   publishDraft(
     tenantId: string,
     programId: string,

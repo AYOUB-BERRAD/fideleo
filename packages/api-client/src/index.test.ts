@@ -2,6 +2,18 @@ import { describe, expect, it } from 'vitest';
 import { createFideleoApiClient, type components } from './index';
 
 describe('generated Fideleo API client', () => {
+  it('retains the engagement simulation request shape instead of collapsing to unknown', () => {
+    const request: components['schemas']['EngagementSimulationRequest'] = {
+      tier: { qualifyingUnits: '42' },
+    };
+    const shapeIsKnown: unknown extends components['schemas']['EngagementSimulationRequest']
+      ? false
+      : true = true;
+
+    expect(request.tier?.qualifyingUnits).toBe('42');
+    expect(shapeIsKnown).toBe(true);
+  });
+
   it('executes a typed operation from the canonical OpenAPI paths', async () => {
     const liveness: components['schemas']['Liveness'] = {
       service: 'fideleo-api',
