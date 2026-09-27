@@ -164,9 +164,14 @@ export function translate(locale: CustomerLocale, key: TranslationKey): string {
   return catalogues[locale]?.[key] ?? fr[key];
 }
 
-export function formatCustomerDate(value: string, locale: CustomerLocale): string {
+export function formatCustomerDate(
+  value: string,
+  locale: CustomerLocale,
+  timeZone?: string,
+): string {
   return new Intl.DateTimeFormat(locale === 'ar' ? 'ar' : 'fr-FR', {
     dateStyle: 'medium',
     timeStyle: 'short',
+    timeZone,
   }).format(new Date(value));
 }

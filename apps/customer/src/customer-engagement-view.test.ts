@@ -7,6 +7,7 @@ import {
   CUSTOMER_TIER_HISTORY_LIMIT,
   historicalStreakReviews,
 } from './customer-engagement-view';
+import { formatCustomerDate } from './i18n';
 
 const membershipId = '00000000-0000-4000-8000-000000000001';
 const programVersionId = '00000000-0000-4000-8000-000000000002';
@@ -118,7 +119,7 @@ describe('Customer engagement presentation', () => {
       'À venir',
       'En cours',
       'Terminé',
-      expect.stringContaining('Complété'),
+      expect.stringMatching(/^Terminé · Complété/u),
     ]);
     expect(models[3]?.warning).toContain('droit Reward révoqué');
   });
@@ -181,6 +182,9 @@ describe('Customer engagement presentation', () => {
     expect(model.period).toContain('يبدأ الأسبوع يوم الاثنين');
     expect(model.series).toContain('آخر انقطاع');
     expect(model.deadline).toContain('الموعد المحلي التالي');
+    expect(model.deadline).toContain(
+      formatCustomerDate('2026-11-01T23:00:00Z', 'ar', 'Europe/Paris'),
+    );
     expect(model.reviews[0]).toContain('PENDING');
     expect(historicalStreakReviews(view, 'ar')).toHaveLength(1);
   });

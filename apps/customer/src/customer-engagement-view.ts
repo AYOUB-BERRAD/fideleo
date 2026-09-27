@@ -61,40 +61,44 @@ export function customerChallengeViewModels(
   view: CustomerChallenges,
   locale: CustomerLocale,
 ): CustomerChallengeViewModel[] {
-  return view.items.map((item) => ({
-    id: item.id,
-    title: item.name,
-    condition: `${translate(
-      locale,
-      item.metric === 'ACTIVITY_COUNT' ? 'activityMetric' : 'earnedUnitsMetric',
-    )} : ${item.progress} / ${item.target}`,
-    period: `${formatCustomerDate(item.startsAt, locale)} → ${formatCustomerDate(item.endsAt, locale)}`,
-    status: item.completedAt
-      ? `${translate(locale, 'completedOn')} ${formatCustomerDate(item.completedAt, locale)}`
-      : item.state === 'UPCOMING'
+  return view.items.map((item) => {
+    const lifecycle =
+      item.state === 'UPCOMING'
         ? translate(locale, 'upcoming')
         : item.state === 'ACTIVE'
           ? translate(locale, 'active')
-          : translate(locale, 'ended'),
-    reward:
-      [
-        item.bonusUnits !== '0'
-          ? `${translate(locale, 'plannedBonus')} : ${item.bonusUnits} ${translate(locale, 'units')}`
+          : translate(locale, 'ended');
+    return {
+      id: item.id,
+      title: item.name,
+      condition: `${translate(
+        locale,
+        item.metric === 'ACTIVITY_COUNT' ? 'activityMetric' : 'earnedUnitsMetric',
+      )} : ${item.progress} / ${item.target}`,
+      period: `${formatCustomerDate(item.startsAt, locale)} → ${formatCustomerDate(item.endsAt, locale)}`,
+      status: item.completedAt
+        ? `${lifecycle} · ${translate(locale, 'completedOn')} ${formatCustomerDate(item.completedAt, locale)}`
+        : lifecycle,
+      reward:
+        [
+          item.bonusUnits !== '0'
+            ? `${translate(locale, 'plannedBonus')} : ${item.bonusUnits} ${translate(locale, 'units')}`
+            : null,
+          item.rewardVersionId
+            ? `${translate(locale, 'plannedReward')} : ${item.rewardVersionId}`
+            : null,
+        ]
+          .filter(Boolean)
+          .join(' · ') || translate(locale, 'noConfiguredBonus'),
+      warning: item.disqualifiedAt
+        ? `${translate(locale, 'disqualifiedAfterCorrection')} ${formatCustomerDate(item.disqualifiedAt, locale)}${
+            item.rewardRevoked ? ` · ${translate(locale, 'rewardRevoked')}` : ''
+          }`
+        : item.rewardRevoked
+          ? translate(locale, 'rewardRevoked')
           : null,
-        item.rewardVersionId
-          ? `${translate(locale, 'plannedReward')} : ${item.rewardVersionId}`
-          : null,
-      ]
-        .filter(Boolean)
-        .join(' · ') || translate(locale, 'noConfiguredBonus'),
-    warning: item.disqualifiedAt
-      ? `${translate(locale, 'disqualifiedAfterCorrection')} ${formatCustomerDate(item.disqualifiedAt, locale)}${
-          item.rewardRevoked ? ` · ${translate(locale, 'rewardRevoked')}` : ''
-        }`
-      : item.rewardRevoked
-        ? translate(locale, 'rewardRevoked')
-        : null,
-  }));
+    };
+  });
 }
 
 export type CustomerStreakViewModel = {
@@ -129,7 +133,11 @@ export function customerStreakViewModels(
         ? ` · ${translate(locale, 'lastBreak')} ${item.lastBreakPeriodStartLocal}`
         : ''
     }`,
-    deadline: `${translate(locale, 'nextLocalDeadline')} : ${formatCustomerDate(item.currentPeriodEndsAt, locale)}`,
+    deadline: `${translate(locale, 'nextLocalDeadline')} : ${formatCustomerDate(
+      item.currentPeriodEndsAt,
+      locale,
+      item.timezone,
+    )}`,
     history: item.history.map(
       (period) =>
         `${period.periodStartLocal} · ${translate(locale, period.success ? 'success' : 'break')} · ${translate(locale, 'series')} ${period.consecutiveSuccesses}`,
