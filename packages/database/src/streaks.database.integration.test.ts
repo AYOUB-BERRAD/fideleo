@@ -540,7 +540,9 @@ describe('PostgreSQL local-calendar streaks', () => {
       new Date('2026-03-04T18:00:00Z'),
     );
     expect(own.items).toHaveLength(2);
-    expect(own.items.find((item) => item.id === dailyRuleId)?.consecutiveSuccesses).toBe(3);
+    const daily = own.items.find((item) => item.id === dailyRuleId);
+    expect(daily?.consecutiveSuccesses).toBe(3);
+    expect(daily?.lastBreakPeriodStartLocal).toBeNull();
   });
 
   it('rejects int4 and bigint overflow inside PostgreSQL before any rule is written', async () => {

@@ -714,14 +714,16 @@ BEGIN
       WHERE failed.tenant_id=progress.tenant_id AND failed.streak_progress_id=progress.id
         AND NOT failed.success AND failed.period_start_local<bounds.period_start_local
       UNION ALL
-      SELECT previous.period_start_local+CASE rule.period WHEN 'DAILY' THEN 1 ELSE 7 END
-      FROM public.streak_period previous
-      JOIN public.streak_period following ON following.tenant_id=previous.tenant_id
-        AND following.streak_progress_id=previous.streak_progress_id AND following.success
-        AND following.period_start_local>previous.period_start_local+
-          CASE rule.period WHEN 'DAILY' THEN 1 ELSE 7 END
-      WHERE previous.tenant_id=progress.tenant_id AND previous.streak_progress_id=progress.id
-        AND previous.success
+      SELECT adjacent.period_start_local+CASE rule.period WHEN 'DAILY' THEN 1 ELSE 7 END
+      FROM (SELECT successful.period_start_local,
+          lead(successful.period_start_local) OVER (ORDER BY successful.period_start_local)
+            AS following_start
+        FROM public.streak_period successful
+        WHERE successful.tenant_id=progress.tenant_id
+          AND successful.streak_progress_id=progress.id AND successful.success
+          AND successful.period_start_local<=bounds.period_start_local) adjacent
+      WHERE adjacent.following_start>adjacent.period_start_local+
+        CASE rule.period WHEN 'DAILY' THEN 1 ELSE 7 END
       UNION ALL
       SELECT latest_success.period_start_local+
         CASE rule.period WHEN 'DAILY' THEN 1 ELSE 7 END

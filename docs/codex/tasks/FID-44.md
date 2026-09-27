@@ -259,3 +259,6 @@ Couvrir au minimum :
 - P2 : une revue tardive d'une ProgramVersion retirée devenait invisible après rollover. Correction :
   les lectures Business/Customer exposent séparément le total et une liste bornée des revues PENDING
   historiques, avec leurs `streakRuleId` et `programVersionId`.
+- P2 re-review : la détection de rupture comparait un succès à tous les succès ultérieurs. Correction :
+  `lead()` compare uniquement les succès locaux adjacents et les borne à `asOf`; une lecture
+  rétroactive de trois périodes consécutives vérifie explicitement l'absence de fausse rupture.
