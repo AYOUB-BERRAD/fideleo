@@ -246,6 +246,26 @@ Chaque publication de ProgramVersion réinitialise aussi le parcours borné, y c
 nouvelle version ne contient aucun tier : l'ancien assignment est alors fermé, `tier.changed` est
 émis une fois et aucun Bronze implicite n'est créé.
 
+## FID-43 — challenges datés
+
+Un `Challenge` appartient à une `ProgramVersion` et devient immutable avec elle. Sa période est
+semi-ouverte `[startsAt, endsAt)` et s'évalue exclusivement sur `Activity.occurredAt`. Seules les
+`Activity ACCEPTED` contribuent : un bonus challenge est un CREDIT ledger identifié par
+`challenge:<progressId>:bonus` et ne crée jamais une Activity, donc aucune qualification récursive.
+
+La contrainte unique `(ChallengeProgress, Activity)` et le verrou de la progression rendent la
+contribution et la completion idempotentes sous retry et concurrence. La première transition au
+seuil historise `completedAt`, émet exactement un `challenge.completed`, puis crée au plus un bonus
+et un `RewardGrant` figé. Les benefits de challenge sont accordés uniquement lorsque la Membership
+est `ACTIVE` au moment de la transition ; la primitive de grant refait ce contrôle en profondeur.
+
+Chaque `RETURN`/`CORRECTION` ajoute une contribution de compensation, sans réécrire les faits
+précédents et sans rendre la progression négative. Une completion passée reste explicable ; si la
+progression repasse sous le seuil, `disqualifiedAt` est conservé. Le `RewardGrant` challenge non
+fulfilled devient `REVOKED` via un fait append-only et ne peut plus être réservé ni fulfilled. Une
+Redemption déjà `FULFILLED` reste acquise. Le bonus historique n'est pas repris, afin qu'une
+compensation métier ne rollback jamais faute d'unités disponibles.
+
 ## FID-55 — port POS provider-neutral
 
 Le port entrant POS V1 transporte exactement trois observations externes : `SaleObserved`,

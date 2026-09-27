@@ -1,0 +1,130 @@
+import { randomUUID } from 'node:crypto';
+import { copyFile, mkdtemp, readdir, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { Pool } from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { closePoolsAndDropTestDatabase } from './migration-test-teardown';
+import { runMigrations } from './migrations';
+
+const ownerUrl =
+  process.env.DATABASE_MIGRATION_URL ??
+  'postgresql://fideleo_owner:local_owner_only@localhost:5432/fideleo';
+const databaseName = `fideleo_fid43_upgrade_${randomUUID().replaceAll('-', '')}`;
+
+function inDatabase(connectionString: string, database: string): string {
+  const url = new URL(connectionString);
+  url.pathname = `/${database}`;
+  return url.toString();
+}
+
+describe('FID-43 dated challenge migrations upgrade from 0032', () => {
+  const adminPool = new Pool({ connectionString: inDatabase(ownerUrl, 'fideleo') });
+  let ownerPool: Pool;
+  let previousDirectory: string;
+  const migrationsDirectory = path.resolve('packages/database/migrations');
+
+  beforeAll(async () => {
+    await adminPool.query(`CREATE DATABASE ${databaseName}`);
+    ownerPool = new Pool({ connectionString: inDatabase(ownerUrl, databaseName) });
+    previousDirectory = await mkdtemp(path.join(tmpdir(), 'fideleo-fid43-pre-'));
+    const filenames = (await readdir(migrationsDirectory)).filter(
+      (filename) => filename.endsWith('.sql') && filename < '0033_',
+    );
+    await Promise.all(
+      filenames.map((filename) =>
+        copyFile(path.join(migrationsDirectory, filename), path.join(previousDirectory, filename)),
+      ),
+    );
+    const migrated = await runMigrations(ownerPool, previousDirectory);
+    expect(migrated.applied.at(-1)).toBe('0032_fid_42_second_review_fixes.sql');
+  }, 30_000);
+
+  afterAll(async () => {
+    const errors: unknown[] = [];
+    try {
+      await closePoolsAndDropTestDatabase(adminPool, databaseName, ownerPool ? [ownerPool] : []);
+    } catch (error) {
+      errors.push(error);
+    }
+    try {
+      await adminPool.end();
+    } catch (error) {
+      errors.push(error);
+    }
+    try {
+      if (previousDirectory) await rm(previousDirectory, { recursive: true, force: true });
+    } catch (error) {
+      errors.push(error);
+    }
+    if (errors.length) throw new AggregateError(errors, 'FID-43 migration teardown failed.');
+  });
+
+  it('applies additively, preserves data, restricts writes, and reruns cleanly', async () => {
+    const tenantId = randomUUID();
+    await ownerPool.query(
+      `INSERT INTO tenant(id,name,slug,status,locale,brand_config,created_at,updated_at,suspended_at)
+       VALUES($1,'FID-43 existing tenant',$2,'ACTIVE','fr-FR',$3,clock_timestamp(),clock_timestamp(),NULL)`,
+      [tenantId, `fid43-upgrade-${tenantId.slice(0, 8)}`, { primaryColor: '#123ABC' }],
+    );
+    expect(await runMigrations(ownerPool, migrationsDirectory)).toEqual({
+      applied: ['0033_fid_43_dated_challenges.sql', '0034_fid_43_reward_revocation_projection.sql'],
+      pending: [],
+    });
+    expect(await runMigrations(ownerPool, migrationsDirectory)).toEqual({
+      applied: [],
+      pending: [],
+    });
+    expect(await runMigrations(ownerPool, migrationsDirectory, false)).toEqual({
+      applied: [],
+      pending: [],
+    });
+    const proof = await ownerPool.query<{
+      tenants: string;
+      challenge_table: string;
+      progress_table: string;
+      contribution_table: string;
+      revocation_table: string;
+      process_function: string;
+      projection_function: string;
+      public_process: boolean;
+      app_process: boolean;
+      app_projection: boolean;
+      app_insert_grant: boolean;
+      challenge_rls: boolean;
+      progress_rls: boolean;
+    }>(
+      `SELECT
+       (SELECT count(*) FROM tenant WHERE id=$1)::text tenants,
+       to_regclass('challenge')::text challenge_table,
+       to_regclass('challenge_progress')::text progress_table,
+       to_regclass('challenge_contribution')::text contribution_table,
+       to_regclass('reward_grant_revocation')::text revocation_table,
+       to_regprocedure('fideleo_process_activity_challenges(uuid,uuid,text,uuid)')::text process_function,
+       to_regprocedure('fideleo_list_customer_reward_grants_v3(uuid,integer,timestamptz,uuid,timestamptz)')::text projection_function,
+       has_function_privilege('public','fideleo_process_activity_challenges(uuid,uuid,text,uuid)','EXECUTE') public_process,
+       has_function_privilege('fideleo_app','fideleo_process_activity_challenges(uuid,uuid,text,uuid)','EXECUTE') app_process,
+       has_function_privilege('fideleo_app','fideleo_list_customer_reward_grants_v3(uuid,integer,timestamptz,uuid,timestamptz)','EXECUTE') app_projection,
+       has_function_privilege('fideleo_app','fideleo_insert_challenge_reward_grant(uuid,uuid,timestamptz,text,uuid,uuid,uuid,timestamptz)','EXECUTE') app_insert_grant,
+       (SELECT relrowsecurity AND relforcerowsecurity FROM pg_class WHERE oid='challenge'::regclass) challenge_rls,
+       (SELECT relrowsecurity AND relforcerowsecurity FROM pg_class WHERE oid='challenge_progress'::regclass) progress_rls`,
+      [tenantId],
+    );
+    expect(proof.rows[0]).toEqual({
+      tenants: '1',
+      challenge_table: 'challenge',
+      progress_table: 'challenge_progress',
+      contribution_table: 'challenge_contribution',
+      revocation_table: 'reward_grant_revocation',
+      process_function: 'fideleo_process_activity_challenges(uuid,uuid,text,uuid)',
+      projection_function:
+        'fideleo_list_customer_reward_grants_v3(uuid,integer,timestamp with time zone,uuid,timestamp with time zone)',
+      public_process: false,
+      app_process: true,
+      app_projection: true,
+      app_insert_grant: false,
+      challenge_rls: true,
+      progress_rls: true,
+    });
+  }, 30_000);
+});

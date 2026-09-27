@@ -15,7 +15,11 @@ export function mergeRewardGrantPage(
   };
 }
 
-export function rewardGrantValidityLabel(validity: CustomerRewardGrant['validity']): string {
+export function rewardGrantValidityLabel(
+  validity: CustomerRewardGrant['validity'],
+  revoked = false,
+): string {
+  if (revoked) return 'Droit révoqué';
   switch (validity) {
     case 'VALID':
       return 'Droit valide';

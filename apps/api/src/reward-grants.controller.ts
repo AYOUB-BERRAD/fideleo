@@ -63,6 +63,7 @@ function response(item: CustomerRewardGrant) {
     grantedAt: item.grant.grantedAt.toISOString(),
     expiresAt: item.grant.expiresAt?.toISOString() ?? null,
     validity: item.validity,
+    revoked: item.revoked,
     consumed: item.consumed,
   };
 }

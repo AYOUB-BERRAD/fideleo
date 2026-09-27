@@ -30,6 +30,7 @@ export interface CustomerRewardGrant {
   costUnits: bigint;
   conditions: RewardConditions;
   validity: RewardGrantValidity;
+  revoked: boolean;
   consumed: boolean;
 }
 
