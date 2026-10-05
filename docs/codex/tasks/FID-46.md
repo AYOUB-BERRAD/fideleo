@@ -1,5 +1,38 @@
 # FID-46 — Customer 360 tenant-scoped
 
+## Correctif local de fraîcheur après PR41 — 5 octobre 2026
+
+- Base : `main 527f5af446e0a0cab6fe8b4f1f7380f2461ab364`, PR41 mergée et Jira Done.
+  Branche distincte `fix/FID-46-tier-history-freshness` ; aucune publication ni réouverture Jira.
+- Le [commentaire post-merge](https://github.com/mahirattar/fideleo/pull/41#discussion_r4183878586)
+  est reproduit : le niveau calculé peut baisser après 365 jours tandis que l'attribution matérialisée
+  reste ouverte. La réponse indiquait à tort `CURRENT` et un watermark égal à l'instant de lecture.
+  Quatre régressions échouent sur le code initial avec ce faux `CURRENT` : sortie de fenêtre,
+  état absent, backfill en attente et nouvelle version sans tiers.
+- Migration additive `0039_fid_46_tier_history_freshness.sql` : lecture étroite et sans écriture.
+  Elle confirme `CURRENT` seulement si l'état de réévaluation correspond au programme/version lu,
+  n'a aucune échéance atteinte ni horodatage futur et concorde avec l'attribution active (hors limite
+  de pagination de l'historique). Contexte Customer, tenant absent/différent et Membership étrangère
+  refusés ; aucun SELECT brut accordé sur les états privés, EXECUTE réservé au rôle applicatif.
+- Sinon Engagement devient `STALE`, `sourceAsOf: null` : `updated_at` est aussi écrit par le backfill
+  et ne prouve pas une projection traitée. Le Profil, les consentements et les soldes gardent leur
+  propre fraîcheur. Aucun recalcul matérialisant, reward ou événement tier n'est créé sur GET.
+- L'UI explicite l'horodatage source non confirmé et remplace « en cours » par « état actuel à
+  confirmer » sur les attributions ouvertes d'une projection en retard. Une relecture après
+  réévaluation retrouve les dates de clôture et l'état courant.
+- Les migrations 0001–0038 sont inchangées, notamment `0038_fid_46_opaque_timeline_ids.sql` ajoutée
+  dans la session utilisateur. L'upgrade depuis 0038 vérifie la conservation des XID et de la
+  définition SQL de la timeline opaque. Le correctif deadlock FID-42 reste une branche séparée,
+  avec 0040 réservée pour éviter toute collision de numéro.
+- Validation : 24 tests ciblés (8 nouveaux de fraîcheur, 12 API, 4 migrations fresh/upgrade/rerun)
+  passent ; `pnpm install --frozen-lockfile`, `pnpm check` (912 tests, 144 fichiers) et `pnpm build`
+  (12 tâches) réussissent ; 50 scénarios navigateur Business réussissent, dont 8 Customer 360.
+  PostgreSQL 18/Redis locaux réels, Node 24.19.0 et pnpm 10.34.5. La migration 0038 est inchangée.
+- Pré-revue indépendante Codex/ChatGPT : aucun nouveau finding bloquant ; verdict final ancré au
+  SHA et preuves conservés dans `/workspace/fideleo-postmerge-fixes-2026-10-05/fid46-freshness/`.
+  Pas de nouveau contrat HTTP ou client généré : les états STALE/sourceAsOf nullable existaient
+  déjà. WorkOS réel non configuré. La correction worker FID-42 reste nécessaire séparément.
+
 ## État de reprise et implémentation locale — 5 octobre 2026
 
 - Référence distante vérifiée : `e10ab3c57fdfb9e545e35d16458a865ff1ecb380`, contenant

@@ -11,7 +11,7 @@ const url =
   process.env.DATABASE_MIGRATION_URL ??
   'postgresql://fideleo_owner:local_owner_only@localhost:5432/fideleo';
 describe('FID-46 additive migration', () => {
-  for (const upgrade of [null, 35, 36])
+  for (const upgrade of [null, 35, 36, 38])
     it(
       upgrade
         ? `upgrades 00${upgrade} without losing existing data and reruns`
@@ -23,6 +23,8 @@ describe('FID-46 additive migration', () => {
         target.pathname = `/${name}`;
         let owner: Pool | undefined;
         let previous: string | undefined;
+        let previousConsentXid = '0';
+        let previousTimelineDefinition: string | undefined;
         try {
           await admin.query(`CREATE DATABASE ${name}`);
           owner = new Pool({ connectionString: target.toString() });
@@ -57,10 +59,32 @@ describe('FID-46 additive migration', () => {
               VALUES($1,$2,$3,'EMAIL','DENIED','v1','Preserved','CUSTOMER_APP',1,now())`,
               [consent, tenant, membership],
             );
+            if (upgrade >= 37) {
+              previousConsentXid = (
+                await owner.query(
+                  'SELECT customer_360_xid::text AS xid FROM consent_decision WHERE id=$1',
+                  [consent],
+                )
+              ).rows[0].xid;
+              previousTimelineDefinition = (
+                await owner.query(
+                  "SELECT pg_get_functiondef('fideleo_customer_360_timeline(uuid,uuid,timestamptz,pg_snapshot,timestamptz,text,integer)'::regprocedure) AS definition",
+                )
+              ).rows[0].definition;
+            }
           }
           const result = await runMigrations(owner, directory);
-          expect(result.applied.at(-1)).toBe('0038_fid_46_opaque_timeline_ids.sql');
-          if (upgrade) expect(result.applied).toHaveLength(38 - upgrade);
+          expect(result.applied.at(-1)).toBe('0045_fid_49_internal_campaigns.sql');
+          if (upgrade) expect(result.applied).toHaveLength(45 - upgrade);
+          if (previousTimelineDefinition) {
+            expect(
+              (
+                await owner.query(
+                  "SELECT pg_get_functiondef('fideleo_customer_360_timeline(uuid,uuid,timestamptz,pg_snapshot,timestamptz,text,integer)'::regprocedure) AS definition",
+                )
+              ).rows[0].definition,
+            ).toBe(previousTimelineDefinition);
+          }
           expect(await runMigrations(owner, directory)).toEqual({ applied: [], pending: [] });
           expect(await runMigrations(owner, directory, false)).toEqual({
             applied: [],
@@ -106,7 +130,7 @@ describe('FID-46 additive migration', () => {
                   [consent],
                 )
               ).rows,
-            ).toEqual([{ xid: '0', policy_text: 'Preserved' }]);
+            ).toEqual([{ xid: previousConsentXid, policy_text: 'Preserved' }]);
             const client = await owner.connect();
             try {
               await client.query('BEGIN');

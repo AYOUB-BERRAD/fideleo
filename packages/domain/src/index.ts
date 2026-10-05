@@ -22,3 +22,9 @@ export * from './engagement/streak';
 export * from './engagement/simulation';
 export * from './integrations/pos';
 export * from './customer-360';
+export * from './segments';
+
+export * from './crm-governance';
+export { DirectoryError } from './public-directory';
+
+export * from './campaigns';

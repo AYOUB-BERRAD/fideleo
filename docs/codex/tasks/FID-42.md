@@ -4,7 +4,7 @@
 
 - Base : `014aef073763fbc1a2d0c3ce3196f07f72917435`.
 - Branche : `feature/FID-42-loyalty-tiers`.
-- Jira : FID-42, In Progress, parent FID-7.
+- Jira : FID-42, Done (vérifié le 5 octobre 2026), parent FID-7. Le correctif ci-dessous reste local et nécessite un ticket de bug distinct.
 - ADR-008 acceptée par Mahir le 26 septembre 2026 ; FID-42 implémente uniquement les tiers.
 - Hors périmètre : challenges, streaks, vues/simulations d'engagement complètes et FID-76.
 
@@ -73,3 +73,77 @@
 
 - Préserver les changements locaux préexistants dans `apps/business/next-env.d.ts` et les fichiers
   non suivis `5432` / `6379` ; ils ne font pas partie de FID-42.
+
+
+## Correctif de concurrence du worker — réconcilié après PR41 le 5 octobre 2026
+
+### Périmètre et diagnostic
+
+- Worktree isolé `fix/FID-42-tier-worker-deadlock-main`, depuis `main` à
+  `527f5af446e0a0cab6fe8b4f1f7380f2461ab364` (PR41 FID-46 mergée).
+- Le candidat initial `f243276` et son worktree restent intacts. Sa migration worker numérotée
+  localement 0038 devient ici 0040 : la 0038 Customer 360 mergée reste immuable, et 0039 est
+  réservée au correctif indépendant de fraîcheur FID-46. Les anciennes bases de test avec la
+  0038 worker ne sont ni réutilisées ni réécrites ; la cible d’upgrade est le vrai main 0038.
+- Reproduction déterministe sur main, migrations 0001→0038 : le backfill verrouille les états
+  par Membership, tandis que le traitement des échéances les parcourt par date. Deux workers
+  peuvent former un cycle et recevoir `40P01`. Le lot victime est annulé atomiquement, mais l'erreur
+  remontait jusqu'à `WORKER_FATAL` et arrêtait le processus.
+- La revue a aussi identifié l'inversion singleton du backfill → programme face à la publication
+  programme → singleton. Le correctif couvre les deux ordres, sans modifier les règles de tier.
+
+### Correction
+
+- Migration additive `0040_fid_42_tier_worker_lock_order.sql` ; aucune migration existante
+  n’est modifiée. Le runner accepte les versions non contiguës. La branche worker peut être
+  validée indépendamment de la 0039 FID-46, sans modifier le comportement de cette dernière.
+- Le backfill verrouille la Membership avant l'état. Un membre occupé arrête le lot sans franchir
+  son curseur, avec `completed=false`. Les verrous Programme/Version sont non bloquants avant les
+  écritures/FK ; une publication concurrente ne peut donc former un cycle avec le singleton.
+- `PostgresTierReevaluationProcessor` prépare puis réévalue en deux statements autocommit
+  séquentiels. La préparation validée reste durable si la réévaluation échoue ou si le worker
+  s'arrête entre les deux phases. La fonction de préparation est accessible au seul rôle worker.
+- Seul `40P01` est traduit en conflit transitoire. Le poller journalise un code constant sans SQL ni
+  PII, attend `TIER_REEVALUATION_POLL_MS`, puis laisse la boucle reprendre au passage suivant.
+  Cette attente s'applique même lorsque les autres pollers travaillent. Les autres erreurs restent
+  propagées au traitement fatal existant ; aucune boucle de retries immédiats n'est ajoutée.
+- Aucun endpoint, contrat OpenAPI, écran ou règle métier ne change.
+
+### Livraison et exploitation
+
+- Correctif local seulement : aucun ticket/PR créé, aucun push, merge ou déploiement autorisé pour
+  cette branche. Préparer un bug séparé rattaché à FID-42/FID-7 ; ne pas rouvrir FID-42 implicitement.
+- Lors d'une future livraison autorisée, arrêter les anciens workers, appliquer 0040 avec le rôle
+  de migration, puis démarrer le worker corrigé. Le contrat SQL interne sépare désormais prepare
+  et due : l'ancien binaire seul ne poursuit plus le backfill après 0040. Un retour applicatif doit
+  conserver une préparation compatible ; privilégier une correction en avant, sans supprimer les
+  états ni l'historique. Ce point ne constitue pas une autorisation de déploiement.
+- Un verrou long peut retarder le curseur global jusqu'au prochain passage. Les échéances déjà
+  matérialisées continuent d'être traitées, et aucune Membership n'est abandonnée par le curseur.
+
+### Validation du candidat réconcilié
+
+- Reproduction automatisée du vrai deadlock sur main 0038, puis upgrade 0040 et rerun ;
+  préservation vérifiée du checksum 0038 et de la fonction de timeline opaque.
+- 11 tests ciblés verts : baseline, concurrence, curseur, publication, droits runtime, rollback,
+  traitement des deux phases, temporisation et propagation des erreurs non transitoires.
+- Base vierge : 0001→0038 puis 0040 (39 migrations), rerun et statut sans migration restante.
+- `pnpm install --frozen-lockfile`, puis `pnpm check` : 913 tests sur 144 fichiers ; contrats,
+  types, lint et formatage verts. `pnpm build` : 12 tâches réussies.
+- Worker compilé sur PostgreSQL/Redis locaux : injection `40P01`, rollback et reprise après
+  temporisation, logs sans détail SQL/PII, SIGTERM code 0 ; `23514` reste fatal avec code 1.
+- Compatibilité migrations : 0038→0039→0040 et 0038→0040→0039, rerun et statut vides, checksum
+  0038 et définition de timeline opaque conservés. Les 8 tests de fraîcheur FID-46 passent dans
+  chaque ordre ; les régressions tiers/poller passent aussi avec les deux migrations.
+- Les branches restent séparées. Lors d’une future réunion, réconcilier les listes attendues de
+  migrations et le test d’upgrade qui attend actuellement exactement 0040 ; les preuves ci-dessus
+  valident les migrations et les comportements conjoints, pas une branche applicative fusionnée.
+- Les résultats du candidat initial `f243276` restent conservés dans son worktree et son dossier
+  de livraison distincts. Un premier lancement des tests ciblés dans le nouveau worktree n’a pu
+  résoudre le package domain encore non compilé ; après compilation des dépendances, les tests
+  ont été relancés sans modifier leurs assertions.
+- Aucun écran ni parcours HTTP ne change ; pas de nouveau test navigateur nécessaire pour ce
+  correctif worker. WorkOS réel n’est pas nécessaire à sa validation locale.
+- Pré-revue Codex indépendante : aucun nouveau finding bloquant ; SQL 0040 identique au candidat
+  initial hors en-tête, migration 0038 inchangée. Revue finale ancrée au commit dans le dossier de
+  livraison local. Aucun outil Gemini/Antigravity utilisé.

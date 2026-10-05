@@ -36,6 +36,10 @@ const apiEnvironmentSchema = commonEnvironmentSchema.extend({
   HEALTHCHECK_TIMEOUT_MS: z.coerce.number().int().min(100).max(10_000).default(1_500),
   POS_WEBHOOK_TIMESTAMP_TOLERANCE_SECONDS: z.coerce.number().int().min(30).max(900).default(300),
   POS_WEBHOOK_BODY_LIMIT_BYTES: z.coerce.number().int().min(1_024).max(262_144).default(65_536),
+  CRM_CURSOR_SECRET: z.string().min(32).optional(),
+  CRM_EXPORT_ACCESS_TTL_SECONDS: z.coerce.number().int().min(60).max(86400).default(600),
+  CRM_EXPORT_MAX_ROWS: z.coerce.number().int().min(1).max(10000).default(1000),
+  CRM_RETENTION_POLICY_JSON: z.string().max(1024).optional(),
   POS_WEBHOOK_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).max(10_000).default(120),
 });
 
@@ -66,7 +70,10 @@ export type WorkOsEnvironment = z.infer<typeof workOsEnvironmentSchema>;
 export function parseApiEnvironment(
   environment: Record<string, string | undefined>,
 ): ApiEnvironment {
-  return apiEnvironmentSchema.parse(environment);
+  const value = apiEnvironmentSchema.parse(environment);
+  if (value.NODE_ENV === 'production' && !value.CRM_CURSOR_SECRET)
+    throw new Error('CRM_CURSOR_SECRET must be configured in production.');
+  return value;
 }
 
 export function parseRuntimeEnvironment(

@@ -91,6 +91,13 @@ describe('FID-56 POS webhook inbox migration', () => {
         '0036_fid_46_customer_360.sql',
         '0037_fid_46_timeline_transaction_visibility.sql',
         '0038_fid_46_opaque_timeline_ids.sql',
+        '0039_fid_46_tier_history_freshness.sql',
+        '0040_fid_42_tier_worker_lock_order.sql',
+        '0041_fid_47_segments.sql',
+        '0042_fid_47_segment_definition_guards.sql',
+        '0043_fid_48_crm_governance.sql',
+        '0044_fid_73_public_directory.sql',
+        '0045_fid_49_internal_campaigns.sql',
       ],
       pending: [],
     });
@@ -147,7 +154,7 @@ describe('FID-56 POS webhook inbox migration', () => {
   it('migrates a fresh database from 0001 through current migrations and reruns cleanly', async () => {
     const result = await runMigrations(freshPool, migrationsDirectory);
     expect(result.applied.at(0)).toBe('0001_l0_baseline.sql');
-    expect(result.applied.at(-1)).toBe('0038_fid_46_opaque_timeline_ids.sql');
+    expect(result.applied.at(-1)).toBe('0045_fid_49_internal_campaigns.sql');
     expect(result.pending).toEqual([]);
     expect(await runMigrations(freshPool, migrationsDirectory)).toEqual({
       applied: [],

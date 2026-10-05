@@ -10,14 +10,15 @@ async function forward(request: Request, context: Context, method: string) {
   const allowed =
     segments.length === 0
       ? method === 'GET'
-      : uuid.test(segments[0] ?? '') &&
-        ((segments.length === 2 &&
-          ['customer-360', 'timeline', 'notes'].includes(segments[1] ?? '') &&
-          (method === 'GET' || (method === 'POST' && segments[1] === 'notes'))) ||
-          (segments.length === 3 &&
-            segments[1] === 'notes' &&
-            uuid.test(segments[2] ?? '') &&
-            method === 'PATCH'));
+      : (segments.length === 1 && segments[0] === 'search' && method === 'POST') ||
+        (uuid.test(segments[0] ?? '') &&
+          ((segments.length === 2 &&
+            ['customer-360', 'timeline', 'notes'].includes(segments[1] ?? '') &&
+            (method === 'GET' || (method === 'POST' && segments[1] === 'notes'))) ||
+            (segments.length === 3 &&
+              segments[1] === 'notes' &&
+              uuid.test(segments[2] ?? '') &&
+              method === 'PATCH')));
   if (!uuid.test(tenantId) || !allowed) return new Response('Not found', { status: 404 });
   query.delete('tenantId');
   const response = await operationApiRequest(

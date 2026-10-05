@@ -17,6 +17,7 @@ const harness = vi.hoisted(() => ({
   api: {
     memberships: vi.fn(),
     merchants: vi.fn(),
+    publicDirectory: vi.fn(),
     join: vi.fn(),
     loyalty: vi.fn(),
     challenges: vi.fn(),
@@ -91,7 +92,7 @@ vi.mock('./config', () => ({
   }),
 }));
 vi.mock('./oauth', () => ({
-  createCustomerRedirectUri: () => 'fideleo://callback',
+  createCustomerRedirectUri: () => 'fideleo://auth/callback',
   validateAuthorizationCallback: () => ({ code: 'code', codeVerifier: 'v'.repeat(43) }),
 }));
 vi.mock('./session-manager', () => ({
@@ -1363,6 +1364,160 @@ describe('C10 mounted customer lifecycle', () => {
     );
     expect(contains(renderer, 'indépendante de vos consentements marketing')).toBe(true);
     expect(harness.api.recordConsent).not.toHaveBeenCalled();
+  });
+
+  function publicPage(tenantId = 'abcdefab-1234-4234-8234-abcdefabcdef') {
+    return {
+      items: [
+        {
+          id: '20000000-0000-4000-8000-000000000001',
+          tenantId,
+          tenantName: 'Maison Publique',
+          name: 'Magasin Centre',
+          program: {
+            id: '30000000-0000-4000-8000-000000000001',
+            name: 'Programme public',
+            version: 1,
+            mode: 'POINTS',
+          },
+        },
+      ],
+      nextCursor: null,
+      asOf: '2026-10-05T12:00:00.000Z',
+    };
+  }
+  it('DISCOVER requires confirmation and rechecks publication even for an uppercase UUID', async () => {
+    vi.mocked(Linking.getInitialURL).mockResolvedValueOnce(
+      'fideleo://discover/ABCDEFAB-1234-4234-8234-ABCDEFABCDEF',
+    );
+    harness.api.publicDirectory.mockResolvedValue(publicPage());
+    const renderer = await mount();
+    await vi.waitFor(() => expect(contains(renderer, 'Confirmer mon adhésion')).toBe(true));
+    expect(harness.api.join).not.toHaveBeenCalled();
+    expect(harness.api.publicDirectory).toHaveBeenCalledWith(
+      'abcdefab-1234-4234-8234-abcdefabcdef',
+    );
+    harness.api.publicDirectory.mockResolvedValue({
+      items: [],
+      nextCursor: null,
+      asOf: '2026-10-05T12:01:00.000Z',
+    });
+    await press(renderer.root, 'Confirmer mon adhésion');
+    expect(harness.api.join).not.toHaveBeenCalled();
+    expect(contains(renderer, 'Confirmer mon adhésion')).toBe(false);
+  });
+  it('DISCOVER joins only after an explicit confirmation against a still-public merchant', async () => {
+    const target = 'abcdefab-1234-4234-8234-abcdefabcdef';
+    vi.mocked(Linking.getInitialURL).mockResolvedValueOnce('fideleo://discover/' + target);
+    harness.api.publicDirectory.mockResolvedValue(publicPage());
+    const renderer = await mount();
+    await vi.waitFor(() => expect(contains(renderer, 'Confirmer mon adhésion')).toBe(true));
+    expect(harness.api.join).not.toHaveBeenCalled();
+    await press(renderer.root, 'Confirmer mon adhésion');
+    expect(harness.api.publicDirectory).toHaveBeenCalledTimes(2);
+    expect(harness.api.join).toHaveBeenCalledWith('access-token', target);
+  });
+  it.each(['ACTIVE', 'SUSPENDED'])(
+    'DISCOVER does not invite an existing %s membership to join',
+    async (status) => {
+      vi.mocked(Linking.getInitialURL).mockResolvedValueOnce(
+        'fideleo://discover/' + membershipA.tenantId.toUpperCase(),
+      );
+      harness.api.publicDirectory.mockResolvedValue(publicPage(membershipA.tenantId));
+      harness.api.memberships.mockResolvedValue({
+        items: [{ ...membershipA, status }],
+        nextCursor: null,
+      });
+      const renderer = await mount();
+      await vi.waitFor(() =>
+        expect(
+          contains(
+            renderer,
+            status === 'ACTIVE'
+              ? 'Vous avez déjà rejoint'
+              : 'adhésion à cette enseigne est suspendue',
+          ),
+        ).toBe(true),
+      );
+      expect(contains(renderer, 'Confirmer mon adhésion')).toBe(false);
+      expect(harness.api.join).not.toHaveBeenCalled();
+    },
+  );
+  it('DISCOVER survives the authentication callback before sign-in without joining automatically', async () => {
+    let listener: ((event: { url: string }) => void) | undefined;
+    vi.spyOn(Linking, 'addEventListener').mockImplementation((_type, callback) => {
+      listener = callback;
+      return { remove: vi.fn() } as unknown as ReturnType<typeof Linking.addEventListener>;
+    });
+    harness.sessions.restore.mockResolvedValue(null);
+    vi.mocked(Linking.getInitialURL).mockResolvedValueOnce(
+      'fideleo://discover/abcdefab-1234-4234-8234-abcdefabcdef',
+    );
+    harness.api.publicDirectory.mockResolvedValue(publicPage());
+    const renderer = await mount();
+    expect(harness.api.publicDirectory).not.toHaveBeenCalled();
+    await act(async () => listener!({ url: 'fideleo://auth/callback?code=fixture&state=state' }));
+    harness.sessions.completeAuthorization.mockResolvedValue(customerA);
+    harness.authResult = { type: 'success' };
+    await act(async () => renderer.update(React.createElement(App)));
+    await vi.waitFor(() => expect(contains(renderer, 'Confirmer mon adhésion')).toBe(true));
+    expect(harness.api.join).not.toHaveBeenCalled();
+  });
+  it('an obsolete DISCOVER token failure cannot sign out the next Customer', async () => {
+    let listener: ((event: { url: string }) => void) | undefined;
+    vi.spyOn(Linking, 'addEventListener').mockImplementation((_type, callback) => {
+      listener = callback;
+      return { remove: vi.fn() } as unknown as ReturnType<typeof Linking.addEventListener>;
+    });
+    const renderer = await mount();
+    await loadMemberships(renderer);
+    const old = deferred<string | null>();
+    harness.sessions.accessToken.mockReturnValueOnce(old.promise);
+    await act(async () =>
+      listener!({ url: 'fideleo://discover/abcdefab-1234-4234-8234-abcdefabcdef' }),
+    );
+    harness.sessions.completeAuthorization.mockResolvedValue(customerB);
+    harness.authResult = { type: 'success' };
+    await act(async () => renderer.update(React.createElement(App)));
+    await act(async () => old.resolve(null));
+    expect(contains(renderer, 'b@example.com')).toBe(true);
+    expect(contains(renderer, 'Se connecter avec AuthKit')).toBe(false);
+    expect(harness.api.publicDirectory).not.toHaveBeenCalled();
+  });
+  it('an obsolete DISCOVER confirmation token cannot sign out the next Customer', async () => {
+    harness.api.publicDirectory.mockResolvedValue(publicPage());
+    vi.mocked(Linking.getInitialURL).mockResolvedValueOnce(
+      'fideleo://discover/abcdefab-1234-4234-8234-abcdefabcdef',
+    );
+    const renderer = await mount();
+    await vi.waitFor(() => expect(contains(renderer, 'Confirmer mon adhésion')).toBe(true));
+    const old = deferred<string | null>();
+    harness.sessions.accessToken.mockReturnValueOnce(old.promise);
+    await startPress(renderer.root, 'Confirmer mon adhésion');
+    harness.sessions.completeAuthorization.mockResolvedValue(customerB);
+    harness.authResult = { type: 'success' };
+    await act(async () => renderer.update(React.createElement(App)));
+    await act(async () => old.resolve(null));
+    expect(contains(renderer, 'b@example.com')).toBe(true);
+    expect(contains(renderer, 'Se connecter avec AuthKit')).toBe(false);
+    expect(harness.api.join).not.toHaveBeenCalled();
+  });
+
+  it('an obsolete public response cannot replace the next Customer screen', async () => {
+    const old = deferred<ReturnType<typeof publicPage>>();
+    harness.api.publicDirectory.mockReturnValueOnce(old.promise);
+    vi.mocked(Linking.getInitialURL).mockResolvedValueOnce(
+      'fideleo://discover/abcdefab-1234-4234-8234-abcdefabcdef',
+    );
+    const renderer = await mount();
+    await vi.waitFor(() => expect(harness.api.publicDirectory).toHaveBeenCalled());
+    harness.sessions.completeAuthorization.mockResolvedValue(customerB);
+    harness.authResult = { type: 'success' };
+    await act(async () => renderer.update(React.createElement(App)));
+    await act(async () => old.resolve(publicPage()));
+    expect(contains(renderer, 'b@example.com')).toBe(true);
+    expect(contains(renderer, 'Confirmer mon adhésion')).toBe(false);
+    expect(harness.api.join).not.toHaveBeenCalled();
   });
 
   it('rejects a foreign Loyalty deep link through the Customer-scoped server read', async () => {

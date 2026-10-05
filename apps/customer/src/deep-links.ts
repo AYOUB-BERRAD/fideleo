@@ -2,6 +2,7 @@ export type FideleoDeepLink =
   | { kind: 'HOME' }
   | { kind: 'PROFILE' }
   | { kind: 'NOTIFICATIONS' }
+  | { kind: 'DISCOVER'; tenantId: string }
   | { kind: 'LOYALTY'; membershipId: string }
   | { kind: 'INVALID' };
 
@@ -22,6 +23,8 @@ export function parseFideleoDeepLink(value: string): FideleoDeepLink {
   if (segments.length === 1 && segments[0] === 'home') return { kind: 'HOME' };
   if (segments.length === 1 && segments[0] === 'profile') return { kind: 'PROFILE' };
   if (segments.length === 1 && segments[0] === 'notifications') return { kind: 'NOTIFICATIONS' };
+  if (segments.length === 2 && segments[0] === 'discover' && uuid.test(segments[1]!))
+    return { kind: 'DISCOVER', tenantId: segments[1]!.toLowerCase() };
   if (segments.length === 2 && segments[0] === 'loyalty' && uuid.test(segments[1]!)) {
     return { kind: 'LOYALTY', membershipId: segments[1]! };
   }

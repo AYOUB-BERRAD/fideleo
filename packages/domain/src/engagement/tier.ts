@@ -84,6 +84,14 @@ export interface TierReevaluationProcessor {
   processDue(now: Date, limit: number): Promise<TierReevaluationBatchResult>;
 }
 
+/** The whole database statement rolled back; a later poll may safely try again. */
+export class TierReevaluationConflictError extends Error {
+  constructor() {
+    super('Tier reevaluation conflicted with another transaction.');
+    this.name = 'TierReevaluationConflictError';
+  }
+}
+
 export class TierError extends Error {
   constructor(
     readonly code:

@@ -1671,6 +1671,15 @@ export function parseUpdateProgramDraftConfigurationRequest(
 }
 
 export const apiErrorCodeValues = [
+  'CAMPAIGN_INVALID',
+  'CAMPAIGN_NOT_FOUND',
+  'CAMPAIGN_ACCESS_DENIED',
+  'CAMPAIGN_VERSION_CONFLICT',
+  'CAMPAIGN_SOURCE_CHANGED',
+  'CAMPAIGN_STATE_CONFLICT',
+  'CAMPAIGN_AUDIENCE_LIMIT',
+  'CAMPAIGN_UNAVAILABLE',
+
   'ADJUSTMENT_ACTIVITY_NOT_FOUND',
   'ADJUSTMENT_INVALID',
   'ADJUSTMENT_SOURCE_CONFLICT',
@@ -1704,8 +1713,29 @@ export const apiErrorCodeValues = [
   'MEMBERSHIP_INVALID',
   'MEMBERSHIP_JOIN_UNAVAILABLE',
   'CUSTOMER_360_NOT_FOUND',
+  'CRM_INVALID',
+  'CRM_NOT_FOUND',
+  'CRM_ACCESS_CHANGED',
+  'CRM_CONFLICT',
+  'CRM_SOURCE_CHANGED',
+  'CRM_EXPORT_EXPIRED',
+  'CRM_EXPORT_NOT_READY',
+  'CRM_EXPORT_LIMIT',
+  'CRM_UNAVAILABLE',
+  'DIRECTORY_INVALID',
+  'DIRECTORY_NOT_FOUND',
+  'DIRECTORY_ACCESS_DENIED',
+  'DIRECTORY_VERSION_CONFLICT',
+  'DIRECTORY_UNAVAILABLE',
   'CUSTOMER_360_INVALID',
   'CUSTOMER_NOTE_CONFLICT',
+  'SEGMENT_INVALID',
+  'SEGMENT_NOT_FOUND',
+  'SEGMENT_CONFLICT',
+  'SEGMENT_VERSION_CONFLICT',
+  'SEGMENT_PREVIEW_CHANGED',
+  'SEGMENT_SCOPE_DENIED',
+  'SEGMENT_PREVIEW_UNAVAILABLE',
   'MEMBERSHIP_NOT_FOUND',
   'ONBOARDING_ALREADY_COMPLETED',
   'ONBOARDING_NOT_FOUND',
@@ -1807,6 +1837,15 @@ export const apiErrorCodeSchema = z.enum(apiErrorCodeValues);
 export type ApiErrorCode = z.infer<typeof apiErrorCodeSchema>;
 
 export const apiErrorStatuses = {
+  CAMPAIGN_INVALID: [422],
+  CAMPAIGN_NOT_FOUND: [404],
+  CAMPAIGN_ACCESS_DENIED: [403],
+  CAMPAIGN_VERSION_CONFLICT: [412],
+  CAMPAIGN_SOURCE_CHANGED: [409],
+  CAMPAIGN_STATE_CONFLICT: [409],
+  CAMPAIGN_AUDIENCE_LIMIT: [422],
+  CAMPAIGN_UNAVAILABLE: [503],
+
   ADJUSTMENT_ACTIVITY_NOT_FOUND: [404],
   ADJUSTMENT_INVALID: [422],
   ADJUSTMENT_SOURCE_CONFLICT: [409],
@@ -1840,8 +1879,29 @@ export const apiErrorStatuses = {
   MEMBERSHIP_INVALID: [422],
   MEMBERSHIP_JOIN_UNAVAILABLE: [409],
   CUSTOMER_360_NOT_FOUND: [404],
+  CRM_INVALID: [422],
+  CRM_NOT_FOUND: [404],
+  CRM_ACCESS_CHANGED: [403],
+  CRM_CONFLICT: [409],
+  CRM_SOURCE_CHANGED: [412],
+  CRM_EXPORT_EXPIRED: [410],
+  CRM_EXPORT_NOT_READY: [409],
+  CRM_EXPORT_LIMIT: [422],
+  CRM_UNAVAILABLE: [503],
+  DIRECTORY_INVALID: [422],
+  DIRECTORY_NOT_FOUND: [404],
+  DIRECTORY_ACCESS_DENIED: [403],
+  DIRECTORY_VERSION_CONFLICT: [412],
+  DIRECTORY_UNAVAILABLE: [503],
   CUSTOMER_360_INVALID: [422],
   CUSTOMER_NOTE_CONFLICT: [409],
+  SEGMENT_INVALID: [422],
+  SEGMENT_NOT_FOUND: [404],
+  SEGMENT_CONFLICT: [409],
+  SEGMENT_VERSION_CONFLICT: [412],
+  SEGMENT_PREVIEW_CHANGED: [409],
+  SEGMENT_SCOPE_DENIED: [403],
+  SEGMENT_PREVIEW_UNAVAILABLE: [503],
   MEMBERSHIP_NOT_FOUND: [404],
   ONBOARDING_ALREADY_COMPLETED: [409],
   ONBOARDING_NOT_FOUND: [404],
@@ -2484,3 +2544,23 @@ export function parseDomainEvent(value: unknown): DomainEvent {
   return registration.eventSchema.parse(value) as DomainEvent;
 }
 export * from './customer-360';
+export * from './segments';
+
+export * from './crm-governance';
+export {
+  publicStoreSchema,
+  publicDirectoryPageSchema,
+  directorySettingsSchema,
+  directoryTenantSaveSchema,
+  directoryStoreSaveSchema,
+  directoryCategorySchema,
+  directoryStoreInputSchema,
+  directorySearchSchema,
+  type DirectoryStoreInput,
+  type DirectorySearch,
+  type PublicStore,
+  type PublicDirectoryPage,
+  type DirectorySettings,
+} from './public-directory';
+
+export * from './campaigns';

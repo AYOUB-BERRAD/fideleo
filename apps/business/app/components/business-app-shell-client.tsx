@@ -28,6 +28,9 @@ const navigation: Array<{
       { href: '/operations', label: 'Opérations', icon: 'operations' },
       { href: '/rewards', label: 'Rewards', icon: 'rewards' },
       { href: '/customers', label: 'Clients', icon: 'customers' },
+      { href: '/segments', label: 'Segments', icon: 'customers' },
+      { href: '/campaigns', label: 'Campagnes', icon: 'customers' },
+      { href: '/audit', label: 'Audit et exports', icon: 'customers' },
       { href: '/engagement', label: 'Engagement', icon: 'engagement' },
     ],
   },
@@ -36,6 +39,7 @@ const navigation: Array<{
     items: [
       { href: '/integrations/pos', label: 'Intégrations POS', icon: 'integrations' },
       { href: '/settings', label: 'Paramètres', icon: 'settings' },
+      { href: '/directory-settings', label: 'Annuaire public', icon: 'settings' },
     ],
   },
 ];

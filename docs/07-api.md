@@ -285,3 +285,35 @@ quoté; une version concurrente produit `ONBOARDING_VERSION_CONFLICT`. Aucun cha
 publie implicitement. Dès `PUBLICATION_RESERVED`, PATCH et matérialisation de ressources répondent
 `ONBOARDING_PUBLICATION_IN_PROGRESS`. Le hash du snapshot et les IDs exacts sont revalidés contre
 les ressources réelles à chaque reprise, y compris par un autre Owner.
+
+## Gouvernance CRM FID-48
+
+`POST /tenants/{tenantId}/memberships/search` remplace la recherche d'email par query string :
+corps identique aux filtres de liste (`search`, `status`, `limit`, `cursor`). Le GET existant
+conserve liste/statut/recherche UUID, mais refuse désormais les emails ; les anciens curseurs
+contenant un scope lisible sont invalidés. Les clients doivent régénérer le curseur et utiliser
+le POST pour toute recherche email. C'est un durcissement de confidentialité explicite.
+
+Sous `/tenants/{tenantId}/crm` : GET `policy`, GET/POST `exports`, GET `exports/{id}`,
+GET `exports/{id}/download`, GET `audit`. POST exige `Idempotency-Key` UUID et une source
+`MEMBERSHIP`/membershipId ou `SEGMENT`/segmentId/segmentVersion ; retourne202 QUEUED.
+La version/DSL du segment est figée ; les données et fenêtres sont recalculées au téléchargement.
+GET download répond409 avant READY,410 à l'expiration,403 après changement d'accès,
+422 si l'audience dépasse la borne, sans export partiel. La liste et l'audit sont paginés
+par date+UUID ; `asOf` représente la lecture courante de chaque page, sans snapshot inter-pages.
+La lecture du journal Owner n'autorise pas le téléchargement des jobs des autres Staff.
+Les problèmes ne réémettent jamais query strings ou valeurs de chemin dans `instance`.
+
+## Annuaire public — FID-73
+
+`POST /public/directory/search` et `GET /public/directory/stores/{storeId}` sont anonymes et
+sans cache. La projection exige opt-in tenant ET store, statuts actifs, programme applicable et
+politique horaire courante. POST accepte nom (`query`), ville, catégorie, tenant, pagination et
+`nearby` avec coordonnées bornées, rayon1–200km et `consent:true`. Aucun Customer/CRM.
+Le curseur distance/UUID est lié aux critères ; `asOf` date la lecture, sans snapshot inter-pages.
+
+Owner actif : GET/PUT `/tenants/{tenantId}/directory`, PUT `.../stores/{storeId}`.
+La version0 signifie absence de configuration ; conflit412, saisie invalide422, accès403,
+magasin absent404. Chaque écriture acceptée incrémente la version et audite ses métadonnées.
+Le deep link `fideleo://discover/{tenantId}` ouvre une confirmation après authentification ;
+il ne crée aucune adhésion.

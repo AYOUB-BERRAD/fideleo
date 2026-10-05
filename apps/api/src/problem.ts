@@ -67,6 +67,6 @@ export class ProblemExceptionFilter implements ExceptionFilter<ProblemException>
     response
       .status(exception.problem.status)
       .type('application/problem+json')
-      .send({ ...exception.problem, instance: request.url });
+      .send({ ...exception.problem, instance: request.routeOptions.url ?? '/v1' });
   }
 }

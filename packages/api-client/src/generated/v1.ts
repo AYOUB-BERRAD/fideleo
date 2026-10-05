@@ -1216,6 +1216,46 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/public/directory/search': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * searchPublicDirectory
+     * @description Projection publique des seuls magasins et tenants opt-in et actifs, programme applicable et politique horaire courante. Aucun Customer/CRM. Lecture sans cache. Proximité uniquement par POST avec consentement explicite ; coordonnées jamais dans les URLs.
+     */
+    post: operations['searchPublicDirectory'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/public/directory/stores/{storeId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * readPublicStore
+     * @description Projection publique des seuls magasins et tenants opt-in et actifs, programme applicable et politique horaire courante. Aucun Customer/CRM. Lecture sans cache. Proximité uniquement par POST avec consentement explicite ; coordonnées jamais dans les URLs.
+     */
+    get: operations['readPublicStore'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/tenants': {
     parameters: {
       query?: never;
@@ -1233,6 +1273,282 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/tenants/{tenantId}/campaigns': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * listCampaigns
+     * @description Owner/Marketing only, current tenant/store and segment predicate permissions rechecked. EMAIL plain text; no provider or delivery. Approval freezes up to1000 candidates in one snapshot; scheduledAt must be future and within366days. Scheduling activates that unchanged approved date; edits invalidate approval and schedule. Marketing receives neither recipient IDs nor eligibility counts. Pause invalidates approval; reapproval is required. No external effect.
+     */
+    get: operations['listCampaigns'];
+    put?: never;
+    /**
+     * createCampaign
+     * @description Owner/Marketing only, current tenant/store and segment predicate permissions rechecked. EMAIL plain text; no provider or delivery. Approval freezes up to1000 candidates in one snapshot; scheduledAt must be future and within366days. Scheduling activates that unchanged approved date; edits invalidate approval and schedule. Marketing receives neither recipient IDs nor eligibility counts. Pause invalidates approval; reapproval is required. No external effect.
+     */
+    post: operations['createCampaign'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/tenants/{tenantId}/campaigns/{id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * getCampaign
+     * @description Owner/Marketing only, current tenant/store and segment predicate permissions rechecked. EMAIL plain text; no provider or delivery. Approval freezes up to1000 candidates in one snapshot; scheduledAt must be future and within366days. Scheduling activates that unchanged approved date; edits invalidate approval and schedule. Marketing receives neither recipient IDs nor eligibility counts. Pause invalidates approval; reapproval is required. No external effect.
+     */
+    get: operations['getCampaign'];
+    /**
+     * updateCampaign
+     * @description Owner/Marketing only, current tenant/store and segment predicate permissions rechecked. EMAIL plain text; no provider or delivery. Approval freezes up to1000 candidates in one snapshot; scheduledAt must be future and within366days. Scheduling activates that unchanged approved date; edits invalidate approval and schedule. Marketing receives neither recipient IDs nor eligibility counts. Pause invalidates approval; reapproval is required. No external effect.
+     */
+    put: operations['updateCampaign'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/tenants/{tenantId}/campaigns/{id}/approve': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * approveCampaign
+     * @description Owner/Marketing only, current tenant/store and segment predicate permissions rechecked. EMAIL plain text; no provider or delivery. Approval freezes up to1000 candidates in one snapshot; scheduledAt must be future and within366days. Scheduling activates that unchanged approved date; edits invalidate approval and schedule. Marketing receives neither recipient IDs nor eligibility counts. Pause invalidates approval; reapproval is required. No external effect.
+     */
+    post: operations['approveCampaign'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/tenants/{tenantId}/campaigns/{id}/pause': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * pauseCampaign
+     * @description Owner/Marketing only, current tenant/store and segment predicate permissions rechecked. EMAIL plain text; no provider or delivery. Approval freezes up to1000 candidates in one snapshot; scheduledAt must be future and within366days. Scheduling activates that unchanged approved date; edits invalidate approval and schedule. Marketing receives neither recipient IDs nor eligibility counts. Pause invalidates approval; reapproval is required. No external effect.
+     */
+    post: operations['pauseCampaign'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/tenants/{tenantId}/campaigns/{id}/schedule': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * scheduleCampaign
+     * @description Owner/Marketing only, current tenant/store and segment predicate permissions rechecked. EMAIL plain text; no provider or delivery. Approval freezes up to1000 candidates in one snapshot; scheduledAt must be future and within366days. Scheduling activates that unchanged approved date; edits invalidate approval and schedule. Marketing receives neither recipient IDs nor eligibility counts. Pause invalidates approval; reapproval is required. No external effect.
+     */
+    post: operations['scheduleCampaign'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/tenants/{tenantId}/campaigns/preview': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * previewCampaign
+     * @description Owner/Marketing only, current tenant/store and segment predicate permissions rechecked. EMAIL plain text; no provider or delivery. Approval freezes up to1000 candidates in one snapshot; scheduledAt must be future and within366days. Scheduling activates that unchanged approved date; edits invalidate approval and schedule. Marketing receives neither recipient IDs nor eligibility counts. Pause invalidates approval; reapproval is required. No external effect.
+     */
+    post: operations['previewCampaign'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/tenants/{tenantId}/crm/audit': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * readCrmAudit
+     * @description Owner uniquement. Journal de métadonnées du tenant, sans email, recherche brute ni texte de note. Droits et session actifs revalidés ; pagination déterministe et filtre par action.
+     */
+    get: operations['readCrmAudit'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/tenants/{tenantId}/crm/exports': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * listCrmExports
+     * @description Owner/Manager uniquement. Droits, magasins et session actifs revalidés. Download réservé au demandeur et au plafond exact de la demande. Aucun fichier ni audience persisté ; contenu recalculé dans un snapshot courant, asOf distinct de preparedAt. Expiration absolue configurable, sans purge de données métier.
+     */
+    get: operations['listCrmExports'];
+    put?: never;
+    /**
+     * createCrmExport
+     * @description Owner/Manager uniquement. Droits, magasins et session actifs revalidés. Download réservé au demandeur et au plafond exact de la demande. Aucun fichier ni audience persisté ; contenu recalculé dans un snapshot courant, asOf distinct de preparedAt. Expiration absolue configurable, sans purge de données métier.
+     */
+    post: operations['createCrmExport'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/tenants/{tenantId}/crm/exports/{id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * readCrmExport
+     * @description Owner/Manager uniquement. Droits, magasins et session actifs revalidés. Download réservé au demandeur et au plafond exact de la demande. Aucun fichier ni audience persisté ; contenu recalculé dans un snapshot courant, asOf distinct de preparedAt. Expiration absolue configurable, sans purge de données métier.
+     */
+    get: operations['readCrmExport'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/tenants/{tenantId}/crm/exports/{id}/download': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * downloadCrmExport
+     * @description Owner/Manager uniquement. Droits, magasins et session actifs revalidés. Download réservé au demandeur et au plafond exact de la demande. Aucun fichier ni audience persisté ; contenu recalculé dans un snapshot courant, asOf distinct de preparedAt. Expiration absolue configurable, sans purge de données métier.
+     */
+    get: operations['downloadCrmExport'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/tenants/{tenantId}/crm/policy': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * readCrmPolicy
+     * @description Owner/Manager uniquement. Droits, magasins et session actifs revalidés. Download réservé au demandeur et au plafond exact de la demande. Aucun fichier ni audience persisté ; contenu recalculé dans un snapshot courant, asOf distinct de preparedAt. Expiration absolue configurable, sans purge de données métier.
+     */
+    get: operations['readCrmPolicy'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/tenants/{tenantId}/directory': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * readDirectorySettings
+     * @description Owner actif uniquement. Double opt-in explicite, configuration versionnée et auditée. Aucun rôle additionnel.
+     */
+    get: operations['readDirectorySettings'];
+    /**
+     * saveDirectoryTenant
+     * @description Owner actif uniquement. Double opt-in explicite, configuration versionnée et auditée. Aucun rôle additionnel.
+     */
+    put: operations['saveDirectoryTenant'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/tenants/{tenantId}/directory/stores/{storeId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * saveDirectoryStore
+     * @description Owner actif uniquement. Double opt-in explicite, configuration versionnée et auditée. Aucun rôle additionnel.
+     */
+    put: operations['saveDirectoryStore'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/tenants/{tenantId}/memberships': {
     parameters: {
       query?: never;
@@ -1242,7 +1558,7 @@ export interface paths {
     };
     /**
      * listBusinessCustomers
-     * @description customers.read et memberships.read revalidés. Cashier et Manager limité aux magasins : profil minimal, recherche UUID uniquement. CRM complet et notes : Owner/Manager allStores. Aucun accès Marketing/Analyst. Customer CLOSED : email nul, notes masquées. Lecture seule CRM ; les commandes opérationnelles revalident leurs propres sources.
+     * @description customers.read et memberships.read revalidés. Cashier et Manager limité aux magasins : profil minimal, recherche UUID uniquement. CRM complet et notes : Owner/Manager allStores. Aucun accès Marketing/Analyst. Customer CLOSED : email nul, notes masquées. Lecture seule CRM ; les commandes opérationnelles revalident leurs propres sources. FID-48 : recherche GET limitée aux UUID Membership. Les emails sont refusés ; utiliser POST /memberships/search. Les anciens curseurs de recherche sont invalidés.
      */
     get: operations['listBusinessCustomers'];
     put?: never;
@@ -1389,6 +1705,114 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/tenants/{tenantId}/memberships/search': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Recherche CRM sans coordonnées dans les URLs
+     * @description Recherche exacte par email actif ou UUID Membership, corps POST uniquement. Curseur lié par HMAC serveur, sans recherche décodable. Lectures CRM auditées.
+     */
+    post: operations['searchCustomer360'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/tenants/{tenantId}/segments': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * listSegments
+     * @description Owner/Manager/Marketing uniquement, droits et magasins revalidés ; aucun élargissement de la matrice Staff. Marketing agrégats seulement. Scopes/attributs des définitions sauvegardées revalidés et ressource inaccessible masquée. Sauvegarde versionnée/auditée sans audience figée ni envoi.
+     */
+    get: operations['listSegments'];
+    put?: never;
+    /**
+     * createSegment
+     * @description Owner/Manager/Marketing uniquement, droits et magasins revalidés ; aucun élargissement de la matrice Staff. Marketing agrégats seulement. Scopes/attributs des définitions sauvegardées revalidés et ressource inaccessible masquée. Sauvegarde versionnée/auditée sans audience figée ni envoi.
+     */
+    post: operations['createSegment'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/tenants/{tenantId}/segments/{id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * getSegment
+     * @description Owner/Manager/Marketing uniquement, droits et magasins revalidés ; aucun élargissement de la matrice Staff. Marketing agrégats seulement. Scopes/attributs des définitions sauvegardées revalidés et ressource inaccessible masquée. Sauvegarde versionnée/auditée sans audience figée ni envoi.
+     */
+    get: operations['getSegment'];
+    /**
+     * updateSegment
+     * @description Owner/Manager/Marketing uniquement, droits et magasins revalidés ; aucun élargissement de la matrice Staff. Marketing agrégats seulement. Scopes/attributs des définitions sauvegardées revalidés et ressource inaccessible masquée. Sauvegarde versionnée/auditée sans audience figée ni envoi.
+     */
+    put: operations['updateSegment'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/tenants/{tenantId}/segments/capabilities': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * getSegmentCapabilities
+     * @description Owner/Manager/Marketing uniquement, droits et magasins revalidés ; aucun élargissement de la matrice Staff. Marketing agrégats seulement. Scopes/attributs des définitions sauvegardées revalidés et ressource inaccessible masquée. Sauvegarde versionnée/auditée sans audience figée ni envoi.
+     */
+    get: operations['getSegmentCapabilities'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/tenants/{tenantId}/segments/preview': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * previewSegment
+     * @description Owner/Manager/Marketing uniquement, droits et magasins revalidés ; aucun élargissement de la matrice Staff. Marketing agrégats seulement. Scopes/attributs des définitions sauvegardées revalidés et ressource inaccessible masquée. Sauvegarde versionnée/auditée sans audience figée ni envoi.
+     */
+    post: operations['previewSegment'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/tenants/{tenantId}/stores': {
     parameters: {
       query?: never;
@@ -1494,6 +1918,14 @@ export interface components {
     };
     /** @enum {string} */
     ApiErrorCode:
+      | 'CAMPAIGN_INVALID'
+      | 'CAMPAIGN_NOT_FOUND'
+      | 'CAMPAIGN_ACCESS_DENIED'
+      | 'CAMPAIGN_VERSION_CONFLICT'
+      | 'CAMPAIGN_SOURCE_CHANGED'
+      | 'CAMPAIGN_STATE_CONFLICT'
+      | 'CAMPAIGN_AUDIENCE_LIMIT'
+      | 'CAMPAIGN_UNAVAILABLE'
       | 'ADJUSTMENT_ACTIVITY_NOT_FOUND'
       | 'ADJUSTMENT_INVALID'
       | 'ADJUSTMENT_SOURCE_CONFLICT'
@@ -1527,8 +1959,29 @@ export interface components {
       | 'MEMBERSHIP_INVALID'
       | 'MEMBERSHIP_JOIN_UNAVAILABLE'
       | 'CUSTOMER_360_NOT_FOUND'
+      | 'CRM_INVALID'
+      | 'CRM_NOT_FOUND'
+      | 'CRM_ACCESS_CHANGED'
+      | 'CRM_CONFLICT'
+      | 'CRM_SOURCE_CHANGED'
+      | 'CRM_EXPORT_EXPIRED'
+      | 'CRM_EXPORT_NOT_READY'
+      | 'CRM_EXPORT_LIMIT'
+      | 'CRM_UNAVAILABLE'
+      | 'DIRECTORY_INVALID'
+      | 'DIRECTORY_NOT_FOUND'
+      | 'DIRECTORY_ACCESS_DENIED'
+      | 'DIRECTORY_VERSION_CONFLICT'
+      | 'DIRECTORY_UNAVAILABLE'
       | 'CUSTOMER_360_INVALID'
       | 'CUSTOMER_NOTE_CONFLICT'
+      | 'SEGMENT_INVALID'
+      | 'SEGMENT_NOT_FOUND'
+      | 'SEGMENT_CONFLICT'
+      | 'SEGMENT_VERSION_CONFLICT'
+      | 'SEGMENT_PREVIEW_CHANGED'
+      | 'SEGMENT_SCOPE_DENIED'
+      | 'SEGMENT_PREVIEW_UNAVAILABLE'
       | 'MEMBERSHIP_NOT_FOUND'
       | 'ONBOARDING_ALREADY_COMPLETED'
       | 'ONBOARDING_NOT_FOUND'
@@ -1798,6 +2251,66 @@ export interface components {
         name: string;
       }[];
     };
+    /** @description PREPARED is internal, timestamped preparation only, never sent/delivered or a durable consent authorization. audienceCount is the frozen candidate count, never an eligible-recipient count. No recipient IDs or contact data are exposed. */
+    Campaign: {
+      /** @description Opaque actor/role/store-context fingerprint. A changed value requires clearing previous protected UI state; never an authorization token. */
+      accessContext: string;
+      /** Format: date-time */
+      approvedAt: string | null;
+      /** Format: date-time */
+      audienceAsOf: string | null;
+      audienceCount: number | null;
+      /** @constant */
+      channel: 'EMAIL';
+      content: components['schemas']['CampaignContent'];
+      /** Format: date-time */
+      createdAt: string;
+      definition: components['schemas']['SegmentDefinition'];
+      /** @constant */
+      delivery: 'NOT_CONFIGURED';
+      /** Format: uuid */
+      id: string;
+      name: string;
+      /** Format: date-time */
+      preparedAt: string | null;
+      revision: number;
+      /** Format: date-time */
+      scheduledAt: string | null;
+      /** Format: uuid */
+      segmentId: string;
+      segmentVersion: number;
+      /** @enum {string} */
+      status: 'DRAFT' | 'APPROVED' | 'SCHEDULED' | 'PREPARED' | 'PAUSED';
+      /** Format: date-time */
+      updatedAt: string;
+      version: number;
+    };
+    CampaignAction: Record<string, never>;
+    CampaignContent: {
+      body: string;
+      subject: string;
+    };
+    CampaignList: {
+      /** @description Opaque actor/role/store-context fingerprint. A changed value requires clearing previous protected UI state; never an authorization token. */
+      accessContext: string;
+      /** Format: date-time */
+      asOf: string;
+      items: components['schemas']['Campaign'][];
+      /** Format: uuid */
+      nextAfter: string | null;
+    };
+    CampaignPreview: {
+      /** @description Opaque actor/role/store-context fingerprint. A changed value requires clearing previous protected UI state; never an authorization token. */
+      accessContext: string;
+      /** Format: date-time */
+      asOf: string;
+      /** @constant */
+      channel: 'EMAIL';
+      content: components['schemas']['CampaignContent'];
+      /** @constant */
+      delivery: 'NOT_CONFIGURED';
+      totalCandidates: number;
+    };
     ChallengeDefinition: components['schemas']['ChallengeDefinitionInput'] & {
       /** Format: uuid */
       id: string;
@@ -1845,6 +2358,20 @@ export interface components {
     ConsentPolicyList: {
       items: components['schemas']['ConsentPolicy'][];
     };
+    CreateCrmExport:
+      | {
+          /** Format: uuid */
+          membershipId: string;
+          /** @constant */
+          source: 'MEMBERSHIP';
+        }
+      | {
+          /** Format: uuid */
+          segmentId: string;
+          segmentVersion: number;
+          /** @constant */
+          source: 'SEGMENT';
+        };
     CreateCustomerNote: {
       /** @description Texte trim, sans contrôles ni caractères de formatage. Aucun HTML interprété. */
       body: string;
@@ -1891,6 +2418,103 @@ export interface components {
       locale: string;
       name: string;
       slug: string;
+    };
+    CrmAuditEvent: {
+      exportId: string | null;
+      /** Format: uuid */
+      id: string;
+      itemCount: number | null;
+      /** @enum {string} */
+      kind:
+        | 'CRM_LIST'
+        | 'CRM_PROFILE'
+        | 'CRM_TIMELINE'
+        | 'CRM_NOTES'
+        | 'SEGMENT_PREVIEW'
+        | 'NOTE_CREATED'
+        | 'NOTE_UPDATED'
+        | 'EXPORT_REQUESTED'
+        | 'EXPORT_PREPARED'
+        | 'EXPORT_FAILED'
+        | 'EXPORT_DOWNLOADED';
+      membershipId: string | null;
+      /** Format: date-time */
+      occurredAt: string;
+      /** Format: uuid */
+      requestId: string;
+      /** Format: uuid */
+      staffMembershipId: string;
+    };
+    CrmAuditPage: {
+      /** Format: date-time */
+      asOf: string;
+      items: components['schemas']['CrmAuditEvent'][];
+      nextCursor: string | null;
+    };
+    CrmExportDocument: {
+      /** Format: date-time */
+      asOf: string;
+      /** Format: uuid */
+      exportId: string;
+      fields: ('membershipId' | 'status' | 'joinedAt' | 'verifiedEmail')[];
+      items: {
+        /** Format: date-time */
+        joinedAt: string;
+        /** Format: uuid */
+        membershipId: string;
+        /** @enum {string} */
+        status: 'ACTIVE' | 'SUSPENDED' | 'CLOSED';
+        verifiedEmail?: string | null;
+      }[];
+      /** Format: date-time */
+      preparedAt: string;
+      /** @constant */
+      schemaVersion: 1;
+      source: components['schemas']['CreateCrmExport'];
+    };
+    CrmExportJob: {
+      canDownload: boolean;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      expiresAt: string;
+      failureCode:
+        | ('ACCESS_CHANGED' | 'SOURCE_UNAVAILABLE' | 'LIMIT_EXCEEDED' | 'PREPARATION_FAILED')
+        | null;
+      fields: ('membershipId' | 'status' | 'joinedAt' | 'verifiedEmail')[];
+      /** Format: uuid */
+      id: string;
+      preparedAt: string | null;
+      preparedCount: number | null;
+      /** Format: uuid */
+      requestedBy: string;
+      source: components['schemas']['CreateCrmExport'];
+      /** @enum {string} */
+      status: 'QUEUED' | 'PROCESSING' | 'READY' | 'FAILED' | 'EXPIRED';
+    };
+    CrmExportList: {
+      /** Format: date-time */
+      asOf: string;
+      items: components['schemas']['CrmExportJob'][];
+      nextCursor: string | null;
+    };
+    CrmPolicy: {
+      /** @constant */
+      automaticDeletion: false;
+      canReadAudit: boolean;
+      exportAccessSeconds: number;
+      /** @constant */
+      filePersistence: false;
+      maxBytes: number;
+      maxRows: number;
+      retentionDays: {
+        audit: number | null;
+        exportMetadata: number | null;
+        noteRevisions: number | null;
+        notes: number | null;
+      };
+      /** @constant */
+      retentionStatus: 'PENDING_REVIEW';
     };
     CurrentConsent: {
       channel: components['schemas']['ConsentChannel'];
@@ -1999,6 +2623,14 @@ export interface components {
       /** Format: date-time */
       updatedAt: string;
       verifiedEmail: string | null;
+    };
+    Customer360Search: {
+      cursor?: string;
+      /** @default 20 */
+      limit: number;
+      search?: string;
+      /** @enum {string} */
+      status?: 'ACTIVE' | 'SUSPENDED' | 'CLOSED';
     };
     Customer360Timeline: {
       /** Format: date-time */
@@ -2365,6 +2997,74 @@ export interface components {
       postgres: 'up' | 'down';
       /** @enum {unknown} */
       redis: 'up' | 'down';
+    };
+    DirectorySaved: {
+      /** @constant */
+      updated: true;
+    };
+    DirectorySearch: {
+      /** @enum {string} */
+      category?: 'FOOD' | 'RETAIL' | 'BEAUTY' | 'SERVICES' | 'OTHER';
+      /** @default  */
+      city: string;
+      cursor?: string;
+      /** @default 20 */
+      limit: number;
+      nearby?: {
+        /** @constant */
+        consent: true;
+        latitude: number;
+        longitude: number;
+        radiusKm: number;
+      };
+      /** @default  */
+      query: string;
+      /** Format: uuid */
+      tenantId?: string;
+    };
+    DirectorySettings: {
+      published: boolean;
+      stores: {
+        /** Format: uuid */
+        id: string;
+        name: string;
+        publication: {
+          address: string;
+          benefits: string;
+          /** @enum {string} */
+          category: 'FOOD' | 'RETAIL' | 'BEAUTY' | 'SERVICES' | 'OTHER';
+          city: string;
+          latitude: number | null;
+          longitude: number | null;
+          published: boolean;
+          /** @enum {string} */
+          visibility: 'ALWAYS' | 'OPEN_ONLY';
+        } | null;
+        /** @enum {string} */
+        status: 'ACTIVE' | 'SUSPENDED';
+        version: number;
+      }[];
+      version: number;
+    };
+    DirectoryStoreInput: {
+      address: string;
+      benefits: string;
+      /** @enum {string} */
+      category: 'FOOD' | 'RETAIL' | 'BEAUTY' | 'SERVICES' | 'OTHER';
+      city: string;
+      latitude: number | null;
+      longitude: number | null;
+      published: boolean;
+      /** @enum {string} */
+      visibility: 'ALWAYS' | 'OPEN_ONLY';
+    };
+    DirectoryStoreSave: {
+      publication: components['schemas']['DirectoryStoreInput'];
+      version: number;
+    };
+    DirectoryTenantSave: {
+      published: boolean;
+      version: number;
     };
     EarningRule: components['schemas']['EarningRuleInput'] &
       ({
@@ -2995,6 +3695,44 @@ export interface components {
     };
     /** @enum {string} */
     ProgramVersionStatus: 'DRAFT' | 'PUBLISHED' | 'RETIRED';
+    PublicDirectoryPage: {
+      /** Format: date-time */
+      asOf: string;
+      items: components['schemas']['PublicStore'][];
+      nextCursor: string | null;
+    };
+    PublicStore: {
+      address: string;
+      benefits: string;
+      /** @enum {string} */
+      category: 'FOOD' | 'RETAIL' | 'BEAUTY' | 'SERVICES' | 'OTHER';
+      city: string;
+      distanceKm: number | null;
+      hours: {
+        [key: string]: {
+          closesAt: string;
+          opensAt: string;
+        }[];
+      };
+      /** Format: uuid */
+      id: string;
+      isOpen: boolean;
+      latitude: number | null;
+      longitude: number | null;
+      name: string;
+      program: {
+        /** Format: uuid */
+        id: string;
+        /** @enum {string} */
+        mode: 'POINTS' | 'VISITS';
+        name: string;
+        version: number;
+      };
+      /** Format: uuid */
+      tenantId: string;
+      tenantName: string;
+      timezone: string;
+    };
     PublishMerchantOnboardingRequest: {
       /** @constant */
       confirmed: true;
@@ -3086,6 +3824,134 @@ export interface components {
       description: string;
       unit: components['schemas']['ProgramMode'];
     };
+    SaveCampaign: {
+      /** @constant */
+      channel: 'EMAIL';
+      content: components['schemas']['CampaignContent'];
+      name: string;
+      /** Format: date-time */
+      scheduledAt: string | null;
+      /** Format: uuid */
+      segmentId: string;
+      segmentVersion: number;
+    };
+    SaveSegment: {
+      definition: components['schemas']['SegmentDefinition'];
+      name: string;
+    };
+    Segment: {
+      /** Format: date-time */
+      createdAt: string;
+      definition: components['schemas']['SegmentDefinition'];
+      /** Format: uuid */
+      id: string;
+      name: string;
+      /** Format: date-time */
+      updatedAt: string;
+      version: number;
+    };
+    SegmentCapabilities: {
+      /** @enum {string} */
+      access: 'CRM' | 'MINIMAL' | 'AGGREGATE';
+      allStores: boolean;
+      canFilterTenantFacts: boolean;
+      stores: {
+        /** Format: uuid */
+        id: string;
+        name: string;
+      }[];
+      tierDefinitions: {
+        /** Format: uuid */
+        id: string;
+        name: string;
+      }[];
+    };
+    /** @description AND borné, une règle par famille. Fenêtres UTC inclusives. Scope magasin rattaché par activité qualifiante nette365j, distinct de la fenêtre métrique. Tier/consentement refusés hors Owner/Manager allStores, même pour un count. UNSET distingue absence de décision EMAIL et DENIED. Dates from<=to, fréquence min<=max. */
+    SegmentDefinition: {
+      rules: components['schemas']['SegmentRule'][];
+      storeIds: string[] | null;
+      /** @constant */
+      version: 1;
+    };
+    SegmentList: {
+      /** Format: date-time */
+      asOf: string;
+      items: components['schemas']['Segment'][];
+      nextCursor: string | null;
+    };
+    /** @description Preview sans effet métier. Marketing : items vide et aucun curseur membre. Aucun email/Customer UUID/note. asOf ancre les fenêtres ; hash de l’audience et champs rendus comparé entre pages, 409 si changés, pas de snapshot PostgreSQL durable. Autorisations et lifecycle relus. Tier sans programme applicable : UNAVAILABLE, total null. Ne vaut jamais autorisation de mutation/envoi. */
+    SegmentPreview: {
+      /** @enum {string} */
+      access: 'CRM' | 'MINIMAL' | 'AGGREGATE';
+      /** @constant */
+      attachmentDays: 365;
+      freshness: components['schemas']['Customer360Freshness'];
+      items: {
+        /** @enum {string} */
+        customerStatus: 'ACTIVE' | 'CLOSED';
+        /** Format: date-time */
+        joinedAt: string;
+        /** Format: uuid */
+        membershipId: string;
+        /** @enum {string} */
+        status: 'ACTIVE' | 'SUSPENDED' | 'CLOSED';
+      }[];
+      nextCursor: string | null;
+      storeIds: string[] | null;
+      total: number | null;
+      /** @enum {string} */
+      totalKind: 'EXACT' | 'UNAVAILABLE';
+      /**
+       * Format: date-time
+       * @description Ancre fixe des fenêtres activité/adhésion pour cette pagination ; les droits, consentements et statuts sont relus au freshness.asOf.
+       */
+      windowAsOf: string;
+    };
+    SegmentPreviewQuery: {
+      cursor?: string;
+      definition: components['schemas']['SegmentDefinition'];
+      /** @default 20 */
+      limit: number;
+    };
+    SegmentRule:
+      | {
+          /** @constant */
+          field: 'status';
+          values: ('ACTIVE' | 'SUSPENDED' | 'CLOSED')[];
+        }
+      | {
+          /** @constant */
+          field: 'joinedAt';
+          /** Format: date-time */
+          from: string;
+          /** Format: date-time */
+          to: string;
+        }
+      | {
+          days: number;
+          /** @constant */
+          field: 'recency';
+          /** @enum {string} */
+          mode: 'WITHIN' | 'NOT_WITHIN';
+        }
+      | {
+          days: number;
+          /** @constant */
+          field: 'frequency';
+          max: number;
+          min: number;
+        }
+      | {
+          /** @constant */
+          field: 'tier';
+          /** Format: uuid */
+          tierDefinitionId: string | null;
+        }
+      | {
+          /** @constant */
+          field: 'consent';
+          values: ('GRANTED' | 'DENIED' | 'UNSET')[];
+        };
     SimulationNarrative: {
       assumptions: string[];
       explanations: string[];
@@ -3333,8 +4199,116 @@ export interface components {
         'application/problem+json': components['schemas']['Problem'];
       };
     };
+    /** @description Erreur sans PII */
+    CrmProblem403: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/problem+json': components['schemas']['Problem'];
+      };
+    };
+    /** @description Erreur sans PII */
+    CrmProblem404: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/problem+json': components['schemas']['Problem'];
+      };
+    };
+    /** @description Erreur sans PII */
+    CrmProblem409: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/problem+json': components['schemas']['Problem'];
+      };
+    };
+    /** @description Erreur sans PII */
+    CrmProblem410: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/problem+json': components['schemas']['Problem'];
+      };
+    };
+    /** @description Erreur sans PII */
+    CrmProblem412: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/problem+json': components['schemas']['Problem'];
+      };
+    };
+    /** @description Erreur sans PII */
+    CrmProblem422: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/problem+json': components['schemas']['Problem'];
+      };
+    };
+    /** @description Erreur sans PII */
+    CrmProblem503: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/problem+json': components['schemas']['Problem'];
+      };
+    };
     /** @description Le Customer CLOSED ne peut plus créer ni lire d'artefact opérationnel */
     CustomerClosedProblem: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/problem+json': components['schemas']['Problem'];
+      };
+    };
+    /** @description Directory request rejected; no personal data */
+    DirectoryProblem403: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/problem+json': components['schemas']['Problem'];
+      };
+    };
+    /** @description Directory request rejected; no personal data */
+    DirectoryProblem404: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/problem+json': components['schemas']['Problem'];
+      };
+    };
+    /** @description Directory request rejected; no personal data */
+    DirectoryProblem412: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/problem+json': components['schemas']['Problem'];
+      };
+    };
+    /** @description Directory request rejected; no personal data */
+    DirectoryProblem422: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/problem+json': components['schemas']['Problem'];
+      };
+    };
+    /** @description Directory request rejected; no personal data */
+    DirectoryProblem503: {
       headers: {
         [name: string]: unknown;
       };
@@ -6419,6 +7393,60 @@ export interface operations {
       503: components['responses']['IdentityProviderProblem'];
     };
   };
+  searchPublicDirectory: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DirectorySearch'];
+      };
+    };
+    responses: {
+      /** @description Directory result */
+      200: {
+        headers: {
+          'Cache-Control'?: 'no-store';
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PublicDirectoryPage'];
+        };
+      };
+      404: components['responses']['DirectoryProblem404'];
+      422: components['responses']['DirectoryProblem422'];
+      503: components['responses']['DirectoryProblem503'];
+    };
+  };
+  readPublicStore: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        storeId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Directory result */
+      200: {
+        headers: {
+          'Cache-Control'?: 'no-store';
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PublicStore'];
+        };
+      };
+      404: components['responses']['DirectoryProblem404'];
+      422: components['responses']['DirectoryProblem422'];
+      503: components['responses']['DirectoryProblem503'];
+    };
+  };
   createTenant: {
     parameters: {
       query?: never;
@@ -6461,6 +7489,1055 @@ export interface operations {
           'application/problem+json': components['schemas']['Problem'];
         };
       };
+    };
+  };
+  listCampaigns: {
+    parameters: {
+      query?: {
+        after?: string;
+        limit?: number;
+      };
+      header?: never;
+      path: {
+        tenantId: components['parameters']['TenantId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Internal campaign result */
+      200: {
+        headers: {
+          'Cache-Control'?: 'no-store';
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CampaignList'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      412: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  createCampaign: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Client-generated campaign UUID. Exact creation retry returns the same campaign; a changed payload conflicts. */
+        'Idempotency-Key': string;
+      };
+      path: {
+        tenantId: components['parameters']['TenantId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SaveCampaign'];
+      };
+    };
+    responses: {
+      /** @description Internal campaign result */
+      201: {
+        headers: {
+          'Cache-Control'?: 'no-store';
+          ETag?: string;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Campaign'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      412: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  getCampaign: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+        tenantId: components['parameters']['TenantId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Internal campaign result */
+      200: {
+        headers: {
+          'Cache-Control'?: 'no-store';
+          ETag?: string;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Campaign'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      412: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  updateCampaign: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Observed revision ETag, bounded to2147483647. */
+        'If-Match': string;
+      };
+      path: {
+        id: string;
+        tenantId: components['parameters']['TenantId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SaveCampaign'];
+      };
+    };
+    responses: {
+      /** @description Internal campaign result */
+      200: {
+        headers: {
+          'Cache-Control'?: 'no-store';
+          ETag?: string;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Campaign'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      412: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  approveCampaign: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Observed revision ETag, bounded to2147483647. */
+        'If-Match': string;
+      };
+      path: {
+        id: string;
+        tenantId: components['parameters']['TenantId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CampaignAction'];
+      };
+    };
+    responses: {
+      /** @description Internal campaign result */
+      200: {
+        headers: {
+          'Cache-Control'?: 'no-store';
+          ETag?: string;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Campaign'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      412: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  pauseCampaign: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Observed revision ETag, bounded to2147483647. */
+        'If-Match': string;
+      };
+      path: {
+        id: string;
+        tenantId: components['parameters']['TenantId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CampaignAction'];
+      };
+    };
+    responses: {
+      /** @description Internal campaign result */
+      200: {
+        headers: {
+          'Cache-Control'?: 'no-store';
+          ETag?: string;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Campaign'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      412: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  scheduleCampaign: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Observed revision ETag, bounded to2147483647. */
+        'If-Match': string;
+      };
+      path: {
+        id: string;
+        tenantId: components['parameters']['TenantId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CampaignAction'];
+      };
+    };
+    responses: {
+      /** @description Internal campaign result */
+      200: {
+        headers: {
+          'Cache-Control'?: 'no-store';
+          ETag?: string;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Campaign'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      412: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  previewCampaign: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tenantId: components['parameters']['TenantId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SaveCampaign'];
+      };
+    };
+    responses: {
+      /** @description Internal campaign result */
+      200: {
+        headers: {
+          'Cache-Control'?: 'no-store';
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CampaignPreview'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      412: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  readCrmAudit: {
+    parameters: {
+      query?: {
+        cursor?: string;
+        kind?:
+          | 'CRM_LIST'
+          | 'CRM_PROFILE'
+          | 'CRM_TIMELINE'
+          | 'CRM_NOTES'
+          | 'SEGMENT_PREVIEW'
+          | 'NOTE_CREATED'
+          | 'NOTE_UPDATED'
+          | 'EXPORT_REQUESTED'
+          | 'EXPORT_PREPARED'
+          | 'EXPORT_FAILED'
+          | 'EXPORT_DOWNLOADED';
+        limit?: number;
+      };
+      header?: never;
+      path: {
+        tenantId: components['parameters']['TenantId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description CRM response */
+      200: {
+        headers: {
+          'Cache-Control'?: 'no-store';
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmAuditPage'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['CrmProblem403'];
+      404: components['responses']['CrmProblem404'];
+      409: components['responses']['CrmProblem409'];
+      410: components['responses']['CrmProblem410'];
+      412: components['responses']['CrmProblem412'];
+      422: components['responses']['CrmProblem422'];
+      503: components['responses']['CrmProblem503'];
+    };
+  };
+  listCrmExports: {
+    parameters: {
+      query?: {
+        cursor?: string;
+        limit?: number;
+      };
+      header?: never;
+      path: {
+        tenantId: components['parameters']['TenantId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description CRM response */
+      200: {
+        headers: {
+          'Cache-Control'?: 'no-store';
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmExportList'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['CrmProblem403'];
+      404: components['responses']['CrmProblem404'];
+      409: components['responses']['CrmProblem409'];
+      410: components['responses']['CrmProblem410'];
+      412: components['responses']['CrmProblem412'];
+      422: components['responses']['CrmProblem422'];
+      503: components['responses']['CrmProblem503'];
+    };
+  };
+  createCrmExport: {
+    parameters: {
+      query?: never;
+      header: {
+        'Idempotency-Key': string;
+      };
+      path: {
+        tenantId: components['parameters']['TenantId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CreateCrmExport'];
+      };
+    };
+    responses: {
+      /** @description CRM response */
+      202: {
+        headers: {
+          'Cache-Control'?: 'no-store';
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmExportJob'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['CrmProblem403'];
+      404: components['responses']['CrmProblem404'];
+      409: components['responses']['CrmProblem409'];
+      410: components['responses']['CrmProblem410'];
+      412: components['responses']['CrmProblem412'];
+      422: components['responses']['CrmProblem422'];
+      503: components['responses']['CrmProblem503'];
+    };
+  };
+  readCrmExport: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+        tenantId: components['parameters']['TenantId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description CRM response */
+      200: {
+        headers: {
+          'Cache-Control'?: 'no-store';
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmExportJob'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['CrmProblem403'];
+      404: components['responses']['CrmProblem404'];
+      409: components['responses']['CrmProblem409'];
+      410: components['responses']['CrmProblem410'];
+      412: components['responses']['CrmProblem412'];
+      422: components['responses']['CrmProblem422'];
+      503: components['responses']['CrmProblem503'];
+    };
+  };
+  downloadCrmExport: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+        tenantId: components['parameters']['TenantId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description CRM response */
+      200: {
+        headers: {
+          'Cache-Control'?: 'no-store';
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmExportDocument'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['CrmProblem403'];
+      404: components['responses']['CrmProblem404'];
+      409: components['responses']['CrmProblem409'];
+      410: components['responses']['CrmProblem410'];
+      412: components['responses']['CrmProblem412'];
+      422: components['responses']['CrmProblem422'];
+      503: components['responses']['CrmProblem503'];
+    };
+  };
+  readCrmPolicy: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tenantId: components['parameters']['TenantId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description CRM response */
+      200: {
+        headers: {
+          'Cache-Control'?: 'no-store';
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmPolicy'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['CrmProblem403'];
+      404: components['responses']['CrmProblem404'];
+      409: components['responses']['CrmProblem409'];
+      410: components['responses']['CrmProblem410'];
+      412: components['responses']['CrmProblem412'];
+      422: components['responses']['CrmProblem422'];
+      503: components['responses']['CrmProblem503'];
+    };
+  };
+  readDirectorySettings: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tenantId: components['parameters']['TenantId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Directory result */
+      200: {
+        headers: {
+          'Cache-Control'?: 'no-store';
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['DirectorySettings'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['DirectoryProblem403'];
+      404: components['responses']['DirectoryProblem404'];
+      412: components['responses']['DirectoryProblem412'];
+      422: components['responses']['DirectoryProblem422'];
+      503: components['responses']['DirectoryProblem503'];
+    };
+  };
+  saveDirectoryTenant: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tenantId: components['parameters']['TenantId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DirectoryTenantSave'];
+      };
+    };
+    responses: {
+      /** @description Directory result */
+      200: {
+        headers: {
+          'Cache-Control'?: 'no-store';
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['DirectorySaved'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['DirectoryProblem403'];
+      404: components['responses']['DirectoryProblem404'];
+      412: components['responses']['DirectoryProblem412'];
+      422: components['responses']['DirectoryProblem422'];
+      503: components['responses']['DirectoryProblem503'];
+    };
+  };
+  saveDirectoryStore: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        storeId: string;
+        tenantId: components['parameters']['TenantId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DirectoryStoreSave'];
+      };
+    };
+    responses: {
+      /** @description Directory result */
+      200: {
+        headers: {
+          'Cache-Control'?: 'no-store';
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['DirectorySaved'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['DirectoryProblem403'];
+      404: components['responses']['DirectoryProblem404'];
+      412: components['responses']['DirectoryProblem412'];
+      422: components['responses']['DirectoryProblem422'];
+      503: components['responses']['DirectoryProblem503'];
     };
   };
   listBusinessCustomers: {
@@ -6911,6 +8988,544 @@ export interface operations {
       };
       /** @description Erreur Customer 360 */
       422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  searchCustomer360: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tenantId: components['parameters']['TenantId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['Customer360Search'];
+      };
+    };
+    responses: {
+      /** @description Projection tenant-scoped */
+      200: {
+        headers: {
+          'Cache-Control'?: 'no-store';
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Customer360List'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['AuthorizationProblem'];
+      /** @description Erreur Customer 360 */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Erreur Customer 360 */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  listSegments: {
+    parameters: {
+      query?: {
+        cursor?: string;
+        limit?: number;
+      };
+      header?: never;
+      path: {
+        tenantId: components['parameters']['TenantId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Segment tenant-scoped */
+      200: {
+        headers: {
+          'Cache-Control'?: 'no-store';
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SegmentList'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      /** @description Erreur bornée sans SQL ni PII */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Erreur bornée sans SQL ni PII */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Erreur bornée sans SQL ni PII */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Erreur bornée sans SQL ni PII */
+      412: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Erreur bornée sans SQL ni PII */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Erreur bornée sans SQL ni PII */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  createSegment: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tenantId: components['parameters']['TenantId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SaveSegment'];
+      };
+    };
+    responses: {
+      /** @description Segment tenant-scoped */
+      201: {
+        headers: {
+          'Cache-Control'?: 'no-store';
+          ETag?: string;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Segment'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      /** @description Erreur bornée sans SQL ni PII */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Erreur bornée sans SQL ni PII */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Erreur bornée sans SQL ni PII */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Erreur bornée sans SQL ni PII */
+      412: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Erreur bornée sans SQL ni PII */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Erreur bornée sans SQL ni PII */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  getSegment: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+        tenantId: components['parameters']['TenantId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Segment tenant-scoped */
+      200: {
+        headers: {
+          'Cache-Control'?: 'no-store';
+          ETag?: string;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Segment'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      /** @description Erreur bornée sans SQL ni PII */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Erreur bornée sans SQL ni PII */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Erreur bornée sans SQL ni PII */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Erreur bornée sans SQL ni PII */
+      412: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Erreur bornée sans SQL ni PII */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Erreur bornée sans SQL ni PII */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  updateSegment: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description ETag numérique observé, borne2147483647 ; conflit412. */
+        'If-Match': string;
+      };
+      path: {
+        id: string;
+        tenantId: components['parameters']['TenantId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SaveSegment'];
+      };
+    };
+    responses: {
+      /** @description Segment tenant-scoped */
+      200: {
+        headers: {
+          'Cache-Control'?: 'no-store';
+          ETag?: string;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Segment'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      /** @description Erreur bornée sans SQL ni PII */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Erreur bornée sans SQL ni PII */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Erreur bornée sans SQL ni PII */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Erreur bornée sans SQL ni PII */
+      412: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Erreur bornée sans SQL ni PII */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Erreur bornée sans SQL ni PII */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  getSegmentCapabilities: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tenantId: components['parameters']['TenantId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Segment tenant-scoped */
+      200: {
+        headers: {
+          'Cache-Control'?: 'no-store';
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SegmentCapabilities'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      /** @description Erreur bornée sans SQL ni PII */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Erreur bornée sans SQL ni PII */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Erreur bornée sans SQL ni PII */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Erreur bornée sans SQL ni PII */
+      412: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Erreur bornée sans SQL ni PII */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Erreur bornée sans SQL ni PII */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  previewSegment: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tenantId: components['parameters']['TenantId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SegmentPreviewQuery'];
+      };
+    };
+    responses: {
+      /** @description Segment tenant-scoped */
+      200: {
+        headers: {
+          'Cache-Control'?: 'no-store';
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SegmentPreview'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      /** @description Erreur bornée sans SQL ni PII */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Erreur bornée sans SQL ni PII */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Erreur bornée sans SQL ni PII */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Erreur bornée sans SQL ni PII */
+      412: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Erreur bornée sans SQL ni PII */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Erreur bornée sans SQL ni PII */
+      503: {
         headers: {
           [name: string]: unknown;
         };

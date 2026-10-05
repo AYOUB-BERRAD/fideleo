@@ -788,7 +788,7 @@
         ],
         "x-fideleo-audience": "staff",
         "x-fideleo-permission": "memberships.read",
-        "description": "customers.read et memberships.read revalidés. Cashier et Manager limité aux magasins : profil minimal, recherche UUID uniquement. CRM complet et notes : Owner/Manager allStores. Aucun accès Marketing/Analyst. Customer CLOSED : email nul, notes masquées. Lecture seule CRM ; les commandes opérationnelles revalident leurs propres sources.",
+        "description": "customers.read et memberships.read revalidés. Cashier et Manager limité aux magasins : profil minimal, recherche UUID uniquement. CRM complet et notes : Owner/Manager allStores. Aucun accès Marketing/Analyst. Customer CLOSED : email nul, notes masquées. Lecture seule CRM ; les commandes opérationnelles revalident leurs propres sources. FID-48 : recherche GET limitée aux UUID Membership. Les emails sont refusés ; utiliser POST /memberships/search. Les anciens curseurs de recherche sont invalidés.",
         "parameters": [
           {
             "$ref": "#/components/parameters/TenantId"
@@ -3672,6 +3672,2999 @@
           }
         }
       }
+    },
+    "/tenants/{tenantId}/segments": {
+      "get": {
+        "operationId": "listSegments",
+        "summary": "listSegments",
+        "security": [
+          {
+            "workOsBearer": []
+          }
+        ],
+        "x-fideleo-audience": "staff",
+        "x-fideleo-permission": "customers.read",
+        "description": "Owner/Manager/Marketing uniquement, droits et magasins revalidés ; aucun élargissement de la matrice Staff. Marketing agrégats seulement. Scopes/attributs des définitions sauvegardées revalidés et ressource inaccessible masquée. Sauvegarde versionnée/auditée sans audience figée ni envoi.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Segment tenant-scoped",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SegmentList"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationProblem"
+          },
+          "422": {
+            "description": "Erreur bornée sans SQL ni PII",
+            "x-fideleo-error-codes": [
+              "SEGMENT_INVALID",
+              "VALIDATION_FAILED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Erreur bornée sans SQL ni PII",
+            "x-fideleo-error-codes": [
+              "SEGMENT_SCOPE_DENIED",
+              "STAFF_ACCESS_DENIED",
+              "STAFF_MEMBERSHIP_REVOKED",
+              "STAFF_IDENTITY_REVOKED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Erreur bornée sans SQL ni PII",
+            "x-fideleo-error-codes": [
+              "SEGMENT_NOT_FOUND"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Erreur bornée sans SQL ni PII",
+            "x-fideleo-error-codes": [
+              "SEGMENT_PREVIEW_UNAVAILABLE",
+              "IDENTITY_PROVIDER_UNAVAILABLE"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Erreur bornée sans SQL ni PII",
+            "x-fideleo-error-codes": [
+              "SEGMENT_CONFLICT",
+              "SEGMENT_PREVIEW_CHANGED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Erreur bornée sans SQL ni PII",
+            "x-fideleo-error-codes": [
+              "SEGMENT_VERSION_CONFLICT"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createSegment",
+        "summary": "createSegment",
+        "security": [
+          {
+            "workOsBearer": []
+          }
+        ],
+        "x-fideleo-audience": "staff",
+        "x-fideleo-permission": "customers.read",
+        "description": "Owner/Manager/Marketing uniquement, droits et magasins revalidés ; aucun élargissement de la matrice Staff. Marketing agrégats seulement. Scopes/attributs des définitions sauvegardées revalidés et ressource inaccessible masquée. Sauvegarde versionnée/auditée sans audience figée ni envoi.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Segment tenant-scoped",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Segment"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationProblem"
+          },
+          "422": {
+            "description": "Erreur bornée sans SQL ni PII",
+            "x-fideleo-error-codes": [
+              "SEGMENT_INVALID",
+              "VALIDATION_FAILED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Erreur bornée sans SQL ni PII",
+            "x-fideleo-error-codes": [
+              "SEGMENT_SCOPE_DENIED",
+              "STAFF_ACCESS_DENIED",
+              "STAFF_MEMBERSHIP_REVOKED",
+              "STAFF_IDENTITY_REVOKED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Erreur bornée sans SQL ni PII",
+            "x-fideleo-error-codes": [
+              "SEGMENT_NOT_FOUND"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Erreur bornée sans SQL ni PII",
+            "x-fideleo-error-codes": [
+              "SEGMENT_PREVIEW_UNAVAILABLE",
+              "IDENTITY_PROVIDER_UNAVAILABLE"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Erreur bornée sans SQL ni PII",
+            "x-fideleo-error-codes": [
+              "SEGMENT_CONFLICT",
+              "SEGMENT_PREVIEW_CHANGED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Erreur bornée sans SQL ni PII",
+            "x-fideleo-error-codes": [
+              "SEGMENT_VERSION_CONFLICT"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveSegment"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tenants/{tenantId}/segments/{id}": {
+      "get": {
+        "operationId": "getSegment",
+        "summary": "getSegment",
+        "security": [
+          {
+            "workOsBearer": []
+          }
+        ],
+        "x-fideleo-audience": "staff",
+        "x-fideleo-permission": "customers.read",
+        "description": "Owner/Manager/Marketing uniquement, droits et magasins revalidés ; aucun élargissement de la matrice Staff. Marketing agrégats seulement. Scopes/attributs des définitions sauvegardées revalidés et ressource inaccessible masquée. Sauvegarde versionnée/auditée sans audience figée ni envoi.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Segment tenant-scoped",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Segment"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationProblem"
+          },
+          "422": {
+            "description": "Erreur bornée sans SQL ni PII",
+            "x-fideleo-error-codes": [
+              "SEGMENT_INVALID",
+              "VALIDATION_FAILED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Erreur bornée sans SQL ni PII",
+            "x-fideleo-error-codes": [
+              "SEGMENT_SCOPE_DENIED",
+              "STAFF_ACCESS_DENIED",
+              "STAFF_MEMBERSHIP_REVOKED",
+              "STAFF_IDENTITY_REVOKED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Erreur bornée sans SQL ni PII",
+            "x-fideleo-error-codes": [
+              "SEGMENT_NOT_FOUND"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Erreur bornée sans SQL ni PII",
+            "x-fideleo-error-codes": [
+              "SEGMENT_PREVIEW_UNAVAILABLE",
+              "IDENTITY_PROVIDER_UNAVAILABLE"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Erreur bornée sans SQL ni PII",
+            "x-fideleo-error-codes": [
+              "SEGMENT_CONFLICT",
+              "SEGMENT_PREVIEW_CHANGED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Erreur bornée sans SQL ni PII",
+            "x-fideleo-error-codes": [
+              "SEGMENT_VERSION_CONFLICT"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "updateSegment",
+        "summary": "updateSegment",
+        "security": [
+          {
+            "workOsBearer": []
+          }
+        ],
+        "x-fideleo-audience": "staff",
+        "x-fideleo-permission": "customers.read",
+        "description": "Owner/Manager/Marketing uniquement, droits et magasins revalidés ; aucun élargissement de la matrice Staff. Marketing agrégats seulement. Scopes/attributs des définitions sauvegardées revalidés et ressource inaccessible masquée. Sauvegarde versionnée/auditée sans audience figée ni envoi.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\"[1-9][0-9]{0,9}\"$"
+            },
+            "description": "ETag numérique observé, borne2147483647 ; conflit412."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Segment tenant-scoped",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Segment"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationProblem"
+          },
+          "422": {
+            "description": "Erreur bornée sans SQL ni PII",
+            "x-fideleo-error-codes": [
+              "SEGMENT_INVALID",
+              "VALIDATION_FAILED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Erreur bornée sans SQL ni PII",
+            "x-fideleo-error-codes": [
+              "SEGMENT_SCOPE_DENIED",
+              "STAFF_ACCESS_DENIED",
+              "STAFF_MEMBERSHIP_REVOKED",
+              "STAFF_IDENTITY_REVOKED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Erreur bornée sans SQL ni PII",
+            "x-fideleo-error-codes": [
+              "SEGMENT_NOT_FOUND"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Erreur bornée sans SQL ni PII",
+            "x-fideleo-error-codes": [
+              "SEGMENT_PREVIEW_UNAVAILABLE",
+              "IDENTITY_PROVIDER_UNAVAILABLE"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Erreur bornée sans SQL ni PII",
+            "x-fideleo-error-codes": [
+              "SEGMENT_CONFLICT",
+              "SEGMENT_PREVIEW_CHANGED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Erreur bornée sans SQL ni PII",
+            "x-fideleo-error-codes": [
+              "SEGMENT_VERSION_CONFLICT"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveSegment"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tenants/{tenantId}/segments/preview": {
+      "post": {
+        "operationId": "previewSegment",
+        "summary": "previewSegment",
+        "security": [
+          {
+            "workOsBearer": []
+          }
+        ],
+        "x-fideleo-audience": "staff",
+        "x-fideleo-permission": "customers.read",
+        "description": "Owner/Manager/Marketing uniquement, droits et magasins revalidés ; aucun élargissement de la matrice Staff. Marketing agrégats seulement. Scopes/attributs des définitions sauvegardées revalidés et ressource inaccessible masquée. Sauvegarde versionnée/auditée sans audience figée ni envoi.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Segment tenant-scoped",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SegmentPreview"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationProblem"
+          },
+          "422": {
+            "description": "Erreur bornée sans SQL ni PII",
+            "x-fideleo-error-codes": [
+              "SEGMENT_INVALID",
+              "VALIDATION_FAILED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Erreur bornée sans SQL ni PII",
+            "x-fideleo-error-codes": [
+              "SEGMENT_SCOPE_DENIED",
+              "STAFF_ACCESS_DENIED",
+              "STAFF_MEMBERSHIP_REVOKED",
+              "STAFF_IDENTITY_REVOKED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Erreur bornée sans SQL ni PII",
+            "x-fideleo-error-codes": [
+              "SEGMENT_NOT_FOUND"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Erreur bornée sans SQL ni PII",
+            "x-fideleo-error-codes": [
+              "SEGMENT_PREVIEW_UNAVAILABLE",
+              "IDENTITY_PROVIDER_UNAVAILABLE"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Erreur bornée sans SQL ni PII",
+            "x-fideleo-error-codes": [
+              "SEGMENT_CONFLICT",
+              "SEGMENT_PREVIEW_CHANGED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Erreur bornée sans SQL ni PII",
+            "x-fideleo-error-codes": [
+              "SEGMENT_VERSION_CONFLICT"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SegmentPreviewQuery"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tenants/{tenantId}/segments/capabilities": {
+      "get": {
+        "operationId": "getSegmentCapabilities",
+        "summary": "getSegmentCapabilities",
+        "security": [
+          {
+            "workOsBearer": []
+          }
+        ],
+        "x-fideleo-audience": "staff",
+        "x-fideleo-permission": "customers.read",
+        "description": "Owner/Manager/Marketing uniquement, droits et magasins revalidés ; aucun élargissement de la matrice Staff. Marketing agrégats seulement. Scopes/attributs des définitions sauvegardées revalidés et ressource inaccessible masquée. Sauvegarde versionnée/auditée sans audience figée ni envoi.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Segment tenant-scoped",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SegmentCapabilities"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationProblem"
+          },
+          "422": {
+            "description": "Erreur bornée sans SQL ni PII",
+            "x-fideleo-error-codes": [
+              "SEGMENT_INVALID",
+              "VALIDATION_FAILED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Erreur bornée sans SQL ni PII",
+            "x-fideleo-error-codes": [
+              "SEGMENT_SCOPE_DENIED",
+              "STAFF_ACCESS_DENIED",
+              "STAFF_MEMBERSHIP_REVOKED",
+              "STAFF_IDENTITY_REVOKED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Erreur bornée sans SQL ni PII",
+            "x-fideleo-error-codes": [
+              "SEGMENT_NOT_FOUND"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Erreur bornée sans SQL ni PII",
+            "x-fideleo-error-codes": [
+              "SEGMENT_PREVIEW_UNAVAILABLE",
+              "IDENTITY_PROVIDER_UNAVAILABLE"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Erreur bornée sans SQL ni PII",
+            "x-fideleo-error-codes": [
+              "SEGMENT_CONFLICT",
+              "SEGMENT_PREVIEW_CHANGED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Erreur bornée sans SQL ni PII",
+            "x-fideleo-error-codes": [
+              "SEGMENT_VERSION_CONFLICT"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tenants/{tenantId}/crm/policy": {
+      "get": {
+        "operationId": "readCrmPolicy",
+        "summary": "readCrmPolicy",
+        "security": [
+          {
+            "workOsBearer": []
+          }
+        ],
+        "x-fideleo-audience": "staff",
+        "x-fideleo-permission": "customers.export",
+        "description": "Owner/Manager uniquement. Droits, magasins et session actifs revalidés. Download réservé au demandeur et au plafond exact de la demande. Aucun fichier ni audience persisté ; contenu recalculé dans un snapshot courant, asOf distinct de preparedAt. Expiration absolue configurable, sans purge de données métier.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "CRM response",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CrmPolicy"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationProblem"
+          },
+          "403": {
+            "$ref": "#/components/responses/CrmProblem403"
+          },
+          "404": {
+            "$ref": "#/components/responses/CrmProblem404"
+          },
+          "409": {
+            "$ref": "#/components/responses/CrmProblem409"
+          },
+          "410": {
+            "$ref": "#/components/responses/CrmProblem410"
+          },
+          "412": {
+            "$ref": "#/components/responses/CrmProblem412"
+          },
+          "422": {
+            "$ref": "#/components/responses/CrmProblem422"
+          },
+          "503": {
+            "$ref": "#/components/responses/CrmProblem503"
+          }
+        }
+      }
+    },
+    "/tenants/{tenantId}/crm/exports": {
+      "get": {
+        "operationId": "listCrmExports",
+        "summary": "listCrmExports",
+        "security": [
+          {
+            "workOsBearer": []
+          }
+        ],
+        "x-fideleo-audience": "staff",
+        "x-fideleo-permission": "customers.export",
+        "description": "Owner/Manager uniquement. Droits, magasins et session actifs revalidés. Download réservé au demandeur et au plafond exact de la demande. Aucun fichier ni audience persisté ; contenu recalculé dans un snapshot courant, asOf distinct de preparedAt. Expiration absolue configurable, sans purge de données métier.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "CRM response",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CrmExportList"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationProblem"
+          },
+          "403": {
+            "$ref": "#/components/responses/CrmProblem403"
+          },
+          "404": {
+            "$ref": "#/components/responses/CrmProblem404"
+          },
+          "409": {
+            "$ref": "#/components/responses/CrmProblem409"
+          },
+          "410": {
+            "$ref": "#/components/responses/CrmProblem410"
+          },
+          "412": {
+            "$ref": "#/components/responses/CrmProblem412"
+          },
+          "422": {
+            "$ref": "#/components/responses/CrmProblem422"
+          },
+          "503": {
+            "$ref": "#/components/responses/CrmProblem503"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createCrmExport",
+        "summary": "createCrmExport",
+        "security": [
+          {
+            "workOsBearer": []
+          }
+        ],
+        "x-fideleo-audience": "staff",
+        "x-fideleo-permission": "customers.export",
+        "description": "Owner/Manager uniquement. Droits, magasins et session actifs revalidés. Download réservé au demandeur et au plafond exact de la demande. Aucun fichier ni audience persisté ; contenu recalculé dans un snapshot courant, asOf distinct de preparedAt. Expiration absolue configurable, sans purge de données métier.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "CRM response",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CrmExportJob"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationProblem"
+          },
+          "403": {
+            "$ref": "#/components/responses/CrmProblem403"
+          },
+          "404": {
+            "$ref": "#/components/responses/CrmProblem404"
+          },
+          "409": {
+            "$ref": "#/components/responses/CrmProblem409"
+          },
+          "410": {
+            "$ref": "#/components/responses/CrmProblem410"
+          },
+          "412": {
+            "$ref": "#/components/responses/CrmProblem412"
+          },
+          "422": {
+            "$ref": "#/components/responses/CrmProblem422"
+          },
+          "503": {
+            "$ref": "#/components/responses/CrmProblem503"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCrmExport"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tenants/{tenantId}/crm/exports/{id}": {
+      "get": {
+        "operationId": "readCrmExport",
+        "summary": "readCrmExport",
+        "security": [
+          {
+            "workOsBearer": []
+          }
+        ],
+        "x-fideleo-audience": "staff",
+        "x-fideleo-permission": "customers.export",
+        "description": "Owner/Manager uniquement. Droits, magasins et session actifs revalidés. Download réservé au demandeur et au plafond exact de la demande. Aucun fichier ni audience persisté ; contenu recalculé dans un snapshot courant, asOf distinct de preparedAt. Expiration absolue configurable, sans purge de données métier.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "CRM response",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CrmExportJob"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationProblem"
+          },
+          "403": {
+            "$ref": "#/components/responses/CrmProblem403"
+          },
+          "404": {
+            "$ref": "#/components/responses/CrmProblem404"
+          },
+          "409": {
+            "$ref": "#/components/responses/CrmProblem409"
+          },
+          "410": {
+            "$ref": "#/components/responses/CrmProblem410"
+          },
+          "412": {
+            "$ref": "#/components/responses/CrmProblem412"
+          },
+          "422": {
+            "$ref": "#/components/responses/CrmProblem422"
+          },
+          "503": {
+            "$ref": "#/components/responses/CrmProblem503"
+          }
+        }
+      }
+    },
+    "/tenants/{tenantId}/crm/exports/{id}/download": {
+      "get": {
+        "operationId": "downloadCrmExport",
+        "summary": "downloadCrmExport",
+        "security": [
+          {
+            "workOsBearer": []
+          }
+        ],
+        "x-fideleo-audience": "staff",
+        "x-fideleo-permission": "customers.export",
+        "description": "Owner/Manager uniquement. Droits, magasins et session actifs revalidés. Download réservé au demandeur et au plafond exact de la demande. Aucun fichier ni audience persisté ; contenu recalculé dans un snapshot courant, asOf distinct de preparedAt. Expiration absolue configurable, sans purge de données métier.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "CRM response",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CrmExportDocument"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationProblem"
+          },
+          "403": {
+            "$ref": "#/components/responses/CrmProblem403"
+          },
+          "404": {
+            "$ref": "#/components/responses/CrmProblem404"
+          },
+          "409": {
+            "$ref": "#/components/responses/CrmProblem409"
+          },
+          "410": {
+            "$ref": "#/components/responses/CrmProblem410"
+          },
+          "412": {
+            "$ref": "#/components/responses/CrmProblem412"
+          },
+          "422": {
+            "$ref": "#/components/responses/CrmProblem422"
+          },
+          "503": {
+            "$ref": "#/components/responses/CrmProblem503"
+          }
+        }
+      }
+    },
+    "/tenants/{tenantId}/crm/audit": {
+      "get": {
+        "operationId": "readCrmAudit",
+        "summary": "readCrmAudit",
+        "security": [
+          {
+            "workOsBearer": []
+          }
+        ],
+        "x-fideleo-audience": "staff",
+        "x-fideleo-permission": "customers.export",
+        "description": "Owner uniquement. Journal de métadonnées du tenant, sans email, recherche brute ni texte de note. Droits et session actifs revalidés ; pagination déterministe et filtre par action.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "CRM_LIST",
+                "CRM_PROFILE",
+                "CRM_TIMELINE",
+                "CRM_NOTES",
+                "SEGMENT_PREVIEW",
+                "NOTE_CREATED",
+                "NOTE_UPDATED",
+                "EXPORT_REQUESTED",
+                "EXPORT_PREPARED",
+                "EXPORT_FAILED",
+                "EXPORT_DOWNLOADED"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "CRM response",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CrmAuditPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationProblem"
+          },
+          "403": {
+            "$ref": "#/components/responses/CrmProblem403"
+          },
+          "404": {
+            "$ref": "#/components/responses/CrmProblem404"
+          },
+          "409": {
+            "$ref": "#/components/responses/CrmProblem409"
+          },
+          "410": {
+            "$ref": "#/components/responses/CrmProblem410"
+          },
+          "412": {
+            "$ref": "#/components/responses/CrmProblem412"
+          },
+          "422": {
+            "$ref": "#/components/responses/CrmProblem422"
+          },
+          "503": {
+            "$ref": "#/components/responses/CrmProblem503"
+          }
+        }
+      }
+    },
+    "/tenants/{tenantId}/memberships/search": {
+      "post": {
+        "operationId": "searchCustomer360",
+        "summary": "Recherche CRM sans coordonnées dans les URLs",
+        "security": [
+          {
+            "workOsBearer": []
+          }
+        ],
+        "x-fideleo-audience": "staff",
+        "x-fideleo-permission": "memberships.read",
+        "description": "Recherche exacte par email actif ou UUID Membership, corps POST uniquement. Curseur lié par HMAC serveur, sans recherche décodable. Lectures CRM auditées.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Projection tenant-scoped",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Customer360List"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationProblem"
+          },
+          "403": {
+            "$ref": "#/components/responses/AuthorizationProblem"
+          },
+          "404": {
+            "description": "Erreur Customer 360",
+            "x-fideleo-error-codes": [
+              "CUSTOMER_360_NOT_FOUND"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Erreur Customer 360",
+            "x-fideleo-error-codes": [
+              "CUSTOMER_360_INVALID",
+              "VALIDATION_FAILED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Customer360Search"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/public/directory/search": {
+      "post": {
+        "operationId": "searchPublicDirectory",
+        "summary": "searchPublicDirectory",
+        "security": [],
+        "description": "Projection publique des seuls magasins et tenants opt-in et actifs, programme applicable et politique horaire courante. Aucun Customer/CRM. Lecture sans cache. Proximité uniquement par POST avec consentement explicite ; coordonnées jamais dans les URLs.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Directory result",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicDirectoryPage"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/DirectoryProblem404"
+          },
+          "422": {
+            "$ref": "#/components/responses/DirectoryProblem422"
+          },
+          "503": {
+            "$ref": "#/components/responses/DirectoryProblem503"
+          }
+        },
+        "x-fideleo-public": true,
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DirectorySearch"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/public/directory/stores/{storeId}": {
+      "get": {
+        "operationId": "readPublicStore",
+        "summary": "readPublicStore",
+        "security": [],
+        "description": "Projection publique des seuls magasins et tenants opt-in et actifs, programme applicable et politique horaire courante. Aucun Customer/CRM. Lecture sans cache. Proximité uniquement par POST avec consentement explicite ; coordonnées jamais dans les URLs.",
+        "parameters": [
+          {
+            "name": "storeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Directory result",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicStore"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/DirectoryProblem404"
+          },
+          "422": {
+            "$ref": "#/components/responses/DirectoryProblem422"
+          },
+          "503": {
+            "$ref": "#/components/responses/DirectoryProblem503"
+          }
+        },
+        "x-fideleo-public": true
+      }
+    },
+    "/tenants/{tenantId}/directory": {
+      "get": {
+        "operationId": "readDirectorySettings",
+        "summary": "readDirectorySettings",
+        "security": [
+          {
+            "workOsBearer": []
+          }
+        ],
+        "description": "Owner actif uniquement. Double opt-in explicite, configuration versionnée et auditée. Aucun rôle additionnel.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Directory result",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DirectorySettings"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationProblem"
+          },
+          "403": {
+            "$ref": "#/components/responses/DirectoryProblem403"
+          },
+          "404": {
+            "$ref": "#/components/responses/DirectoryProblem404"
+          },
+          "412": {
+            "$ref": "#/components/responses/DirectoryProblem412"
+          },
+          "422": {
+            "$ref": "#/components/responses/DirectoryProblem422"
+          },
+          "503": {
+            "$ref": "#/components/responses/DirectoryProblem503"
+          }
+        },
+        "x-fideleo-audience": "staff",
+        "x-fideleo-permission": "tenant.manage"
+      },
+      "put": {
+        "operationId": "saveDirectoryTenant",
+        "summary": "saveDirectoryTenant",
+        "security": [
+          {
+            "workOsBearer": []
+          }
+        ],
+        "description": "Owner actif uniquement. Double opt-in explicite, configuration versionnée et auditée. Aucun rôle additionnel.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Directory result",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DirectorySaved"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationProblem"
+          },
+          "403": {
+            "$ref": "#/components/responses/DirectoryProblem403"
+          },
+          "404": {
+            "$ref": "#/components/responses/DirectoryProblem404"
+          },
+          "412": {
+            "$ref": "#/components/responses/DirectoryProblem412"
+          },
+          "422": {
+            "$ref": "#/components/responses/DirectoryProblem422"
+          },
+          "503": {
+            "$ref": "#/components/responses/DirectoryProblem503"
+          }
+        },
+        "x-fideleo-audience": "staff",
+        "x-fideleo-permission": "tenant.manage",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DirectoryTenantSave"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tenants/{tenantId}/directory/stores/{storeId}": {
+      "put": {
+        "operationId": "saveDirectoryStore",
+        "summary": "saveDirectoryStore",
+        "security": [
+          {
+            "workOsBearer": []
+          }
+        ],
+        "description": "Owner actif uniquement. Double opt-in explicite, configuration versionnée et auditée. Aucun rôle additionnel.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          },
+          {
+            "name": "storeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Directory result",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DirectorySaved"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationProblem"
+          },
+          "403": {
+            "$ref": "#/components/responses/DirectoryProblem403"
+          },
+          "404": {
+            "$ref": "#/components/responses/DirectoryProblem404"
+          },
+          "412": {
+            "$ref": "#/components/responses/DirectoryProblem412"
+          },
+          "422": {
+            "$ref": "#/components/responses/DirectoryProblem422"
+          },
+          "503": {
+            "$ref": "#/components/responses/DirectoryProblem503"
+          }
+        },
+        "x-fideleo-audience": "staff",
+        "x-fideleo-permission": "tenant.manage",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DirectoryStoreSave"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tenants/{tenantId}/campaigns": {
+      "get": {
+        "operationId": "listCampaigns",
+        "summary": "listCampaigns",
+        "security": [
+          {
+            "workOsBearer": []
+          }
+        ],
+        "x-fideleo-audience": "staff",
+        "x-fideleo-permission": "campaigns.approve",
+        "description": "Owner/Marketing only, current tenant/store and segment predicate permissions rechecked. EMAIL plain text; no provider or delivery. Approval freezes up to1000 candidates in one snapshot; scheduledAt must be future and within366days. Scheduling activates that unchanged approved date; edits invalidate approval and schedule. Marketing receives neither recipient IDs nor eligibility counts. Pause invalidates approval; reapproval is required. No external effect.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Internal campaign result",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "AUTHENTICATION_REQUIRED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_ACCESS_DENIED",
+              "STAFF_ACCESS_DENIED",
+              "STAFF_MEMBERSHIP_REVOKED",
+              "STAFF_IDENTITY_REVOKED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_NOT_FOUND"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_SOURCE_CHANGED",
+              "CAMPAIGN_STATE_CONFLICT"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_VERSION_CONFLICT"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_INVALID",
+              "CAMPAIGN_AUDIENCE_LIMIT",
+              "VALIDATION_FAILED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_UNAVAILABLE",
+              "IDENTITY_PROVIDER_UNAVAILABLE"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createCampaign",
+        "summary": "createCampaign",
+        "security": [
+          {
+            "workOsBearer": []
+          }
+        ],
+        "x-fideleo-audience": "staff",
+        "x-fideleo-permission": "campaigns.approve",
+        "description": "Owner/Marketing only, current tenant/store and segment predicate permissions rechecked. EMAIL plain text; no provider or delivery. Approval freezes up to1000 candidates in one snapshot; scheduledAt must be future and within366days. Scheduling activates that unchanged approved date; edits invalidate approval and schedule. Marketing receives neither recipient IDs nor eligibility counts. Pause invalidates approval; reapproval is required. No external effect.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Client-generated campaign UUID. Exact creation retry returns the same campaign; a changed payload conflicts."
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Internal campaign result",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Campaign"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "AUTHENTICATION_REQUIRED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_ACCESS_DENIED",
+              "STAFF_ACCESS_DENIED",
+              "STAFF_MEMBERSHIP_REVOKED",
+              "STAFF_IDENTITY_REVOKED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_NOT_FOUND"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_SOURCE_CHANGED",
+              "CAMPAIGN_STATE_CONFLICT"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_VERSION_CONFLICT"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_INVALID",
+              "CAMPAIGN_AUDIENCE_LIMIT",
+              "VALIDATION_FAILED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_UNAVAILABLE",
+              "IDENTITY_PROVIDER_UNAVAILABLE"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveCampaign"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tenants/{tenantId}/campaigns/{id}": {
+      "get": {
+        "operationId": "getCampaign",
+        "summary": "getCampaign",
+        "security": [
+          {
+            "workOsBearer": []
+          }
+        ],
+        "x-fideleo-audience": "staff",
+        "x-fideleo-permission": "campaigns.approve",
+        "description": "Owner/Marketing only, current tenant/store and segment predicate permissions rechecked. EMAIL plain text; no provider or delivery. Approval freezes up to1000 candidates in one snapshot; scheduledAt must be future and within366days. Scheduling activates that unchanged approved date; edits invalidate approval and schedule. Marketing receives neither recipient IDs nor eligibility counts. Pause invalidates approval; reapproval is required. No external effect.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Internal campaign result",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Campaign"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "AUTHENTICATION_REQUIRED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_ACCESS_DENIED",
+              "STAFF_ACCESS_DENIED",
+              "STAFF_MEMBERSHIP_REVOKED",
+              "STAFF_IDENTITY_REVOKED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_NOT_FOUND"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_SOURCE_CHANGED",
+              "CAMPAIGN_STATE_CONFLICT"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_VERSION_CONFLICT"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_INVALID",
+              "CAMPAIGN_AUDIENCE_LIMIT",
+              "VALIDATION_FAILED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_UNAVAILABLE",
+              "IDENTITY_PROVIDER_UNAVAILABLE"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "updateCampaign",
+        "summary": "updateCampaign",
+        "security": [
+          {
+            "workOsBearer": []
+          }
+        ],
+        "x-fideleo-audience": "staff",
+        "x-fideleo-permission": "campaigns.approve",
+        "description": "Owner/Marketing only, current tenant/store and segment predicate permissions rechecked. EMAIL plain text; no provider or delivery. Approval freezes up to1000 candidates in one snapshot; scheduledAt must be future and within366days. Scheduling activates that unchanged approved date; edits invalidate approval and schedule. Marketing receives neither recipient IDs nor eligibility counts. Pause invalidates approval; reapproval is required. No external effect.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\"[1-9][0-9]{0,9}\"$"
+            },
+            "description": "Observed revision ETag, bounded to2147483647."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Internal campaign result",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Campaign"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "AUTHENTICATION_REQUIRED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_ACCESS_DENIED",
+              "STAFF_ACCESS_DENIED",
+              "STAFF_MEMBERSHIP_REVOKED",
+              "STAFF_IDENTITY_REVOKED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_NOT_FOUND"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_SOURCE_CHANGED",
+              "CAMPAIGN_STATE_CONFLICT"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_VERSION_CONFLICT"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_INVALID",
+              "CAMPAIGN_AUDIENCE_LIMIT",
+              "VALIDATION_FAILED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_UNAVAILABLE",
+              "IDENTITY_PROVIDER_UNAVAILABLE"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveCampaign"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tenants/{tenantId}/campaigns/preview": {
+      "post": {
+        "operationId": "previewCampaign",
+        "summary": "previewCampaign",
+        "security": [
+          {
+            "workOsBearer": []
+          }
+        ],
+        "x-fideleo-audience": "staff",
+        "x-fideleo-permission": "campaigns.approve",
+        "description": "Owner/Marketing only, current tenant/store and segment predicate permissions rechecked. EMAIL plain text; no provider or delivery. Approval freezes up to1000 candidates in one snapshot; scheduledAt must be future and within366days. Scheduling activates that unchanged approved date; edits invalidate approval and schedule. Marketing receives neither recipient IDs nor eligibility counts. Pause invalidates approval; reapproval is required. No external effect.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Internal campaign result",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignPreview"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "AUTHENTICATION_REQUIRED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_ACCESS_DENIED",
+              "STAFF_ACCESS_DENIED",
+              "STAFF_MEMBERSHIP_REVOKED",
+              "STAFF_IDENTITY_REVOKED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_NOT_FOUND"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_SOURCE_CHANGED",
+              "CAMPAIGN_STATE_CONFLICT"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_VERSION_CONFLICT"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_INVALID",
+              "CAMPAIGN_AUDIENCE_LIMIT",
+              "VALIDATION_FAILED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_UNAVAILABLE",
+              "IDENTITY_PROVIDER_UNAVAILABLE"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveCampaign"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tenants/{tenantId}/campaigns/{id}/approve": {
+      "post": {
+        "operationId": "approveCampaign",
+        "summary": "approveCampaign",
+        "security": [
+          {
+            "workOsBearer": []
+          }
+        ],
+        "x-fideleo-audience": "staff",
+        "x-fideleo-permission": "campaigns.approve",
+        "description": "Owner/Marketing only, current tenant/store and segment predicate permissions rechecked. EMAIL plain text; no provider or delivery. Approval freezes up to1000 candidates in one snapshot; scheduledAt must be future and within366days. Scheduling activates that unchanged approved date; edits invalidate approval and schedule. Marketing receives neither recipient IDs nor eligibility counts. Pause invalidates approval; reapproval is required. No external effect.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\"[1-9][0-9]{0,9}\"$"
+            },
+            "description": "Observed revision ETag, bounded to2147483647."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Internal campaign result",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Campaign"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "AUTHENTICATION_REQUIRED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_ACCESS_DENIED",
+              "STAFF_ACCESS_DENIED",
+              "STAFF_MEMBERSHIP_REVOKED",
+              "STAFF_IDENTITY_REVOKED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_NOT_FOUND"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_SOURCE_CHANGED",
+              "CAMPAIGN_STATE_CONFLICT"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_VERSION_CONFLICT"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_INVALID",
+              "CAMPAIGN_AUDIENCE_LIMIT",
+              "VALIDATION_FAILED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_UNAVAILABLE",
+              "IDENTITY_PROVIDER_UNAVAILABLE"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CampaignAction"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tenants/{tenantId}/campaigns/{id}/schedule": {
+      "post": {
+        "operationId": "scheduleCampaign",
+        "summary": "scheduleCampaign",
+        "security": [
+          {
+            "workOsBearer": []
+          }
+        ],
+        "x-fideleo-audience": "staff",
+        "x-fideleo-permission": "campaigns.send",
+        "description": "Owner/Marketing only, current tenant/store and segment predicate permissions rechecked. EMAIL plain text; no provider or delivery. Approval freezes up to1000 candidates in one snapshot; scheduledAt must be future and within366days. Scheduling activates that unchanged approved date; edits invalidate approval and schedule. Marketing receives neither recipient IDs nor eligibility counts. Pause invalidates approval; reapproval is required. No external effect.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\"[1-9][0-9]{0,9}\"$"
+            },
+            "description": "Observed revision ETag, bounded to2147483647."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Internal campaign result",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Campaign"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "AUTHENTICATION_REQUIRED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_ACCESS_DENIED",
+              "STAFF_ACCESS_DENIED",
+              "STAFF_MEMBERSHIP_REVOKED",
+              "STAFF_IDENTITY_REVOKED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_NOT_FOUND"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_SOURCE_CHANGED",
+              "CAMPAIGN_STATE_CONFLICT"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_VERSION_CONFLICT"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_INVALID",
+              "CAMPAIGN_AUDIENCE_LIMIT",
+              "VALIDATION_FAILED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_UNAVAILABLE",
+              "IDENTITY_PROVIDER_UNAVAILABLE"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CampaignAction"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tenants/{tenantId}/campaigns/{id}/pause": {
+      "post": {
+        "operationId": "pauseCampaign",
+        "summary": "pauseCampaign",
+        "security": [
+          {
+            "workOsBearer": []
+          }
+        ],
+        "x-fideleo-audience": "staff",
+        "x-fideleo-permission": "campaigns.approve",
+        "description": "Owner/Marketing only, current tenant/store and segment predicate permissions rechecked. EMAIL plain text; no provider or delivery. Approval freezes up to1000 candidates in one snapshot; scheduledAt must be future and within366days. Scheduling activates that unchanged approved date; edits invalidate approval and schedule. Marketing receives neither recipient IDs nor eligibility counts. Pause invalidates approval; reapproval is required. No external effect.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\"[1-9][0-9]{0,9}\"$"
+            },
+            "description": "Observed revision ETag, bounded to2147483647."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Internal campaign result",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Campaign"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "AUTHENTICATION_REQUIRED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_ACCESS_DENIED",
+              "STAFF_ACCESS_DENIED",
+              "STAFF_MEMBERSHIP_REVOKED",
+              "STAFF_IDENTITY_REVOKED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_NOT_FOUND"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_SOURCE_CHANGED",
+              "CAMPAIGN_STATE_CONFLICT"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_VERSION_CONFLICT"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_INVALID",
+              "CAMPAIGN_AUDIENCE_LIMIT",
+              "VALIDATION_FAILED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_UNAVAILABLE",
+              "IDENTITY_PROVIDER_UNAVAILABLE"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CampaignAction"
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -3922,6 +6915,174 @@
         "x-fideleo-error-codes": ["REWARD_GRANT_INVALID", "VALIDATION_FAILED"],
         "content": {
           "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+        }
+      },
+      "CrmProblem403": {
+        "description": "Erreur sans PII",
+        "x-fideleo-error-codes": [
+          "CRM_ACCESS_CHANGED",
+          "STAFF_ACCESS_DENIED",
+          "STAFF_IDENTITY_REVOKED",
+          "STAFF_MEMBERSHIP_REVOKED"
+        ],
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "CrmProblem404": {
+        "description": "Erreur sans PII",
+        "x-fideleo-error-codes": [
+          "CRM_NOT_FOUND"
+        ],
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "CrmProblem409": {
+        "description": "Erreur sans PII",
+        "x-fideleo-error-codes": [
+          "CRM_CONFLICT",
+          "CRM_EXPORT_NOT_READY"
+        ],
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "CrmProblem410": {
+        "description": "Erreur sans PII",
+        "x-fideleo-error-codes": [
+          "CRM_EXPORT_EXPIRED"
+        ],
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "CrmProblem412": {
+        "description": "Erreur sans PII",
+        "x-fideleo-error-codes": [
+          "CRM_SOURCE_CHANGED"
+        ],
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "CrmProblem422": {
+        "description": "Erreur sans PII",
+        "x-fideleo-error-codes": [
+          "CRM_INVALID",
+          "CRM_EXPORT_LIMIT",
+          "VALIDATION_FAILED"
+        ],
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "CrmProblem503": {
+        "description": "Erreur sans PII",
+        "x-fideleo-error-codes": [
+          "IDENTITY_PROVIDER_UNAVAILABLE",
+          "CRM_UNAVAILABLE"
+        ],
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "DirectoryProblem404": {
+        "description": "Directory request rejected; no personal data",
+        "x-fideleo-error-codes": [
+          "DIRECTORY_NOT_FOUND"
+        ],
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "DirectoryProblem422": {
+        "description": "Directory request rejected; no personal data",
+        "x-fideleo-error-codes": [
+          "DIRECTORY_INVALID",
+          "VALIDATION_FAILED"
+        ],
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "DirectoryProblem503": {
+        "description": "Directory request rejected; no personal data",
+        "x-fideleo-error-codes": [
+          "IDENTITY_PROVIDER_UNAVAILABLE",
+          "DIRECTORY_UNAVAILABLE"
+        ],
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "DirectoryProblem403": {
+        "description": "Directory request rejected; no personal data",
+        "x-fideleo-error-codes": [
+          "DIRECTORY_ACCESS_DENIED",
+          "STAFF_ACCESS_DENIED",
+          "STAFF_IDENTITY_REVOKED",
+          "STAFF_MEMBERSHIP_REVOKED"
+        ],
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "DirectoryProblem412": {
+        "description": "Directory request rejected; no personal data",
+        "x-fideleo-error-codes": [
+          "DIRECTORY_VERSION_CONFLICT"
+        ],
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
         }
       }
     },
@@ -6772,6 +9933,14 @@
       "ApiErrorCode": {
         "type": "string",
         "enum": [
+        "CAMPAIGN_INVALID",
+        "CAMPAIGN_NOT_FOUND",
+        "CAMPAIGN_ACCESS_DENIED",
+        "CAMPAIGN_VERSION_CONFLICT",
+        "CAMPAIGN_SOURCE_CHANGED",
+        "CAMPAIGN_STATE_CONFLICT",
+        "CAMPAIGN_AUDIENCE_LIMIT",
+        "CAMPAIGN_UNAVAILABLE",
           "ADJUSTMENT_ACTIVITY_NOT_FOUND",
           "ADJUSTMENT_INVALID",
           "ADJUSTMENT_SOURCE_CONFLICT",
@@ -6805,8 +9974,29 @@
           "MEMBERSHIP_INVALID",
           "MEMBERSHIP_JOIN_UNAVAILABLE",
           "CUSTOMER_360_NOT_FOUND",
+          "CRM_INVALID",
+          "CRM_NOT_FOUND",
+          "CRM_ACCESS_CHANGED",
+          "CRM_CONFLICT",
+          "CRM_SOURCE_CHANGED",
+          "CRM_EXPORT_EXPIRED",
+          "CRM_EXPORT_NOT_READY",
+          "CRM_EXPORT_LIMIT",
+          "CRM_UNAVAILABLE",
+          "DIRECTORY_INVALID",
+          "DIRECTORY_NOT_FOUND",
+          "DIRECTORY_ACCESS_DENIED",
+          "DIRECTORY_VERSION_CONFLICT",
+          "DIRECTORY_UNAVAILABLE",
           "CUSTOMER_360_INVALID",
           "CUSTOMER_NOTE_CONFLICT",
+          "SEGMENT_INVALID",
+          "SEGMENT_NOT_FOUND",
+          "SEGMENT_CONFLICT",
+          "SEGMENT_VERSION_CONFLICT",
+          "SEGMENT_PREVIEW_CHANGED",
+          "SEGMENT_SCOPE_DENIED",
+          "SEGMENT_PREVIEW_UNAVAILABLE",
           "MEMBERSHIP_NOT_FOUND",
           "ONBOARDING_ALREADY_COMPLETED",
           "ONBOARDING_NOT_FOUND",
@@ -6904,6 +10094,14 @@
           "VALIDATION_FAILED"
         ],
         "x-fideleo-statuses": {
+        "CAMPAIGN_INVALID": [422],
+        "CAMPAIGN_NOT_FOUND": [404],
+        "CAMPAIGN_ACCESS_DENIED": [403],
+        "CAMPAIGN_VERSION_CONFLICT": [412],
+        "CAMPAIGN_SOURCE_CHANGED": [409],
+        "CAMPAIGN_STATE_CONFLICT": [409],
+        "CAMPAIGN_AUDIENCE_LIMIT": [422],
+        "CAMPAIGN_UNAVAILABLE": [503],
           "ADJUSTMENT_ACTIVITY_NOT_FOUND": [404],
           "ADJUSTMENT_INVALID": [422],
           "ADJUSTMENT_SOURCE_CONFLICT": [409],
@@ -6936,6 +10134,30 @@
           "MEMBERSHIP_CLOSED": [409],
           "MEMBERSHIP_INVALID": [422],
           "MEMBERSHIP_JOIN_UNAVAILABLE": [409],
+          "CUSTOMER_360_NOT_FOUND": [404],
+          "CRM_INVALID": [422],
+          "CRM_NOT_FOUND": [404],
+          "CRM_ACCESS_CHANGED": [403],
+          "CRM_CONFLICT": [409],
+          "CRM_SOURCE_CHANGED": [412],
+          "CRM_EXPORT_EXPIRED": [410],
+          "CRM_EXPORT_NOT_READY": [409],
+          "CRM_EXPORT_LIMIT": [422],
+          "CRM_UNAVAILABLE": [503],
+          "DIRECTORY_INVALID": [422],
+          "DIRECTORY_NOT_FOUND": [404],
+          "DIRECTORY_ACCESS_DENIED": [403],
+          "DIRECTORY_VERSION_CONFLICT": [412],
+          "DIRECTORY_UNAVAILABLE": [503],
+          "CUSTOMER_360_INVALID": [422],
+          "CUSTOMER_NOTE_CONFLICT": [409],
+          "SEGMENT_INVALID": [422],
+          "SEGMENT_NOT_FOUND": [404],
+          "SEGMENT_CONFLICT": [409],
+          "SEGMENT_VERSION_CONFLICT": [412],
+          "SEGMENT_PREVIEW_CHANGED": [409],
+          "SEGMENT_SCOPE_DENIED": [403],
+          "SEGMENT_PREVIEW_UNAVAILABLE": [503],
           "MEMBERSHIP_NOT_FOUND": [404],
           "ONBOARDING_ALREADY_COMPLETED": [409],
           "ONBOARDING_NOT_FOUND": [404],
@@ -7030,16 +10252,7 @@
           "TIER_PROGRAM_UNAVAILABLE": [404],
           "TIER_REEVALUATION_OUT_OF_ORDER": [409],
           "TIER_VERSION_IMMUTABLE": [409],
-          "VALIDATION_FAILED": [422],
-          "CUSTOMER_360_NOT_FOUND": [
-            404
-          ],
-          "CUSTOMER_360_INVALID": [
-            422
-          ],
-          "CUSTOMER_NOTE_CONFLICT": [
-            409
-          ]
+          "VALIDATION_FAILED": [422]
         }
       },
       "ProblemError": {
@@ -7696,6 +10909,1765 @@
           "consent",
           "engagement"
         ]
+      },
+      "SegmentRule": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "field": {
+                "type": "string",
+                "const": "status"
+              },
+              "values": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "ACTIVE",
+                    "SUSPENDED",
+                    "CLOSED"
+                  ]
+                },
+                "minItems": 1,
+                "maxItems": 3
+              }
+            },
+            "required": [
+              "field",
+              "values"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "field": {
+                "type": "string",
+                "const": "joinedAt"
+              },
+              "from": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "to": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "field",
+              "from",
+              "to"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "field": {
+                "type": "string",
+                "const": "recency"
+              },
+              "days": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 3650
+              },
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "WITHIN",
+                  "NOT_WITHIN"
+                ]
+              }
+            },
+            "required": [
+              "field",
+              "days",
+              "mode"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "field": {
+                "type": "string",
+                "const": "frequency"
+              },
+              "days": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 3650
+              },
+              "min": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000
+              },
+              "max": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000
+              }
+            },
+            "required": [
+              "field",
+              "days",
+              "min",
+              "max"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "field": {
+                "type": "string",
+                "const": "tier"
+              },
+              "tierDefinitionId": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid"
+              }
+            },
+            "required": [
+              "field",
+              "tierDefinitionId"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "field": {
+                "type": "string",
+                "const": "consent"
+              },
+              "values": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "GRANTED",
+                    "DENIED",
+                    "UNSET"
+                  ]
+                },
+                "minItems": 1,
+                "maxItems": 3
+              }
+            },
+            "required": [
+              "field",
+              "values"
+            ],
+            "additionalProperties": false
+          }
+        ],
+        "discriminator": {
+          "propertyName": "field"
+        }
+      },
+      "SegmentDefinition": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "const": 1
+          },
+          "storeIds": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "minItems": 1,
+            "maxItems": 50,
+            "uniqueItems": true
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SegmentRule"
+            },
+            "maxItems": 6
+          }
+        },
+        "required": [
+          "version",
+          "storeIds",
+          "rules"
+        ],
+        "additionalProperties": false,
+        "description": "AND borné, une règle par famille. Fenêtres UTC inclusives. Scope magasin rattaché par activité qualifiante nette365j, distinct de la fenêtre métrique. Tier/consentement refusés hors Owner/Manager allStores, même pour un count. UNSET distingue absence de décision EMAIL et DENIED. Dates from<=to, fréquence min<=max."
+      },
+      "SaveSegment": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "definition": {
+            "$ref": "#/components/schemas/SegmentDefinition"
+          }
+        },
+        "required": [
+          "name",
+          "definition"
+        ],
+        "additionalProperties": false
+      },
+      "Segment": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "definition": {
+            "$ref": "#/components/schemas/SegmentDefinition"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "version",
+          "definition",
+          "createdAt",
+          "updatedAt"
+        ],
+        "additionalProperties": false
+      },
+      "SegmentList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Segment"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "asOf": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor",
+          "asOf"
+        ],
+        "additionalProperties": false
+      },
+      "SegmentPreviewQuery": {
+        "type": "object",
+        "properties": {
+          "definition": {
+            "$ref": "#/components/schemas/SegmentDefinition"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "default": 20
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          }
+        },
+        "required": [
+          "definition"
+        ],
+        "additionalProperties": false
+      },
+      "SegmentCapabilities": {
+        "type": "object",
+        "properties": {
+          "access": {
+            "type": "string",
+            "enum": [
+              "CRM",
+              "MINIMAL",
+              "AGGREGATE"
+            ]
+          },
+          "allStores": {
+            "type": "boolean"
+          },
+          "stores": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "tierDefinitions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "canFilterTenantFacts": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "access",
+          "allStores",
+          "stores",
+          "tierDefinitions",
+          "canFilterTenantFacts"
+        ],
+        "additionalProperties": false
+      },
+      "SegmentPreview": {
+        "type": "object",
+        "properties": {
+          "access": {
+            "type": "string",
+            "enum": [
+              "CRM",
+              "MINIMAL",
+              "AGGREGATE"
+            ]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "membershipId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "ACTIVE",
+                    "SUSPENDED",
+                    "CLOSED"
+                  ]
+                },
+                "customerStatus": {
+                  "type": "string",
+                  "enum": [
+                    "ACTIVE",
+                    "CLOSED"
+                  ]
+                },
+                "joinedAt": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "membershipId",
+                "status",
+                "customerStatus",
+                "joinedAt"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "total": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "totalKind": {
+            "type": "string",
+            "enum": [
+              "EXACT",
+              "UNAVAILABLE"
+            ]
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "freshness": {
+            "$ref": "#/components/schemas/Customer360Freshness"
+          },
+          "attachmentDays": {
+            "type": "integer",
+            "const": 365
+          },
+          "storeIds": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "windowAsOf": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Ancre fixe des fenêtres activité/adhésion pour cette pagination ; les droits, consentements et statuts sont relus au freshness.asOf."
+          }
+        },
+        "required": [
+          "access",
+          "items",
+          "total",
+          "totalKind",
+          "nextCursor",
+          "freshness",
+          "attachmentDays",
+          "storeIds",
+          "windowAsOf"
+        ],
+        "additionalProperties": false,
+        "description": "Preview sans effet métier. Marketing : items vide et aucun curseur membre. Aucun email/Customer UUID/note. asOf ancre les fenêtres ; hash de l’audience et champs rendus comparé entre pages, 409 si changés, pas de snapshot PostgreSQL durable. Autorisations et lifecycle relus. Tier sans programme applicable : UNAVAILABLE, total null. Ne vaut jamais autorisation de mutation/envoi."
+      },
+      "CreateCrmExport": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "source": {
+                "type": "string",
+                "const": "MEMBERSHIP"
+              },
+              "membershipId": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            "required": [
+              "source",
+              "membershipId"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "source": {
+                "type": "string",
+                "const": "SEGMENT"
+              },
+              "segmentId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "segmentVersion": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 2147483647
+              }
+            },
+            "required": [
+              "source",
+              "segmentId",
+              "segmentVersion"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "CrmExportJob": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "requestedBy": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "source": {
+            "$ref": "#/components/schemas/CreateCrmExport"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "QUEUED",
+              "PROCESSING",
+              "READY",
+              "FAILED",
+              "EXPIRED"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "preparedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "preparedCount": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "failureCode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "ACCESS_CHANGED",
+                  "SOURCE_UNAVAILABLE",
+                  "LIMIT_EXCEEDED",
+                  "PREPARATION_FAILED"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "membershipId",
+                "status",
+                "joinedAt",
+                "verifiedEmail"
+              ]
+            }
+          },
+          "canDownload": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "requestedBy",
+          "source",
+          "status",
+          "createdAt",
+          "expiresAt",
+          "preparedAt",
+          "preparedCount",
+          "failureCode",
+          "fields",
+          "canDownload"
+        ],
+        "additionalProperties": false
+      },
+      "CrmExportList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CrmExportJob"
+            }
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "asOf": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor",
+          "asOf"
+        ],
+        "additionalProperties": false
+      },
+      "CrmAuditEvent": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "staffMembershipId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "CRM_LIST",
+              "CRM_PROFILE",
+              "CRM_TIMELINE",
+              "CRM_NOTES",
+              "SEGMENT_PREVIEW",
+              "NOTE_CREATED",
+              "NOTE_UPDATED",
+              "EXPORT_REQUESTED",
+              "EXPORT_PREPARED",
+              "EXPORT_FAILED",
+              "EXPORT_DOWNLOADED"
+            ]
+          },
+          "membershipId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "exportId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "itemCount": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "staffMembershipId",
+          "kind",
+          "membershipId",
+          "exportId",
+          "itemCount",
+          "requestId",
+          "occurredAt"
+        ],
+        "additionalProperties": false
+      },
+      "CrmAuditPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CrmAuditEvent"
+            }
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "asOf": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor",
+          "asOf"
+        ],
+        "additionalProperties": false
+      },
+      "CrmExportDocument": {
+        "type": "object",
+        "properties": {
+          "schemaVersion": {
+            "type": "number",
+            "const": 1
+          },
+          "exportId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "asOf": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "preparedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "source": {
+            "$ref": "#/components/schemas/CreateCrmExport"
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "membershipId",
+                "status",
+                "joinedAt",
+                "verifiedEmail"
+              ]
+            }
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "membershipId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "ACTIVE",
+                    "SUSPENDED",
+                    "CLOSED"
+                  ]
+                },
+                "joinedAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "verifiedEmail": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "membershipId",
+                "status",
+                "joinedAt"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 10000
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "exportId",
+          "asOf",
+          "preparedAt",
+          "source",
+          "fields",
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "CrmPolicy": {
+        "type": "object",
+        "properties": {
+          "exportAccessSeconds": {
+            "type": "integer"
+          },
+          "maxRows": {
+            "type": "integer"
+          },
+          "maxBytes": {
+            "type": "integer"
+          },
+          "filePersistence": {
+            "type": "boolean",
+            "const": false
+          },
+          "automaticDeletion": {
+            "type": "boolean",
+            "const": false
+          },
+          "retentionStatus": {
+            "type": "string",
+            "const": "PENDING_REVIEW"
+          },
+          "retentionDays": {
+            "type": "object",
+            "properties": {
+              "notes": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "exclusiveMinimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "noteRevisions": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "exclusiveMinimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "audit": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "exclusiveMinimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "exportMetadata": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "exclusiveMinimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "notes",
+              "noteRevisions",
+              "audit",
+              "exportMetadata"
+            ],
+            "additionalProperties": false
+          },
+          "canReadAudit": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "exportAccessSeconds",
+          "maxRows",
+          "maxBytes",
+          "filePersistence",
+          "automaticDeletion",
+          "retentionStatus",
+          "retentionDays",
+          "canReadAudit"
+        ],
+        "additionalProperties": false
+      },
+      "Customer360Search": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "default": 20
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "SUSPENDED",
+              "CLOSED"
+            ]
+          },
+          "search": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 254
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "DirectorySearch": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "maxLength": 120,
+            "default": ""
+          },
+          "city": {
+            "type": "string",
+            "maxLength": 80,
+            "default": ""
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "FOOD",
+              "RETAIL",
+              "BEAUTY",
+              "SERVICES",
+              "OTHER"
+            ]
+          },
+          "tenantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "nearby": {
+            "type": "object",
+            "properties": {
+              "latitude": {
+                "type": "number",
+                "minimum": -90,
+                "maximum": 90
+              },
+              "longitude": {
+                "type": "number",
+                "minimum": -180,
+                "maximum": 180
+              },
+              "radiusKm": {
+                "type": "number",
+                "minimum": 1,
+                "maximum": 200
+              },
+              "consent": {
+                "type": "boolean",
+                "const": true
+              }
+            },
+            "required": [
+              "latitude",
+              "longitude",
+              "radiusKm",
+              "consent"
+            ],
+            "additionalProperties": false
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "default": 20
+          },
+          "cursor": {
+            "type": "string",
+            "maxLength": 2048
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "DirectoryStoreInput": {
+        "type": "object",
+        "properties": {
+          "published": {
+            "type": "boolean"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "FOOD",
+              "RETAIL",
+              "BEAUTY",
+              "SERVICES",
+              "OTHER"
+            ]
+          },
+          "city": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "address": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240
+          },
+          "benefits": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "latitude": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": -90,
+                "maximum": 90
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "longitude": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": -180,
+                "maximum": 180
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "visibility": {
+            "type": "string",
+            "enum": [
+              "ALWAYS",
+              "OPEN_ONLY"
+            ]
+          }
+        },
+        "required": [
+          "published",
+          "category",
+          "city",
+          "address",
+          "benefits",
+          "latitude",
+          "longitude",
+          "visibility"
+        ],
+        "additionalProperties": false
+      },
+      "PublicStore": {
+        "type": "object",
+        "properties": {
+          "category": {
+            "type": "string",
+            "enum": [
+              "FOOD",
+              "RETAIL",
+              "BEAUTY",
+              "SERVICES",
+              "OTHER"
+            ]
+          },
+          "city": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "address": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240
+          },
+          "benefits": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "latitude": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": -90,
+                "maximum": 90
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "longitude": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": -180,
+                "maximum": 180
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "tenantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "tenantName": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "hours": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "opensAt": {
+                    "type": "string"
+                  },
+                  "closesAt": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "opensAt",
+                  "closesAt"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "isOpen": {
+            "type": "boolean"
+          },
+          "distanceKm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "program": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string"
+              },
+              "version": {
+                "type": "integer"
+              },
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "POINTS",
+                  "VISITS"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "version",
+              "mode"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "category",
+          "city",
+          "address",
+          "benefits",
+          "latitude",
+          "longitude",
+          "id",
+          "tenantId",
+          "tenantName",
+          "name",
+          "timezone",
+          "hours",
+          "isOpen",
+          "distanceKm",
+          "program"
+        ],
+        "additionalProperties": false
+      },
+      "PublicDirectoryPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicStore"
+            }
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "asOf": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor",
+          "asOf"
+        ],
+        "additionalProperties": false
+      },
+      "DirectorySettings": {
+        "type": "object",
+        "properties": {
+          "published": {
+            "type": "boolean"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "stores": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "ACTIVE",
+                    "SUSPENDED"
+                  ]
+                },
+                "version": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "publication": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "published": {
+                          "type": "boolean"
+                        },
+                        "category": {
+                          "type": "string",
+                          "enum": [
+                            "FOOD",
+                            "RETAIL",
+                            "BEAUTY",
+                            "SERVICES",
+                            "OTHER"
+                          ]
+                        },
+                        "city": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 80
+                        },
+                        "address": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 240
+                        },
+                        "benefits": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 500
+                        },
+                        "latitude": {
+                          "anyOf": [
+                            {
+                              "type": "number",
+                              "minimum": -90,
+                              "maximum": 90
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "longitude": {
+                          "anyOf": [
+                            {
+                              "type": "number",
+                              "minimum": -180,
+                              "maximum": 180
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "visibility": {
+                          "type": "string",
+                          "enum": [
+                            "ALWAYS",
+                            "OPEN_ONLY"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "published",
+                        "category",
+                        "city",
+                        "address",
+                        "benefits",
+                        "latitude",
+                        "longitude",
+                        "visibility"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "status",
+                "version",
+                "publication"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "published",
+          "version",
+          "stores"
+        ],
+        "additionalProperties": false
+      },
+      "DirectoryTenantSave": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483646
+          },
+          "published": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "version",
+          "published"
+        ],
+        "additionalProperties": false
+      },
+      "DirectoryStoreSave": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483646
+          },
+          "publication": {
+            "$ref": "#/components/schemas/DirectoryStoreInput"
+          }
+        },
+        "required": [
+          "version",
+          "publication"
+        ],
+        "additionalProperties": false
+      },
+      "DirectorySaved": {
+        "type": "object",
+        "properties": {
+          "updated": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "updated"
+        ],
+        "additionalProperties": false
+      },
+      "CampaignContent": {
+        "type": "object",
+        "properties": {
+          "subject": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "body": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 10000
+          }
+        },
+        "required": [
+          "subject",
+          "body"
+        ],
+        "additionalProperties": false
+      },
+      "SaveCampaign": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "channel": {
+            "type": "string",
+            "const": "EMAIL"
+          },
+          "content": {
+            "$ref": "#/components/schemas/CampaignContent"
+          },
+          "segmentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "segmentVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "scheduledAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "name",
+          "channel",
+          "content",
+          "segmentId",
+          "segmentVersion",
+          "scheduledAt"
+        ],
+        "additionalProperties": false
+      },
+      "CampaignAction": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "Campaign": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "channel": {
+            "type": "string",
+            "const": "EMAIL"
+          },
+          "content": {
+            "$ref": "#/components/schemas/CampaignContent"
+          },
+          "segmentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "segmentVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "scheduledAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "APPROVED",
+              "SCHEDULED",
+              "PREPARED",
+              "PAUSED"
+            ]
+          },
+          "definition": {
+            "$ref": "#/components/schemas/SegmentDefinition"
+          },
+          "delivery": {
+            "type": "string",
+            "const": "NOT_CONFIGURED"
+          },
+          "approvedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "audienceAsOf": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "audienceCount": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "preparedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "accessContext": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "description": "Opaque actor/role/store-context fingerprint. A changed value requires clearing previous protected UI state; never an authorization token."
+          }
+        },
+        "required": [
+          "name",
+          "channel",
+          "content",
+          "segmentId",
+          "segmentVersion",
+          "scheduledAt",
+          "id",
+          "revision",
+          "version",
+          "status",
+          "definition",
+          "delivery",
+          "approvedAt",
+          "audienceAsOf",
+          "audienceCount",
+          "preparedAt",
+          "createdAt",
+          "updatedAt",
+          "accessContext"
+        ],
+        "additionalProperties": false,
+        "description": "PREPARED is internal, timestamped preparation only, never sent/delivered or a durable consent authorization. audienceCount is the frozen candidate count, never an eligible-recipient count. No recipient IDs or contact data are exposed."
+      },
+      "CampaignList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Campaign"
+            }
+          },
+          "nextAfter": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "asOf": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "accessContext": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "description": "Opaque actor/role/store-context fingerprint. A changed value requires clearing previous protected UI state; never an authorization token."
+          }
+        },
+        "required": [
+          "items",
+          "nextAfter",
+          "asOf",
+          "accessContext"
+        ],
+        "additionalProperties": false
+      },
+      "CampaignPreview": {
+        "type": "object",
+        "properties": {
+          "content": {
+            "$ref": "#/components/schemas/CampaignContent"
+          },
+          "channel": {
+            "type": "string",
+            "const": "EMAIL"
+          },
+          "totalCandidates": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "asOf": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "delivery": {
+            "type": "string",
+            "const": "NOT_CONFIGURED"
+          },
+          "accessContext": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "description": "Opaque actor/role/store-context fingerprint. A changed value requires clearing previous protected UI state; never an authorization token."
+          }
+        },
+        "required": [
+          "content",
+          "channel",
+          "totalCandidates",
+          "asOf",
+          "delivery",
+          "accessContext"
+        ],
+        "additionalProperties": false
       }
     }
   }

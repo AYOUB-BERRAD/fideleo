@@ -12,6 +12,7 @@ import {
   Controller,
   Get,
   Header,
+  HttpCode,
   Headers,
   Inject,
   Injectable,
@@ -35,7 +36,10 @@ export class Customer360Dependencies implements OnModuleDestroy {
   private readonly pool = new Pool({
     connectionString: parseApiEnvironment(process.env).DATABASE_URL,
   });
-  readonly repository = new PostgresCustomer360Repository(this.pool);
+  readonly repository = new PostgresCustomer360Repository(
+    this.pool,
+    parseApiEnvironment(process.env).CRM_CURSOR_SECRET,
+  );
   async onModuleDestroy() {
     await this.pool.end();
   }
@@ -119,12 +123,54 @@ export class Customer360Controller {
     @CurrentIdentity() identity: AuthenticatedIdentity,
     @Headers('x-request-id') requestHeader?: string,
   ) {
-    return this.run(tenantId, identity, requestHeader, undefined, false, false, async (crm) => {
-      const parsed = customer360ListQuerySchema.parse(query);
-      if (!crm && parsed.search && !isUuid(parsed.search))
-        throw new Customer360Error('CUSTOMER_360_INVALID');
-      return this.dependencies.repository.list(tenantId, crm, parsed);
-    });
+    return this.run(
+      tenantId,
+      identity,
+      requestHeader,
+      undefined,
+      false,
+      false,
+      async (crm, staffId, rid) => {
+        const parsed = customer360ListQuerySchema.parse(query);
+        if (parsed.search && !isUuid(parsed.search))
+          throw new Customer360Error('CUSTOMER_360_INVALID');
+        return this.dependencies.repository.list(
+          tenantId,
+          crm,
+          parsed,
+          crm ? { staffId, requestId: rid, kind: 'CRM_LIST' } : undefined,
+        );
+      },
+    );
+  }
+  @Post('search')
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  search(
+    @Param('tenantId') tenantId: string,
+    @Body() body: unknown,
+    @CurrentIdentity() identity: AuthenticatedIdentity,
+    @Headers('x-request-id') header?: string,
+  ) {
+    return this.run(
+      tenantId,
+      identity,
+      header,
+      undefined,
+      false,
+      false,
+      async (crm, staffId, rid) => {
+        const parsed = customer360ListQuerySchema.parse(body);
+        if (!crm && parsed.search && !isUuid(parsed.search))
+          throw new Customer360Error('CUSTOMER_360_INVALID');
+        return this.dependencies.repository.list(
+          tenantId,
+          crm,
+          parsed,
+          crm ? { staffId, requestId: rid, kind: 'CRM_LIST' } : undefined,
+        );
+      },
+    );
   }
   @Get(':membershipId/customer-360')
   @Header('Cache-Control', 'no-store')
@@ -134,8 +180,20 @@ export class Customer360Controller {
     @CurrentIdentity() identity: AuthenticatedIdentity,
     @Headers('x-request-id') requestHeader?: string,
   ) {
-    return this.run(tenantId, identity, requestHeader, membershipId, false, false, (crm) =>
-      this.dependencies.repository.get(tenantId, membershipId, crm),
+    return this.run(
+      tenantId,
+      identity,
+      requestHeader,
+      membershipId,
+      false,
+      false,
+      (crm, staffId, rid) =>
+        this.dependencies.repository.get(
+          tenantId,
+          membershipId,
+          crm,
+          crm ? { staffId, requestId: rid, kind: 'CRM_PROFILE', membershipId } : undefined,
+        ),
     );
   }
   @Get(':membershipId/timeline')
@@ -147,12 +205,20 @@ export class Customer360Controller {
     @CurrentIdentity() identity: AuthenticatedIdentity,
     @Headers('x-request-id') requestHeader?: string,
   ) {
-    return this.run(tenantId, identity, requestHeader, membershipId, true, false, () =>
-      this.dependencies.repository.timeline(
-        tenantId,
-        membershipId,
-        customer360PageQuerySchema.parse(query),
-      ),
+    return this.run(
+      tenantId,
+      identity,
+      requestHeader,
+      membershipId,
+      true,
+      false,
+      (_crm, staffId, rid) =>
+        this.dependencies.repository.timeline(
+          tenantId,
+          membershipId,
+          customer360PageQuerySchema.parse(query),
+          { staffId, requestId: rid, kind: 'CRM_TIMELINE', membershipId },
+        ),
     );
   }
   @Get(':membershipId/notes')
@@ -164,12 +230,20 @@ export class Customer360Controller {
     @CurrentIdentity() identity: AuthenticatedIdentity,
     @Headers('x-request-id') requestHeader?: string,
   ) {
-    return this.run(tenantId, identity, requestHeader, membershipId, true, false, () =>
-      this.dependencies.repository.notes(
-        tenantId,
-        membershipId,
-        customer360PageQuerySchema.parse(query),
-      ),
+    return this.run(
+      tenantId,
+      identity,
+      requestHeader,
+      membershipId,
+      true,
+      false,
+      (_crm, staffId, rid) =>
+        this.dependencies.repository.notes(
+          tenantId,
+          membershipId,
+          customer360PageQuerySchema.parse(query),
+          { staffId, requestId: rid, kind: 'CRM_NOTES', membershipId },
+        ),
     );
   }
   @Post(':membershipId/notes')

@@ -24,6 +24,12 @@
     "@fideleo/business#typecheck": {
       "dependsOn": ["^build"],
       "outputs": [".next/types/**"]
+    },
+    "@fideleo/business#build": {
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", ".env*"],
+      "outputs": [".next/**", "!.next/cache/**"],
+      "env": ["FIDELEO_PUBLIC_ORIGIN"]
     }
   }
 }

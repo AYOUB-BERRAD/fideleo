@@ -1,5 +1,6 @@
 import {
   TierError,
+  TierReevaluationConflictError,
   type MembershipTierView,
   type TierAssignment,
   type TierDefinition,
@@ -181,41 +182,27 @@ export async function readMembershipTierInTransaction(
   asOf: Date,
   historyLimit: number | null = null,
 ): Promise<MembershipTierView> {
-  const version = await client.query<{ program_id: string; program_version_id: string }>(
-    `SELECT version.program_id, version.id AS program_version_id
-     FROM program_version version JOIN loyalty_program program
-       ON program.tenant_id=version.tenant_id AND program.id=version.program_id
-     WHERE program.status='ACTIVE' AND version.status IN ('PUBLISHED','RETIRED')
-       AND version.published_at <= $1 AND version.effective_from <= $1
-       AND (version.retired_at IS NULL OR $1 < version.retired_at)
-     ORDER BY version.published_at DESC,version.effective_from DESC,version.version DESC,version.id LIMIT 1`,
-    [asOf],
-  );
-  const selected = version.rows[0];
-  if (!selected) throw new TierError('TIER_PROGRAM_UNAVAILABLE', 'Program version is unavailable.');
   const membership = await client.query(`SELECT 1 FROM membership WHERE id=$1`, [membershipId]);
   if (!membership.rowCount)
     throw new TierError('TIER_MEMBERSHIP_NOT_FOUND', 'Membership was not found.');
-  const unitsResult = await client.query<{ units: string }>(
-    `SELECT COALESCE(sum(GREATEST(activity.earned_quantity-COALESCE(reversal.quantity,0),0)),0)::bigint AS units
-     FROM activity
-     JOIN program_version source_version ON source_version.tenant_id=activity.tenant_id AND source_version.id=activity.program_version_id
-     LEFT JOIN LATERAL (SELECT COALESCE(sum(item.quantity),0)::bigint AS quantity FROM activity_reversal item
-       WHERE item.tenant_id=activity.tenant_id AND item.activity_id=activity.id AND item.occurred_at <= $3) reversal ON true
-     WHERE activity.membership_id=$1 AND source_version.program_id=$2 AND activity.status='ACCEPTED'
-       AND activity.occurred_at >= $3 - interval '365 days' AND activity.occurred_at <= $3`,
-    [membershipId, selected.program_id, asOf],
-  );
-  const qualifyingUnits = BigInt(unitsResult.rows[0]!.units);
+  const basis = await client.query<{
+    program_id: string;
+    program_version_id: string;
+    qualifying_units: string;
+    tier_definition_id: string | null;
+  }>('SELECT * FROM fideleo_read_tier_basis(fideleo_current_tenant_id(),$1,$2)', [
+    membershipId,
+    asOf,
+  ]);
+  const selected = basis.rows[0];
+  if (!selected) throw new TierError('TIER_PROGRAM_UNAVAILABLE', 'Program version is unavailable.');
+  const qualifyingUnits = BigInt(selected.qualifying_units);
   const definitions = await client.query<DefinitionRow>(
     `SELECT ${definitionColumns} FROM tier_definition WHERE program_version_id=$1 ORDER BY rank,id`,
     [selected.program_version_id],
   );
   const all = definitions.rows.map(definition);
-  const current =
-    [...all]
-      .filter((item) => item.threshold <= qualifyingUnits)
-      .sort((a, b) => b.rank - a.rank)[0] ?? null;
+  const current = all.find((item) => item.id === selected.tier_definition_id) ?? null;
   const next = all.find((item) => item.threshold > qualifyingUnits) ?? null;
   const history = await client.query<AssignmentRow>(
     `SELECT assignment.id,assignment.tenant_id,assignment.membership_id,assignment.program_id,
@@ -361,12 +348,16 @@ export class PostgresTierReevaluationProcessor implements TierReevaluationProces
 
   async processDue(now: Date, limit: number): Promise<TierReevaluationBatchResult> {
     try {
+      // Separate autocommit statements release the backfill singleton before evaluation
+      // locks Program/Version. A crash between them leaves durable due work for the next poll.
+      await this.workerPool.query('SELECT fideleo_prepare_tier_reevaluations($1,$2)', [now, limit]);
       const result = await this.workerPool.query<{ claimed: number; changed: number }>(
         'SELECT * FROM fideleo_process_due_tier_reevaluations($1,$2)',
         [now, limit],
       );
       return result.rows[0] ?? { claimed: 0, changed: 0 };
     } catch (error) {
+      if (postgresCode(error) === '40P01') throw new TierReevaluationConflictError();
       return mapError(error);
     }
   }
