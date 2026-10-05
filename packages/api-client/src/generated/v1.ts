@@ -1389,6 +1389,94 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/tenants/{tenantId}/segments': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * listSegments
+     * @description Owner/Manager/Marketing uniquement, droits et magasins revalidés ; aucun élargissement de la matrice Staff. Marketing agrégats seulement. Scopes/attributs des définitions sauvegardées revalidés et ressource inaccessible masquée. Sauvegarde versionnée/auditée sans audience figée ni envoi.
+     */
+    get: operations['listSegments'];
+    put?: never;
+    /**
+     * createSegment
+     * @description Owner/Manager/Marketing uniquement, droits et magasins revalidés ; aucun élargissement de la matrice Staff. Marketing agrégats seulement. Scopes/attributs des définitions sauvegardées revalidés et ressource inaccessible masquée. Sauvegarde versionnée/auditée sans audience figée ni envoi.
+     */
+    post: operations['createSegment'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/tenants/{tenantId}/segments/{id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * getSegment
+     * @description Owner/Manager/Marketing uniquement, droits et magasins revalidés ; aucun élargissement de la matrice Staff. Marketing agrégats seulement. Scopes/attributs des définitions sauvegardées revalidés et ressource inaccessible masquée. Sauvegarde versionnée/auditée sans audience figée ni envoi.
+     */
+    get: operations['getSegment'];
+    /**
+     * updateSegment
+     * @description Owner/Manager/Marketing uniquement, droits et magasins revalidés ; aucun élargissement de la matrice Staff. Marketing agrégats seulement. Scopes/attributs des définitions sauvegardées revalidés et ressource inaccessible masquée. Sauvegarde versionnée/auditée sans audience figée ni envoi.
+     */
+    put: operations['updateSegment'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/tenants/{tenantId}/segments/capabilities': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * getSegmentCapabilities
+     * @description Owner/Manager/Marketing uniquement, droits et magasins revalidés ; aucun élargissement de la matrice Staff. Marketing agrégats seulement. Scopes/attributs des définitions sauvegardées revalidés et ressource inaccessible masquée. Sauvegarde versionnée/auditée sans audience figée ni envoi.
+     */
+    get: operations['getSegmentCapabilities'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/tenants/{tenantId}/segments/preview': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * previewSegment
+     * @description Owner/Manager/Marketing uniquement, droits et magasins revalidés ; aucun élargissement de la matrice Staff. Marketing agrégats seulement. Scopes/attributs des définitions sauvegardées revalidés et ressource inaccessible masquée. Sauvegarde versionnée/auditée sans audience figée ni envoi.
+     */
+    post: operations['previewSegment'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/tenants/{tenantId}/stores': {
     parameters: {
       query?: never;
@@ -1529,6 +1617,13 @@ export interface components {
       | 'CUSTOMER_360_NOT_FOUND'
       | 'CUSTOMER_360_INVALID'
       | 'CUSTOMER_NOTE_CONFLICT'
+      | 'SEGMENT_INVALID'
+      | 'SEGMENT_NOT_FOUND'
+      | 'SEGMENT_CONFLICT'
+      | 'SEGMENT_VERSION_CONFLICT'
+      | 'SEGMENT_PREVIEW_CHANGED'
+      | 'SEGMENT_SCOPE_DENIED'
+      | 'SEGMENT_PREVIEW_UNAVAILABLE'
       | 'MEMBERSHIP_NOT_FOUND'
       | 'ONBOARDING_ALREADY_COMPLETED'
       | 'ONBOARDING_NOT_FOUND'
@@ -3086,6 +3181,123 @@ export interface components {
       description: string;
       unit: components['schemas']['ProgramMode'];
     };
+    SaveSegment: {
+      definition: components['schemas']['SegmentDefinition'];
+      name: string;
+    };
+    Segment: {
+      /** Format: date-time */
+      createdAt: string;
+      definition: components['schemas']['SegmentDefinition'];
+      /** Format: uuid */
+      id: string;
+      name: string;
+      /** Format: date-time */
+      updatedAt: string;
+      version: number;
+    };
+    SegmentCapabilities: {
+      /** @enum {string} */
+      access: 'CRM' | 'MINIMAL' | 'AGGREGATE';
+      allStores: boolean;
+      canFilterTenantFacts: boolean;
+      stores: {
+        /** Format: uuid */
+        id: string;
+        name: string;
+      }[];
+      tierDefinitions: {
+        /** Format: uuid */
+        id: string;
+        name: string;
+      }[];
+    };
+    /** @description AND borné, une règle par famille. Fenêtres UTC inclusives. Scope magasin rattaché par activité qualifiante nette365j, distinct de la fenêtre métrique. Tier/consentement refusés hors Owner/Manager allStores, même pour un count. UNSET distingue absence de décision EMAIL et DENIED. Dates from<=to, fréquence min<=max. */
+    SegmentDefinition: {
+      rules: components['schemas']['SegmentRule'][];
+      storeIds: string[] | null;
+      /** @constant */
+      version: 1;
+    };
+    SegmentList: {
+      /** Format: date-time */
+      asOf: string;
+      items: components['schemas']['Segment'][];
+      nextCursor: string | null;
+    };
+    /** @description Preview sans effet métier. Marketing : items vide et aucun curseur membre. Aucun email/Customer UUID/note. asOf ancre les fenêtres ; hash de l’audience et champs rendus comparé entre pages, 409 si changés, pas de snapshot PostgreSQL durable. Autorisations et lifecycle relus. Tier sans programme applicable : UNAVAILABLE, total null. Ne vaut jamais autorisation de mutation/envoi. */
+    SegmentPreview: {
+      /** @enum {string} */
+      access: 'CRM' | 'MINIMAL' | 'AGGREGATE';
+      /** @constant */
+      attachmentDays: 365;
+      freshness: components['schemas']['Customer360Freshness'];
+      items: {
+        /** @enum {string} */
+        customerStatus: 'ACTIVE' | 'CLOSED';
+        /** Format: date-time */
+        joinedAt: string;
+        /** Format: uuid */
+        membershipId: string;
+        /** @enum {string} */
+        status: 'ACTIVE' | 'SUSPENDED' | 'CLOSED';
+      }[];
+      nextCursor: string | null;
+      storeIds: string[] | null;
+      total: number | null;
+      /** @enum {string} */
+      totalKind: 'EXACT' | 'UNAVAILABLE';
+      /**
+       * Format: date-time
+       * @description Ancre fixe des fenêtres activité/adhésion pour cette pagination ; les droits, consentements et statuts sont relus au freshness.asOf.
+       */
+      windowAsOf: string;
+    };
+    SegmentPreviewQuery: {
+      cursor?: string;
+      definition: components['schemas']['SegmentDefinition'];
+      /** @default 20 */
+      limit: number;
+    };
+    SegmentRule:
+      | {
+          /** @constant */
+          field: 'status';
+          values: ('ACTIVE' | 'SUSPENDED' | 'CLOSED')[];
+        }
+      | {
+          /** @constant */
+          field: 'joinedAt';
+          /** Format: date-time */
+          from: string;
+          /** Format: date-time */
+          to: string;
+        }
+      | {
+          days: number;
+          /** @constant */
+          field: 'recency';
+          /** @enum {string} */
+          mode: 'WITHIN' | 'NOT_WITHIN';
+        }
+      | {
+          days: number;
+          /** @constant */
+          field: 'frequency';
+          max: number;
+          min: number;
+        }
+      | {
+          /** @constant */
+          field: 'tier';
+          /** Format: uuid */
+          tierDefinitionId: string | null;
+        }
+      | {
+          /** @constant */
+          field: 'consent';
+          values: ('GRANTED' | 'DENIED' | 'UNSET')[];
+        };
     SimulationNarrative: {
       assumptions: string[];
       explanations: string[];
@@ -6911,6 +7123,497 @@ export interface operations {
       };
       /** @description Erreur Customer 360 */
       422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  listSegments: {
+    parameters: {
+      query?: {
+        cursor?: string;
+        limit?: number;
+      };
+      header?: never;
+      path: {
+        tenantId: components['parameters']['TenantId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Segment tenant-scoped */
+      200: {
+        headers: {
+          'Cache-Control'?: 'no-store';
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SegmentList'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      /** @description Erreur bornée sans SQL ni PII */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Erreur bornée sans SQL ni PII */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Erreur bornée sans SQL ni PII */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Erreur bornée sans SQL ni PII */
+      412: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Erreur bornée sans SQL ni PII */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Erreur bornée sans SQL ni PII */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  createSegment: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tenantId: components['parameters']['TenantId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SaveSegment'];
+      };
+    };
+    responses: {
+      /** @description Segment tenant-scoped */
+      201: {
+        headers: {
+          'Cache-Control'?: 'no-store';
+          ETag?: string;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Segment'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      /** @description Erreur bornée sans SQL ni PII */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Erreur bornée sans SQL ni PII */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Erreur bornée sans SQL ni PII */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Erreur bornée sans SQL ni PII */
+      412: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Erreur bornée sans SQL ni PII */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Erreur bornée sans SQL ni PII */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  getSegment: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+        tenantId: components['parameters']['TenantId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Segment tenant-scoped */
+      200: {
+        headers: {
+          'Cache-Control'?: 'no-store';
+          ETag?: string;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Segment'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      /** @description Erreur bornée sans SQL ni PII */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Erreur bornée sans SQL ni PII */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Erreur bornée sans SQL ni PII */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Erreur bornée sans SQL ni PII */
+      412: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Erreur bornée sans SQL ni PII */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Erreur bornée sans SQL ni PII */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  updateSegment: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description ETag numérique observé, borne2147483647 ; conflit412. */
+        'If-Match': string;
+      };
+      path: {
+        id: string;
+        tenantId: components['parameters']['TenantId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SaveSegment'];
+      };
+    };
+    responses: {
+      /** @description Segment tenant-scoped */
+      200: {
+        headers: {
+          'Cache-Control'?: 'no-store';
+          ETag?: string;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Segment'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      /** @description Erreur bornée sans SQL ni PII */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Erreur bornée sans SQL ni PII */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Erreur bornée sans SQL ni PII */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Erreur bornée sans SQL ni PII */
+      412: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Erreur bornée sans SQL ni PII */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Erreur bornée sans SQL ni PII */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  getSegmentCapabilities: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tenantId: components['parameters']['TenantId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Segment tenant-scoped */
+      200: {
+        headers: {
+          'Cache-Control'?: 'no-store';
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SegmentCapabilities'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      /** @description Erreur bornée sans SQL ni PII */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Erreur bornée sans SQL ni PII */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Erreur bornée sans SQL ni PII */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Erreur bornée sans SQL ni PII */
+      412: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Erreur bornée sans SQL ni PII */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Erreur bornée sans SQL ni PII */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  previewSegment: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tenantId: components['parameters']['TenantId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SegmentPreviewQuery'];
+      };
+    };
+    responses: {
+      /** @description Segment tenant-scoped */
+      200: {
+        headers: {
+          'Cache-Control'?: 'no-store';
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SegmentPreview'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      /** @description Erreur bornée sans SQL ni PII */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Erreur bornée sans SQL ni PII */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Erreur bornée sans SQL ni PII */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Erreur bornée sans SQL ni PII */
+      412: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Erreur bornée sans SQL ni PII */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Erreur bornée sans SQL ni PII */
+      503: {
         headers: {
           [name: string]: unknown;
         };

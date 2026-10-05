@@ -1,3 +1,4 @@
+import { SegmentsController, SegmentDependencies } from './segments.controller';
 import { Customer360Controller, Customer360Dependencies } from './customer-360.controller';
 import {
   Controller,
@@ -175,6 +176,7 @@ export class AppModule {
       controllers: [
         HealthController,
         Customer360Controller,
+        SegmentsController,
         SessionController,
         CustomerAuthenticationController,
         CustomerSessionController,
@@ -213,6 +215,7 @@ export class AppModule {
       ],
       providers: [
         Customer360Dependencies,
+        SegmentDependencies,
         TenantDependencies,
         StoreDependencies,
         StaffAuthorization,

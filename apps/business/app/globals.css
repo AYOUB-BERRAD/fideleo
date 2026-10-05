@@ -1159,3 +1159,74 @@ a {
 .customer-console p {
   overflow-wrap: anywhere;
 }
+
+/* B13 — scoped segment builder */
+.segments-console {
+  display: grid;
+  gap: 1.25rem;
+  min-width: 0;
+}
+.segment-heading,
+.segment-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.segment-panel {
+  min-width: 0;
+  margin: 0 0 1rem;
+  padding: 1.25rem;
+  border: 1px solid var(--color-border);
+  border-radius: 1rem;
+  background: var(--color-surface);
+}
+.segment-panel legend {
+  font-weight: 650;
+  padding: 0 0.4rem;
+}
+.segment-panel p {
+  color: var(--color-text-secondary);
+}
+.segment-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 1rem;
+  align-items: end;
+}
+.segment-fields label,
+.segment-actions label {
+  display: grid;
+  gap: 0.4rem;
+}
+.segment-stores {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin: 1rem 0;
+}
+.segment-panel li {
+  margin: 0.8rem 0;
+  overflow-wrap: anywhere;
+}
+.segment-panel input:not([type='checkbox']),
+.segment-panel select {
+  width: 100%;
+  min-width: 0;
+}
+
+.segment-fields label:has(input[type='checkbox']) {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.segment-fields fieldset {
+  min-width: 0;
+  border: 1px solid var(--color-border);
+  border-radius: 0.625rem;
+  padding: 0.75rem;
+}
+.segment-fields fieldset label + label {
+  margin-top: 0.75rem;
+}
