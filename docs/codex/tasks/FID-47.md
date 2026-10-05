@@ -44,6 +44,18 @@ Implémentation FID-47 autonome terminée localement sur main `527f5af`, sans pu
 - Une exécution antérieure des régressions tiers sur la base sans correctif FID-42 a donné12 pass/1 échec40P01. Le succès global actuel ne résout pas ce défaut intermittent préexistant. La branche d’intégration doit qualifier le correctif0040 avec sa reproduction contrôlée du bug initial, sans masquer l’échec par des reruns.
 - Revue indépendante Codex par /root/fid46_review : cohérence tier, purge404, validation/affichage des dates corrigés ; aucun finding produit bloquant à la dernière revue intermédiaire. Verdict final sur commits et preuves dans le handoff. Gemini/Antigravity non disponible/non utilisé.
 
+## Intégration locale des correctifs
+
+Branche `integration/FID-47-with-tier-fixes`, worktree `/workspace/fideleo-fid47-integrated`, créée depuis l’implémentation FID-47 autonome. Sources locales reprises : `cc9c7f1595b8f24aad3ee3c61f65b60aa6b1406e` (fraîcheur FID-46,0039) et `e0f7253f675b37993f1690637373b7a81ca89185` (worker FID-42,0040). Résolutions limitées aux listes/attentes des migrations et conservation des assertions historiques ; code produit des correctifs conservé.
+
+- Séquence frozen install → pnpm check → pnpm build : **958 tests /148 fichiers**, puis **12 tâches de build**, réussis.
+- Navigateur complet intégré : **55 tests réussis** après construction des packages locaux ; une tentative initiale avait échoué avant tout test faute de `@fideleo/ui-web` construit. Son log est conservé.
+- Chaîne fraîche0001–0042 :42 migrations ; rerun/statut sans pending. Les42 fichiers SQL sont identiques octet par octet à leurs sources autorisées (38 de main,0039/0040 des correctifs,0041/0042 de FID-47).
+- Compatibilité testée sur deux bases distinctes : FID-47 puis0039/0040, et0039/0040 puis FID-47. Checksums historiques, fonction timeline, données/révisions existantes préservés ; sauvegarde et preview compilées vérifiées. **39 tests API/tier/fraîcheur passent dans chaque ordre**.
+- Le test contrôlé du worker reproduit40P01 sur0038 et vérifie le rollback atomique, puis applique la chaîne complète et vérifie le correctif. Il ne remplace pas cette preuve par un simple rerun d’un test intermittent.
+- Correction d’une fixture héritée de0039 dans cette branche seulement : plusieurs appels `clock_timestamp()` pouvaient donner `updated_at < suspended_at` de quelques microsecondes. `statement_timestamp()` fixe un instant commun. L’échec initial38/39 du second ordre et la revalidation39/39 sont conservés séparément ; aucun fichier SQL changé.
+- La revue indépendante finale de chaque SHA et les patches complets figurent dans le handoff. Les branches sources FID-46/FID-42/FID72 restent intactes.
+
 ## Livraison et limites
 
 - Handoff de livraison : `/workspace/fideleo-fid47-final-2026-10-05/HANDOFF.txt` ; preuves autonomes et intégrées distinctes, patches, scripts de compatibilité et SHAs de revue.

@@ -178,7 +178,7 @@ describe('Customer 360 tier history projection freshness', () => {
       const f = await fixture();
       await f.earn();
       await owner.query(
-        "UPDATE membership SET status=$2,suspended_at=CASE WHEN $2='SUSPENDED' THEN clock_timestamp() END,closed_at=CASE WHEN $2='CLOSED' THEN clock_timestamp() END,updated_at=clock_timestamp() WHERE id=$1",
+        "UPDATE membership SET status=$2,suspended_at=CASE WHEN $2='SUSPENDED' THEN statement_timestamp() END,closed_at=CASE WHEN $2='CLOSED' THEN statement_timestamp() END,updated_at=statement_timestamp() WHERE id=$1",
         [f.member, status],
       );
       const before = await materialized(f.member);

@@ -233,7 +233,12 @@ describe('FID-42 worker lock ordering and additive upgrade', () => {
     const preserved = await owner.query(preservedSql);
     expect(preserved.rows).toHaveLength(1);
     const migration = await runMigrations(owner, directory);
-    expect(migration.applied).toEqual(['0039_fid_46_tier_history_freshness.sql',migrationName,'0041_fid_47_segments.sql','0042_fid_47_segment_definition_guards.sql']);
+    expect(migration.applied).toEqual([
+      '0039_fid_46_tier_history_freshness.sql',
+      migrationName,
+      '0041_fid_47_segments.sql',
+      '0042_fid_47_segment_definition_guards.sql',
+    ]);
     expect((await owner.query(preservedSql)).rows).toEqual(preserved.rows);
     expect(await runMigrations(owner, directory)).toEqual({ applied: [], pending: [] });
     expect(await runMigrations(owner, directory, false)).toEqual({ applied: [], pending: [] });
