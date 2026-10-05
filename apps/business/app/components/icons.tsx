@@ -1,6 +1,7 @@
 import type { ReactNode, SVGProps } from 'react';
 
 export type IconName =
+  | 'customers'
   | 'home'
   | 'onboarding'
   | 'operations'
@@ -14,6 +15,12 @@ export type IconName =
 
 export function Icon({ name, ...props }: SVGProps<SVGSVGElement> & { name: IconName }) {
   const paths: Record<IconName, ReactNode> = {
+    customers: (
+      <>
+        <circle cx="9" cy="7" r="4" />
+        <path d="M2 21v-3a7 7 0 0 1 14 0v3M17 4a4 4 0 0 1 0 8M20 21v-3a7 7 0 0 0-3-6" />
+      </>
+    ),
     home: (
       <>
         <path d="M3 10.5 12 3l9 7.5" />

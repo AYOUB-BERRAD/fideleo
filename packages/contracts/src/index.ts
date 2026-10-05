@@ -1703,6 +1703,9 @@ export const apiErrorCodeValues = [
   'MEMBERSHIP_CLOSED',
   'MEMBERSHIP_INVALID',
   'MEMBERSHIP_JOIN_UNAVAILABLE',
+  'CUSTOMER_360_NOT_FOUND',
+  'CUSTOMER_360_INVALID',
+  'CUSTOMER_NOTE_CONFLICT',
   'MEMBERSHIP_NOT_FOUND',
   'ONBOARDING_ALREADY_COMPLETED',
   'ONBOARDING_NOT_FOUND',
@@ -1836,6 +1839,9 @@ export const apiErrorStatuses = {
   MEMBERSHIP_CLOSED: [409],
   MEMBERSHIP_INVALID: [422],
   MEMBERSHIP_JOIN_UNAVAILABLE: [409],
+  CUSTOMER_360_NOT_FOUND: [404],
+  CUSTOMER_360_INVALID: [422],
+  CUSTOMER_NOTE_CONFLICT: [409],
   MEMBERSHIP_NOT_FOUND: [404],
   ONBOARDING_ALREADY_COMPLETED: [409],
   ONBOARDING_NOT_FOUND: [404],
@@ -2477,3 +2483,4 @@ export function parseDomainEvent(value: unknown): DomainEvent {
   }
   return registration.eventSchema.parse(value) as DomainEvent;
 }
+export * from './customer-360';

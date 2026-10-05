@@ -1,5 +1,116 @@
 # FID-46 — Customer 360 tenant-scoped
 
+## État de reprise et implémentation locale — 5 octobre 2026
+
+- Référence distante vérifiée : `e10ab3c57fdfb9e545e35d16458a865ff1ecb380`, contenant
+  uniquement ce handoff, sur la base `957ae6654ec9295147a2f259436d33e29c47121a`.
+  Le checkout cloud initial était propre sur `work` à cette base. Aucun code FID-46 local antérieur,
+  ni fichiers `5432` / `6379`, ni skills `.agents/skills` n'étaient présents. Un travail non poussé
+  d'une autre machine n'a donc pas été récupéré.
+- Implémentation validée localement : contrats/OpenAPI/client, adaptateur PostgreSQL, contrôleur API,
+  B06/B07 sous `/customers`, tests API/contrats/migrations/navigateur. Chaîne commit/PR/revue ChatGPT/CI/merge
+  et clôture Jira autorisée ; les références GitHub et Jira font foi pour l'état de publication. Aucun déploiement.
+- Le ticket Jira et sa référence Confluence ont été relus en lecture seule. FID-47 et FID-76 restent
+  hors périmètre. Gemini écarté au profit de la revue indépendante ChatGPT.
+
+### Choix effectifs
+
+- `GET /tenants/{tenantId}/memberships` ajoute la liste en préservant le POST Customer existant.
+  Recherche exacte par UUID Membership ou email vérifié actif, limite 1–50, filtre statut,
+  curseurs bornés liés au tenant et aux filtres. Aucun lookup Customer global, aucune copie PII
+  dans une table `member_profile`, aucun total inter-tenant.
+- `GET .../{membershipId}/customer-360`, `/timeline`, `/notes`, `POST /notes` et
+  `PATCH /notes/{noteId}` constituent la nouvelle surface. `customers.read` et `memberships.read`
+  sont revalidées côté serveur ; réponses et proxy web portent `Cache-Control: no-store`.
+- OWNER et MANAGER avec `allStores` ont la vue CRM. CASHIER et MANAGER limité aux magasins
+  reçoivent seulement le profil minimal (pas d'email, notes, timeline, consentements ou soldes).
+  Aucune portée magasin implicite : Membership n'a pas d'attribution magasin, et le contrôle
+  existant de `customers.read` exige une portée explicite pour ces Managers. MARKETING et ANALYST
+  sont refusés. Une éventuelle vue CRM filtrée par magasin nécessitera son propre contrat.
+- Les lectures détaillées utilisent un snapshot PostgreSQL `REPEATABLE READ`, avec retry borné
+  sur conflit de sérialisation. Le solde utilise `fideleo_loyalty_position`, la routine canonique
+  existante qui règle aussi les expirations dues sous verrou. Customer 360 n'est jamais une source
+  d'autorisation pour les commandes. Les moteurs tier/challenges/streaks existants sont réutilisés,
+  sans calcul UI. Les 20 dernières attributions de tiers sont réutilisées depuis le lecteur canonique,
+  avec dates, unités qualifiantes et indicateur explicite de troncature (lecture bornée à 21).
+- Profil, fidélité, consentement et engagement exposent `asOf`, `sourceAsOf` et un état de fraîcheur.
+  Les lectures synchrones sont CURRENT au snapshot ; absence de programme = UNAVAILABLE. Aucun SLA
+  inventé ni nouveau cache asynchrone. L'UI montre aussi STALE et son watermark lorsqu'un tel état
+  est fourni. Liste et notes retournent l'instant de leur lecture courante, tout en conservant dans
+  le curseur la borne de création de la première page.
+- Timeline fermée : adhésion, CREDIT/DEBIT, décisions de consentement, attributions de rewards.
+  Ce n'est pas un historique exhaustif de tous les lifecycle/engagement events. Aucun payload source,
+  clé d'idempotence, référence POS ou UUID Customer global. Ordre `(occurred_at, id COLLATE C)`
+  décroissant ; curseur préserve les microsecondes, `asOf` et le snapshot de visibilité PostgreSQL.
+  Un fait antidaté commité après la première page n'entre pas dans les suivantes, y compris dans
+  un SAVEPOINT ou bloc PL/pgSQL EXCEPTION. `0037_fid_46_timeline_transaction_visibility.sql`
+  remplace l'usage de `xmin` par un XID principal `xid8` persisté et imposé par trigger sur les trois
+  sources append-only. La baseline historique vaut 0, sans réécriture des faits. Les migrations
+  0036 et 0037 doivent être appliquées avant de servir FID-46 ; aucun curseur antérieur à 0037
+  n'a été émis en production et cette baseline ne reconstitue pas un tel ancien snapshot.
+- Migration additive immuable `0036_fid_46_customer_360.sql` : `customer_note` et
+  `customer_note_audit`, FORCE RLS, FK composites, aucun CRUD runtime direct sur les notes,
+  audit privé append-only. Mutation SQL étroite, search_path fixé, PUBLIC révoqué, revalidation
+  Staff/tenant/Customer sous verrous partagés. Révision obligatoire en édition ; conflit = 409.
+  Texte trim 1–2000 caractères sans contrôles/formatage, rendu comme texte. Pas de hard-delete.
+- Après fermeture/effacement global : email nul et ancien email non recherchable ; notes historiques
+  masquées et mutations refusées. Membership et timeline sans PII restent lisibles. L'audit privé
+  conserve les révisions nécessaires et n'a pas d'API de lecture Business.
+- B06/B07 couvrent chargement, vide, erreur, accès interdit, navigation clavier/focus, pagination,
+  formulaires labellisés, erreurs reliées et conservation du texte après échec. Pas d'action débit,
+  adjustment ou remise dans Customer 360. Au retour fiche→liste, les résultats précédents sont
+  purgés avant relecture, y compris en cas de 403, pour ne pas réafficher une identité fermée.
+
+### Validation locale et limites
+
+- Node `24.19.0`, pnpm `10.34.5` via Corepack en cache `/tmp` ; installation frozen-lockfile réussie.
+  PostgreSQL 18 et Redis locaux démarrés. WorkOS client/API key réels absents ; API testée avec
+  authentificateur simulé et vraie autorisation Staff/PostgreSQL, pas de login fournisseur revendiqué.
+- Tests ciblés : 12 scénarios API PostgreSQL (rôles/scopes, tenants exclusifs et partagés, recherche,
+  curseurs, notes/audit/concurrence, RLS/pool reuse, snapshot sous commit concurrent, holds,
+  refus d'une commande basée sur un ancien solde, fermeture et effacement via le port FID-27),
+  3 tests contrats et 3 tests migrations fraîches/upgrade depuis 0035 et 0036/rerun. La migration
+  vérifie aussi la préservation du consentement préexistant et le marqueur XID forcé dans une
+  sous-transaction, même si le caller fournit 0.
+- Navigateur : 49 tests Business réussis après corrections de revue, dont 7 B06/B07. Chromium système `151.0.7922.173` utilisé via
+  `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium` ; le téléchargement Playwright était
+  refusé par le proxy réseau (403). Les tests composant utilisent des fixtures HTTP, pas WorkOS réel.
+- `pnpm check` final : 903/903 tests, 143 fichiers, sur base dédiée fraîche. Une première exécution sur
+  la base partagée avait échoué sur quatre assertions de workers globaux à cause de fixtures
+  persistantes d'anciennes exécutions ; la base existante a été préservée. Utiliser une base neuve
+  pour reproduire toute la suite, dont les horloges injectées et claims globaux se polluent au rerun.
+- Compatibilité OpenAPI avec `origin/main` et génération reproductible du client vérifiées.
+- Revue indépendante effectuée par l'agent Codex `/root/fid46_review`, distinct de l'implémenteur :
+  isolation/RLS, rôles/PII, notes/audit/concurrence, pagination, effacement et sources de solde.
+  Deux P2 corrigés et relus (snapshot sous-transactions, ancien email réaffiché au retour liste),
+  un P3 corrigé (UUID majuscules), et historique tiers B07 complété. Le reviewer a reproduit
+  le défaut SQL puis sa correction et la préservation de l'historique dans une base isolée.
+  Aucun autre P1/P2 concret laissé ouvert dans le périmètre examiné.
+- Gemini/Antigravity et skill `fideleo-review` indisponibles : aucune utilisation revendiquée.
+  Aucun binaire `gemini` / `agy` / `antigravity`, configuration utilisateur `.gemini` et variables
+  Gemini/Google Cloud usuelles absents ; aucune installation ni connexion lancée.
+- Vérification finale après revue réussie sur base fraîche `fid46_reviewed_final_20261005` :
+  `pnpm check` puis `pnpm build` (12/12 tâches), migrations 0001→0037, rerun et status sans pending.
+  Logs locaux : `/tmp/fideleo-reviewed-final-check.log`, `/tmp/fideleo-reviewed-final-build.log`,
+  `/tmp/fideleo-reviewed-final-rerun.log` ; navigateur `/tmp/fideleo-reviewed-browser-all.log`.
+- Un passage a révélé un deadlock `40P01` entre deux workers de tiers dans le test FID-42.
+  Le reviewer l'a reproduit indépendamment sur 0001→0035 sans FID-46 : ordre de verrous inversé
+  entre backfill et traitement des échéances (`0032`). Défaut préexistant conservé visible,
+  à corriger séparément ; aucun retry ni test masqué ajouté ici. Preuve locale :
+  `/tmp/fid42-baseline-deadlock.log` et `/tmp/fid42-baseline-deadlock.cjs`.
+- CI distante et revue du SHA final sont des gates avant merge ; vérification post-merge avant Jira Done.
+  La recette du login WorkOS réel reste une limite explicite, sans déploiement revendiqué.
+
+### Reproduction et rollback
+
+- Exécuter les migrations avec `DATABASE_MIGRATION_URL` (rôle owner distinct), puis fournir
+  `DATABASE_URL` / `DATABASE_WORKER_URL` de la même base de test fraîche à `pnpm check`.
+- `pnpm build` après `pnpm check` ; navigateur avec la variable d'exécutable ci-dessus si le
+  Chromium Playwright n'est pas installé. Les autres comportements CI du navigateur sont inchangés.
+- Rollback applicatif : retirer la surface Customer 360/revenir au code précédent tout en conservant
+  les tables d'audit et la migration appliquée. Aucune migration destructive ou suppression de notes
+  n'est fournie ; corriger la base par migration additive si nécessaire.
+
 ## Périmètre
 
 - Base : `957ae6654ec9295147a2f259436d33e29c47121a` (`main` après merge FID-45).

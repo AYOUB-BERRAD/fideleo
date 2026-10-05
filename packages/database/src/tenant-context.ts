@@ -11,10 +11,11 @@ async function withPrincipalTransaction<T>(
   pool: Pool,
   context: DatabasePrincipalContext,
   operation: TenantDatabaseOperation<T>,
+  snapshot = false,
 ): Promise<T> {
   const client = await pool.connect();
   try {
-    await client.query('BEGIN');
+    await client.query(snapshot ? 'BEGIN ISOLATION LEVEL REPEATABLE READ' : 'BEGIN');
     if (context.tenantId !== undefined) {
       await client.query("SELECT set_config('app.tenant_id', $1, true)", [context.tenantId]);
     }
@@ -63,4 +64,13 @@ export function withCustomerTenantTransaction<T>(
   operation: TenantDatabaseOperation<T>,
 ): Promise<T> {
   return withPrincipalTransaction(pool, { customerId, tenantId }, operation);
+}
+
+/** One coherent snapshot for the Customer 360 read and existing authoritative position routine. */
+export function withTenantSnapshotTransaction<T>(
+  pool: Pool,
+  tenantId: string,
+  operation: TenantDatabaseOperation<T>,
+): Promise<T> {
+  return withPrincipalTransaction(pool, { tenantId }, operation, true);
 }

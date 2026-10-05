@@ -72,6 +72,8 @@ describe('FID-43 dated challenge migrations upgrade from 0032', () => {
         '0033_fid_43_dated_challenges.sql',
         '0034_fid_43_reward_revocation_projection.sql',
         '0035_fid_44_local_calendar_streaks.sql',
+        '0036_fid_46_customer_360.sql',
+        '0037_fid_46_timeline_transaction_visibility.sql',
       ],
       pending: [],
     });
