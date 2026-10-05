@@ -51,3 +51,4 @@ export * from './crm-governance';
 export { PostgresPublicDirectoryRepository } from './public-directory';
 
 export * from './campaigns';
+export * from './operational-observability';

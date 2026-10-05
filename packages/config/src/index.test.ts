@@ -12,12 +12,14 @@ describe('parseApiEnvironment', () => {
       parseApiEnvironment({
         ...validEnvironment,
         PORT: '3100',
+        WORKER_HEARTBEAT_MAX_AGE_MS: '45000',
         POS_WEBHOOK_TIMESTAMP_TOLERANCE_SECONDS: '300',
         POS_WEBHOOK_BODY_LIMIT_BYTES: '65536',
         POS_WEBHOOK_RATE_LIMIT_PER_MINUTE: '120',
       }),
     ).toMatchObject({
       PORT: 3100,
+      WORKER_HEARTBEAT_MAX_AGE_MS: 45_000,
       POS_WEBHOOK_TIMESTAMP_TOLERANCE_SECONDS: 300,
       POS_WEBHOOK_BODY_LIMIT_BYTES: 65_536,
       POS_WEBHOOK_RATE_LIMIT_PER_MINUTE: 120,
@@ -36,6 +38,9 @@ describe('parseApiEnvironment', () => {
     ).toThrow();
     expect(() =>
       parseApiEnvironment({ ...validEnvironment, POS_WEBHOOK_RATE_LIMIT_PER_MINUTE: '0' }),
+    ).toThrow();
+    expect(() =>
+      parseApiEnvironment({ ...validEnvironment, WORKER_HEARTBEAT_MAX_AGE_MS: '999' }),
     ).toThrow();
   });
 

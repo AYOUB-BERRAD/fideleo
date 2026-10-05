@@ -18,6 +18,8 @@ import type { TierOperations } from './tiers.controller';
 import type { ChallengeOperations } from './challenges.controller';
 import type { StreakOperations } from './streaks.controller';
 import type { EngagementSimulationOperations } from './engagement-simulation.controller';
+import type { WorkerOperationalHealth } from '@fideleo/database';
+import { resolveCorrelationHeaders } from './request-correlation';
 
 export async function createApiApplication(
   options: {
@@ -36,6 +38,7 @@ export async function createApiApplication(
     challengeOperations?: ChallengeOperations;
     streakOperations?: StreakOperations;
     engagementSimulationOperations?: EngagementSimulationOperations;
+    workerOperationalHealth?: () => Promise<WorkerOperationalHealth>;
   } = {},
 ): Promise<NestFastifyApplication> {
   const adapter = new FastifyAdapter();
@@ -45,6 +48,16 @@ export async function createApiApplication(
     { abortOnError: false, logger: false, rawBody: true },
   );
   const fastify = adapter.getInstance();
+  fastify.addHook('onRequest', (request, reply, done) => {
+    const { requestId, correlationId } = resolveCorrelationHeaders({
+      'x-request-id': request.headers['x-request-id'],
+      'x-correlation-id': request.headers['x-correlation-id'],
+    });
+    request.headers['x-request-id'] = requestId;
+    request.headers['x-correlation-id'] = correlationId;
+    reply.header('x-request-id', requestId).header('x-correlation-id', correlationId);
+    done();
+  });
   const defaultJsonParser = fastify.getDefaultJsonParser('error', 'error');
   fastify.removeContentTypeParser('application/json');
   app.useBodyParser(

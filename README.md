@@ -22,6 +22,8 @@ pnpm --filter @fideleo/api start
 
 Guide local complet : [docs/development.md](docs/development.md).
 Liveness : GET http://127.0.0.1:3001/v1/health/live. Readiness PostgreSQL + Redis : GET http://127.0.0.1:3001/v1/health/ready.
+État agrégé des workers : GET http://127.0.0.1:3001/v1/health/operations ; procédure de reprise :
+`docs/runbooks/OPS-WORKER-STALLED.md`.
 Business : `pnpm --filter @fideleo/business dev`. Mobile : `pnpm --filter @fideleo/customer dev`.
 API/worker `dev` compile en watch ; démarrer le processus compilé séparément. Le worker distribue
 l'outbox FID-31 et son poller PostgreSQL-first traite les expirations FID-33. Les réglages sont

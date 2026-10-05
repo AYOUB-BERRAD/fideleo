@@ -91,6 +91,7 @@ describe('FID-39 Customer loyalty history migration upgrade from 0023', () => {
         '0043_fid_48_crm_governance.sql',
         '0044_fid_73_public_directory.sql',
         '0045_fid_49_internal_campaigns.sql',
+        '0046_fid_65_worker_observability.sql',
       ],
       pending: [],
     });

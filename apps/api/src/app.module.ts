@@ -12,10 +12,15 @@ import {
   type DynamicModule,
   Get,
   Module,
+  Res,
   ServiceUnavailableException,
+  Inject,
 } from '@nestjs/common';
+import type { FastifyReply } from 'fastify';
+import type { WorkerOperationalHealth } from '@fideleo/database';
 import { APP_GUARD } from '@nestjs/core';
 import { checkRuntimeDependencies } from './dependency-probes';
+import { OperationalHealthDependencies } from './operational-health';
 import {
   AuthenticationGuard,
   createWorkOsSessionAuthenticator,
@@ -137,6 +142,11 @@ import {
 @Controller('health')
 @PublicRoute()
 class HealthController {
+  constructor(
+    @Inject(OperationalHealthDependencies)
+    private readonly operationalHealth: OperationalHealthDependencies,
+  ) {}
+
   @Get('live')
   live() {
     return { status: 'ok', service: 'fideleo-api', stage: 'scaffold' };
@@ -149,6 +159,15 @@ class HealthController {
       throw new ServiceUnavailableException(report);
     }
     return report;
+  }
+
+  @Get('operations')
+  async operations(@Res() response: FastifyReply): Promise<void> {
+    const report = await this.operationalHealth.check();
+    response
+      .header('cache-control', 'no-store')
+      .status(report.status === 'ok' ? 200 : 503)
+      .send(report);
   }
 }
 
@@ -176,6 +195,7 @@ export class AppModule {
       challengeOperations?: ChallengeOperations;
       streakOperations?: StreakOperations;
       engagementSimulationOperations?: EngagementSimulationOperations;
+      workerOperationalHealth?: () => Promise<WorkerOperationalHealth>;
     } = {},
   ): DynamicModule {
     return {
@@ -225,6 +245,12 @@ export class AppModule {
         EngagementSimulationController,
       ],
       providers: [
+        options.workerOperationalHealth
+          ? {
+              provide: OperationalHealthDependencies,
+              useValue: { check: options.workerOperationalHealth },
+            }
+          : OperationalHealthDependencies,
         PublicDirectoryDependencies,
         Customer360Dependencies,
         SegmentDependencies,

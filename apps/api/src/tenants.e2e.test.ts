@@ -121,8 +121,17 @@ describe('tenant onboarding API', () => {
   });
 
   it('keeps health public and rejects unauthenticated business routes', async () => {
-    const health = await server.inject({ method: 'GET', url: '/v1/health/live' });
+    const health = await server.inject({
+      method: 'GET',
+      url: '/v1/health/live',
+      headers: {
+        'x-request-id': '4f7092d1-5d3b-4188-9958-9c9eb7e65c78',
+        'x-correlation-id': '914cb9ac-2d13-4c9b-9b76-f60826a8973c',
+      },
+    });
     expect(health.statusCode).toBe(200);
+    expect(health.headers['x-request-id']).toBe('4f7092d1-5d3b-4188-9958-9c9eb7e65c78');
+    expect(health.headers['x-correlation-id']).toBe('914cb9ac-2d13-4c9b-9b76-f60826a8973c');
     const protectedResponse = await server.inject({
       method: 'POST',
       url: '/v1/tenants',

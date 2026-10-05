@@ -7,6 +7,10 @@
   "servers": [{ "url": "/v1" }],
   "paths": {
     "/health/live": {
+      "parameters": [
+        { "$ref": "#/components/parameters/RequestId" },
+        { "$ref": "#/components/parameters/CorrelationId" }
+      ],
       "get": {
         "operationId": "getLiveness",
         "summary": "Vérifie que le processus API répond",
@@ -15,6 +19,10 @@
         "responses": {
           "200": {
             "description": "Processus vivant",
+            "headers": {
+              "x-request-id": { "$ref": "#/components/headers/RequestId" },
+              "x-correlation-id": { "$ref": "#/components/headers/CorrelationId" }
+            },
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/Liveness" }
@@ -25,6 +33,10 @@
       }
     },
     "/health/ready": {
+      "parameters": [
+        { "$ref": "#/components/parameters/RequestId" },
+        { "$ref": "#/components/parameters/CorrelationId" }
+      ],
       "get": {
         "operationId": "getReadiness",
         "summary": "Vérifie PostgreSQL et Redis",
@@ -33,6 +45,10 @@
         "responses": {
           "200": {
             "description": "Dépendances disponibles",
+            "headers": {
+              "x-request-id": { "$ref": "#/components/headers/RequestId" },
+              "x-correlation-id": { "$ref": "#/components/headers/CorrelationId" }
+            },
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/Readiness" }
@@ -41,9 +57,53 @@
           },
           "503": {
             "description": "Au moins une dépendance est indisponible",
+            "headers": {
+              "x-request-id": { "$ref": "#/components/headers/RequestId" },
+              "x-correlation-id": { "$ref": "#/components/headers/CorrelationId" }
+            },
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ReadinessError" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health/operations": {
+      "parameters": [
+        { "$ref": "#/components/parameters/RequestId" },
+        { "$ref": "#/components/parameters/CorrelationId" }
+      ],
+      "get": {
+        "operationId": "getWorkerOperationalHealth",
+        "summary": "Expose un état agrégé et sans PII du parc de workers",
+        "security": [],
+        "x-fideleo-public": true,
+        "responses": {
+          "200": {
+            "description": "Au moins un worker est actif sans échec récent",
+            "headers": {
+              "x-request-id": { "$ref": "#/components/headers/RequestId" },
+              "x-correlation-id": { "$ref": "#/components/headers/CorrelationId" },
+              "Cache-Control": { "$ref": "#/components/headers/NoStore" }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/WorkerOperationalHealth" }
+              }
+            }
+          },
+          "503": {
+            "description": "Worker en échec, stale, absent ou état illisible",
+            "headers": {
+              "x-request-id": { "$ref": "#/components/headers/RequestId" },
+              "x-correlation-id": { "$ref": "#/components/headers/CorrelationId" },
+              "Cache-Control": { "$ref": "#/components/headers/NoStore" }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/WorkerOperationalHealth" }
               }
             }
           }
@@ -6689,6 +6749,18 @@
       }
     },
     "headers": {
+      "RequestId": {
+        "description": "Identifiant UUID opaque de la requête",
+        "schema": { "type": "string", "format": "uuid" }
+      },
+      "CorrelationId": {
+        "description": "Identifiant UUID opaque de corrélation",
+        "schema": { "type": "string", "format": "uuid" }
+      },
+      "NoStore": {
+        "description": "Interdit la mise en cache de l'état opérationnel",
+        "schema": { "type": "string", "const": "no-store" }
+      },
       "PublishedProgramETag": {
         "description": "Numéro métier de la version actuellement PUBLISHED, distinct de tout updatedAt ou compteur artificiel",
         "schema": {
@@ -7087,6 +7159,20 @@
       }
     },
     "parameters": {
+      "RequestId": {
+        "name": "x-request-id",
+        "in": "header",
+        "required": false,
+        "description": "Identifiant UUID opaque fourni par l'appelant; remplacé s'il est invalide",
+        "schema": { "type": "string", "format": "uuid" }
+      },
+      "CorrelationId": {
+        "name": "x-correlation-id",
+        "in": "header",
+        "required": false,
+        "description": "Identifiant UUID opaque de corrélation; utilise request ID s'il est absent",
+        "schema": { "type": "string", "format": "uuid" }
+      },
       "TenantId": {
         "name": "tenantId",
         "in": "path",
@@ -7269,6 +7355,86 @@
         "properties": {
           "status": { "const": "not_ready" },
           "checks": { "$ref": "#/components/schemas/DependencyChecks" }
+        },
+        "additionalProperties": false
+      },
+      "WorkerComponentMetric": {
+        "type": "object",
+        "required": ["durationMs", "processed"],
+        "properties": {
+          "durationMs": { "type": "integer", "minimum": 0, "maximum": 86400000 },
+          "processed": { "type": "integer", "minimum": 0, "maximum": 1000000 }
+        },
+        "additionalProperties": false
+      },
+      "WorkerComponentMetrics": {
+        "type": "object",
+        "required": [
+          "outbox",
+          "loyalty_expiration",
+          "redemption_expiration",
+          "pos_inbox",
+          "tier_reevaluation",
+          "crm_exports",
+          "campaign_preparation"
+        ],
+        "properties": {
+          "outbox": { "$ref": "#/components/schemas/WorkerComponentMetric" },
+          "loyalty_expiration": { "$ref": "#/components/schemas/WorkerComponentMetric" },
+          "redemption_expiration": { "$ref": "#/components/schemas/WorkerComponentMetric" },
+          "pos_inbox": { "$ref": "#/components/schemas/WorkerComponentMetric" },
+          "tier_reevaluation": { "$ref": "#/components/schemas/WorkerComponentMetric" },
+          "crm_exports": { "$ref": "#/components/schemas/WorkerComponentMetric" },
+          "campaign_preparation": { "$ref": "#/components/schemas/WorkerComponentMetric" }
+        },
+        "additionalProperties": false
+      },
+      "WorkerOperationalHealth": {
+        "type": "object",
+        "required": [
+          "status",
+          "code",
+          "observedAt",
+          "ageMs",
+          "failedComponent",
+          "failureCode",
+          "components",
+          "runbookRef"
+        ],
+        "properties": {
+          "status": { "enum": ["ok", "degraded", "stalled", "unknown"] },
+          "code": {
+            "enum": [
+              "WORKER_OK",
+              "WORKER_COMPONENT_FAILED",
+              "WORKER_HEARTBEAT_STALE",
+              "WORKER_HEARTBEAT_MISSING",
+              "WORKER_HEALTH_UNAVAILABLE"
+            ]
+          },
+          "observedAt": { "type": ["string", "null"], "format": "date-time" },
+          "ageMs": { "type": ["integer", "null"], "minimum": 0 },
+          "failedComponent": {
+            "type": ["string", "null"],
+            "enum": [
+              "outbox",
+              "loyalty_expiration",
+              "redemption_expiration",
+              "pos_inbox",
+              "tier_reevaluation",
+              "crm_exports",
+              "campaign_preparation",
+              null
+            ]
+          },
+          "failureCode": { "type": ["string", "null"], "pattern": "^[A-Z][A-Z0-9_]{0,63}$" },
+          "components": {
+            "oneOf": [
+              { "$ref": "#/components/schemas/WorkerComponentMetrics" },
+              { "type": "null" }
+            ]
+          },
+          "runbookRef": { "const": "OPS-WORKER-STALLED" }
         },
         "additionalProperties": false
       },
