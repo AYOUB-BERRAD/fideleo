@@ -27,7 +27,13 @@ consumers utilisent `DATABASE_WORKER_URL`; ce rôle séparé n'a que les fonctio
 FID-33, sans accès brut aux tables de fiabilité, lots, allocations ou holds. Le poller d'expiration
 utilise `EXPIRATION_POLL_MS` (50..60000) et `EXPIRATION_BATCH_SIZE` (1..100). Le poller tiers utilise
 `TIER_REEVALUATION_POLL_MS` (50..60000) et `TIER_REEVALUATION_BATCH_SIZE` (1..100) ; il consomme une
-projection d'échéances sans accès brut tenant-owned.
+projection d'échéances sans accès brut tenant-owned. Depuis 0040, le worker prépare le backfill puis
+traite les échéances dans deux transactions distinctes ; ne pas les envelopper dans une transaction
+commune. Un deadlock PostgreSQL `40P01` annule son lot et produit seulement le log
+`TIER_REEVALUATION_CONFLICT` / `retry_pending`, puis une attente `TIER_REEVALUATION_POLL_MS` avant
+le passage suivant. Les erreurs non transitoires conservent le comportement `WORKER_FATAL`.
+L'upgrade 0040 exige un redémarrage coordonné des workers : l'ancien binaire ne prépare plus le
+backfill après cette migration ; voir `docs/codex/tasks/FID-42.md`.
 
 L'API protégée utilise `WORKOS_API_KEY`, `WORKOS_CLIENT_ID` et `WORKOS_AUTHKIT_ISSUER`. Les valeurs de
 `.env.example` sont des placeholders non fonctionnels : un environnement AuthKit sandbox doit fournir

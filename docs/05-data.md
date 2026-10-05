@@ -200,8 +200,12 @@ La migration additive `0031_fid_42_review_fixes.sql` conserve `0030` immutable. 
 `tier_reevaluation_state`, projection tenant-owned sans PII indexée par
 `next_reevaluation_at`, et un curseur technique global `tier_reevaluation_backfill` pour amorcer par
 lots les Memberships historiques. Ces tables ont RLS activée et forcée, sans CRUD pour les rôles
-app/worker. Le worker n'accède qu'à `fideleo_process_due_tier_reevaluations`, fonction
-`SECURITY DEFINER` bornée qui retourne uniquement les compteurs de traitement.
+app/worker. Depuis la migration additive 0040, le worker appelle les fonctions bornées
+`SECURITY DEFINER` `fideleo_prepare_tier_reevaluations`, puis
+`fideleo_process_due_tier_reevaluations`, qui retournent uniquement des compteurs. Ces deux appels
+sont des transactions distinctes : le verrou du curseur est libéré avant la réévaluation. Le
+backfill prend le verrou Membership avant l'état et n'attend pas une publication verrouillant
+Programme/Version ; un candidat occupé conserve sa place dans le curseur pour le passage suivant.
 
 `fideleo_insert_tier_reward_grant` vérifie assignment, définition, benefit ordinal,
 RewardVersion historiquement publiée, unité et programme avant d'écrire exactement un grant, un

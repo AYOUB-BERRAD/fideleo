@@ -66,6 +66,7 @@ async function bootstrap() {
   const tierReevaluationPoller = new TierReevaluationPoller(
     new PostgresTierReevaluationProcessor(pool),
     environment.TIER_REEVALUATION_BATCH_SIZE,
+    { retryDelayMs: environment.TIER_REEVALUATION_POLL_MS },
   );
   let stopping = false;
   const stop = () => {

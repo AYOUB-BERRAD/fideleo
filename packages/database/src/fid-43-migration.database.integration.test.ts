@@ -76,6 +76,7 @@ describe('FID-43 dated challenge migrations upgrade from 0032', () => {
         '0037_fid_46_timeline_transaction_visibility.sql',
         '0038_fid_46_opaque_timeline_ids.sql',
         '0039_fid_46_tier_history_freshness.sql',
+        '0040_fid_42_tier_worker_lock_order.sql',
         '0041_fid_47_segments.sql',
         '0042_fid_47_segment_definition_guards.sql',
       ],

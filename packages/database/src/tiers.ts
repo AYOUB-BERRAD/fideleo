@@ -1,5 +1,6 @@
 import {
   TierError,
+  TierReevaluationConflictError,
   type MembershipTierView,
   type TierAssignment,
   type TierDefinition,
@@ -347,12 +348,16 @@ export class PostgresTierReevaluationProcessor implements TierReevaluationProces
 
   async processDue(now: Date, limit: number): Promise<TierReevaluationBatchResult> {
     try {
+      // Separate autocommit statements release the backfill singleton before evaluation
+      // locks Program/Version. A crash between them leaves durable due work for the next poll.
+      await this.workerPool.query('SELECT fideleo_prepare_tier_reevaluations($1,$2)', [now, limit]);
       const result = await this.workerPool.query<{ claimed: number; changed: number }>(
         'SELECT * FROM fideleo_process_due_tier_reevaluations($1,$2)',
         [now, limit],
       );
       return result.rows[0] ?? { claimed: 0, changed: 0 };
     } catch (error) {
+      if (postgresCode(error) === '40P01') throw new TierReevaluationConflictError();
       return mapError(error);
     }
   }
