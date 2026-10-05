@@ -25,3 +25,4 @@ export * from './customer-360';
 export * from './segments';
 
 export * from './crm-governance';
+export { DirectoryError } from './public-directory';

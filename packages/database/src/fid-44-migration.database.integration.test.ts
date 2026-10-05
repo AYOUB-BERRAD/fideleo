@@ -78,6 +78,7 @@ describe('FID-44 streak migration upgrade from 0034', () => {
         '0041_fid_47_segments.sql',
         '0042_fid_47_segment_definition_guards.sql',
         '0043_fid_48_crm_governance.sql',
+        '0044_fid_73_public_directory.sql',
       ],
       pending: [],
     });

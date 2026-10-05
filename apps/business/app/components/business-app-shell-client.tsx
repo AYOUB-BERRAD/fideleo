@@ -38,6 +38,7 @@ const navigation: Array<{
     items: [
       { href: '/integrations/pos', label: 'Intégrations POS', icon: 'integrations' },
       { href: '/settings', label: 'Paramètres', icon: 'settings' },
+      { href: '/directory-settings', label: 'Annuaire public', icon: 'settings' },
     ],
   },
 ];

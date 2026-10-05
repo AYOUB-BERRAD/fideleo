@@ -115,6 +115,13 @@ export class GeneratedCustomerApi implements CustomerApi {
     return successful(data, error, 'Customer merchant discovery');
   }
 
+  async publicDirectory(tenantId: string) {
+    const { data, error } = await this.client.POST('/public/directory/search', {
+      body: { tenantId, limit: 50, query: '', city: '' },
+    });
+    return successful(data, error, 'Public merchant discovery');
+  }
+
   async join(accessToken: string, tenantId: string) {
     const { data, error } = await this.client.POST('/tenants/{tenantId}/memberships', {
       params: { path: { tenantId } },

@@ -1,3 +1,8 @@
+import {
+  PublicDirectoryController,
+  DirectorySettingsController,
+  PublicDirectoryDependencies,
+} from './public-directory.controller';
 import { CrmGovernanceController, CrmGovernanceDependencies } from './crm-governance.controller';
 import { SegmentsController, SegmentDependencies } from './segments.controller';
 import { Customer360Controller, Customer360Dependencies } from './customer-360.controller';
@@ -176,6 +181,8 @@ export class AppModule {
       module: AppModule,
       controllers: [
         HealthController,
+        PublicDirectoryController,
+        DirectorySettingsController,
         Customer360Controller,
         SegmentsController,
         CrmGovernanceController,
@@ -216,6 +223,7 @@ export class AppModule {
         EngagementSimulationController,
       ],
       providers: [
+        PublicDirectoryDependencies,
         Customer360Dependencies,
         SegmentDependencies,
         CrmGovernanceDependencies,

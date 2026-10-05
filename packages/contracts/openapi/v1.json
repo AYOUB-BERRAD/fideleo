@@ -5074,6 +5074,302 @@
           }
         }
       }
+    },
+    "/public/directory/search": {
+      "post": {
+        "operationId": "searchPublicDirectory",
+        "summary": "searchPublicDirectory",
+        "security": [],
+        "description": "Projection publique des seuls magasins et tenants opt-in et actifs, programme applicable et politique horaire courante. Aucun Customer/CRM. Lecture sans cache. Proximité uniquement par POST avec consentement explicite ; coordonnées jamais dans les URLs.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Directory result",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicDirectoryPage"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/DirectoryProblem404"
+          },
+          "422": {
+            "$ref": "#/components/responses/DirectoryProblem422"
+          },
+          "503": {
+            "$ref": "#/components/responses/DirectoryProblem503"
+          }
+        },
+        "x-fideleo-public": true,
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DirectorySearch"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/public/directory/stores/{storeId}": {
+      "get": {
+        "operationId": "readPublicStore",
+        "summary": "readPublicStore",
+        "security": [],
+        "description": "Projection publique des seuls magasins et tenants opt-in et actifs, programme applicable et politique horaire courante. Aucun Customer/CRM. Lecture sans cache. Proximité uniquement par POST avec consentement explicite ; coordonnées jamais dans les URLs.",
+        "parameters": [
+          {
+            "name": "storeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Directory result",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicStore"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/DirectoryProblem404"
+          },
+          "422": {
+            "$ref": "#/components/responses/DirectoryProblem422"
+          },
+          "503": {
+            "$ref": "#/components/responses/DirectoryProblem503"
+          }
+        },
+        "x-fideleo-public": true
+      }
+    },
+    "/tenants/{tenantId}/directory": {
+      "get": {
+        "operationId": "readDirectorySettings",
+        "summary": "readDirectorySettings",
+        "security": [
+          {
+            "workOsBearer": []
+          }
+        ],
+        "description": "Owner actif uniquement. Double opt-in explicite, configuration versionnée et auditée. Aucun rôle additionnel.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Directory result",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DirectorySettings"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationProblem"
+          },
+          "403": {
+            "$ref": "#/components/responses/DirectoryProblem403"
+          },
+          "404": {
+            "$ref": "#/components/responses/DirectoryProblem404"
+          },
+          "412": {
+            "$ref": "#/components/responses/DirectoryProblem412"
+          },
+          "422": {
+            "$ref": "#/components/responses/DirectoryProblem422"
+          },
+          "503": {
+            "$ref": "#/components/responses/DirectoryProblem503"
+          }
+        },
+        "x-fideleo-audience": "staff",
+        "x-fideleo-permission": "tenant.manage"
+      },
+      "put": {
+        "operationId": "saveDirectoryTenant",
+        "summary": "saveDirectoryTenant",
+        "security": [
+          {
+            "workOsBearer": []
+          }
+        ],
+        "description": "Owner actif uniquement. Double opt-in explicite, configuration versionnée et auditée. Aucun rôle additionnel.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Directory result",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DirectorySaved"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationProblem"
+          },
+          "403": {
+            "$ref": "#/components/responses/DirectoryProblem403"
+          },
+          "404": {
+            "$ref": "#/components/responses/DirectoryProblem404"
+          },
+          "412": {
+            "$ref": "#/components/responses/DirectoryProblem412"
+          },
+          "422": {
+            "$ref": "#/components/responses/DirectoryProblem422"
+          },
+          "503": {
+            "$ref": "#/components/responses/DirectoryProblem503"
+          }
+        },
+        "x-fideleo-audience": "staff",
+        "x-fideleo-permission": "tenant.manage",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DirectoryTenantSave"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tenants/{tenantId}/directory/stores/{storeId}": {
+      "put": {
+        "operationId": "saveDirectoryStore",
+        "summary": "saveDirectoryStore",
+        "security": [
+          {
+            "workOsBearer": []
+          }
+        ],
+        "description": "Owner actif uniquement. Double opt-in explicite, configuration versionnée et auditée. Aucun rôle additionnel.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          },
+          {
+            "name": "storeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Directory result",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DirectorySaved"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationProblem"
+          },
+          "403": {
+            "$ref": "#/components/responses/DirectoryProblem403"
+          },
+          "404": {
+            "$ref": "#/components/responses/DirectoryProblem404"
+          },
+          "412": {
+            "$ref": "#/components/responses/DirectoryProblem412"
+          },
+          "422": {
+            "$ref": "#/components/responses/DirectoryProblem422"
+          },
+          "503": {
+            "$ref": "#/components/responses/DirectoryProblem503"
+          }
+        },
+        "x-fideleo-audience": "staff",
+        "x-fideleo-permission": "tenant.manage",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DirectoryStoreSave"
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -5415,6 +5711,76 @@
         "x-fideleo-error-codes": [
           "IDENTITY_PROVIDER_UNAVAILABLE",
           "CRM_UNAVAILABLE"
+        ],
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "DirectoryProblem404": {
+        "description": "Directory request rejected; no personal data",
+        "x-fideleo-error-codes": [
+          "DIRECTORY_NOT_FOUND"
+        ],
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "DirectoryProblem422": {
+        "description": "Directory request rejected; no personal data",
+        "x-fideleo-error-codes": [
+          "DIRECTORY_INVALID",
+          "VALIDATION_FAILED"
+        ],
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "DirectoryProblem503": {
+        "description": "Directory request rejected; no personal data",
+        "x-fideleo-error-codes": [
+          "IDENTITY_PROVIDER_UNAVAILABLE",
+          "DIRECTORY_UNAVAILABLE"
+        ],
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "DirectoryProblem403": {
+        "description": "Directory request rejected; no personal data",
+        "x-fideleo-error-codes": [
+          "DIRECTORY_ACCESS_DENIED",
+          "STAFF_ACCESS_DENIED",
+          "STAFF_IDENTITY_REVOKED",
+          "STAFF_MEMBERSHIP_REVOKED"
+        ],
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "DirectoryProblem412": {
+        "description": "Directory request rejected; no personal data",
+        "x-fideleo-error-codes": [
+          "DIRECTORY_VERSION_CONFLICT"
         ],
         "content": {
           "application/problem+json": {
@@ -8314,6 +8680,11 @@
           "CRM_EXPORT_NOT_READY",
           "CRM_EXPORT_LIMIT",
           "CRM_UNAVAILABLE",
+          "DIRECTORY_INVALID",
+          "DIRECTORY_NOT_FOUND",
+          "DIRECTORY_ACCESS_DENIED",
+          "DIRECTORY_VERSION_CONFLICT",
+          "DIRECTORY_UNAVAILABLE",
           "CUSTOMER_360_INVALID",
           "CUSTOMER_NOTE_CONFLICT",
           "SEGMENT_INVALID",
@@ -8462,6 +8833,11 @@
           "CRM_EXPORT_NOT_READY": [409],
           "CRM_EXPORT_LIMIT": [422],
           "CRM_UNAVAILABLE": [503],
+          "DIRECTORY_INVALID": [422],
+          "DIRECTORY_NOT_FOUND": [404],
+          "DIRECTORY_ACCESS_DENIED": [403],
+          "DIRECTORY_VERSION_CONFLICT": [412],
+          "DIRECTORY_UNAVAILABLE": [503],
           "CUSTOMER_360_INVALID": [422],
           "CUSTOMER_NOTE_CONFLICT": [409],
           "SEGMENT_INVALID": [422],
@@ -10200,6 +10576,520 @@
           }
         },
         "required": [],
+        "additionalProperties": false
+      },
+      "DirectorySearch": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "maxLength": 120,
+            "default": ""
+          },
+          "city": {
+            "type": "string",
+            "maxLength": 80,
+            "default": ""
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "FOOD",
+              "RETAIL",
+              "BEAUTY",
+              "SERVICES",
+              "OTHER"
+            ]
+          },
+          "tenantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "nearby": {
+            "type": "object",
+            "properties": {
+              "latitude": {
+                "type": "number",
+                "minimum": -90,
+                "maximum": 90
+              },
+              "longitude": {
+                "type": "number",
+                "minimum": -180,
+                "maximum": 180
+              },
+              "radiusKm": {
+                "type": "number",
+                "minimum": 1,
+                "maximum": 200
+              },
+              "consent": {
+                "type": "boolean",
+                "const": true
+              }
+            },
+            "required": [
+              "latitude",
+              "longitude",
+              "radiusKm",
+              "consent"
+            ],
+            "additionalProperties": false
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "default": 20
+          },
+          "cursor": {
+            "type": "string",
+            "maxLength": 2048
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "DirectoryStoreInput": {
+        "type": "object",
+        "properties": {
+          "published": {
+            "type": "boolean"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "FOOD",
+              "RETAIL",
+              "BEAUTY",
+              "SERVICES",
+              "OTHER"
+            ]
+          },
+          "city": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "address": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240
+          },
+          "benefits": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "latitude": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": -90,
+                "maximum": 90
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "longitude": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": -180,
+                "maximum": 180
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "visibility": {
+            "type": "string",
+            "enum": [
+              "ALWAYS",
+              "OPEN_ONLY"
+            ]
+          }
+        },
+        "required": [
+          "published",
+          "category",
+          "city",
+          "address",
+          "benefits",
+          "latitude",
+          "longitude",
+          "visibility"
+        ],
+        "additionalProperties": false
+      },
+      "PublicStore": {
+        "type": "object",
+        "properties": {
+          "category": {
+            "type": "string",
+            "enum": [
+              "FOOD",
+              "RETAIL",
+              "BEAUTY",
+              "SERVICES",
+              "OTHER"
+            ]
+          },
+          "city": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "address": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240
+          },
+          "benefits": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "latitude": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": -90,
+                "maximum": 90
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "longitude": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": -180,
+                "maximum": 180
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "tenantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "tenantName": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "hours": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "opensAt": {
+                    "type": "string"
+                  },
+                  "closesAt": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "opensAt",
+                  "closesAt"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "isOpen": {
+            "type": "boolean"
+          },
+          "distanceKm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "program": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string"
+              },
+              "version": {
+                "type": "integer"
+              },
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "POINTS",
+                  "VISITS"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "version",
+              "mode"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "category",
+          "city",
+          "address",
+          "benefits",
+          "latitude",
+          "longitude",
+          "id",
+          "tenantId",
+          "tenantName",
+          "name",
+          "timezone",
+          "hours",
+          "isOpen",
+          "distanceKm",
+          "program"
+        ],
+        "additionalProperties": false
+      },
+      "PublicDirectoryPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicStore"
+            }
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "asOf": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor",
+          "asOf"
+        ],
+        "additionalProperties": false
+      },
+      "DirectorySettings": {
+        "type": "object",
+        "properties": {
+          "published": {
+            "type": "boolean"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "stores": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "ACTIVE",
+                    "SUSPENDED"
+                  ]
+                },
+                "version": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "publication": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "published": {
+                          "type": "boolean"
+                        },
+                        "category": {
+                          "type": "string",
+                          "enum": [
+                            "FOOD",
+                            "RETAIL",
+                            "BEAUTY",
+                            "SERVICES",
+                            "OTHER"
+                          ]
+                        },
+                        "city": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 80
+                        },
+                        "address": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 240
+                        },
+                        "benefits": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 500
+                        },
+                        "latitude": {
+                          "anyOf": [
+                            {
+                              "type": "number",
+                              "minimum": -90,
+                              "maximum": 90
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "longitude": {
+                          "anyOf": [
+                            {
+                              "type": "number",
+                              "minimum": -180,
+                              "maximum": 180
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "visibility": {
+                          "type": "string",
+                          "enum": [
+                            "ALWAYS",
+                            "OPEN_ONLY"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "published",
+                        "category",
+                        "city",
+                        "address",
+                        "benefits",
+                        "latitude",
+                        "longitude",
+                        "visibility"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "status",
+                "version",
+                "publication"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "published",
+          "version",
+          "stores"
+        ],
+        "additionalProperties": false
+      },
+      "DirectoryTenantSave": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483646
+          },
+          "published": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "version",
+          "published"
+        ],
+        "additionalProperties": false
+      },
+      "DirectoryStoreSave": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483646
+          },
+          "publication": {
+            "$ref": "#/components/schemas/DirectoryStoreInput"
+          }
+        },
+        "required": [
+          "version",
+          "publication"
+        ],
+        "additionalProperties": false
+      },
+      "DirectorySaved": {
+        "type": "object",
+        "properties": {
+          "updated": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "updated"
+        ],
         "additionalProperties": false
       }
     }

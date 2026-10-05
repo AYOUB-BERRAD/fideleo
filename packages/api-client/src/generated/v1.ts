@@ -1216,6 +1216,46 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/public/directory/search': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * searchPublicDirectory
+     * @description Projection publique des seuls magasins et tenants opt-in et actifs, programme applicable et politique horaire courante. Aucun Customer/CRM. Lecture sans cache. Proximité uniquement par POST avec consentement explicite ; coordonnées jamais dans les URLs.
+     */
+    post: operations['searchPublicDirectory'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/public/directory/stores/{storeId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * readPublicStore
+     * @description Projection publique des seuls magasins et tenants opt-in et actifs, programme applicable et politique horaire courante. Aucun Customer/CRM. Lecture sans cache. Proximité uniquement par POST avec consentement explicite ; coordonnées jamais dans les URLs.
+     */
+    get: operations['readPublicStore'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/tenants': {
     parameters: {
       query?: never;
@@ -1330,6 +1370,50 @@ export interface paths {
      */
     get: operations['readCrmPolicy'];
     put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/tenants/{tenantId}/directory': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * readDirectorySettings
+     * @description Owner actif uniquement. Double opt-in explicite, configuration versionnée et auditée. Aucun rôle additionnel.
+     */
+    get: operations['readDirectorySettings'];
+    /**
+     * saveDirectoryTenant
+     * @description Owner actif uniquement. Double opt-in explicite, configuration versionnée et auditée. Aucun rôle additionnel.
+     */
+    put: operations['saveDirectoryTenant'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/tenants/{tenantId}/directory/stores/{storeId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * saveDirectoryStore
+     * @description Owner actif uniquement. Double opt-in explicite, configuration versionnée et auditée. Aucun rôle additionnel.
+     */
+    put: operations['saveDirectoryStore'];
     post?: never;
     delete?: never;
     options?: never;
@@ -1748,6 +1832,11 @@ export interface components {
       | 'CRM_EXPORT_NOT_READY'
       | 'CRM_EXPORT_LIMIT'
       | 'CRM_UNAVAILABLE'
+      | 'DIRECTORY_INVALID'
+      | 'DIRECTORY_NOT_FOUND'
+      | 'DIRECTORY_ACCESS_DENIED'
+      | 'DIRECTORY_VERSION_CONFLICT'
+      | 'DIRECTORY_UNAVAILABLE'
       | 'CUSTOMER_360_INVALID'
       | 'CUSTOMER_NOTE_CONFLICT'
       | 'SEGMENT_INVALID'
@@ -2713,6 +2802,74 @@ export interface components {
       /** @enum {unknown} */
       redis: 'up' | 'down';
     };
+    DirectorySaved: {
+      /** @constant */
+      updated: true;
+    };
+    DirectorySearch: {
+      /** @enum {string} */
+      category?: 'FOOD' | 'RETAIL' | 'BEAUTY' | 'SERVICES' | 'OTHER';
+      /** @default  */
+      city: string;
+      cursor?: string;
+      /** @default 20 */
+      limit: number;
+      nearby?: {
+        /** @constant */
+        consent: true;
+        latitude: number;
+        longitude: number;
+        radiusKm: number;
+      };
+      /** @default  */
+      query: string;
+      /** Format: uuid */
+      tenantId?: string;
+    };
+    DirectorySettings: {
+      published: boolean;
+      stores: {
+        /** Format: uuid */
+        id: string;
+        name: string;
+        publication: {
+          address: string;
+          benefits: string;
+          /** @enum {string} */
+          category: 'FOOD' | 'RETAIL' | 'BEAUTY' | 'SERVICES' | 'OTHER';
+          city: string;
+          latitude: number | null;
+          longitude: number | null;
+          published: boolean;
+          /** @enum {string} */
+          visibility: 'ALWAYS' | 'OPEN_ONLY';
+        } | null;
+        /** @enum {string} */
+        status: 'ACTIVE' | 'SUSPENDED';
+        version: number;
+      }[];
+      version: number;
+    };
+    DirectoryStoreInput: {
+      address: string;
+      benefits: string;
+      /** @enum {string} */
+      category: 'FOOD' | 'RETAIL' | 'BEAUTY' | 'SERVICES' | 'OTHER';
+      city: string;
+      latitude: number | null;
+      longitude: number | null;
+      published: boolean;
+      /** @enum {string} */
+      visibility: 'ALWAYS' | 'OPEN_ONLY';
+    };
+    DirectoryStoreSave: {
+      publication: components['schemas']['DirectoryStoreInput'];
+      version: number;
+    };
+    DirectoryTenantSave: {
+      published: boolean;
+      version: number;
+    };
     EarningRule: components['schemas']['EarningRuleInput'] &
       ({
         /** Format: date-time */
@@ -3342,6 +3499,44 @@ export interface components {
     };
     /** @enum {string} */
     ProgramVersionStatus: 'DRAFT' | 'PUBLISHED' | 'RETIRED';
+    PublicDirectoryPage: {
+      /** Format: date-time */
+      asOf: string;
+      items: components['schemas']['PublicStore'][];
+      nextCursor: string | null;
+    };
+    PublicStore: {
+      address: string;
+      benefits: string;
+      /** @enum {string} */
+      category: 'FOOD' | 'RETAIL' | 'BEAUTY' | 'SERVICES' | 'OTHER';
+      city: string;
+      distanceKm: number | null;
+      hours: {
+        [key: string]: {
+          closesAt: string;
+          opensAt: string;
+        }[];
+      };
+      /** Format: uuid */
+      id: string;
+      isOpen: boolean;
+      latitude: number | null;
+      longitude: number | null;
+      name: string;
+      program: {
+        /** Format: uuid */
+        id: string;
+        /** @enum {string} */
+        mode: 'POINTS' | 'VISITS';
+        name: string;
+        version: number;
+      };
+      /** Format: uuid */
+      tenantId: string;
+      tenantName: string;
+      timezone: string;
+    };
     PublishMerchantOnboardingRequest: {
       /** @constant */
       confirmed: true;
@@ -3862,6 +4057,51 @@ export interface components {
     };
     /** @description Le Customer CLOSED ne peut plus créer ni lire d'artefact opérationnel */
     CustomerClosedProblem: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/problem+json': components['schemas']['Problem'];
+      };
+    };
+    /** @description Directory request rejected; no personal data */
+    DirectoryProblem403: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/problem+json': components['schemas']['Problem'];
+      };
+    };
+    /** @description Directory request rejected; no personal data */
+    DirectoryProblem404: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/problem+json': components['schemas']['Problem'];
+      };
+    };
+    /** @description Directory request rejected; no personal data */
+    DirectoryProblem412: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/problem+json': components['schemas']['Problem'];
+      };
+    };
+    /** @description Directory request rejected; no personal data */
+    DirectoryProblem422: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/problem+json': components['schemas']['Problem'];
+      };
+    };
+    /** @description Directory request rejected; no personal data */
+    DirectoryProblem503: {
       headers: {
         [name: string]: unknown;
       };
@@ -6946,6 +7186,60 @@ export interface operations {
       503: components['responses']['IdentityProviderProblem'];
     };
   };
+  searchPublicDirectory: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DirectorySearch'];
+      };
+    };
+    responses: {
+      /** @description Directory result */
+      200: {
+        headers: {
+          'Cache-Control'?: 'no-store';
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PublicDirectoryPage'];
+        };
+      };
+      404: components['responses']['DirectoryProblem404'];
+      422: components['responses']['DirectoryProblem422'];
+      503: components['responses']['DirectoryProblem503'];
+    };
+  };
+  readPublicStore: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        storeId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Directory result */
+      200: {
+        headers: {
+          'Cache-Control'?: 'no-store';
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PublicStore'];
+        };
+      };
+      404: components['responses']['DirectoryProblem404'];
+      422: components['responses']['DirectoryProblem422'];
+      503: components['responses']['DirectoryProblem503'];
+    };
+  };
   createTenant: {
     parameters: {
       query?: never;
@@ -7200,6 +7494,102 @@ export interface operations {
       412: components['responses']['CrmProblem412'];
       422: components['responses']['CrmProblem422'];
       503: components['responses']['CrmProblem503'];
+    };
+  };
+  readDirectorySettings: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tenantId: components['parameters']['TenantId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Directory result */
+      200: {
+        headers: {
+          'Cache-Control'?: 'no-store';
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['DirectorySettings'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['DirectoryProblem403'];
+      404: components['responses']['DirectoryProblem404'];
+      412: components['responses']['DirectoryProblem412'];
+      422: components['responses']['DirectoryProblem422'];
+      503: components['responses']['DirectoryProblem503'];
+    };
+  };
+  saveDirectoryTenant: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tenantId: components['parameters']['TenantId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DirectoryTenantSave'];
+      };
+    };
+    responses: {
+      /** @description Directory result */
+      200: {
+        headers: {
+          'Cache-Control'?: 'no-store';
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['DirectorySaved'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['DirectoryProblem403'];
+      404: components['responses']['DirectoryProblem404'];
+      412: components['responses']['DirectoryProblem412'];
+      422: components['responses']['DirectoryProblem422'];
+      503: components['responses']['DirectoryProblem503'];
+    };
+  };
+  saveDirectoryStore: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        storeId: string;
+        tenantId: components['parameters']['TenantId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DirectoryStoreSave'];
+      };
+    };
+    responses: {
+      /** @description Directory result */
+      200: {
+        headers: {
+          'Cache-Control'?: 'no-store';
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['DirectorySaved'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['DirectoryProblem403'];
+      404: components['responses']['DirectoryProblem404'];
+      412: components['responses']['DirectoryProblem412'];
+      422: components['responses']['DirectoryProblem422'];
+      503: components['responses']['DirectoryProblem503'];
     };
   };
   listBusinessCustomers: {

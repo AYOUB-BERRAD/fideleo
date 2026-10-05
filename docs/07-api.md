@@ -303,3 +303,17 @@ GET download répond409 avant READY,410 à l'expiration,403 après changement d'
 par date+UUID ; `asOf` représente la lecture courante de chaque page, sans snapshot inter-pages.
 La lecture du journal Owner n'autorise pas le téléchargement des jobs des autres Staff.
 Les problèmes ne réémettent jamais query strings ou valeurs de chemin dans `instance`.
+
+## Annuaire public — FID-73
+
+`POST /public/directory/search` et `GET /public/directory/stores/{storeId}` sont anonymes et
+sans cache. La projection exige opt-in tenant ET store, statuts actifs, programme applicable et
+politique horaire courante. POST accepte nom (`query`), ville, catégorie, tenant, pagination et
+`nearby` avec coordonnées bornées, rayon1–200km et `consent:true`. Aucun Customer/CRM.
+Le curseur distance/UUID est lié aux critères ; `asOf` date la lecture, sans snapshot inter-pages.
+
+Owner actif : GET/PUT `/tenants/{tenantId}/directory`, PUT `.../stores/{storeId}`.
+La version0 signifie absence de configuration ; conflit412, saisie invalide422, accès403,
+magasin absent404. Chaque écriture acceptée incrémente la version et audite ses métadonnées.
+Le deep link `fideleo://discover/{tenantId}` ouvre une confirmation après authentification ;
+il ne crée aucune adhésion.

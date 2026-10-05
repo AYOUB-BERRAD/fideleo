@@ -173,3 +173,14 @@ Aucune purge/archivage automatique n'est implémenté ou effectué. Les notes et
 stockées, privées et masquées après CLOSED/erasure comme FID-46 : ce masquage n'est pas une
 purge irréversible de leur texte. Politique, exceptions et restauration après effacement restent
 à valider avant activation d'un traitement destructif et avant revendication de conformité.
+
+## Surface publique — FID-73
+
+L'annuaire anonyme est une projection explicite, distincte des fonctions Customer FID-38 et CRM.
+Les tables de publication/audit sont FORCE RLS et inaccessibles directement aux rôles runtime.
+Les fonctions de configuration revérifient l'Owner et le tenant actifs ; seule la fonction
+publique minimale peut lire les champs publiés entre tenants sans principal Customer.
+Aucune coordonnée de visiteur n'est persistée ; proximité dans le corps POST après accord,
+jamais dans une URL. Le proxy public ne transmet ni session Business ni bearer.
+L'exploitation future doit conserver cette absence de coordonnées dans les journaux de corps
+et désactiver tout cache intermédiaire ; aucune infrastructure de production n'est validée ici.

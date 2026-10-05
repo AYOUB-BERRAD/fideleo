@@ -4,6 +4,10 @@ import { parseFideleoDeepLink } from './deep-links';
 describe('strict Fideleo deep links', () => {
   it.each([
     ['fideleo://home', { kind: 'HOME' }],
+    [
+      'fideleo://discover/ABCDEFAB-1234-4234-8234-ABCDEFABCDEF',
+      { kind: 'DISCOVER', tenantId: 'abcdefab-1234-4234-8234-abcdefabcdef' },
+    ],
     ['fideleo://profile', { kind: 'PROFILE' }],
     ['fideleo://notifications', { kind: 'NOTIFICATIONS' }],
     [
@@ -20,6 +24,9 @@ describe('strict Fideleo deep links', () => {
     'file:///etc/passwd',
     'fideleo://open?url=https://evil.example',
     'fideleo://loyalty/not-a-uuid',
+    'fideleo://discover/not-a-uuid',
+    'fideleo://discover/abcdefab-1234-4234-8234-abcdefabcdef?join=true',
+    'fideleo://discover/abcdefab-1234-4234-8234-abcdefabcdef#join',
     'fideleo://closure',
     'fideleo://erasure',
   ])('fails closed for %s', (url) => {

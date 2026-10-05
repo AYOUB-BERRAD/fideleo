@@ -119,6 +119,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
   const [membershipMerchants, setMembershipMerchants] = useState<CustomerMerchantList['items']>([]);
   const [discoveryResults, setDiscoveryResults] = useState<CustomerMerchantList | null>(null);
   const [merchantQuery, setMerchantQuery] = useState('');
+  const [publicDiscoveryTenant, setPublicDiscoveryTenant] = useState<string | null>(null);
   const [selectedMerchant, setSelectedMerchant] = useState<
     CustomerMerchantList['items'][number] | null
   >(null);
@@ -193,6 +194,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
     setDiscoveryResults(null);
     setMerchantQuery('');
     setSelectedMerchant(null);
+    setPublicDiscoveryTenant(null);
     setQrToken(null);
     setScreen('home');
     loadedCustomer.current = null;
@@ -252,6 +254,22 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
     let active = true;
     const accept = (url: string) => {
       if (!active) return;
+      // AuthSession owns this exact callback, including state/PKCE validation.
+      // It must not overwrite a discovery intention received before sign-in.
+      try {
+        const incoming = new URL(url);
+        const callback = new URL(redirectUri);
+        if (
+          incoming.protocol === callback.protocol &&
+          incoming.host === callback.host &&
+          incoming.pathname === callback.pathname &&
+          !incoming.username &&
+          !incoming.password
+        )
+          return;
+      } catch {
+        /* Invalid links are handled by the strict business-link parser. */
+      }
       setPendingDeepLink({
         customerId: activeCustomerId.current,
         destination: parseFideleoDeepLink(url),
@@ -265,7 +283,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
       active = false;
       subscription.remove();
     };
-  }, []);
+  }, [redirectUri]);
 
   useEffect(() => {
     if (!result || handledResult.current === result) return;
@@ -718,11 +736,23 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
     const requestToken = startRequest('mutation');
     try {
       const accessToken = await sessions.accessToken();
+      if (!customerContext.current.isCurrent(requestToken)) return;
       if (!accessToken) {
         replaceSession(null, 'Votre session a expiré. Reconnectez-vous.');
         return;
       }
       if (!customerContext.current.isCurrent(requestToken)) return;
+      if (publicDiscoveryTenant === merchant.tenantId) {
+        const visible = await api.publicDirectory(merchant.tenantId);
+        if (!customerContext.current.isCurrent(requestToken)) return;
+        if (!visible.items.length) {
+          setSelectedMerchant(null);
+          setPublicDiscoveryTenant(null);
+          setScreen('home');
+          setDeepLinkMessage('Cette enseigne n’est plus publiée dans l’annuaire.');
+          return;
+        }
+      }
       try {
         await api.join(accessToken, merchant.tenantId);
       } catch {
@@ -1113,6 +1143,62 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
     if (destination.kind === 'NOTIFICATIONS') {
       setDeepLinkMessage('');
       void openNotifications();
+      return;
+    }
+    if (destination.kind === 'DISCOVER') {
+      customerContext.current.selectMembership('');
+      setSelectedMembership('');
+      setSelectedMerchant(null);
+      setPublicDiscoveryTenant(null);
+      const requestToken = startRequest('deeplink');
+      void (async () => {
+        try {
+          const accessToken = await sessions.accessToken();
+          if (!customerContext.current.isCurrent(requestToken)) return;
+          if (!accessToken) {
+            replaceSession(null, 'Votre session a expiré. Reconnectez-vous.');
+            return;
+          }
+          if (!customerContext.current.isCurrent(requestToken)) return;
+          const published = await api.publicDirectory(destination.tenantId);
+          if (!customerContext.current.isCurrent(requestToken)) return;
+          const first = published.items[0];
+          if (!first) throw new Error('Publication unavailable');
+          const own = await recoverMemberships(accessToken, destination.tenantId, requestToken);
+          if (!own || !customerContext.current.isCurrent(requestToken)) return;
+          const membership = own.items.find((m) => m.tenantId === destination.tenantId);
+          if (membership?.status === 'ACTIVE' || membership?.status === 'SUSPENDED') {
+            setScreen('home');
+            setDeepLinkMessage(
+              membership.status === 'ACTIVE'
+                ? 'Vous avez déjà rejoint cette enseigne.'
+                : 'Votre adhésion à cette enseigne est suspendue.',
+            );
+            return;
+          }
+          setSelectedMerchant({
+            tenantId: first.tenantId,
+            name: first.tenantName,
+            programId: first.program.id,
+            programName: first.program.name,
+            unit: first.program.mode,
+            stores: published.items.map((store) => ({ storeId: store.id, name: store.name })),
+            membershipId: membership?.membershipId ?? null,
+            membershipStatus: membership?.status ?? null,
+          });
+          setPublicDiscoveryTenant(destination.tenantId);
+          setDeepLinkMessage('');
+          setMessage('Vérifiez l’enseigne avant de confirmer.');
+          setScreen('join');
+        } catch {
+          if (customerContext.current.isCurrent(requestToken)) {
+            setScreen('home');
+            setDeepLinkMessage('Cette enseigne n’est plus publiée ou est indisponible.');
+          }
+        } finally {
+          if (customerContext.current.isCurrent(requestToken)) setLoading(null);
+        }
+      })();
       return;
     }
     customerContext.current.selectMembership(destination.membershipId);
@@ -2158,6 +2244,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
                     merchant.membershipStatus === 'SUSPENDED'
                   }
                   onPress={() => {
+                    setPublicDiscoveryTenant(null);
                     setSelectedMerchant(merchant);
                     setScreen('join');
                   }}

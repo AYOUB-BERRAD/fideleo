@@ -1713,6 +1713,11 @@ export const apiErrorCodeValues = [
   'CRM_EXPORT_NOT_READY',
   'CRM_EXPORT_LIMIT',
   'CRM_UNAVAILABLE',
+  'DIRECTORY_INVALID',
+  'DIRECTORY_NOT_FOUND',
+  'DIRECTORY_ACCESS_DENIED',
+  'DIRECTORY_VERSION_CONFLICT',
+  'DIRECTORY_UNAVAILABLE',
   'CUSTOMER_360_INVALID',
   'CUSTOMER_NOTE_CONFLICT',
   'SEGMENT_INVALID',
@@ -1865,6 +1870,11 @@ export const apiErrorStatuses = {
   CRM_EXPORT_NOT_READY: [409],
   CRM_EXPORT_LIMIT: [422],
   CRM_UNAVAILABLE: [503],
+  DIRECTORY_INVALID: [422],
+  DIRECTORY_NOT_FOUND: [404],
+  DIRECTORY_ACCESS_DENIED: [403],
+  DIRECTORY_VERSION_CONFLICT: [412],
+  DIRECTORY_UNAVAILABLE: [503],
   CUSTOMER_360_INVALID: [422],
   CUSTOMER_NOTE_CONFLICT: [409],
   SEGMENT_INVALID: [422],
@@ -2519,3 +2529,18 @@ export * from './customer-360';
 export * from './segments';
 
 export * from './crm-governance';
+export {
+  publicStoreSchema,
+  publicDirectoryPageSchema,
+  directorySettingsSchema,
+  directoryTenantSaveSchema,
+  directoryStoreSaveSchema,
+  directoryCategorySchema,
+  directoryStoreInputSchema,
+  directorySearchSchema,
+  type DirectoryStoreInput,
+  type DirectorySearch,
+  type PublicStore,
+  type PublicDirectoryPage,
+  type DirectorySettings,
+} from './public-directory';
