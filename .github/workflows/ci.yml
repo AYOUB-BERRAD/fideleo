@@ -100,8 +100,16 @@ jobs:
           echo "compiled API probes: live=$live_status ready=$ready_status unauthenticated_tenant_create=$unauthorized_status"
       - name: Probe worker and graceful SIGTERM
         run: |
+          worker_probe_database="fideleo_worker_probe"
+          worker_probe_base_url="${DATABASE_MIGRATION_URL%/*}"
+          psql "$DATABASE_MIGRATION_URL" -v ON_ERROR_STOP=1 \
+            -c "CREATE DATABASE ${worker_probe_database} OWNER fideleo_owner"
+          DATABASE_MIGRATION_URL="${worker_probe_base_url}/${worker_probe_database}" \
+            pnpm --filter @fideleo/database migrate
           worker_log="$(mktemp)"
-          node --env-file=.env.example --env-file-if-exists=.env apps/worker/dist/main.js >"$worker_log" 2>&1 &
+          DATABASE_URL="postgresql://fideleo_app:local_dev_only@localhost:5432/${worker_probe_database}" \
+          DATABASE_WORKER_URL="postgresql://fideleo_worker:local_worker_only@localhost:5432/${worker_probe_database}" \
+            node --env-file=.env.example --env-file-if-exists=.env apps/worker/dist/main.js >"$worker_log" 2>&1 &
           worker_pid=$!
           trap 'kill -KILL "$worker_pid" 2>/dev/null || true' EXIT
           sleep 2
