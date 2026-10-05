@@ -190,7 +190,8 @@ describe('FID-46 real PostgreSQL Customer 360 API', () => {
         profile: { verifiedEmail: `${customer}@example.test` },
         loyalty: { balance: '100', available: '100', debt: '0' },
         freshness: { status: 'CURRENT' },
-        engagement: { freshness: { status: 'CURRENT' } },
+        // This fixture has never materialized its tier assignment.
+        engagement: { freshness: { status: 'STALE', sourceAsOf: null } },
       });
       expect(response.headers['cache-control']).toBe('no-store');
     }

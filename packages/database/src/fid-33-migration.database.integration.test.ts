@@ -326,6 +326,7 @@ describe('FID-33 migration backfill from FID-32 data', () => {
         '0036_fid_46_customer_360.sql',
         '0037_fid_46_timeline_transaction_visibility.sql',
         '0038_fid_46_opaque_timeline_ids.sql',
+        '0039_fid_46_tier_history_freshness.sql',
         '0041_fid_47_segments.sql',
         '0042_fid_47_segment_definition_guards.sql',
       ],

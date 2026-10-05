@@ -36,7 +36,9 @@ function Freshness({ value }: { value: Customer360Detail['freshness'] }) {
       · Au {date(value.asOf)}
       {value.sourceAsOf && value.sourceAsOf !== value.asOf
         ? ` · Source au ${date(value.sourceAsOf)}`
-        : ''}
+        : value.status === 'STALE' && value.sourceAsOf === null
+          ? ' · Horodatage source non confirmé'
+          : ''}
     </p>
   );
 }
@@ -327,7 +329,11 @@ function CustomerDetail({
                         {detail.engagement.tier.history.map((item) => (
                           <li key={item.id}>
                             {item.name} · depuis le {date(item.startsAt)}
-                            {item.endsAt ? ` · jusqu’au ${date(item.endsAt)}` : ' · en cours'}
+                            {item.endsAt
+                              ? ` · jusqu’au ${date(item.endsAt)}`
+                              : detail.engagement!.freshness.status === 'CURRENT'
+                                ? ' · en cours'
+                                : ' · état actuel à confirmer'}
                             {' · '}
                             {item.qualifyingUnits} unités qualifiantes
                           </li>

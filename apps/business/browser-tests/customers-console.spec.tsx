@@ -273,3 +273,46 @@ test('returning from a closed Customer reloads the list without redisplaying cac
   await expect(component.getByText('client@example.test', { exact: true })).toHaveCount(0);
   expect(listReads).toBe(2);
 });
+
+test('B07 does not label an open assignment current while its projection awaits reevaluation', async ({
+  page,
+  mount,
+}) => {
+  let pending = true;
+  await page.route('**/customers/api**', async (route) => {
+    const url = new URL(route.request().url());
+    let body: unknown = notes;
+    if (url.pathname.endsWith('customer-360'))
+      body = {
+        ...detail,
+        engagement: {
+          ...detail.engagement,
+          freshness: pending ? { asOf: at, sourceAsOf: null, status: 'STALE' } : freshness,
+          tier: {
+            ...detail.engagement!.tier,
+            name: 'Aucun',
+            history: [
+              {
+                id: member,
+                name: 'Or historique',
+                startsAt: at,
+                endsAt: pending ? null : at,
+                qualifyingUnits: '500',
+              },
+            ],
+          },
+        },
+      };
+    if (url.pathname.endsWith('timeline')) body = timeline;
+    await route.fulfill({ json: body });
+  });
+  const component = await mount(<CustomersConsoleStory membershipId={member} />);
+  await expect(component.getByText(/Projection en retard/)).toBeVisible();
+  await expect(component.getByText(/Horodatage source non confirmé/)).toBeVisible();
+  await expect(component.getByText(/Or historique.*état actuel à confirmer/)).toBeVisible();
+  await expect(component.getByText(/Or historique.*en cours/)).toHaveCount(0);
+  pending = false;
+  await component.getByRole('button', { name: 'Actualiser la fiche' }).click();
+  await expect(component.getByText(/Projection en retard/)).toHaveCount(0);
+  await expect(component.getByText(/Or historique.*jusqu’au/)).toBeVisible();
+});

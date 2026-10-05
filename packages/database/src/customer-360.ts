@@ -238,6 +238,17 @@ export class PostgresCustomer360Repository {
               new Date(stamp.asOf),
               21,
             );
+            const projection = await client.query<{ current: boolean }>(
+              'SELECT fideleo_customer_360_tier_current($1,$2,$3,$4,$5,$6) AS current',
+              [
+                tenantId,
+                membershipId,
+                tier.programId,
+                tier.programVersionId,
+                tier.current?.id ?? null,
+                stamp.asOf,
+              ],
+            );
             const challenges = await client.query<{
               value: {
                 items: Array<{
@@ -270,7 +281,11 @@ export class PostgresCustomer360Repository {
               stamp.asOf,
             ]);
             result.engagement = {
-              freshness: fresh,
+              // Backfill also updates state.updated_at without processing assignments. A pending
+              // projection has no trustworthy source watermark; never substitute the request time.
+              freshness: projection.rows[0]!.current
+                ? fresh
+                : { asOf: stamp.asOf, sourceAsOf: null, status: 'STALE' },
               tier: {
                 name: tier.current?.name ?? null,
                 nextName: tier.next?.name ?? null,
