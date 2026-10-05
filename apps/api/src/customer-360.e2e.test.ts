@@ -424,6 +424,13 @@ describe('FID-46 real PostgreSQL Customer 360 API', () => {
       }
       expect(all).toHaveLength(5);
       expect(new Set(all.map((x) => x.id)).size).toBe(5);
+      expect(all.every((x) => /^[0-9a-f]{32}$/u.test(x.id))).toBe(true);
+      const publicCursor = Buffer.from(first.nextCursor!, 'base64url').toString('utf8');
+      expect(publicCursor).not.toContain('consent:');
+      for (const sourceId of same) {
+        expect(JSON.stringify(all)).not.toContain(sourceId);
+        expect(publicCursor).not.toContain(sourceId);
+      }
       expect(all.some((x) => x.id.includes(late) || x.id.includes(nested))).toBe(false);
       expect(JSON.stringify(all)).not.toContain('private-source');
       expect(JSON.stringify(all)).not.toContain(customer);

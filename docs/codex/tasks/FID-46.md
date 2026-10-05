@@ -45,8 +45,10 @@
   Un fait antidaté commité après la première page n'entre pas dans les suivantes, y compris dans
   un SAVEPOINT ou bloc PL/pgSQL EXCEPTION. `0037_fid_46_timeline_transaction_visibility.sql`
   remplace l'usage de `xmin` par un XID principal `xid8` persisté et imposé par trigger sur les trois
-  sources append-only. La baseline historique vaut 0, sans réécriture des faits. Les migrations
-  0036 et 0037 doivent être appliquées avant de servir FID-46 ; aucun curseur antérieur à 0037
+  sources append-only. La baseline historique vaut 0, sans réécriture des faits. La migration
+  additive `0038_fid_46_opaque_timeline_ids.sql` remplace les UUID techniques des faits par des
+  identifiants opaques déterministes, y compris dans le tie-breaker du curseur. Les migrations
+  0036 à 0038 doivent être appliquées avant de servir FID-46 ; aucun curseur antérieur à 0037
   n'a été émis en production et cette baseline ne reconstitue pas un tel ancien snapshot.
 - Migration additive immuable `0036_fid_46_customer_360.sql` : `customer_note` et
   `customer_note_audit`, FORCE RLS, FK composites, aucun CRUD runtime direct sur les notes,
@@ -89,10 +91,11 @@
 - Gemini/Antigravity et skill `fideleo-review` indisponibles : aucune utilisation revendiquée.
   Aucun binaire `gemini` / `agy` / `antigravity`, configuration utilisateur `.gemini` et variables
   Gemini/Google Cloud usuelles absents ; aucune installation ni connexion lancée.
-- Vérification finale après revue réussie sur base fraîche `fid46_reviewed_final_20261005` :
-  `pnpm check` puis `pnpm build` (12/12 tâches), migrations 0001→0037, rerun et status sans pending.
-  Logs locaux : `/tmp/fideleo-reviewed-final-check.log`, `/tmp/fideleo-reviewed-final-build.log`,
-  `/tmp/fideleo-reviewed-final-rerun.log` ; navigateur `/tmp/fideleo-reviewed-browser-all.log`.
+- Vérification finale de reprise sur base fraîche `fid46_review_verified` : `pnpm check`
+  (903/903 tests, 143 fichiers), navigateur Business (49/49), `pnpm build` (12/12 tâches),
+  migrations 0001→0038, rerun et status sans pending. Compatibilité OpenAPI avec la base
+  `957ae6654ec9295147a2f259436d33e29c47121a` vérifiée. Le test timeline confirme que
+  les identifiants publics et curseurs ne contiennent plus les UUID des faits sources.
 - Un passage a révélé un deadlock `40P01` entre deux workers de tiers dans le test FID-42.
   Le reviewer l'a reproduit indépendamment sur 0001→0035 sans FID-46 : ordre de verrous inversé
   entre backfill et traitement des échéances (`0032`). Défaut préexistant conservé visible,
@@ -100,6 +103,10 @@
   `/tmp/fid42-baseline-deadlock.log` et `/tmp/fid42-baseline-deadlock.cjs`.
 - CI distante et revue du SHA final sont des gates avant merge ; vérification post-merge avant Jira Done.
   La recette du login WorkOS réel reste une limite explicite, sans déploiement revendiqué.
+- Revue indépendante de reprise : le SHA initial `f514187` exposait des UUID de faits internes
+  dans la timeline et ses curseurs, contrairement au critère Jira de non-exposition des clés
+  techniques. Correction additive 0038 et assertions de non-exposition validées. CI du SHA
+  corrigé à vérifier sur la PR avant merge.
 
 ### Reproduction et rollback
 

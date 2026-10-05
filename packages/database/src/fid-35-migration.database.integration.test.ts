@@ -139,6 +139,7 @@ describe('FID-35 migration upgrade from FID-34', () => {
         '0035_fid_44_local_calendar_streaks.sql',
         '0036_fid_46_customer_360.sql',
         '0037_fid_46_timeline_transaction_visibility.sql',
+        '0038_fid_46_opaque_timeline_ids.sql',
       ],
       pending: [],
     });
