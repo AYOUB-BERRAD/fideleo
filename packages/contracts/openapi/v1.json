@@ -5370,6 +5370,1301 @@
           }
         }
       }
+    },
+    "/tenants/{tenantId}/campaigns": {
+      "get": {
+        "operationId": "listCampaigns",
+        "summary": "listCampaigns",
+        "security": [
+          {
+            "workOsBearer": []
+          }
+        ],
+        "x-fideleo-audience": "staff",
+        "x-fideleo-permission": "campaigns.approve",
+        "description": "Owner/Marketing only, current tenant/store and segment predicate permissions rechecked. EMAIL plain text; no provider or delivery. Approval freezes up to1000 candidates in one snapshot; scheduledAt must be future and within366days. Scheduling activates that unchanged approved date; edits invalidate approval and schedule. Marketing receives neither recipient IDs nor eligibility counts. Pause invalidates approval; reapproval is required. No external effect.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Internal campaign result",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "AUTHENTICATION_REQUIRED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_ACCESS_DENIED",
+              "STAFF_ACCESS_DENIED",
+              "STAFF_MEMBERSHIP_REVOKED",
+              "STAFF_IDENTITY_REVOKED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_NOT_FOUND"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_SOURCE_CHANGED",
+              "CAMPAIGN_STATE_CONFLICT"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_VERSION_CONFLICT"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_INVALID",
+              "CAMPAIGN_AUDIENCE_LIMIT",
+              "VALIDATION_FAILED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_UNAVAILABLE",
+              "IDENTITY_PROVIDER_UNAVAILABLE"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createCampaign",
+        "summary": "createCampaign",
+        "security": [
+          {
+            "workOsBearer": []
+          }
+        ],
+        "x-fideleo-audience": "staff",
+        "x-fideleo-permission": "campaigns.approve",
+        "description": "Owner/Marketing only, current tenant/store and segment predicate permissions rechecked. EMAIL plain text; no provider or delivery. Approval freezes up to1000 candidates in one snapshot; scheduledAt must be future and within366days. Scheduling activates that unchanged approved date; edits invalidate approval and schedule. Marketing receives neither recipient IDs nor eligibility counts. Pause invalidates approval; reapproval is required. No external effect.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Client-generated campaign UUID. Exact creation retry returns the same campaign; a changed payload conflicts."
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Internal campaign result",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Campaign"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "AUTHENTICATION_REQUIRED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_ACCESS_DENIED",
+              "STAFF_ACCESS_DENIED",
+              "STAFF_MEMBERSHIP_REVOKED",
+              "STAFF_IDENTITY_REVOKED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_NOT_FOUND"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_SOURCE_CHANGED",
+              "CAMPAIGN_STATE_CONFLICT"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_VERSION_CONFLICT"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_INVALID",
+              "CAMPAIGN_AUDIENCE_LIMIT",
+              "VALIDATION_FAILED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_UNAVAILABLE",
+              "IDENTITY_PROVIDER_UNAVAILABLE"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveCampaign"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tenants/{tenantId}/campaigns/{id}": {
+      "get": {
+        "operationId": "getCampaign",
+        "summary": "getCampaign",
+        "security": [
+          {
+            "workOsBearer": []
+          }
+        ],
+        "x-fideleo-audience": "staff",
+        "x-fideleo-permission": "campaigns.approve",
+        "description": "Owner/Marketing only, current tenant/store and segment predicate permissions rechecked. EMAIL plain text; no provider or delivery. Approval freezes up to1000 candidates in one snapshot; scheduledAt must be future and within366days. Scheduling activates that unchanged approved date; edits invalidate approval and schedule. Marketing receives neither recipient IDs nor eligibility counts. Pause invalidates approval; reapproval is required. No external effect.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Internal campaign result",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Campaign"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "AUTHENTICATION_REQUIRED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_ACCESS_DENIED",
+              "STAFF_ACCESS_DENIED",
+              "STAFF_MEMBERSHIP_REVOKED",
+              "STAFF_IDENTITY_REVOKED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_NOT_FOUND"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_SOURCE_CHANGED",
+              "CAMPAIGN_STATE_CONFLICT"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_VERSION_CONFLICT"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_INVALID",
+              "CAMPAIGN_AUDIENCE_LIMIT",
+              "VALIDATION_FAILED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_UNAVAILABLE",
+              "IDENTITY_PROVIDER_UNAVAILABLE"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "updateCampaign",
+        "summary": "updateCampaign",
+        "security": [
+          {
+            "workOsBearer": []
+          }
+        ],
+        "x-fideleo-audience": "staff",
+        "x-fideleo-permission": "campaigns.approve",
+        "description": "Owner/Marketing only, current tenant/store and segment predicate permissions rechecked. EMAIL plain text; no provider or delivery. Approval freezes up to1000 candidates in one snapshot; scheduledAt must be future and within366days. Scheduling activates that unchanged approved date; edits invalidate approval and schedule. Marketing receives neither recipient IDs nor eligibility counts. Pause invalidates approval; reapproval is required. No external effect.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\"[1-9][0-9]{0,9}\"$"
+            },
+            "description": "Observed revision ETag, bounded to2147483647."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Internal campaign result",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Campaign"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "AUTHENTICATION_REQUIRED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_ACCESS_DENIED",
+              "STAFF_ACCESS_DENIED",
+              "STAFF_MEMBERSHIP_REVOKED",
+              "STAFF_IDENTITY_REVOKED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_NOT_FOUND"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_SOURCE_CHANGED",
+              "CAMPAIGN_STATE_CONFLICT"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_VERSION_CONFLICT"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_INVALID",
+              "CAMPAIGN_AUDIENCE_LIMIT",
+              "VALIDATION_FAILED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_UNAVAILABLE",
+              "IDENTITY_PROVIDER_UNAVAILABLE"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveCampaign"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tenants/{tenantId}/campaigns/preview": {
+      "post": {
+        "operationId": "previewCampaign",
+        "summary": "previewCampaign",
+        "security": [
+          {
+            "workOsBearer": []
+          }
+        ],
+        "x-fideleo-audience": "staff",
+        "x-fideleo-permission": "campaigns.approve",
+        "description": "Owner/Marketing only, current tenant/store and segment predicate permissions rechecked. EMAIL plain text; no provider or delivery. Approval freezes up to1000 candidates in one snapshot; scheduledAt must be future and within366days. Scheduling activates that unchanged approved date; edits invalidate approval and schedule. Marketing receives neither recipient IDs nor eligibility counts. Pause invalidates approval; reapproval is required. No external effect.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Internal campaign result",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignPreview"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "AUTHENTICATION_REQUIRED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_ACCESS_DENIED",
+              "STAFF_ACCESS_DENIED",
+              "STAFF_MEMBERSHIP_REVOKED",
+              "STAFF_IDENTITY_REVOKED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_NOT_FOUND"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_SOURCE_CHANGED",
+              "CAMPAIGN_STATE_CONFLICT"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_VERSION_CONFLICT"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_INVALID",
+              "CAMPAIGN_AUDIENCE_LIMIT",
+              "VALIDATION_FAILED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_UNAVAILABLE",
+              "IDENTITY_PROVIDER_UNAVAILABLE"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveCampaign"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tenants/{tenantId}/campaigns/{id}/approve": {
+      "post": {
+        "operationId": "approveCampaign",
+        "summary": "approveCampaign",
+        "security": [
+          {
+            "workOsBearer": []
+          }
+        ],
+        "x-fideleo-audience": "staff",
+        "x-fideleo-permission": "campaigns.approve",
+        "description": "Owner/Marketing only, current tenant/store and segment predicate permissions rechecked. EMAIL plain text; no provider or delivery. Approval freezes up to1000 candidates in one snapshot; scheduledAt must be future and within366days. Scheduling activates that unchanged approved date; edits invalidate approval and schedule. Marketing receives neither recipient IDs nor eligibility counts. Pause invalidates approval; reapproval is required. No external effect.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\"[1-9][0-9]{0,9}\"$"
+            },
+            "description": "Observed revision ETag, bounded to2147483647."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Internal campaign result",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Campaign"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "AUTHENTICATION_REQUIRED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_ACCESS_DENIED",
+              "STAFF_ACCESS_DENIED",
+              "STAFF_MEMBERSHIP_REVOKED",
+              "STAFF_IDENTITY_REVOKED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_NOT_FOUND"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_SOURCE_CHANGED",
+              "CAMPAIGN_STATE_CONFLICT"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_VERSION_CONFLICT"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_INVALID",
+              "CAMPAIGN_AUDIENCE_LIMIT",
+              "VALIDATION_FAILED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_UNAVAILABLE",
+              "IDENTITY_PROVIDER_UNAVAILABLE"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CampaignAction"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tenants/{tenantId}/campaigns/{id}/schedule": {
+      "post": {
+        "operationId": "scheduleCampaign",
+        "summary": "scheduleCampaign",
+        "security": [
+          {
+            "workOsBearer": []
+          }
+        ],
+        "x-fideleo-audience": "staff",
+        "x-fideleo-permission": "campaigns.send",
+        "description": "Owner/Marketing only, current tenant/store and segment predicate permissions rechecked. EMAIL plain text; no provider or delivery. Approval freezes up to1000 candidates in one snapshot; scheduledAt must be future and within366days. Scheduling activates that unchanged approved date; edits invalidate approval and schedule. Marketing receives neither recipient IDs nor eligibility counts. Pause invalidates approval; reapproval is required. No external effect.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\"[1-9][0-9]{0,9}\"$"
+            },
+            "description": "Observed revision ETag, bounded to2147483647."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Internal campaign result",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Campaign"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "AUTHENTICATION_REQUIRED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_ACCESS_DENIED",
+              "STAFF_ACCESS_DENIED",
+              "STAFF_MEMBERSHIP_REVOKED",
+              "STAFF_IDENTITY_REVOKED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_NOT_FOUND"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_SOURCE_CHANGED",
+              "CAMPAIGN_STATE_CONFLICT"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_VERSION_CONFLICT"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_INVALID",
+              "CAMPAIGN_AUDIENCE_LIMIT",
+              "VALIDATION_FAILED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_UNAVAILABLE",
+              "IDENTITY_PROVIDER_UNAVAILABLE"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CampaignAction"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tenants/{tenantId}/campaigns/{id}/pause": {
+      "post": {
+        "operationId": "pauseCampaign",
+        "summary": "pauseCampaign",
+        "security": [
+          {
+            "workOsBearer": []
+          }
+        ],
+        "x-fideleo-audience": "staff",
+        "x-fideleo-permission": "campaigns.approve",
+        "description": "Owner/Marketing only, current tenant/store and segment predicate permissions rechecked. EMAIL plain text; no provider or delivery. Approval freezes up to1000 candidates in one snapshot; scheduledAt must be future and within366days. Scheduling activates that unchanged approved date; edits invalidate approval and schedule. Marketing receives neither recipient IDs nor eligibility counts. Pause invalidates approval; reapproval is required. No external effect.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\"[1-9][0-9]{0,9}\"$"
+            },
+            "description": "Observed revision ETag, bounded to2147483647."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Internal campaign result",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Campaign"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "AUTHENTICATION_REQUIRED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_ACCESS_DENIED",
+              "STAFF_ACCESS_DENIED",
+              "STAFF_MEMBERSHIP_REVOKED",
+              "STAFF_IDENTITY_REVOKED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_NOT_FOUND"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_SOURCE_CHANGED",
+              "CAMPAIGN_STATE_CONFLICT"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_VERSION_CONFLICT"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_INVALID",
+              "CAMPAIGN_AUDIENCE_LIMIT",
+              "VALIDATION_FAILED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Bounded error without recipient data",
+            "x-fideleo-error-codes": [
+              "CAMPAIGN_UNAVAILABLE",
+              "IDENTITY_PROVIDER_UNAVAILABLE"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CampaignAction"
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -8638,6 +9933,14 @@
       "ApiErrorCode": {
         "type": "string",
         "enum": [
+        "CAMPAIGN_INVALID",
+        "CAMPAIGN_NOT_FOUND",
+        "CAMPAIGN_ACCESS_DENIED",
+        "CAMPAIGN_VERSION_CONFLICT",
+        "CAMPAIGN_SOURCE_CHANGED",
+        "CAMPAIGN_STATE_CONFLICT",
+        "CAMPAIGN_AUDIENCE_LIMIT",
+        "CAMPAIGN_UNAVAILABLE",
           "ADJUSTMENT_ACTIVITY_NOT_FOUND",
           "ADJUSTMENT_INVALID",
           "ADJUSTMENT_SOURCE_CONFLICT",
@@ -8791,6 +10094,14 @@
           "VALIDATION_FAILED"
         ],
         "x-fideleo-statuses": {
+        "CAMPAIGN_INVALID": [422],
+        "CAMPAIGN_NOT_FOUND": [404],
+        "CAMPAIGN_ACCESS_DENIED": [403],
+        "CAMPAIGN_VERSION_CONFLICT": [412],
+        "CAMPAIGN_SOURCE_CHANGED": [409],
+        "CAMPAIGN_STATE_CONFLICT": [409],
+        "CAMPAIGN_AUDIENCE_LIMIT": [422],
+        "CAMPAIGN_UNAVAILABLE": [503],
           "ADJUSTMENT_ACTIVITY_NOT_FOUND": [404],
           "ADJUSTMENT_INVALID": [422],
           "ADJUSTMENT_SOURCE_CONFLICT": [409],
@@ -11089,6 +12400,272 @@
         },
         "required": [
           "updated"
+        ],
+        "additionalProperties": false
+      },
+      "CampaignContent": {
+        "type": "object",
+        "properties": {
+          "subject": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "body": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 10000
+          }
+        },
+        "required": [
+          "subject",
+          "body"
+        ],
+        "additionalProperties": false
+      },
+      "SaveCampaign": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "channel": {
+            "type": "string",
+            "const": "EMAIL"
+          },
+          "content": {
+            "$ref": "#/components/schemas/CampaignContent"
+          },
+          "segmentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "segmentVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "scheduledAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "name",
+          "channel",
+          "content",
+          "segmentId",
+          "segmentVersion",
+          "scheduledAt"
+        ],
+        "additionalProperties": false
+      },
+      "CampaignAction": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "Campaign": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "channel": {
+            "type": "string",
+            "const": "EMAIL"
+          },
+          "content": {
+            "$ref": "#/components/schemas/CampaignContent"
+          },
+          "segmentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "segmentVersion": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "scheduledAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "APPROVED",
+              "SCHEDULED",
+              "PREPARED",
+              "PAUSED"
+            ]
+          },
+          "definition": {
+            "$ref": "#/components/schemas/SegmentDefinition"
+          },
+          "delivery": {
+            "type": "string",
+            "const": "NOT_CONFIGURED"
+          },
+          "approvedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "audienceAsOf": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "audienceCount": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "preparedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "accessContext": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "description": "Opaque actor/role/store-context fingerprint. A changed value requires clearing previous protected UI state; never an authorization token."
+          }
+        },
+        "required": [
+          "name",
+          "channel",
+          "content",
+          "segmentId",
+          "segmentVersion",
+          "scheduledAt",
+          "id",
+          "revision",
+          "version",
+          "status",
+          "definition",
+          "delivery",
+          "approvedAt",
+          "audienceAsOf",
+          "audienceCount",
+          "preparedAt",
+          "createdAt",
+          "updatedAt",
+          "accessContext"
+        ],
+        "additionalProperties": false,
+        "description": "PREPARED is internal, timestamped preparation only, never sent/delivered or a durable consent authorization. audienceCount is the frozen candidate count, never an eligible-recipient count. No recipient IDs or contact data are exposed."
+      },
+      "CampaignList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Campaign"
+            }
+          },
+          "nextAfter": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "asOf": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "accessContext": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "description": "Opaque actor/role/store-context fingerprint. A changed value requires clearing previous protected UI state; never an authorization token."
+          }
+        },
+        "required": [
+          "items",
+          "nextAfter",
+          "asOf",
+          "accessContext"
+        ],
+        "additionalProperties": false
+      },
+      "CampaignPreview": {
+        "type": "object",
+        "properties": {
+          "content": {
+            "$ref": "#/components/schemas/CampaignContent"
+          },
+          "channel": {
+            "type": "string",
+            "const": "EMAIL"
+          },
+          "totalCandidates": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "asOf": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "delivery": {
+            "type": "string",
+            "const": "NOT_CONFIGURED"
+          },
+          "accessContext": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "description": "Opaque actor/role/store-context fingerprint. A changed value requires clearing previous protected UI state; never an authorization token."
+          }
+        },
+        "required": [
+          "content",
+          "channel",
+          "totalCandidates",
+          "asOf",
+          "delivery",
+          "accessContext"
         ],
         "additionalProperties": false
       }

@@ -43,5 +43,5 @@
 - Retrait effectif à la prochaine lecture serveur ; une page déjà ouverte reste un état daté jusqu'à son actualisation/navigation. Aucun push temps réel n'est revendiqué.
 - WorkOS réel et appareil mobile physique non validés. Le test production local vérifie des redirections vers AuthKit avec les placeholders documentés, sans authentification réelle ni requête navigateur externe.
 - Aucun push, PR, merge, déploiement, modification Jira/Confluence ou publication externe. Jira n'est pas marqué Done. Base locale FID-47/48 et correctifs non mergés conservée ; FID-72 reste sur sa branche indépendante.
-- FID-49 reste bloqué par l'acceptation du gate Campaign/ADR-009. FID-47 n'a pas été repris ici et FID-76/déploiements restent hors périmètre.
+- À ce checkpoint FID-73, FID-49 restait bloqué par le gate Campaign/ADR-009. La décision ultérieure [FID-49 interne](../../adr-009-fid-49-internal.md) autorise seulement sa préparation interne ; le gate fournisseur reste proposé. FID-47 n'a pas été repris ici et FID-76/déploiements restent hors périmètre.
 - Rollback fonctionnel : retirer l'opt-in tenant/store par Owner ; suspension masque aussi la publication. Pas de down migration destructive. Les sauvegardes locales seules ne garantissent pas la persistance après perte du workspace.

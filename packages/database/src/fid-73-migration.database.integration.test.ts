@@ -14,7 +14,7 @@ describe('FID-73 additive migration', () => {
     it(
       upgrade
         ? 'upgrades0043 preserving existing private rows, functions and checksums'
-        : 'installs44 fresh, FORCE RLS and reruns idempotently',
+        : 'installs45 fresh, FORCE RLS and reruns idempotently',
       async () => {
         const admin = new Pool({ connectionString: url }),
           name = 'fid73_' + randomUUID().replaceAll('-', ''),
@@ -51,8 +51,8 @@ describe('FID-73 additive migration', () => {
             );
           }
           const applied = await runMigrations(owner, directory);
-          expect(applied.applied).toHaveLength(upgrade ? 1 : 44);
-          expect(applied.applied.at(-1)).toBe('0044_fid_73_public_directory.sql');
+          expect(applied.applied).toHaveLength(upgrade ? 2 : 45);
+          expect(applied.applied.at(-1)).toBe('0045_fid_49_internal_campaigns.sql');
           expect(await runMigrations(owner, directory)).toEqual({ applied: [], pending: [] });
           expect(await runMigrations(owner, directory, false)).toEqual({
             applied: [],
@@ -87,7 +87,7 @@ describe('FID-73 additive migration', () => {
             expect(
               (
                 await owner.query(
-                  "SELECT oid::regprocedure::text AS name,md5(pg_get_functiondef(oid)) AS digest FROM pg_proc WHERE pronamespace='public'::regnamespace AND prokind='f' AND proname NOT LIKE 'fideleo%_directory%' ORDER BY oid::regprocedure::text",
+                  "SELECT oid::regprocedure::text AS name,md5(pg_get_functiondef(oid)) AS digest FROM pg_proc WHERE pronamespace='public'::regnamespace AND prokind='f' AND proname NOT LIKE 'fideleo%_directory%' AND proname NOT LIKE 'fideleo%campaign%' ORDER BY oid::regprocedure::text",
                 )
               ).rows,
             ).toEqual(functions);

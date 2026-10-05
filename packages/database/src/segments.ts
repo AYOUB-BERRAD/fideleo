@@ -106,6 +106,19 @@ const publishedVersion = `SELECT v.id FROM program_version v JOIN loyalty_progra
   AND (v.retired_at IS NULL OR $2<v.retired_at)
   ORDER BY v.published_at DESC,v.effective_from DESC,v.version DESC,v.id LIMIT 1`;
 
+/** Shared source guard for every consumer of the canonical selector. */
+export async function segmentAudienceAvailable(
+  client: PoolClient,
+  tenant: string,
+  definition: SegmentDefinition,
+  asOf: string,
+) {
+  return (
+    !definition.rules.some((rule) => rule.field === 'tier') ||
+    (await client.query(publishedVersion, [tenant, asOf])).rowCount !== 0
+  );
+}
+
 export class PostgresSegmentRepository {
   constructor(
     private readonly pool: Pool,
@@ -212,9 +225,7 @@ export class PostgresSegmentRepository {
         cursor = decode(query.cursor, scope, now),
         asOf = cursor?.asOf ?? now.toISOString();
       if (access === 'AGGREGATE' && query.cursor) throw new SegmentError('SEGMENT_INVALID');
-      const tierRule = definition.rules.find((rule) => rule.field === 'tier');
-      const available =
-        !tierRule || (await client.query(publishedVersion, [tenant, asOf])).rowCount !== 0;
+      const available = await segmentAudienceAvailable(client, tenant, definition, asOf);
       if (!available)
         return {
           access,
@@ -267,6 +278,8 @@ export async function readSegmentAudience(
   afterId: string | null = null,
   membershipId?: string,
 ) {
+  if (!(await segmentAudienceAvailable(client, tenant, definition, asOf)))
+    throw new SegmentError('SEGMENT_PREVIEW_UNAVAILABLE');
   const values: unknown[] = [tenant, asOf, definition.storeIds];
   const param = (value: unknown) => {
     values.push(value);

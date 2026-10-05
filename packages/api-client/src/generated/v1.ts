@@ -1273,6 +1273,134 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/tenants/{tenantId}/campaigns': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * listCampaigns
+     * @description Owner/Marketing only, current tenant/store and segment predicate permissions rechecked. EMAIL plain text; no provider or delivery. Approval freezes up to1000 candidates in one snapshot; scheduledAt must be future and within366days. Scheduling activates that unchanged approved date; edits invalidate approval and schedule. Marketing receives neither recipient IDs nor eligibility counts. Pause invalidates approval; reapproval is required. No external effect.
+     */
+    get: operations['listCampaigns'];
+    put?: never;
+    /**
+     * createCampaign
+     * @description Owner/Marketing only, current tenant/store and segment predicate permissions rechecked. EMAIL plain text; no provider or delivery. Approval freezes up to1000 candidates in one snapshot; scheduledAt must be future and within366days. Scheduling activates that unchanged approved date; edits invalidate approval and schedule. Marketing receives neither recipient IDs nor eligibility counts. Pause invalidates approval; reapproval is required. No external effect.
+     */
+    post: operations['createCampaign'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/tenants/{tenantId}/campaigns/{id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * getCampaign
+     * @description Owner/Marketing only, current tenant/store and segment predicate permissions rechecked. EMAIL plain text; no provider or delivery. Approval freezes up to1000 candidates in one snapshot; scheduledAt must be future and within366days. Scheduling activates that unchanged approved date; edits invalidate approval and schedule. Marketing receives neither recipient IDs nor eligibility counts. Pause invalidates approval; reapproval is required. No external effect.
+     */
+    get: operations['getCampaign'];
+    /**
+     * updateCampaign
+     * @description Owner/Marketing only, current tenant/store and segment predicate permissions rechecked. EMAIL plain text; no provider or delivery. Approval freezes up to1000 candidates in one snapshot; scheduledAt must be future and within366days. Scheduling activates that unchanged approved date; edits invalidate approval and schedule. Marketing receives neither recipient IDs nor eligibility counts. Pause invalidates approval; reapproval is required. No external effect.
+     */
+    put: operations['updateCampaign'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/tenants/{tenantId}/campaigns/{id}/approve': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * approveCampaign
+     * @description Owner/Marketing only, current tenant/store and segment predicate permissions rechecked. EMAIL plain text; no provider or delivery. Approval freezes up to1000 candidates in one snapshot; scheduledAt must be future and within366days. Scheduling activates that unchanged approved date; edits invalidate approval and schedule. Marketing receives neither recipient IDs nor eligibility counts. Pause invalidates approval; reapproval is required. No external effect.
+     */
+    post: operations['approveCampaign'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/tenants/{tenantId}/campaigns/{id}/pause': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * pauseCampaign
+     * @description Owner/Marketing only, current tenant/store and segment predicate permissions rechecked. EMAIL plain text; no provider or delivery. Approval freezes up to1000 candidates in one snapshot; scheduledAt must be future and within366days. Scheduling activates that unchanged approved date; edits invalidate approval and schedule. Marketing receives neither recipient IDs nor eligibility counts. Pause invalidates approval; reapproval is required. No external effect.
+     */
+    post: operations['pauseCampaign'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/tenants/{tenantId}/campaigns/{id}/schedule': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * scheduleCampaign
+     * @description Owner/Marketing only, current tenant/store and segment predicate permissions rechecked. EMAIL plain text; no provider or delivery. Approval freezes up to1000 candidates in one snapshot; scheduledAt must be future and within366days. Scheduling activates that unchanged approved date; edits invalidate approval and schedule. Marketing receives neither recipient IDs nor eligibility counts. Pause invalidates approval; reapproval is required. No external effect.
+     */
+    post: operations['scheduleCampaign'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/tenants/{tenantId}/campaigns/preview': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * previewCampaign
+     * @description Owner/Marketing only, current tenant/store and segment predicate permissions rechecked. EMAIL plain text; no provider or delivery. Approval freezes up to1000 candidates in one snapshot; scheduledAt must be future and within366days. Scheduling activates that unchanged approved date; edits invalidate approval and schedule. Marketing receives neither recipient IDs nor eligibility counts. Pause invalidates approval; reapproval is required. No external effect.
+     */
+    post: operations['previewCampaign'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/tenants/{tenantId}/crm/audit': {
     parameters: {
       query?: never;
@@ -1790,6 +1918,14 @@ export interface components {
     };
     /** @enum {string} */
     ApiErrorCode:
+      | 'CAMPAIGN_INVALID'
+      | 'CAMPAIGN_NOT_FOUND'
+      | 'CAMPAIGN_ACCESS_DENIED'
+      | 'CAMPAIGN_VERSION_CONFLICT'
+      | 'CAMPAIGN_SOURCE_CHANGED'
+      | 'CAMPAIGN_STATE_CONFLICT'
+      | 'CAMPAIGN_AUDIENCE_LIMIT'
+      | 'CAMPAIGN_UNAVAILABLE'
       | 'ADJUSTMENT_ACTIVITY_NOT_FOUND'
       | 'ADJUSTMENT_INVALID'
       | 'ADJUSTMENT_SOURCE_CONFLICT'
@@ -2114,6 +2250,66 @@ export interface components {
         id: string;
         name: string;
       }[];
+    };
+    /** @description PREPARED is internal, timestamped preparation only, never sent/delivered or a durable consent authorization. audienceCount is the frozen candidate count, never an eligible-recipient count. No recipient IDs or contact data are exposed. */
+    Campaign: {
+      /** @description Opaque actor/role/store-context fingerprint. A changed value requires clearing previous protected UI state; never an authorization token. */
+      accessContext: string;
+      /** Format: date-time */
+      approvedAt: string | null;
+      /** Format: date-time */
+      audienceAsOf: string | null;
+      audienceCount: number | null;
+      /** @constant */
+      channel: 'EMAIL';
+      content: components['schemas']['CampaignContent'];
+      /** Format: date-time */
+      createdAt: string;
+      definition: components['schemas']['SegmentDefinition'];
+      /** @constant */
+      delivery: 'NOT_CONFIGURED';
+      /** Format: uuid */
+      id: string;
+      name: string;
+      /** Format: date-time */
+      preparedAt: string | null;
+      revision: number;
+      /** Format: date-time */
+      scheduledAt: string | null;
+      /** Format: uuid */
+      segmentId: string;
+      segmentVersion: number;
+      /** @enum {string} */
+      status: 'DRAFT' | 'APPROVED' | 'SCHEDULED' | 'PREPARED' | 'PAUSED';
+      /** Format: date-time */
+      updatedAt: string;
+      version: number;
+    };
+    CampaignAction: Record<string, never>;
+    CampaignContent: {
+      body: string;
+      subject: string;
+    };
+    CampaignList: {
+      /** @description Opaque actor/role/store-context fingerprint. A changed value requires clearing previous protected UI state; never an authorization token. */
+      accessContext: string;
+      /** Format: date-time */
+      asOf: string;
+      items: components['schemas']['Campaign'][];
+      /** Format: uuid */
+      nextAfter: string | null;
+    };
+    CampaignPreview: {
+      /** @description Opaque actor/role/store-context fingerprint. A changed value requires clearing previous protected UI state; never an authorization token. */
+      accessContext: string;
+      /** Format: date-time */
+      asOf: string;
+      /** @constant */
+      channel: 'EMAIL';
+      content: components['schemas']['CampaignContent'];
+      /** @constant */
+      delivery: 'NOT_CONFIGURED';
+      totalCandidates: number;
     };
     ChallengeDefinition: components['schemas']['ChallengeDefinitionInput'] & {
       /** Format: uuid */
@@ -3627,6 +3823,17 @@ export interface components {
       costUnits: string;
       description: string;
       unit: components['schemas']['ProgramMode'];
+    };
+    SaveCampaign: {
+      /** @constant */
+      channel: 'EMAIL';
+      content: components['schemas']['CampaignContent'];
+      name: string;
+      /** Format: date-time */
+      scheduledAt: string | null;
+      /** Format: uuid */
+      segmentId: string;
+      segmentVersion: number;
     };
     SaveSegment: {
       definition: components['schemas']['SegmentDefinition'];
@@ -7275,6 +7482,747 @@ export interface operations {
       };
       /** @description Payload invalide */
       422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  listCampaigns: {
+    parameters: {
+      query?: {
+        after?: string;
+        limit?: number;
+      };
+      header?: never;
+      path: {
+        tenantId: components['parameters']['TenantId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Internal campaign result */
+      200: {
+        headers: {
+          'Cache-Control'?: 'no-store';
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CampaignList'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      412: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  createCampaign: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Client-generated campaign UUID. Exact creation retry returns the same campaign; a changed payload conflicts. */
+        'Idempotency-Key': string;
+      };
+      path: {
+        tenantId: components['parameters']['TenantId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SaveCampaign'];
+      };
+    };
+    responses: {
+      /** @description Internal campaign result */
+      201: {
+        headers: {
+          'Cache-Control'?: 'no-store';
+          ETag?: string;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Campaign'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      412: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  getCampaign: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+        tenantId: components['parameters']['TenantId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Internal campaign result */
+      200: {
+        headers: {
+          'Cache-Control'?: 'no-store';
+          ETag?: string;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Campaign'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      412: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  updateCampaign: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Observed revision ETag, bounded to2147483647. */
+        'If-Match': string;
+      };
+      path: {
+        id: string;
+        tenantId: components['parameters']['TenantId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SaveCampaign'];
+      };
+    };
+    responses: {
+      /** @description Internal campaign result */
+      200: {
+        headers: {
+          'Cache-Control'?: 'no-store';
+          ETag?: string;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Campaign'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      412: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  approveCampaign: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Observed revision ETag, bounded to2147483647. */
+        'If-Match': string;
+      };
+      path: {
+        id: string;
+        tenantId: components['parameters']['TenantId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CampaignAction'];
+      };
+    };
+    responses: {
+      /** @description Internal campaign result */
+      200: {
+        headers: {
+          'Cache-Control'?: 'no-store';
+          ETag?: string;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Campaign'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      412: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  pauseCampaign: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Observed revision ETag, bounded to2147483647. */
+        'If-Match': string;
+      };
+      path: {
+        id: string;
+        tenantId: components['parameters']['TenantId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CampaignAction'];
+      };
+    };
+    responses: {
+      /** @description Internal campaign result */
+      200: {
+        headers: {
+          'Cache-Control'?: 'no-store';
+          ETag?: string;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Campaign'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      412: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  scheduleCampaign: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Observed revision ETag, bounded to2147483647. */
+        'If-Match': string;
+      };
+      path: {
+        id: string;
+        tenantId: components['parameters']['TenantId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CampaignAction'];
+      };
+    };
+    responses: {
+      /** @description Internal campaign result */
+      200: {
+        headers: {
+          'Cache-Control'?: 'no-store';
+          ETag?: string;
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Campaign'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      412: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  previewCampaign: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tenantId: components['parameters']['TenantId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['SaveCampaign'];
+      };
+    };
+    responses: {
+      /** @description Internal campaign result */
+      200: {
+        headers: {
+          'Cache-Control'?: 'no-store';
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CampaignPreview'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      412: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Bounded error without recipient data */
+      503: {
         headers: {
           [name: string]: unknown;
         };

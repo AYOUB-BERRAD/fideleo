@@ -49,3 +49,5 @@ export { PostgresSegmentRepository } from './segments';
 
 export * from './crm-governance';
 export { PostgresPublicDirectoryRepository } from './public-directory';
+
+export * from './campaigns';

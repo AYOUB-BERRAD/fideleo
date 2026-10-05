@@ -1671,6 +1671,15 @@ export function parseUpdateProgramDraftConfigurationRequest(
 }
 
 export const apiErrorCodeValues = [
+  'CAMPAIGN_INVALID',
+  'CAMPAIGN_NOT_FOUND',
+  'CAMPAIGN_ACCESS_DENIED',
+  'CAMPAIGN_VERSION_CONFLICT',
+  'CAMPAIGN_SOURCE_CHANGED',
+  'CAMPAIGN_STATE_CONFLICT',
+  'CAMPAIGN_AUDIENCE_LIMIT',
+  'CAMPAIGN_UNAVAILABLE',
+
   'ADJUSTMENT_ACTIVITY_NOT_FOUND',
   'ADJUSTMENT_INVALID',
   'ADJUSTMENT_SOURCE_CONFLICT',
@@ -1828,6 +1837,15 @@ export const apiErrorCodeSchema = z.enum(apiErrorCodeValues);
 export type ApiErrorCode = z.infer<typeof apiErrorCodeSchema>;
 
 export const apiErrorStatuses = {
+  CAMPAIGN_INVALID: [422],
+  CAMPAIGN_NOT_FOUND: [404],
+  CAMPAIGN_ACCESS_DENIED: [403],
+  CAMPAIGN_VERSION_CONFLICT: [412],
+  CAMPAIGN_SOURCE_CHANGED: [409],
+  CAMPAIGN_STATE_CONFLICT: [409],
+  CAMPAIGN_AUDIENCE_LIMIT: [422],
+  CAMPAIGN_UNAVAILABLE: [503],
+
   ADJUSTMENT_ACTIVITY_NOT_FOUND: [404],
   ADJUSTMENT_INVALID: [422],
   ADJUSTMENT_SOURCE_CONFLICT: [409],
@@ -2544,3 +2562,5 @@ export {
   type PublicDirectoryPage,
   type DirectorySettings,
 } from './public-directory';
+
+export * from './campaigns';

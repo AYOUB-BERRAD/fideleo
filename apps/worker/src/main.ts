@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { parseWorkerEnvironment } from '@fideleo/config';
 import {
   PostgresCrmExportProcessor,
+  PostgresCampaignPreparationProcessor,
   PostgresLoyaltyExpirationProcessor,
   PostgresOutboxDeliveryRepository,
   PostgresPosInboxProcessor,
@@ -70,6 +71,7 @@ async function bootstrap() {
     { retryDelayMs: environment.TIER_REEVALUATION_POLL_MS },
   );
   const crmExports = new PostgresCrmExportProcessor(pool, runtimePool);
+  const campaigns = new PostgresCampaignPreparationProcessor(pool);
   let stopping = false;
   const stop = () => {
     stopping = true;
@@ -78,22 +80,31 @@ async function bootstrap() {
   process.once('SIGTERM', stop);
   try {
     while (!stopping) {
-      const [dispatchResult, expirationResult, redemptionResult, posResult, tierResult, crmResult] =
-        await Promise.all([
-          dispatcher.dispatchOnce(),
-          expirationPoller.processOnce(),
-          redemptionExpirationPoller.processOnce(),
-          posInboxPoller.processOnce(),
-          tierReevaluationPoller.processOnce(),
-          crmExports.processDue(),
-        ]);
+      const [
+        dispatchResult,
+        expirationResult,
+        redemptionResult,
+        posResult,
+        tierResult,
+        crmResult,
+        campaignResult,
+      ] = await Promise.all([
+        dispatcher.dispatchOnce(),
+        expirationPoller.processOnce(),
+        redemptionExpirationPoller.processOnce(),
+        posInboxPoller.processOnce(),
+        tierReevaluationPoller.processOnce(),
+        crmExports.processDue(),
+        campaigns.processDue(),
+      ]);
       if (
         dispatchResult.claimed === 0 &&
         expirationResult.claimedAccounts === 0 &&
         redemptionResult.claimed === 0 &&
         posResult.claimed === 0 &&
         tierResult.claimed === 0 &&
-        crmResult.claimed === 0
+        crmResult.claimed === 0 &&
+        campaignResult.claimed === 0
       ) {
         await new Promise((resolve) =>
           setTimeout(

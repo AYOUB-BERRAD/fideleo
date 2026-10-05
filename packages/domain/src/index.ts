@@ -26,3 +26,5 @@ export * from './segments';
 
 export * from './crm-governance';
 export { DirectoryError } from './public-directory';
+
+export * from './campaigns';

@@ -1,3 +1,4 @@
+import { CampaignsController, CampaignDependencies } from './campaigns.controller';
 import {
   PublicDirectoryController,
   DirectorySettingsController,
@@ -185,6 +186,7 @@ export class AppModule {
         DirectorySettingsController,
         Customer360Controller,
         SegmentsController,
+        CampaignsController,
         CrmGovernanceController,
         SessionController,
         CustomerAuthenticationController,
@@ -226,6 +228,7 @@ export class AppModule {
         PublicDirectoryDependencies,
         Customer360Dependencies,
         SegmentDependencies,
+        CampaignDependencies,
         CrmGovernanceDependencies,
         TenantDependencies,
         StoreDependencies,
