@@ -788,7 +788,7 @@
         ],
         "x-fideleo-audience": "staff",
         "x-fideleo-permission": "memberships.read",
-        "description": "customers.read et memberships.read revalidés. Cashier et Manager limité aux magasins : profil minimal, recherche UUID uniquement. CRM complet et notes : Owner/Manager allStores. Aucun accès Marketing/Analyst. Customer CLOSED : email nul, notes masquées. Lecture seule CRM ; les commandes opérationnelles revalident leurs propres sources.",
+        "description": "customers.read et memberships.read revalidés. Cashier et Manager limité aux magasins : profil minimal, recherche UUID uniquement. CRM complet et notes : Owner/Manager allStores. Aucun accès Marketing/Analyst. Customer CLOSED : email nul, notes masquées. Lecture seule CRM ; les commandes opérationnelles revalident leurs propres sources. FID-48 : recherche GET limitée aux UUID Membership. Les emails sont refusés ; utiliser POST /memberships/search. Les anciens curseurs de recherche sont invalidés.",
         "parameters": [
           {
             "$ref": "#/components/parameters/TenantId"
@@ -4516,6 +4516,564 @@
           }
         }
       }
+    },
+    "/tenants/{tenantId}/crm/policy": {
+      "get": {
+        "operationId": "readCrmPolicy",
+        "summary": "readCrmPolicy",
+        "security": [
+          {
+            "workOsBearer": []
+          }
+        ],
+        "x-fideleo-audience": "staff",
+        "x-fideleo-permission": "customers.export",
+        "description": "Owner/Manager uniquement. Droits, magasins et session actifs revalidés. Download réservé au demandeur et au plafond exact de la demande. Aucun fichier ni audience persisté ; contenu recalculé dans un snapshot courant, asOf distinct de preparedAt. Expiration absolue configurable, sans purge de données métier.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "CRM response",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CrmPolicy"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationProblem"
+          },
+          "403": {
+            "$ref": "#/components/responses/CrmProblem403"
+          },
+          "404": {
+            "$ref": "#/components/responses/CrmProblem404"
+          },
+          "409": {
+            "$ref": "#/components/responses/CrmProblem409"
+          },
+          "410": {
+            "$ref": "#/components/responses/CrmProblem410"
+          },
+          "412": {
+            "$ref": "#/components/responses/CrmProblem412"
+          },
+          "422": {
+            "$ref": "#/components/responses/CrmProblem422"
+          },
+          "503": {
+            "$ref": "#/components/responses/CrmProblem503"
+          }
+        }
+      }
+    },
+    "/tenants/{tenantId}/crm/exports": {
+      "get": {
+        "operationId": "listCrmExports",
+        "summary": "listCrmExports",
+        "security": [
+          {
+            "workOsBearer": []
+          }
+        ],
+        "x-fideleo-audience": "staff",
+        "x-fideleo-permission": "customers.export",
+        "description": "Owner/Manager uniquement. Droits, magasins et session actifs revalidés. Download réservé au demandeur et au plafond exact de la demande. Aucun fichier ni audience persisté ; contenu recalculé dans un snapshot courant, asOf distinct de preparedAt. Expiration absolue configurable, sans purge de données métier.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "CRM response",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CrmExportList"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationProblem"
+          },
+          "403": {
+            "$ref": "#/components/responses/CrmProblem403"
+          },
+          "404": {
+            "$ref": "#/components/responses/CrmProblem404"
+          },
+          "409": {
+            "$ref": "#/components/responses/CrmProblem409"
+          },
+          "410": {
+            "$ref": "#/components/responses/CrmProblem410"
+          },
+          "412": {
+            "$ref": "#/components/responses/CrmProblem412"
+          },
+          "422": {
+            "$ref": "#/components/responses/CrmProblem422"
+          },
+          "503": {
+            "$ref": "#/components/responses/CrmProblem503"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createCrmExport",
+        "summary": "createCrmExport",
+        "security": [
+          {
+            "workOsBearer": []
+          }
+        ],
+        "x-fideleo-audience": "staff",
+        "x-fideleo-permission": "customers.export",
+        "description": "Owner/Manager uniquement. Droits, magasins et session actifs revalidés. Download réservé au demandeur et au plafond exact de la demande. Aucun fichier ni audience persisté ; contenu recalculé dans un snapshot courant, asOf distinct de preparedAt. Expiration absolue configurable, sans purge de données métier.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "CRM response",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CrmExportJob"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationProblem"
+          },
+          "403": {
+            "$ref": "#/components/responses/CrmProblem403"
+          },
+          "404": {
+            "$ref": "#/components/responses/CrmProblem404"
+          },
+          "409": {
+            "$ref": "#/components/responses/CrmProblem409"
+          },
+          "410": {
+            "$ref": "#/components/responses/CrmProblem410"
+          },
+          "412": {
+            "$ref": "#/components/responses/CrmProblem412"
+          },
+          "422": {
+            "$ref": "#/components/responses/CrmProblem422"
+          },
+          "503": {
+            "$ref": "#/components/responses/CrmProblem503"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCrmExport"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tenants/{tenantId}/crm/exports/{id}": {
+      "get": {
+        "operationId": "readCrmExport",
+        "summary": "readCrmExport",
+        "security": [
+          {
+            "workOsBearer": []
+          }
+        ],
+        "x-fideleo-audience": "staff",
+        "x-fideleo-permission": "customers.export",
+        "description": "Owner/Manager uniquement. Droits, magasins et session actifs revalidés. Download réservé au demandeur et au plafond exact de la demande. Aucun fichier ni audience persisté ; contenu recalculé dans un snapshot courant, asOf distinct de preparedAt. Expiration absolue configurable, sans purge de données métier.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "CRM response",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CrmExportJob"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationProblem"
+          },
+          "403": {
+            "$ref": "#/components/responses/CrmProblem403"
+          },
+          "404": {
+            "$ref": "#/components/responses/CrmProblem404"
+          },
+          "409": {
+            "$ref": "#/components/responses/CrmProblem409"
+          },
+          "410": {
+            "$ref": "#/components/responses/CrmProblem410"
+          },
+          "412": {
+            "$ref": "#/components/responses/CrmProblem412"
+          },
+          "422": {
+            "$ref": "#/components/responses/CrmProblem422"
+          },
+          "503": {
+            "$ref": "#/components/responses/CrmProblem503"
+          }
+        }
+      }
+    },
+    "/tenants/{tenantId}/crm/exports/{id}/download": {
+      "get": {
+        "operationId": "downloadCrmExport",
+        "summary": "downloadCrmExport",
+        "security": [
+          {
+            "workOsBearer": []
+          }
+        ],
+        "x-fideleo-audience": "staff",
+        "x-fideleo-permission": "customers.export",
+        "description": "Owner/Manager uniquement. Droits, magasins et session actifs revalidés. Download réservé au demandeur et au plafond exact de la demande. Aucun fichier ni audience persisté ; contenu recalculé dans un snapshot courant, asOf distinct de preparedAt. Expiration absolue configurable, sans purge de données métier.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "CRM response",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CrmExportDocument"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationProblem"
+          },
+          "403": {
+            "$ref": "#/components/responses/CrmProblem403"
+          },
+          "404": {
+            "$ref": "#/components/responses/CrmProblem404"
+          },
+          "409": {
+            "$ref": "#/components/responses/CrmProblem409"
+          },
+          "410": {
+            "$ref": "#/components/responses/CrmProblem410"
+          },
+          "412": {
+            "$ref": "#/components/responses/CrmProblem412"
+          },
+          "422": {
+            "$ref": "#/components/responses/CrmProblem422"
+          },
+          "503": {
+            "$ref": "#/components/responses/CrmProblem503"
+          }
+        }
+      }
+    },
+    "/tenants/{tenantId}/crm/audit": {
+      "get": {
+        "operationId": "readCrmAudit",
+        "summary": "readCrmAudit",
+        "security": [
+          {
+            "workOsBearer": []
+          }
+        ],
+        "x-fideleo-audience": "staff",
+        "x-fideleo-permission": "customers.export",
+        "description": "Owner uniquement. Journal de métadonnées du tenant, sans email, recherche brute ni texte de note. Droits et session actifs revalidés ; pagination déterministe et filtre par action.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "CRM_LIST",
+                "CRM_PROFILE",
+                "CRM_TIMELINE",
+                "CRM_NOTES",
+                "SEGMENT_PREVIEW",
+                "NOTE_CREATED",
+                "NOTE_UPDATED",
+                "EXPORT_REQUESTED",
+                "EXPORT_PREPARED",
+                "EXPORT_FAILED",
+                "EXPORT_DOWNLOADED"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "CRM response",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CrmAuditPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationProblem"
+          },
+          "403": {
+            "$ref": "#/components/responses/CrmProblem403"
+          },
+          "404": {
+            "$ref": "#/components/responses/CrmProblem404"
+          },
+          "409": {
+            "$ref": "#/components/responses/CrmProblem409"
+          },
+          "410": {
+            "$ref": "#/components/responses/CrmProblem410"
+          },
+          "412": {
+            "$ref": "#/components/responses/CrmProblem412"
+          },
+          "422": {
+            "$ref": "#/components/responses/CrmProblem422"
+          },
+          "503": {
+            "$ref": "#/components/responses/CrmProblem503"
+          }
+        }
+      }
+    },
+    "/tenants/{tenantId}/memberships/search": {
+      "post": {
+        "operationId": "searchCustomer360",
+        "summary": "Recherche CRM sans coordonnées dans les URLs",
+        "security": [
+          {
+            "workOsBearer": []
+          }
+        ],
+        "x-fideleo-audience": "staff",
+        "x-fideleo-permission": "memberships.read",
+        "description": "Recherche exacte par email actif ou UUID Membership, corps POST uniquement. Curseur lié par HMAC serveur, sans recherche décodable. Lectures CRM auditées.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Projection tenant-scoped",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Customer360List"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationProblem"
+          },
+          "403": {
+            "$ref": "#/components/responses/AuthorizationProblem"
+          },
+          "404": {
+            "description": "Erreur Customer 360",
+            "x-fideleo-error-codes": [
+              "CUSTOMER_360_NOT_FOUND"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Erreur Customer 360",
+            "x-fideleo-error-codes": [
+              "CUSTOMER_360_INVALID",
+              "VALIDATION_FAILED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Customer360Search"
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -4766,6 +5324,104 @@
         "x-fideleo-error-codes": ["REWARD_GRANT_INVALID", "VALIDATION_FAILED"],
         "content": {
           "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+        }
+      },
+      "CrmProblem403": {
+        "description": "Erreur sans PII",
+        "x-fideleo-error-codes": [
+          "CRM_ACCESS_CHANGED",
+          "STAFF_ACCESS_DENIED",
+          "STAFF_IDENTITY_REVOKED",
+          "STAFF_MEMBERSHIP_REVOKED"
+        ],
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "CrmProblem404": {
+        "description": "Erreur sans PII",
+        "x-fideleo-error-codes": [
+          "CRM_NOT_FOUND"
+        ],
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "CrmProblem409": {
+        "description": "Erreur sans PII",
+        "x-fideleo-error-codes": [
+          "CRM_CONFLICT",
+          "CRM_EXPORT_NOT_READY"
+        ],
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "CrmProblem410": {
+        "description": "Erreur sans PII",
+        "x-fideleo-error-codes": [
+          "CRM_EXPORT_EXPIRED"
+        ],
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "CrmProblem412": {
+        "description": "Erreur sans PII",
+        "x-fideleo-error-codes": [
+          "CRM_SOURCE_CHANGED"
+        ],
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "CrmProblem422": {
+        "description": "Erreur sans PII",
+        "x-fideleo-error-codes": [
+          "CRM_INVALID",
+          "CRM_EXPORT_LIMIT",
+          "VALIDATION_FAILED"
+        ],
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "CrmProblem503": {
+        "description": "Erreur sans PII",
+        "x-fideleo-error-codes": [
+          "IDENTITY_PROVIDER_UNAVAILABLE",
+          "CRM_UNAVAILABLE"
+        ],
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
         }
       }
     },
@@ -7649,6 +8305,15 @@
           "MEMBERSHIP_INVALID",
           "MEMBERSHIP_JOIN_UNAVAILABLE",
           "CUSTOMER_360_NOT_FOUND",
+          "CRM_INVALID",
+          "CRM_NOT_FOUND",
+          "CRM_ACCESS_CHANGED",
+          "CRM_CONFLICT",
+          "CRM_SOURCE_CHANGED",
+          "CRM_EXPORT_EXPIRED",
+          "CRM_EXPORT_NOT_READY",
+          "CRM_EXPORT_LIMIT",
+          "CRM_UNAVAILABLE",
           "CUSTOMER_360_INVALID",
           "CUSTOMER_NOTE_CONFLICT",
           "SEGMENT_INVALID",
@@ -7788,6 +8453,15 @@
           "MEMBERSHIP_INVALID": [422],
           "MEMBERSHIP_JOIN_UNAVAILABLE": [409],
           "CUSTOMER_360_NOT_FOUND": [404],
+          "CRM_INVALID": [422],
+          "CRM_NOT_FOUND": [404],
+          "CRM_ACCESS_CHANGED": [403],
+          "CRM_CONFLICT": [409],
+          "CRM_SOURCE_CHANGED": [412],
+          "CRM_EXPORT_EXPIRED": [410],
+          "CRM_EXPORT_NOT_READY": [409],
+          "CRM_EXPORT_LIMIT": [422],
+          "CRM_UNAVAILABLE": [503],
           "CUSTOMER_360_INVALID": [422],
           "CUSTOMER_NOTE_CONFLICT": [409],
           "SEGMENT_INVALID": [422],
@@ -9024,6 +9698,509 @@
         ],
         "additionalProperties": false,
         "description": "Preview sans effet métier. Marketing : items vide et aucun curseur membre. Aucun email/Customer UUID/note. asOf ancre les fenêtres ; hash de l’audience et champs rendus comparé entre pages, 409 si changés, pas de snapshot PostgreSQL durable. Autorisations et lifecycle relus. Tier sans programme applicable : UNAVAILABLE, total null. Ne vaut jamais autorisation de mutation/envoi."
+      },
+      "CreateCrmExport": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "source": {
+                "type": "string",
+                "const": "MEMBERSHIP"
+              },
+              "membershipId": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            "required": [
+              "source",
+              "membershipId"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "source": {
+                "type": "string",
+                "const": "SEGMENT"
+              },
+              "segmentId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "segmentVersion": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 2147483647
+              }
+            },
+            "required": [
+              "source",
+              "segmentId",
+              "segmentVersion"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "CrmExportJob": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "requestedBy": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "source": {
+            "$ref": "#/components/schemas/CreateCrmExport"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "QUEUED",
+              "PROCESSING",
+              "READY",
+              "FAILED",
+              "EXPIRED"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "preparedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "preparedCount": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "failureCode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "ACCESS_CHANGED",
+                  "SOURCE_UNAVAILABLE",
+                  "LIMIT_EXCEEDED",
+                  "PREPARATION_FAILED"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "membershipId",
+                "status",
+                "joinedAt",
+                "verifiedEmail"
+              ]
+            }
+          },
+          "canDownload": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "requestedBy",
+          "source",
+          "status",
+          "createdAt",
+          "expiresAt",
+          "preparedAt",
+          "preparedCount",
+          "failureCode",
+          "fields",
+          "canDownload"
+        ],
+        "additionalProperties": false
+      },
+      "CrmExportList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CrmExportJob"
+            }
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "asOf": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor",
+          "asOf"
+        ],
+        "additionalProperties": false
+      },
+      "CrmAuditEvent": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "staffMembershipId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "CRM_LIST",
+              "CRM_PROFILE",
+              "CRM_TIMELINE",
+              "CRM_NOTES",
+              "SEGMENT_PREVIEW",
+              "NOTE_CREATED",
+              "NOTE_UPDATED",
+              "EXPORT_REQUESTED",
+              "EXPORT_PREPARED",
+              "EXPORT_FAILED",
+              "EXPORT_DOWNLOADED"
+            ]
+          },
+          "membershipId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "exportId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "itemCount": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "staffMembershipId",
+          "kind",
+          "membershipId",
+          "exportId",
+          "itemCount",
+          "requestId",
+          "occurredAt"
+        ],
+        "additionalProperties": false
+      },
+      "CrmAuditPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CrmAuditEvent"
+            }
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "asOf": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor",
+          "asOf"
+        ],
+        "additionalProperties": false
+      },
+      "CrmExportDocument": {
+        "type": "object",
+        "properties": {
+          "schemaVersion": {
+            "type": "number",
+            "const": 1
+          },
+          "exportId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "asOf": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "preparedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "source": {
+            "$ref": "#/components/schemas/CreateCrmExport"
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "membershipId",
+                "status",
+                "joinedAt",
+                "verifiedEmail"
+              ]
+            }
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "membershipId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "ACTIVE",
+                    "SUSPENDED",
+                    "CLOSED"
+                  ]
+                },
+                "joinedAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "verifiedEmail": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "membershipId",
+                "status",
+                "joinedAt"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 10000
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "exportId",
+          "asOf",
+          "preparedAt",
+          "source",
+          "fields",
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "CrmPolicy": {
+        "type": "object",
+        "properties": {
+          "exportAccessSeconds": {
+            "type": "integer"
+          },
+          "maxRows": {
+            "type": "integer"
+          },
+          "maxBytes": {
+            "type": "integer"
+          },
+          "filePersistence": {
+            "type": "boolean",
+            "const": false
+          },
+          "automaticDeletion": {
+            "type": "boolean",
+            "const": false
+          },
+          "retentionStatus": {
+            "type": "string",
+            "const": "PENDING_REVIEW"
+          },
+          "retentionDays": {
+            "type": "object",
+            "properties": {
+              "notes": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "exclusiveMinimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "noteRevisions": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "exclusiveMinimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "audit": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "exclusiveMinimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "exportMetadata": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "exclusiveMinimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "notes",
+              "noteRevisions",
+              "audit",
+              "exportMetadata"
+            ],
+            "additionalProperties": false
+          },
+          "canReadAudit": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "exportAccessSeconds",
+          "maxRows",
+          "maxBytes",
+          "filePersistence",
+          "automaticDeletion",
+          "retentionStatus",
+          "retentionDays",
+          "canReadAudit"
+        ],
+        "additionalProperties": false
+      },
+      "Customer360Search": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "default": 20
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "SUSPENDED",
+              "CLOSED"
+            ]
+          },
+          "search": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 254
+          }
+        },
+        "required": [],
+        "additionalProperties": false
       }
     }
   }

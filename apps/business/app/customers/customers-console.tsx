@@ -57,18 +57,25 @@ export function CustomersConsole({
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const generation = useRef(0);
-  const base = `/customers/api?tenantId=${encodeURIComponent(tenantId)}`;
   async function load(cursor?: string) {
     const current = ++generation.current;
     setBusy(true);
     setError('');
     setList(null);
     try {
-      const query = new URLSearchParams({ limit: '20' });
-      if (search.trim()) query.set('search', search.trim());
-      if (status) query.set('status', status);
-      if (cursor) query.set('cursor', cursor);
-      const next = await read<Customer360List>(`${base}&${query}`);
+      const next = await read<Customer360List>(
+        `/customers/api/search?tenantId=${encodeURIComponent(tenantId)}`,
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            limit: 20,
+            ...(search.trim() ? { search: search.trim() } : {}),
+            ...(status ? { status } : {}),
+            ...(cursor ? { cursor } : {}),
+          }),
+        },
+      );
       if (current === generation.current) setList(next);
     } catch (cause) {
       if (current === generation.current) {
@@ -194,6 +201,7 @@ function CustomerDetail({
   onBack: () => void;
 }) {
   const [detail, setDetail] = useState<Customer360Detail | null>(null);
+  const [canRequestExport, setCanRequestExport] = useState(false);
   const [timeline, setTimeline] = useState<Customer360Timeline | null>(null);
   const [notes, setNotes] = useState<CustomerNotePage | null>(null);
   const [error, setError] = useState('');
@@ -205,6 +213,7 @@ function CustomerDetail({
   useEffect(() => {
     let active = true;
     setDetail(null);
+    setCanRequestExport(false);
     setTimeline(null);
     setNotes(null);
     setError('');
@@ -215,6 +224,16 @@ function CustomerDetail({
         const result = await read<Customer360Detail>(`${base}/customer-360?${query}`);
         if (!active) return;
         setDetail(result);
+        setCanRequestExport(result.access === 'CRM');
+        if (result.access === 'MINIMAL') {
+          void read(`/audit/api/policy?tenantId=${encodeURIComponent(tenantId)}`)
+            .then(() => {
+              if (active) setCanRequestExport(true);
+            })
+            .catch(() => {
+              if (active) setCanRequestExport(false);
+            });
+        }
         if (result.access === 'CRM') {
           const [events, comments] = await Promise.all([
             read<Customer360Timeline>(`${base}/timeline?${query}`),
@@ -280,6 +299,13 @@ function CustomerDetail({
           <section>
             <h3>Profil</h3>
             <p>{detail.profile.verifiedEmail ?? detail.profile.membershipId}</p>
+            {canRequestExport && (
+              <a
+                href={`/audit?tenantId=${encodeURIComponent(tenantId)}&membershipId=${encodeURIComponent(membershipId)}`}
+              >
+                Préparer un export minimal
+              </a>
+            )}
             <p>
               Adhésion : {detail.profile.status} · Compte : {detail.profile.customerStatus}
             </p>

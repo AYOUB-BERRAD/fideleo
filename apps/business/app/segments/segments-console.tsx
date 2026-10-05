@@ -525,6 +525,13 @@ export function SegmentsConsole({ tenantId }: { tenantId: string }) {
               <button type="button" disabled={busy || !name.trim()} onClick={() => void save()}>
                 {selected ? 'Enregistrer une nouvelle version' : 'Enregistrer le segment'}
               </button>
+              {selected && cap?.access !== 'AGGREGATE' && (
+                <a
+                  href={`/audit?tenantId=${encodeURIComponent(tenantId)}&segmentId=${selected.id}&segmentVersion=${selected.version}`}
+                >
+                  Exporter la version {selected.version} enregistrée
+                </a>
+              )}
               {selected ? (
                 <button type="button" disabled={busy} onClick={() => void load(selected.id)}>
                   Recharger la version {selected.version}

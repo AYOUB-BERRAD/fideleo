@@ -46,3 +46,5 @@ export * from './pos-management';
 export * from './onboarding';
 export { PostgresCustomer360Repository } from './customer-360';
 export { PostgresSegmentRepository } from './segments';
+
+export * from './crm-governance';

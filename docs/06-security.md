@@ -133,3 +133,43 @@ table d'orchestration.
 
 
 Source Confluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3342338
+
+## Gouvernance CRM FID-48 — décision technique déléguée le 5 octobre 2026
+
+La délégation de Mahir permet les choix minimaux et réversibles de FID-48 ; elle ne valide ni
+une politique juridique ni l'ADR-012. `customers.export` reste réservée aux Owner/Manager.
+L'export minimal contient l'identifiant Membership, le statut et la date d'adhésion ; l'email
+vérifié n'est inclus que pour un Customer actif et un demandeur Owner/Manager allStores.
+Manager restreint : rattachement par activité qualifiante365j et champs minimaux. Aucun export
+Cashier/Marketing/Analyst, aucune note ou révision privée dans le document.
+
+Une demande idempotente crée un job PostgreSQL ; le worker vérifie la sélection sans stocker
+de fichier ou d'audience. Le téléchargement authentifié reconstruit un document JSON borné
+à partir d'un snapshot courant, avec `asOf` et `preparedAt` distincts. Seul le demandeur peut
+le télécharger. Le rôle et le périmètre exacts sont figés à la demande puis recontrôlés : un
+changement exige une nouvelle demande, y compris après promotion. Customer est verrouillé
+contre fermeture/effacement pendant la construction ; aucun ancien blob PII ne peut être servi.
+
+`CRM_EXPORT_ACCESS_TTL_SECONDS` règle la durée absolue du droit technique (600s par défaut,
+60..86400s), sans prolongation par préparation ou retry. `CRM_EXPORT_MAX_ROWS` borne1..10000
+lignes (1000 par défaut) et le document est limité à4MiB. Aucun résultat n'est tronqué silencieusement.
+Ces bornes ne constituent pas une durée de conservation métier.
+
+B23 expose le journal de métadonnées tenant à Owner, les propres jobs à Manager. Le journal
+contient les identifiants opaques des acteurs/ressources, type/date/requête et compteur borné ;
+aucun email, recherche ou texte de note. Une lecture sensible échoue si son audit transactionnel
+échoue. « Téléchargement autorisé » prouve la construction autorisée, pas la réception du fichier.
+La recherche email B06 passe par POST/body ; l'ancien GET refuse les emails. Les curseurs de
+recherche sont liés par HMAC, secret stable `CRM_CURSOR_SECRET` obligatoire en production,
+éphémère par processus en développement. Les réponses d'erreur utilisent le modèle de route,
+pas l'URL contenant les paramètres. Le proxy de production doit également exclure corps et
+coordonnées des journaux ; cette exploitation n'est pas validée par des tests locaux.
+
+`CRM_RETENTION_POLICY_JSON` peut déclarer des durées cibles en jours pour `notes`,
+`noteRevisions`, `audit`, `exportMetadata` (entiers positifs ou null, toutes null par défaut).
+Ces valeurs sont consultables et documentent la matrice à examiner ; elles n'activent aucun
+job de suppression. Le statut reste `PENDING_REVIEW` et `automaticDeletion=false`.
+Aucune purge/archivage automatique n'est implémenté ou effectué. Les notes et révisions restent
+stockées, privées et masquées après CLOSED/erasure comme FID-46 : ce masquage n'est pas une
+purge irréversible de leur texte. Politique, exceptions et restauration après effacement restent
+à valider avant activation d'un traitement destructif et avant revendication de conformité.

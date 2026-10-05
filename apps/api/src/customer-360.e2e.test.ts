@@ -49,6 +49,13 @@ describe('FID-46 real PostgreSQL Customer 360 API', () => {
     `/v1/tenants/${tenant}/memberships/${member}/${suffix}`;
   const get = (route = url(), role = 'OWNER') =>
     server.inject({ method: 'GET', url: route, headers: headers(role) });
+  const search = (tenantId: string, value: string) =>
+    server.inject({
+      method: 'POST',
+      url: `/v1/tenants/${tenantId}/memberships/search`,
+      headers: headers('OWNER'),
+      payload: { search: value },
+    });
   beforeAll(async () => {
     process.env.DATABASE_URL = runtimeUrl;
     process.env.REDIS_URL ??= 'redis://localhost:6379';
@@ -197,9 +204,7 @@ describe('FID-46 real PostgreSQL Customer 360 API', () => {
     }
   });
   it('cannot enumerate exclusive or shared global identities across tenants', async () => {
-    const list = await get(
-      `/v1/tenants/${tenantB}/memberships?search=${exclusiveCustomer}@example.test`,
-    );
+    const list = await search(tenantB, `${exclusiveCustomer}@example.test`);
     expect(list.statusCode, list.body).toBe(200);
     expect(list.json<Customer360List>().items).toEqual([]);
     for (const suffix of ['customer-360', 'timeline', 'notes']) {
@@ -207,7 +212,7 @@ describe('FID-46 real PostgreSQL Customer 360 API', () => {
       expect(response.statusCode, response.body).toBe(404);
       expect(response.body).not.toContain(exclusiveCustomer);
     }
-    const shared = await get(`/v1/tenants/${tenantB}/memberships?search=${customer}@example.test`);
+    const shared = await search(tenantB, `${customer}@example.test`);
     expect(shared.json<Customer360List>().items.map((x) => x.membershipId)).toEqual([memberB]);
     expect((await get(url(tenantB, memberB))).json<Customer360Detail>().loyalty).toBeNull();
   });
@@ -537,9 +542,7 @@ describe('FID-46 real PostgreSQL Customer 360 API', () => {
     const erased = await rights.applyErasure({ id: randomUUID(), customerId: customer });
     expect(erased?.status).toBe('CLOSED');
     expect(
-      (
-        await get(`/v1/tenants/${tenantA}/memberships?search=${customer}@example.test`)
-      ).json<Customer360List>().items,
+      (await search(tenantA, `${customer}@example.test`)).json<Customer360List>().items,
     ).toEqual([]);
     expect((await get()).body).not.toContain('erased@example.invalid');
     expect((await get(url(tenantA, memberA, 'timeline'))).statusCode).toBe(200);

@@ -1233,6 +1233,110 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/tenants/{tenantId}/crm/audit': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * readCrmAudit
+     * @description Owner uniquement. Journal de métadonnées du tenant, sans email, recherche brute ni texte de note. Droits et session actifs revalidés ; pagination déterministe et filtre par action.
+     */
+    get: operations['readCrmAudit'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/tenants/{tenantId}/crm/exports': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * listCrmExports
+     * @description Owner/Manager uniquement. Droits, magasins et session actifs revalidés. Download réservé au demandeur et au plafond exact de la demande. Aucun fichier ni audience persisté ; contenu recalculé dans un snapshot courant, asOf distinct de preparedAt. Expiration absolue configurable, sans purge de données métier.
+     */
+    get: operations['listCrmExports'];
+    put?: never;
+    /**
+     * createCrmExport
+     * @description Owner/Manager uniquement. Droits, magasins et session actifs revalidés. Download réservé au demandeur et au plafond exact de la demande. Aucun fichier ni audience persisté ; contenu recalculé dans un snapshot courant, asOf distinct de preparedAt. Expiration absolue configurable, sans purge de données métier.
+     */
+    post: operations['createCrmExport'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/tenants/{tenantId}/crm/exports/{id}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * readCrmExport
+     * @description Owner/Manager uniquement. Droits, magasins et session actifs revalidés. Download réservé au demandeur et au plafond exact de la demande. Aucun fichier ni audience persisté ; contenu recalculé dans un snapshot courant, asOf distinct de preparedAt. Expiration absolue configurable, sans purge de données métier.
+     */
+    get: operations['readCrmExport'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/tenants/{tenantId}/crm/exports/{id}/download': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * downloadCrmExport
+     * @description Owner/Manager uniquement. Droits, magasins et session actifs revalidés. Download réservé au demandeur et au plafond exact de la demande. Aucun fichier ni audience persisté ; contenu recalculé dans un snapshot courant, asOf distinct de preparedAt. Expiration absolue configurable, sans purge de données métier.
+     */
+    get: operations['downloadCrmExport'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/tenants/{tenantId}/crm/policy': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * readCrmPolicy
+     * @description Owner/Manager uniquement. Droits, magasins et session actifs revalidés. Download réservé au demandeur et au plafond exact de la demande. Aucun fichier ni audience persisté ; contenu recalculé dans un snapshot courant, asOf distinct de preparedAt. Expiration absolue configurable, sans purge de données métier.
+     */
+    get: operations['readCrmPolicy'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/tenants/{tenantId}/memberships': {
     parameters: {
       query?: never;
@@ -1242,7 +1346,7 @@ export interface paths {
     };
     /**
      * listBusinessCustomers
-     * @description customers.read et memberships.read revalidés. Cashier et Manager limité aux magasins : profil minimal, recherche UUID uniquement. CRM complet et notes : Owner/Manager allStores. Aucun accès Marketing/Analyst. Customer CLOSED : email nul, notes masquées. Lecture seule CRM ; les commandes opérationnelles revalident leurs propres sources.
+     * @description customers.read et memberships.read revalidés. Cashier et Manager limité aux magasins : profil minimal, recherche UUID uniquement. CRM complet et notes : Owner/Manager allStores. Aucun accès Marketing/Analyst. Customer CLOSED : email nul, notes masquées. Lecture seule CRM ; les commandes opérationnelles revalident leurs propres sources. FID-48 : recherche GET limitée aux UUID Membership. Les emails sont refusés ; utiliser POST /memberships/search. Les anciens curseurs de recherche sont invalidés.
      */
     get: operations['listBusinessCustomers'];
     put?: never;
@@ -1383,6 +1487,26 @@ export interface paths {
     get: operations['listCustomer360Timeline'];
     put?: never;
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/tenants/{tenantId}/memberships/search': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Recherche CRM sans coordonnées dans les URLs
+     * @description Recherche exacte par email actif ou UUID Membership, corps POST uniquement. Curseur lié par HMAC serveur, sans recherche décodable. Lectures CRM auditées.
+     */
+    post: operations['searchCustomer360'];
     delete?: never;
     options?: never;
     head?: never;
@@ -1615,6 +1739,15 @@ export interface components {
       | 'MEMBERSHIP_INVALID'
       | 'MEMBERSHIP_JOIN_UNAVAILABLE'
       | 'CUSTOMER_360_NOT_FOUND'
+      | 'CRM_INVALID'
+      | 'CRM_NOT_FOUND'
+      | 'CRM_ACCESS_CHANGED'
+      | 'CRM_CONFLICT'
+      | 'CRM_SOURCE_CHANGED'
+      | 'CRM_EXPORT_EXPIRED'
+      | 'CRM_EXPORT_NOT_READY'
+      | 'CRM_EXPORT_LIMIT'
+      | 'CRM_UNAVAILABLE'
       | 'CUSTOMER_360_INVALID'
       | 'CUSTOMER_NOTE_CONFLICT'
       | 'SEGMENT_INVALID'
@@ -1940,6 +2073,20 @@ export interface components {
     ConsentPolicyList: {
       items: components['schemas']['ConsentPolicy'][];
     };
+    CreateCrmExport:
+      | {
+          /** Format: uuid */
+          membershipId: string;
+          /** @constant */
+          source: 'MEMBERSHIP';
+        }
+      | {
+          /** Format: uuid */
+          segmentId: string;
+          segmentVersion: number;
+          /** @constant */
+          source: 'SEGMENT';
+        };
     CreateCustomerNote: {
       /** @description Texte trim, sans contrôles ni caractères de formatage. Aucun HTML interprété. */
       body: string;
@@ -1986,6 +2133,103 @@ export interface components {
       locale: string;
       name: string;
       slug: string;
+    };
+    CrmAuditEvent: {
+      exportId: string | null;
+      /** Format: uuid */
+      id: string;
+      itemCount: number | null;
+      /** @enum {string} */
+      kind:
+        | 'CRM_LIST'
+        | 'CRM_PROFILE'
+        | 'CRM_TIMELINE'
+        | 'CRM_NOTES'
+        | 'SEGMENT_PREVIEW'
+        | 'NOTE_CREATED'
+        | 'NOTE_UPDATED'
+        | 'EXPORT_REQUESTED'
+        | 'EXPORT_PREPARED'
+        | 'EXPORT_FAILED'
+        | 'EXPORT_DOWNLOADED';
+      membershipId: string | null;
+      /** Format: date-time */
+      occurredAt: string;
+      /** Format: uuid */
+      requestId: string;
+      /** Format: uuid */
+      staffMembershipId: string;
+    };
+    CrmAuditPage: {
+      /** Format: date-time */
+      asOf: string;
+      items: components['schemas']['CrmAuditEvent'][];
+      nextCursor: string | null;
+    };
+    CrmExportDocument: {
+      /** Format: date-time */
+      asOf: string;
+      /** Format: uuid */
+      exportId: string;
+      fields: ('membershipId' | 'status' | 'joinedAt' | 'verifiedEmail')[];
+      items: {
+        /** Format: date-time */
+        joinedAt: string;
+        /** Format: uuid */
+        membershipId: string;
+        /** @enum {string} */
+        status: 'ACTIVE' | 'SUSPENDED' | 'CLOSED';
+        verifiedEmail?: string | null;
+      }[];
+      /** Format: date-time */
+      preparedAt: string;
+      /** @constant */
+      schemaVersion: 1;
+      source: components['schemas']['CreateCrmExport'];
+    };
+    CrmExportJob: {
+      canDownload: boolean;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      expiresAt: string;
+      failureCode:
+        | ('ACCESS_CHANGED' | 'SOURCE_UNAVAILABLE' | 'LIMIT_EXCEEDED' | 'PREPARATION_FAILED')
+        | null;
+      fields: ('membershipId' | 'status' | 'joinedAt' | 'verifiedEmail')[];
+      /** Format: uuid */
+      id: string;
+      preparedAt: string | null;
+      preparedCount: number | null;
+      /** Format: uuid */
+      requestedBy: string;
+      source: components['schemas']['CreateCrmExport'];
+      /** @enum {string} */
+      status: 'QUEUED' | 'PROCESSING' | 'READY' | 'FAILED' | 'EXPIRED';
+    };
+    CrmExportList: {
+      /** Format: date-time */
+      asOf: string;
+      items: components['schemas']['CrmExportJob'][];
+      nextCursor: string | null;
+    };
+    CrmPolicy: {
+      /** @constant */
+      automaticDeletion: false;
+      canReadAudit: boolean;
+      exportAccessSeconds: number;
+      /** @constant */
+      filePersistence: false;
+      maxBytes: number;
+      maxRows: number;
+      retentionDays: {
+        audit: number | null;
+        exportMetadata: number | null;
+        noteRevisions: number | null;
+        notes: number | null;
+      };
+      /** @constant */
+      retentionStatus: 'PENDING_REVIEW';
     };
     CurrentConsent: {
       channel: components['schemas']['ConsentChannel'];
@@ -2094,6 +2338,14 @@ export interface components {
       /** Format: date-time */
       updatedAt: string;
       verifiedEmail: string | null;
+    };
+    Customer360Search: {
+      cursor?: string;
+      /** @default 20 */
+      limit: number;
+      search?: string;
+      /** @enum {string} */
+      status?: 'ACTIVE' | 'SUSPENDED' | 'CLOSED';
     };
     Customer360Timeline: {
       /** Format: date-time */
@@ -3538,6 +3790,69 @@ export interface components {
     };
     /** @description Membership, rôle ou scope magasin insuffisant */
     AuthorizationProblem: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/problem+json': components['schemas']['Problem'];
+      };
+    };
+    /** @description Erreur sans PII */
+    CrmProblem403: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/problem+json': components['schemas']['Problem'];
+      };
+    };
+    /** @description Erreur sans PII */
+    CrmProblem404: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/problem+json': components['schemas']['Problem'];
+      };
+    };
+    /** @description Erreur sans PII */
+    CrmProblem409: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/problem+json': components['schemas']['Problem'];
+      };
+    };
+    /** @description Erreur sans PII */
+    CrmProblem410: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/problem+json': components['schemas']['Problem'];
+      };
+    };
+    /** @description Erreur sans PII */
+    CrmProblem412: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/problem+json': components['schemas']['Problem'];
+      };
+    };
+    /** @description Erreur sans PII */
+    CrmProblem422: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        'application/problem+json': components['schemas']['Problem'];
+      };
+    };
+    /** @description Erreur sans PII */
+    CrmProblem503: {
       headers: {
         [name: string]: unknown;
       };
@@ -6675,6 +6990,218 @@ export interface operations {
       };
     };
   };
+  readCrmAudit: {
+    parameters: {
+      query?: {
+        cursor?: string;
+        kind?:
+          | 'CRM_LIST'
+          | 'CRM_PROFILE'
+          | 'CRM_TIMELINE'
+          | 'CRM_NOTES'
+          | 'SEGMENT_PREVIEW'
+          | 'NOTE_CREATED'
+          | 'NOTE_UPDATED'
+          | 'EXPORT_REQUESTED'
+          | 'EXPORT_PREPARED'
+          | 'EXPORT_FAILED'
+          | 'EXPORT_DOWNLOADED';
+        limit?: number;
+      };
+      header?: never;
+      path: {
+        tenantId: components['parameters']['TenantId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description CRM response */
+      200: {
+        headers: {
+          'Cache-Control'?: 'no-store';
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmAuditPage'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['CrmProblem403'];
+      404: components['responses']['CrmProblem404'];
+      409: components['responses']['CrmProblem409'];
+      410: components['responses']['CrmProblem410'];
+      412: components['responses']['CrmProblem412'];
+      422: components['responses']['CrmProblem422'];
+      503: components['responses']['CrmProblem503'];
+    };
+  };
+  listCrmExports: {
+    parameters: {
+      query?: {
+        cursor?: string;
+        limit?: number;
+      };
+      header?: never;
+      path: {
+        tenantId: components['parameters']['TenantId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description CRM response */
+      200: {
+        headers: {
+          'Cache-Control'?: 'no-store';
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmExportList'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['CrmProblem403'];
+      404: components['responses']['CrmProblem404'];
+      409: components['responses']['CrmProblem409'];
+      410: components['responses']['CrmProblem410'];
+      412: components['responses']['CrmProblem412'];
+      422: components['responses']['CrmProblem422'];
+      503: components['responses']['CrmProblem503'];
+    };
+  };
+  createCrmExport: {
+    parameters: {
+      query?: never;
+      header: {
+        'Idempotency-Key': string;
+      };
+      path: {
+        tenantId: components['parameters']['TenantId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CreateCrmExport'];
+      };
+    };
+    responses: {
+      /** @description CRM response */
+      202: {
+        headers: {
+          'Cache-Control'?: 'no-store';
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmExportJob'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['CrmProblem403'];
+      404: components['responses']['CrmProblem404'];
+      409: components['responses']['CrmProblem409'];
+      410: components['responses']['CrmProblem410'];
+      412: components['responses']['CrmProblem412'];
+      422: components['responses']['CrmProblem422'];
+      503: components['responses']['CrmProblem503'];
+    };
+  };
+  readCrmExport: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+        tenantId: components['parameters']['TenantId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description CRM response */
+      200: {
+        headers: {
+          'Cache-Control'?: 'no-store';
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmExportJob'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['CrmProblem403'];
+      404: components['responses']['CrmProblem404'];
+      409: components['responses']['CrmProblem409'];
+      410: components['responses']['CrmProblem410'];
+      412: components['responses']['CrmProblem412'];
+      422: components['responses']['CrmProblem422'];
+      503: components['responses']['CrmProblem503'];
+    };
+  };
+  downloadCrmExport: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        id: string;
+        tenantId: components['parameters']['TenantId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description CRM response */
+      200: {
+        headers: {
+          'Cache-Control'?: 'no-store';
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmExportDocument'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['CrmProblem403'];
+      404: components['responses']['CrmProblem404'];
+      409: components['responses']['CrmProblem409'];
+      410: components['responses']['CrmProblem410'];
+      412: components['responses']['CrmProblem412'];
+      422: components['responses']['CrmProblem422'];
+      503: components['responses']['CrmProblem503'];
+    };
+  };
+  readCrmPolicy: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tenantId: components['parameters']['TenantId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description CRM response */
+      200: {
+        headers: {
+          'Cache-Control'?: 'no-store';
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CrmPolicy'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['CrmProblem403'];
+      404: components['responses']['CrmProblem404'];
+      409: components['responses']['CrmProblem409'];
+      410: components['responses']['CrmProblem410'];
+      412: components['responses']['CrmProblem412'];
+      422: components['responses']['CrmProblem422'];
+      503: components['responses']['CrmProblem503'];
+    };
+  };
   listBusinessCustomers: {
     parameters: {
       query?: {
@@ -7108,6 +7635,53 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['Customer360Timeline'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['AuthorizationProblem'];
+      /** @description Erreur Customer 360 */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Erreur Customer 360 */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  searchCustomer360: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tenantId: components['parameters']['TenantId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['Customer360Search'];
+      };
+    };
+    responses: {
+      /** @description Projection tenant-scoped */
+      200: {
+        headers: {
+          'Cache-Control'?: 'no-store';
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Customer360List'];
         };
       };
       401: components['responses']['AuthenticationProblem'];

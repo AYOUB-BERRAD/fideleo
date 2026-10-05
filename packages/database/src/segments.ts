@@ -82,7 +82,7 @@ async function context(client: PoolClient, tenant: string, staff: string): Promi
     ])
   ).rows[0]!.value;
 }
-async function authorizeDefinition(
+export async function authorizeSegmentDefinition(
   client: PoolClient,
   tenant: string,
   staff: string,
@@ -172,7 +172,7 @@ export class PostgresSegmentRepository {
   ): Promise<Segment> {
     const value = saveSegmentSchema.parse(input);
     return withTenantTransaction(this.pool, tenant, async (client) => {
-      await authorizeDefinition(client, tenant, staff, value.definition);
+      await authorizeSegmentDefinition(client, tenant, staff, value.definition);
       const row = (
         await client.query<Row>('SELECT * FROM fideleo_save_segment($1,$2,$3,$4,$5,$6)', [
           tenant,
@@ -187,14 +187,26 @@ export class PostgresSegmentRepository {
     }).catch(dbError);
   }
 
-  preview(tenant: string, staff: string, input: unknown): Promise<SegmentPreview> {
+  preview(
+    tenant: string,
+    staff: string,
+    input: unknown,
+    requestId?: string,
+  ): Promise<SegmentPreview> {
     const query = segmentPreviewQuerySchema.parse(input),
       definition = query.definition;
     return withTenantSnapshotTransaction<SegmentPreview>(this.pool, tenant, async (client) => {
       await client.query("SET LOCAL statement_timeout='5s'");
       // Authorization precedes cursor errors and includes attributes used only in predicates.
       const actor = await context(client, tenant, staff);
-      const access = await authorizeDefinition(client, tenant, staff, definition);
+      const access = await authorizeSegmentDefinition(client, tenant, staff, definition);
+      if (access === 'CRM' && requestId)
+        await client.query('SELECT fideleo_crm_audit($1,$2,$3,NULL,NULL,NULL,$4)', [
+          tenant,
+          staff,
+          'SEGMENT_PREVIEW',
+          requestId,
+        ]);
       const scope = digest([tenant, staff, actor, definition]);
       const now = this.now(),
         cursor = decode(query.cursor, scope, now),
@@ -215,70 +227,14 @@ export class PostgresSegmentRepository {
           attachmentDays: 365,
           storeIds: definition.storeIds,
         };
-      const values: unknown[] = [tenant, asOf, definition.storeIds];
-      const param = (value: unknown) => {
-        values.push(value);
-        return `$${values.length}`;
-      };
-      const predicates = [
-        `m.tenant_id=$1`,
-        `m.created_at<=$2`,
-        `($3::uuid[] IS NULL OR EXISTS(SELECT 1 FROM qualified a WHERE a.membership_id=m.id AND a.occurred_at >= $2::timestamptz-interval '365 days'))`,
-      ];
-      for (const rule of definition.rules) {
-        if (rule.field === 'status') predicates.push(`m.status=ANY(${param(rule.values)}::text[])`);
-        if (rule.field === 'joinedAt')
-          predicates.push(
-            `m.created_at BETWEEN ${param(rule.from)}::timestamptz AND ${param(rule.to)}::timestamptz`,
-          );
-        if (rule.field === 'recency')
-          predicates.push(
-            `${rule.mode === 'NOT_WITHIN' ? 'NOT ' : ''}EXISTS(SELECT 1 FROM qualified a WHERE a.membership_id=m.id AND a.occurred_at >= $2::timestamptz-${param(rule.days)}::integer*interval '1 day')`,
-          );
-        if (rule.field === 'frequency')
-          predicates.push(
-            `(SELECT count(*) FROM qualified a WHERE a.membership_id=m.id AND a.occurred_at >= $2::timestamptz-${param(rule.days)}::integer*interval '1 day') BETWEEN ${param(rule.min)}::integer AND ${param(rule.max)}::integer`,
-          );
-        if (rule.field === 'tier')
-          predicates.push(
-            `(SELECT tier_definition_id FROM fideleo_read_tier_basis($1,m.id,$2)) IS NOT DISTINCT FROM ${param(rule.tierDefinitionId)}::uuid`,
-          );
-        if (rule.field === 'consent')
-          predicates.push(
-            `COALESCE((SELECT decision FROM consent_decision d WHERE d.tenant_id=$1 AND d.membership_id=m.id AND d.channel='EMAIL' ORDER BY d.decision_sequence DESC LIMIT 1),'UNSET')=ANY(${param(rule.values)}::text[])`,
-          );
-      }
-      const maxDays = Math.max(
-        365,
-        ...definition.rules.flatMap((rule) => ('days' in rule ? [rule.days] : [])),
+      const row = await readSegmentAudience(
+        client,
+        tenant,
+        definition,
+        asOf,
+        access === 'AGGREGATE' ? 0 : query.limit + 1,
+        cursor?.id ?? null,
       );
-      const lower = param(maxDays),
-        after = param(cursor?.id ?? null),
-        limit = param(access === 'AGGREGATE' ? 0 : query.limit + 1);
-      const result = await client.query<{
-        total: number;
-        fingerprint: string;
-        items: SegmentPreview['items'];
-      }>(
-        `
-        WITH qualified AS MATERIALIZED (
-          SELECT a.membership_id,a.occurred_at FROM activity a
-          LEFT JOIN LATERAL(SELECT COALESCE(sum(r.quantity),0) AS quantity FROM activity_reversal r
-            WHERE r.tenant_id=a.tenant_id AND r.activity_id=a.id AND r.occurred_at<=$2) reversal ON true
-          WHERE a.tenant_id=$1 AND a.status='ACCEPTED' AND a.occurred_at<=$2
-            AND a.occurred_at >= $2::timestamptz-${lower}::integer*interval '1 day'
-            AND ($3::uuid[] IS NULL OR a.store_id=ANY($3::uuid[])) AND a.earned_quantity>reversal.quantity
-        ), matched AS MATERIALIZED (
-          SELECT m.id,m.status,c.status AS customer_status,m.created_at
-          FROM membership m JOIN customer c ON c.id=m.customer_id WHERE ${predicates.join(' AND ')}
-        ), page AS (SELECT * FROM matched WHERE (${after}::uuid IS NULL OR id>${after}::uuid) ORDER BY id LIMIT ${limit})
-        SELECT (SELECT count(*)::integer FROM matched) AS total,
-          (SELECT md5(COALESCE(string_agg(id::text||':'||status||':'||customer_status||':'||created_at::text,'|' ORDER BY id),'')) FROM matched) AS fingerprint,
-          (SELECT COALESCE(jsonb_agg(jsonb_build_object('membershipId',id,'status',status,'customerStatus',customer_status,
-            'joinedAt',to_char(created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')) ORDER BY id),'[]'::jsonb) FROM page) AS items`,
-        values,
-      );
-      const row = result.rows[0]!;
       if (cursor && cursor.fingerprint !== row.fingerprint)
         throw new SegmentError('SEGMENT_PREVIEW_CHANGED');
       const items = row.items.slice(0, query.limit),
@@ -299,4 +255,81 @@ export class PostgresSegmentRepository {
       };
     }).catch(dbError);
   }
+}
+
+/** Shared bounded selector: preview and CRM export use the same predicates and snapshot. */
+export async function readSegmentAudience(
+  client: PoolClient,
+  tenant: string,
+  definition: SegmentDefinition,
+  asOf: string,
+  pageLimit: number,
+  afterId: string | null = null,
+  membershipId?: string,
+) {
+  const values: unknown[] = [tenant, asOf, definition.storeIds];
+  const param = (value: unknown) => {
+    values.push(value);
+    return `$${values.length}`;
+  };
+  const predicates = [
+    `m.tenant_id=$1`,
+    `m.created_at<=$2`,
+    `($3::uuid[] IS NULL OR EXISTS(SELECT 1 FROM qualified a WHERE a.membership_id=m.id AND a.occurred_at >= $2::timestamptz-interval '365 days'))`,
+  ];
+  if (membershipId) predicates.push(`m.id=${param(membershipId)}::uuid`);
+  for (const rule of definition.rules) {
+    if (rule.field === 'status') predicates.push(`m.status=ANY(${param(rule.values)}::text[])`);
+    if (rule.field === 'joinedAt')
+      predicates.push(
+        `m.created_at BETWEEN ${param(rule.from)}::timestamptz AND ${param(rule.to)}::timestamptz`,
+      );
+    if (rule.field === 'recency')
+      predicates.push(
+        `${rule.mode === 'NOT_WITHIN' ? 'NOT ' : ''}EXISTS(SELECT 1 FROM qualified a WHERE a.membership_id=m.id AND a.occurred_at >= $2::timestamptz-${param(rule.days)}::integer*interval '1 day')`,
+      );
+    if (rule.field === 'frequency')
+      predicates.push(
+        `(SELECT count(*) FROM qualified a WHERE a.membership_id=m.id AND a.occurred_at >= $2::timestamptz-${param(rule.days)}::integer*interval '1 day') BETWEEN ${param(rule.min)}::integer AND ${param(rule.max)}::integer`,
+      );
+    if (rule.field === 'tier')
+      predicates.push(
+        `(SELECT tier_definition_id FROM fideleo_read_tier_basis($1,m.id,$2)) IS NOT DISTINCT FROM ${param(rule.tierDefinitionId)}::uuid`,
+      );
+    if (rule.field === 'consent')
+      predicates.push(
+        `COALESCE((SELECT decision FROM consent_decision d WHERE d.tenant_id=$1 AND d.membership_id=m.id AND d.channel='EMAIL' ORDER BY d.decision_sequence DESC LIMIT 1),'UNSET')=ANY(${param(rule.values)}::text[])`,
+      );
+  }
+  const maxDays = Math.max(
+    365,
+    ...definition.rules.flatMap((rule) => ('days' in rule ? [rule.days] : [])),
+  );
+  const lower = param(maxDays),
+    after = param(afterId),
+    limit = param(pageLimit);
+  const result = await client.query<{
+    total: number;
+    fingerprint: string;
+    items: SegmentPreview['items'];
+  }>(
+    `
+        WITH qualified AS MATERIALIZED (
+          SELECT a.membership_id,a.occurred_at FROM activity a
+          LEFT JOIN LATERAL(SELECT COALESCE(sum(r.quantity),0) AS quantity FROM activity_reversal r
+            WHERE r.tenant_id=a.tenant_id AND r.activity_id=a.id AND r.occurred_at<=$2) reversal ON true
+          WHERE a.tenant_id=$1 AND a.status='ACCEPTED' AND a.occurred_at<=$2
+            AND a.occurred_at >= $2::timestamptz-${lower}::integer*interval '1 day'
+            AND ($3::uuid[] IS NULL OR a.store_id=ANY($3::uuid[])) AND a.earned_quantity>reversal.quantity
+        ), matched AS MATERIALIZED (
+          SELECT m.id,m.status,c.status AS customer_status,m.created_at
+          FROM membership m JOIN customer c ON c.id=m.customer_id WHERE ${predicates.join(' AND ')}
+        ), page AS (SELECT * FROM matched WHERE (${after}::uuid IS NULL OR id>${after}::uuid) ORDER BY id LIMIT ${limit})
+        SELECT (SELECT count(*)::integer FROM matched) AS total,
+          (SELECT md5(COALESCE(string_agg(id::text||':'||status||':'||customer_status||':'||created_at::text,'|' ORDER BY id),'')) FROM matched) AS fingerprint,
+          (SELECT COALESCE(jsonb_agg(jsonb_build_object('membershipId',id,'status',status,'customerStatus',customer_status,
+            'joinedAt',to_char(created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')) ORDER BY id),'[]'::jsonb) FROM page) AS items`,
+    values,
+  );
+  return result.rows[0]!;
 }

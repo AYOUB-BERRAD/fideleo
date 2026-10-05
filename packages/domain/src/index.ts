@@ -23,3 +23,5 @@ export * from './engagement/simulation';
 export * from './integrations/pos';
 export * from './customer-360';
 export * from './segments';
+
+export * from './crm-governance';

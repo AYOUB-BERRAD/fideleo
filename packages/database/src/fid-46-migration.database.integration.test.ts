@@ -74,8 +74,8 @@ describe('FID-46 additive migration', () => {
             }
           }
           const result = await runMigrations(owner, directory);
-          expect(result.applied.at(-1)).toBe('0042_fid_47_segment_definition_guards.sql');
-          if (upgrade) expect(result.applied).toHaveLength(42 - upgrade);
+          expect(result.applied.at(-1)).toBe('0043_fid_48_crm_governance.sql');
+          if (upgrade) expect(result.applied).toHaveLength(43 - upgrade);
           if (previousTimelineDefinition) {
             expect(
               (

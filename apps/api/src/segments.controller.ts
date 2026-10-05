@@ -49,7 +49,7 @@ export class SegmentsController {
     identity: AuthenticatedIdentity,
     header: string | undefined,
     sensitive: boolean,
-    action: (staff: string) => Promise<T>,
+    action: (staff: string, requestId: string) => Promise<T>,
   ) {
     const currentRequestId = requestId(header);
     try {
@@ -60,7 +60,7 @@ export class SegmentsController {
         'customers.read',
         { sensitive },
       );
-      return await action(context.access.membership.id);
+      return await action(context.access.membership.id, currentRequestId);
     } catch (error) {
       if (error instanceof SegmentError) {
         const statuses = {
@@ -185,8 +185,8 @@ export class SegmentsController {
     @CurrentIdentity() identity: AuthenticatedIdentity,
     @Headers('x-request-id') header?: string,
   ) {
-    return this.run(tenant, identity, header, false, (staff) =>
-      this.dependencies.repository.preview(tenant, staff, body),
+    return this.run(tenant, identity, header, false, (staff, rid) =>
+      this.dependencies.repository.preview(tenant, staff, body, rid),
     );
   }
 }

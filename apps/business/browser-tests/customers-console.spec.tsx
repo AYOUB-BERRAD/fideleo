@@ -66,7 +66,7 @@ test('B06 loads, searches, handles empty results and opens B07 using keyboard', 
         ? timeline
         : url.includes('/notes')
           ? notes
-          : url.includes('search=')
+          : route.request().method() === 'POST' && Boolean(route.request().postDataJSON()?.search)
             ? { ...list, items: [] }
             : list;
     await route.fulfill({ json: body });
@@ -179,7 +179,7 @@ test('note errors preserve input, disable concurrent submits and recover', async
   await page.route('**/customers/api**', async (route) => {
     const request = route.request();
     const url = request.url();
-    if (request.method() === 'POST') {
+    if (request.method() === 'POST' && url.includes('/notes')) {
       mutations++;
       await route.fulfill(
         mutations === 1
@@ -315,4 +315,61 @@ test('B07 does not label an open assignment current while its projection awaits 
   await component.getByRole('button', { name: 'Actualiser la fiche' }).click();
   await expect(component.getByText(/Projection en retard/)).toHaveCount(0);
   await expect(component.getByText(/Or historique.*jusqu’au/)).toBeVisible();
+});
+
+test('B06 sends email and cursor only in the POST body and keeps URLs free of coordinates', async ({
+  page,
+  mount,
+}) => {
+  const requests: Array<{ url: string; method: string; body: unknown }> = [];
+  await page.route('**/customers/api**', async (route) => {
+    requests.push({
+      url: route.request().url(),
+      method: route.request().method(),
+      body: route.request().postDataJSON(),
+    });
+    await route.fulfill({ json: list });
+  });
+  const component = await mount(<CustomersConsoleStory />);
+  await expect(
+    component.getByRole('cell', { name: 'client@example.test', exact: true }),
+  ).toBeVisible();
+  await component.getByLabel(/Recherche exacte/u).fill('private@example.test');
+  await component.getByRole('button', { name: 'Rechercher', exact: true }).click();
+  await expect.poll(() => requests.length).toBe(2);
+  expect(
+    requests.every(
+      (r) => r.method === 'POST' && !r.url.includes('private') && !r.url.includes('search='),
+    ),
+  ).toBe(true);
+  expect(requests[1]?.body).toMatchObject({ search: 'private@example.test' });
+});
+test('B07 restricted Manager can request minimal export while Cashier capability stays denied', async ({
+  page,
+  mount,
+}) => {
+  let allowed = true;
+  await page.route('**/customers/api**', (route) =>
+    route.fulfill({
+      json: {
+        ...detail,
+        access: 'MINIMAL',
+        profile: { ...profile, verifiedEmail: null },
+        loyalty: null,
+        consent: null,
+        engagement: null,
+      },
+    }),
+  );
+  await page.route('**/audit/api/policy**', (route) =>
+    route.fulfill(allowed ? { json: { canReadAudit: false } } : { status: 403, json: {} }),
+  );
+  const component = await mount(<CustomersConsoleStory membershipId={member} />);
+  await expect(component.getByRole('link', { name: 'Préparer un export minimal' })).toBeVisible();
+  await expect(component.getByText('client@example.test')).toHaveCount(0);
+  allowed = false;
+  await component.unmount();
+  const cashier = await mount(<CustomersConsoleStory membershipId={member} />);
+  await expect(cashier.getByText(/Profil minimal pour les opérations/u)).toBeVisible();
+  await expect(cashier.getByRole('link', { name: 'Préparer un export minimal' })).toHaveCount(0);
 });

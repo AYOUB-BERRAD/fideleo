@@ -87,6 +87,7 @@ describe('FID-40 Business operation context migration upgrade from 0024', () => 
         '0040_fid_42_tier_worker_lock_order.sql',
         '0041_fid_47_segments.sql',
         '0042_fid_47_segment_definition_guards.sql',
+        '0043_fid_48_crm_governance.sql',
       ],
       pending: [],
     });

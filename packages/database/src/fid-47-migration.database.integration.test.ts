@@ -43,11 +43,10 @@ describe('FID-47 additive migrations', () => {
             ).rows[0].value;
           }
           const result = await runMigrations(owner, directory);
-          expect(result.applied).toHaveLength(upgrade ? 4 : 42);
-          expect(result.applied.slice(-2)).toEqual([
-            '0041_fid_47_segments.sql',
-            '0042_fid_47_segment_definition_guards.sql',
-          ]);
+          expect(result.applied).toHaveLength(upgrade ? 5 : 43);
+          expect(
+            result.applied.filter((name) => name.startsWith('0041_') || name.startsWith('0042_')),
+          ).toEqual(['0041_fid_47_segments.sql', '0042_fid_47_segment_definition_guards.sql']);
           expect(await runMigrations(owner, directory)).toEqual({ applied: [], pending: [] });
           expect(await runMigrations(owner, directory, false)).toEqual({
             applied: [],

@@ -11,9 +11,11 @@ import {
   type CustomerNotePage,
 } from '@fideleo/contracts';
 import { Customer360Error, TierError } from '@fideleo/domain';
-import { randomUUID } from 'node:crypto';
+import { createHmac, randomBytes, randomUUID } from 'node:crypto';
+import { withCrmRead, type CrmReadAudit } from './crm-audit';
+const localCursorSecret = randomBytes(32);
 import type { Pool, PoolClient } from 'pg';
-import { withTenantSnapshotTransaction, withTenantTransaction } from './tenant-context';
+import { withTenantTransaction } from './tenant-context';
 import { readMembershipTierInTransaction } from './tiers';
 
 interface Cursor {
@@ -128,17 +130,27 @@ function dbError(error: unknown): never {
 }
 
 export class PostgresCustomer360Repository {
-  constructor(private readonly pool: Pool) {}
+  constructor(
+    private readonly pool: Pool,
+    private readonly cursorSecret: string | Buffer = localCursorSecret,
+  ) {}
 
-  list(tenantId: string, crm: boolean, query: Customer360ListQuery): Promise<Customer360List> {
-    const scope = JSON.stringify([tenantId, crm, query.status ?? null, query.search ?? null]);
+  list(
+    tenantId: string,
+    crm: boolean,
+    query: Customer360ListQuery,
+    audit?: CrmReadAudit,
+  ): Promise<Customer360List> {
+    const scope = createHmac('sha256', this.cursorSecret)
+      .update(JSON.stringify([tenantId, crm, query.status ?? null, query.search ?? null]))
+      .digest('hex');
     const cursor = decode(query.cursor, scope);
     if (
       cursor &&
       !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u.test(cursor.id)
     )
       throw new Customer360Error('CUSTOMER_360_INVALID');
-    return withTenantSnapshotTransaction(this.pool, tenantId, async (client) => {
+    return withCrmRead(this.pool, tenantId, audit, async (client) => {
       const readStamp = await snapshot(client, null);
       const stamp = cursor ?? readStamp;
       const rows = await client.query<ProfileRow>(
@@ -178,12 +190,17 @@ export class PostgresCustomer360Repository {
     });
   }
 
-  async get(tenantId: string, membershipId: string, crm: boolean): Promise<Customer360Detail> {
+  async get(
+    tenantId: string,
+    membershipId: string,
+    crm: boolean,
+    audit?: CrmReadAudit,
+  ): Promise<Customer360Detail> {
     // Existing canonical loyalty reads settle due expirations. Retry a serialization race rather
     // than mixing different snapshots or substituting the CRM payload for an authoritative balance.
     for (let attempt = 0; ; attempt++) {
       try {
-        return await withTenantSnapshotTransaction(this.pool, tenantId, async (client) => {
+        return await withCrmRead(this.pool, tenantId, audit, async (client) => {
           const stamp = await snapshot(client, null);
           const fresh = { asOf: stamp.asOf, sourceAsOf: stamp.asOf, status: 'CURRENT' as const };
           const member = await getProfile(client, tenantId, membershipId, crm);
@@ -350,10 +367,11 @@ export class PostgresCustomer360Repository {
     tenantId: string,
     membershipId: string,
     query: Customer360PageQuery,
+    audit?: CrmReadAudit,
   ): Promise<Customer360Timeline> {
     const scope = JSON.stringify([tenantId, membershipId, 'timeline']);
     const cursor = decode(query.cursor, scope);
-    return withTenantSnapshotTransaction(this.pool, tenantId, async (client) => {
+    return withCrmRead(this.pool, tenantId, audit, async (client) => {
       const stamp = await snapshot(client, cursor);
       try {
         const rows = await client.query<{
@@ -399,6 +417,7 @@ export class PostgresCustomer360Repository {
     tenantId: string,
     membershipId: string,
     query: Customer360PageQuery,
+    audit?: CrmReadAudit,
   ): Promise<CustomerNotePage> {
     const scope = JSON.stringify([tenantId, membershipId, 'notes']);
     const cursor = decode(query.cursor, scope);
@@ -407,7 +426,7 @@ export class PostgresCustomer360Repository {
       !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u.test(cursor.id)
     )
       throw new Customer360Error('CUSTOMER_360_INVALID');
-    return withTenantSnapshotTransaction(this.pool, tenantId, async (client) => {
+    return withCrmRead(this.pool, tenantId, audit, async (client) => {
       const readStamp = await snapshot(client, null);
       const stamp = cursor ?? readStamp;
       const member = await getProfile(client, tenantId, membershipId, true);

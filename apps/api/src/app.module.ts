@@ -1,3 +1,4 @@
+import { CrmGovernanceController, CrmGovernanceDependencies } from './crm-governance.controller';
 import { SegmentsController, SegmentDependencies } from './segments.controller';
 import { Customer360Controller, Customer360Dependencies } from './customer-360.controller';
 import {
@@ -177,6 +178,7 @@ export class AppModule {
         HealthController,
         Customer360Controller,
         SegmentsController,
+        CrmGovernanceController,
         SessionController,
         CustomerAuthenticationController,
         CustomerSessionController,
@@ -216,6 +218,7 @@ export class AppModule {
       providers: [
         Customer360Dependencies,
         SegmentDependencies,
+        CrmGovernanceDependencies,
         TenantDependencies,
         StoreDependencies,
         StaffAuthorization,

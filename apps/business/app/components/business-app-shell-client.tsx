@@ -29,6 +29,7 @@ const navigation: Array<{
       { href: '/rewards', label: 'Rewards', icon: 'rewards' },
       { href: '/customers', label: 'Clients', icon: 'customers' },
       { href: '/segments', label: 'Segments', icon: 'customers' },
+      { href: '/audit', label: 'Audit et exports', icon: 'customers' },
       { href: '/engagement', label: 'Engagement', icon: 'engagement' },
     ],
   },
