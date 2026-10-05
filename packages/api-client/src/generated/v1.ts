@@ -811,7 +811,12 @@ export interface paths {
   '/health/live': {
     parameters: {
       query?: never;
-      header?: never;
+      header?: {
+        /** @description Identifiant UUID opaque de corrélation; utilise request ID s'il est absent */
+        'x-correlation-id'?: components['parameters']['CorrelationId'];
+        /** @description Identifiant UUID opaque fourni par l'appelant; remplacé s'il est invalide */
+        'x-request-id'?: components['parameters']['RequestId'];
+      };
       path?: never;
       cookie?: never;
     };
@@ -825,10 +830,37 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/health/operations': {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description Identifiant UUID opaque de corrélation; utilise request ID s'il est absent */
+        'x-correlation-id'?: components['parameters']['CorrelationId'];
+        /** @description Identifiant UUID opaque fourni par l'appelant; remplacé s'il est invalide */
+        'x-request-id'?: components['parameters']['RequestId'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    /** Expose un état agrégé et sans PII du parc de workers */
+    get: operations['getWorkerOperationalHealth'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/health/ready': {
     parameters: {
       query?: never;
-      header?: never;
+      header?: {
+        /** @description Identifiant UUID opaque de corrélation; utilise request ID s'il est absent */
+        'x-correlation-id'?: components['parameters']['CorrelationId'];
+        /** @description Identifiant UUID opaque fourni par l'appelant; remplacé s'il est invalide */
+        'x-request-id'?: components['parameters']['RequestId'];
+      };
       path?: never;
       cookie?: never;
     };
@@ -4179,6 +4211,47 @@ export interface components {
       tuesday: components['schemas']['DailyHours'];
       wednesday: components['schemas']['DailyHours'];
     };
+    WorkerComponentMetric: {
+      durationMs: number;
+      processed: number;
+    };
+    WorkerComponentMetrics: {
+      campaign_preparation: components['schemas']['WorkerComponentMetric'];
+      crm_exports: components['schemas']['WorkerComponentMetric'];
+      loyalty_expiration: components['schemas']['WorkerComponentMetric'];
+      outbox: components['schemas']['WorkerComponentMetric'];
+      pos_inbox: components['schemas']['WorkerComponentMetric'];
+      redemption_expiration: components['schemas']['WorkerComponentMetric'];
+      tier_reevaluation: components['schemas']['WorkerComponentMetric'];
+    };
+    WorkerOperationalHealth: {
+      ageMs: number | null;
+      /** @enum {unknown} */
+      code:
+        | 'WORKER_OK'
+        | 'WORKER_COMPONENT_FAILED'
+        | 'WORKER_HEARTBEAT_STALE'
+        | 'WORKER_HEARTBEAT_MISSING'
+        | 'WORKER_HEALTH_UNAVAILABLE';
+      components: components['schemas']['WorkerComponentMetrics'] | null;
+      /** @enum {string|null} */
+      failedComponent:
+        | 'outbox'
+        | 'loyalty_expiration'
+        | 'redemption_expiration'
+        | 'pos_inbox'
+        | 'tier_reevaluation'
+        | 'crm_exports'
+        | 'campaign_preparation'
+        | null;
+      failureCode: string | null;
+      /** Format: date-time */
+      observedAt: string | null;
+      /** @constant */
+      runbookRef: 'OPS-WORKER-STALLED';
+      /** @enum {unknown} */
+      status: 'ok' | 'degraded' | 'stalled' | 'unknown';
+    };
   };
   responses: {
     /** @description Session AuthKit absente, invalide, expirée ou révoquée */
@@ -4509,6 +4582,8 @@ export interface components {
   parameters: {
     /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et la permission requise par l'opération sont relus côté serveur. */
     BusinessTenantId: string;
+    /** @description Identifiant UUID opaque de corrélation; utilise request ID s'il est absent */
+    CorrelationId: string;
     /** @description Renforcement optionnel du workflow historique avec l'ETag du DRAFT observé */
     DraftProgramIfMatch: string;
     /** @description Clé opaque de retry HTTP; distincte de l'identité durable source/sourceRef */
@@ -4529,6 +4604,8 @@ export interface components {
     PublishedProgramIfMatch: string;
     PublishedRewardIfMatch: string;
     RedemptionId: string;
+    /** @description Identifiant UUID opaque fourni par l'appelant; remplacé s'il est invalide */
+    RequestId: string;
     RewardCursor: string;
     RewardId: string;
     RewardIfMatch: string;
@@ -4541,12 +4618,18 @@ export interface components {
   };
   requestBodies: never;
   headers: {
+    /** @description Identifiant UUID opaque de corrélation */
+    CorrelationId: string;
     /** @description Révision exacte du DRAFT verrouillé pendant la preview */
     DraftProgramETag: string;
+    /** @description Interdit la mise en cache de l'état opérationnel */
+    NoStore: 'no-store';
     /** @description Version serveur du brouillon partagé */
     OnboardingETag: string;
     /** @description Numéro métier de la version actuellement PUBLISHED, distinct de tout updatedAt ou compteur artificiel */
     PublishedProgramETag: string;
+    /** @description Identifiant UUID opaque de la requête */
+    RequestId: string;
   };
   pathItems: never;
 }
@@ -6502,7 +6585,12 @@ export interface operations {
   getLiveness: {
     parameters: {
       query?: never;
-      header?: never;
+      header?: {
+        /** @description Identifiant UUID opaque de corrélation; utilise request ID s'il est absent */
+        'x-correlation-id'?: components['parameters']['CorrelationId'];
+        /** @description Identifiant UUID opaque fourni par l'appelant; remplacé s'il est invalide */
+        'x-request-id'?: components['parameters']['RequestId'];
+      };
       path?: never;
       cookie?: never;
     };
@@ -6511,6 +6599,8 @@ export interface operations {
       /** @description Processus vivant */
       200: {
         headers: {
+          'x-correlation-id': components['headers']['CorrelationId'];
+          'x-request-id': components['headers']['RequestId'];
           [name: string]: unknown;
         };
         content: {
@@ -6519,10 +6609,55 @@ export interface operations {
       };
     };
   };
+  getWorkerOperationalHealth: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description Identifiant UUID opaque de corrélation; utilise request ID s'il est absent */
+        'x-correlation-id'?: components['parameters']['CorrelationId'];
+        /** @description Identifiant UUID opaque fourni par l'appelant; remplacé s'il est invalide */
+        'x-request-id'?: components['parameters']['RequestId'];
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Au moins un worker est actif sans échec récent */
+      200: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore'];
+          'x-correlation-id': components['headers']['CorrelationId'];
+          'x-request-id': components['headers']['RequestId'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['WorkerOperationalHealth'];
+        };
+      };
+      /** @description Worker en échec, stale, absent ou état illisible */
+      503: {
+        headers: {
+          'Cache-Control': components['headers']['NoStore'];
+          'x-correlation-id': components['headers']['CorrelationId'];
+          'x-request-id': components['headers']['RequestId'];
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['WorkerOperationalHealth'];
+        };
+      };
+    };
+  };
   getReadiness: {
     parameters: {
       query?: never;
-      header?: never;
+      header?: {
+        /** @description Identifiant UUID opaque de corrélation; utilise request ID s'il est absent */
+        'x-correlation-id'?: components['parameters']['CorrelationId'];
+        /** @description Identifiant UUID opaque fourni par l'appelant; remplacé s'il est invalide */
+        'x-request-id'?: components['parameters']['RequestId'];
+      };
       path?: never;
       cookie?: never;
     };
@@ -6531,6 +6666,8 @@ export interface operations {
       /** @description Dépendances disponibles */
       200: {
         headers: {
+          'x-correlation-id': components['headers']['CorrelationId'];
+          'x-request-id': components['headers']['RequestId'];
           [name: string]: unknown;
         };
         content: {
@@ -6540,6 +6677,8 @@ export interface operations {
       /** @description Au moins une dépendance est indisponible */
       503: {
         headers: {
+          'x-correlation-id': components['headers']['CorrelationId'];
+          'x-request-id': components['headers']['RequestId'];
           [name: string]: unknown;
         };
         content: {

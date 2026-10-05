@@ -10,6 +10,7 @@ import {
   PostgresPosInboxRepository,
   PostgresRedemptionExpirationProcessor,
   PostgresTierReevaluationProcessor,
+  PostgresWorkerObservabilityRepository,
 } from '@fideleo/database';
 import { Module } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
@@ -26,6 +27,7 @@ import { LoyaltyExpirationPoller } from './expiration-poller';
 import { RedemptionExpirationPoller } from './redemption-expiration-poller';
 import { PosInboxPoller } from './pos-inbox-poller';
 import { TierReevaluationPoller } from './tier-reevaluation-poller';
+import { observeWorkerIteration, workerObservationLog } from './worker-observability';
 
 @Module({})
 class WorkerModule {}
@@ -72,6 +74,9 @@ async function bootstrap() {
   );
   const crmExports = new PostgresCrmExportProcessor(pool, runtimePool);
   const campaigns = new PostgresCampaignPreparationProcessor(pool);
+  const observations = new PostgresWorkerObservabilityRepository(pool);
+  const instanceId = randomUUID();
+  let sequence = 0;
   let stopping = false;
   const stop = () => {
     stopping = true;
@@ -80,32 +85,30 @@ async function bootstrap() {
   process.once('SIGTERM', stop);
   try {
     while (!stopping) {
-      const [
-        dispatchResult,
-        expirationResult,
-        redemptionResult,
-        posResult,
-        tierResult,
-        crmResult,
-        campaignResult,
-      ] = await Promise.all([
-        dispatcher.dispatchOnce(),
-        expirationPoller.processOnce(),
-        redemptionExpirationPoller.processOnce(),
-        posInboxPoller.processOnce(),
-        tierReevaluationPoller.processOnce(),
-        crmExports.processDue(),
-        campaigns.processDue(),
-      ]);
-      if (
-        dispatchResult.claimed === 0 &&
-        expirationResult.claimedAccounts === 0 &&
-        redemptionResult.claimed === 0 &&
-        posResult.claimed === 0 &&
-        tierResult.claimed === 0 &&
-        crmResult.claimed === 0 &&
-        campaignResult.claimed === 0
-      ) {
+      const operationId = randomUUID();
+      const observation = await observeWorkerIteration({
+        outbox: async () => (await dispatcher.dispatchOnce()).claimed,
+        loyalty_expiration: async () => (await expirationPoller.processOnce()).claimedAccounts,
+        redemption_expiration: async () => (await redemptionExpirationPoller.processOnce()).claimed,
+        pos_inbox: async () => (await posInboxPoller.processOnce()).claimed,
+        tier_reevaluation: async () => (await tierReevaluationPoller.processOnce()).claimed,
+        crm_exports: async () => (await crmExports.processDue()).claimed,
+        campaign_preparation: async () => (await campaigns.processDue()).claimed,
+      });
+      sequence += 1;
+      await observations.record({
+        instanceId,
+        sequence,
+        status: observation.status,
+        failedComponent: observation.failedComponent,
+        failureCode: observation.failureCode,
+        componentMetrics: observation.componentMetrics,
+      });
+      const log = workerObservationLog({ operationId, sequence, observation });
+      if (observation.status === 'FAILED') console.error(JSON.stringify(log));
+      else if (log.processed !== 0) console.info(JSON.stringify(log));
+      if (observation.status === 'FAILED') throw new Error('WORKER_ITERATION_FAILED');
+      if (Object.values(observation.componentMetrics).every(({ processed }) => processed === 0)) {
         await new Promise((resolve) =>
           setTimeout(
             resolve,
