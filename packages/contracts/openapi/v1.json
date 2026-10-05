@@ -6,850 +6,6 @@
   },
   "servers": [{ "url": "/v1" }],
   "paths": {
-    "/tenants/{tenantId}/segments": {
-      "get": {
-        "operationId": "listSegments",
-        "summary": "listSegments",
-        "security": [
-          {
-            "workOsBearer": []
-          }
-        ],
-        "x-fideleo-audience": "staff",
-        "x-fideleo-permission": "customers.read",
-        "description": "Owner/Manager/Marketing uniquement, droits et magasins revalidés ; aucun élargissement de la matrice Staff. Marketing agrégats seulement. Scopes/attributs des définitions sauvegardées revalidés et ressource inaccessible masquée. Sauvegarde versionnée/auditée sans audience figée ni envoi.",
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/TenantId"
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 50,
-              "default": 20
-            }
-          },
-          {
-            "name": "cursor",
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 4096
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Segment tenant-scoped",
-            "headers": {
-              "Cache-Control": {
-                "schema": {
-                  "type": "string",
-                  "const": "no-store"
-                }
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SegmentList"
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/AuthenticationProblem"
-          },
-          "422": {
-            "description": "Erreur bornée sans SQL ni PII",
-            "x-fideleo-error-codes": [
-              "SEGMENT_INVALID",
-              "VALIDATION_FAILED"
-            ],
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Erreur bornée sans SQL ni PII",
-            "x-fideleo-error-codes": [
-              "SEGMENT_SCOPE_DENIED",
-              "STAFF_ACCESS_DENIED",
-              "STAFF_MEMBERSHIP_REVOKED",
-              "STAFF_IDENTITY_REVOKED"
-            ],
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Erreur bornée sans SQL ni PII",
-            "x-fideleo-error-codes": [
-              "SEGMENT_NOT_FOUND"
-            ],
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Erreur bornée sans SQL ni PII",
-            "x-fideleo-error-codes": [
-              "SEGMENT_PREVIEW_UNAVAILABLE",
-              "IDENTITY_PROVIDER_UNAVAILABLE"
-            ],
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Erreur bornée sans SQL ni PII",
-            "x-fideleo-error-codes": [
-              "SEGMENT_CONFLICT",
-              "SEGMENT_PREVIEW_CHANGED"
-            ],
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "412": {
-            "description": "Erreur bornée sans SQL ni PII",
-            "x-fideleo-error-codes": [
-              "SEGMENT_VERSION_CONFLICT"
-            ],
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "operationId": "createSegment",
-        "summary": "createSegment",
-        "security": [
-          {
-            "workOsBearer": []
-          }
-        ],
-        "x-fideleo-audience": "staff",
-        "x-fideleo-permission": "customers.read",
-        "description": "Owner/Manager/Marketing uniquement, droits et magasins revalidés ; aucun élargissement de la matrice Staff. Marketing agrégats seulement. Scopes/attributs des définitions sauvegardées revalidés et ressource inaccessible masquée. Sauvegarde versionnée/auditée sans audience figée ni envoi.",
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/TenantId"
-          }
-        ],
-        "responses": {
-          "201": {
-            "description": "Segment tenant-scoped",
-            "headers": {
-              "Cache-Control": {
-                "schema": {
-                  "type": "string",
-                  "const": "no-store"
-                }
-              },
-              "ETag": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Segment"
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/AuthenticationProblem"
-          },
-          "422": {
-            "description": "Erreur bornée sans SQL ni PII",
-            "x-fideleo-error-codes": [
-              "SEGMENT_INVALID",
-              "VALIDATION_FAILED"
-            ],
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Erreur bornée sans SQL ni PII",
-            "x-fideleo-error-codes": [
-              "SEGMENT_SCOPE_DENIED",
-              "STAFF_ACCESS_DENIED",
-              "STAFF_MEMBERSHIP_REVOKED",
-              "STAFF_IDENTITY_REVOKED"
-            ],
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Erreur bornée sans SQL ni PII",
-            "x-fideleo-error-codes": [
-              "SEGMENT_NOT_FOUND"
-            ],
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Erreur bornée sans SQL ni PII",
-            "x-fideleo-error-codes": [
-              "SEGMENT_PREVIEW_UNAVAILABLE",
-              "IDENTITY_PROVIDER_UNAVAILABLE"
-            ],
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Erreur bornée sans SQL ni PII",
-            "x-fideleo-error-codes": [
-              "SEGMENT_CONFLICT",
-              "SEGMENT_PREVIEW_CHANGED"
-            ],
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "412": {
-            "description": "Erreur bornée sans SQL ni PII",
-            "x-fideleo-error-codes": [
-              "SEGMENT_VERSION_CONFLICT"
-            ],
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SaveSegment"
-              }
-            }
-          }
-        }
-      }
-    },
-    "/tenants/{tenantId}/segments/{id}": {
-      "get": {
-        "operationId": "getSegment",
-        "summary": "getSegment",
-        "security": [
-          {
-            "workOsBearer": []
-          }
-        ],
-        "x-fideleo-audience": "staff",
-        "x-fideleo-permission": "customers.read",
-        "description": "Owner/Manager/Marketing uniquement, droits et magasins revalidés ; aucun élargissement de la matrice Staff. Marketing agrégats seulement. Scopes/attributs des définitions sauvegardées revalidés et ressource inaccessible masquée. Sauvegarde versionnée/auditée sans audience figée ni envoi.",
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/TenantId"
-          },
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Segment tenant-scoped",
-            "headers": {
-              "Cache-Control": {
-                "schema": {
-                  "type": "string",
-                  "const": "no-store"
-                }
-              },
-              "ETag": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Segment"
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/AuthenticationProblem"
-          },
-          "422": {
-            "description": "Erreur bornée sans SQL ni PII",
-            "x-fideleo-error-codes": [
-              "SEGMENT_INVALID",
-              "VALIDATION_FAILED"
-            ],
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Erreur bornée sans SQL ni PII",
-            "x-fideleo-error-codes": [
-              "SEGMENT_SCOPE_DENIED",
-              "STAFF_ACCESS_DENIED",
-              "STAFF_MEMBERSHIP_REVOKED",
-              "STAFF_IDENTITY_REVOKED"
-            ],
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Erreur bornée sans SQL ni PII",
-            "x-fideleo-error-codes": [
-              "SEGMENT_NOT_FOUND"
-            ],
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Erreur bornée sans SQL ni PII",
-            "x-fideleo-error-codes": [
-              "SEGMENT_PREVIEW_UNAVAILABLE",
-              "IDENTITY_PROVIDER_UNAVAILABLE"
-            ],
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Erreur bornée sans SQL ni PII",
-            "x-fideleo-error-codes": [
-              "SEGMENT_CONFLICT",
-              "SEGMENT_PREVIEW_CHANGED"
-            ],
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "412": {
-            "description": "Erreur bornée sans SQL ni PII",
-            "x-fideleo-error-codes": [
-              "SEGMENT_VERSION_CONFLICT"
-            ],
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        }
-      },
-      "put": {
-        "operationId": "updateSegment",
-        "summary": "updateSegment",
-        "security": [
-          {
-            "workOsBearer": []
-          }
-        ],
-        "x-fideleo-audience": "staff",
-        "x-fideleo-permission": "customers.read",
-        "description": "Owner/Manager/Marketing uniquement, droits et magasins revalidés ; aucun élargissement de la matrice Staff. Marketing agrégats seulement. Scopes/attributs des définitions sauvegardées revalidés et ressource inaccessible masquée. Sauvegarde versionnée/auditée sans audience figée ni envoi.",
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/TenantId"
-          },
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "If-Match",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "pattern": "^\"[1-9][0-9]{0,9}\"$"
-            },
-            "description": "ETag numérique observé, borne2147483647 ; conflit412."
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Segment tenant-scoped",
-            "headers": {
-              "Cache-Control": {
-                "schema": {
-                  "type": "string",
-                  "const": "no-store"
-                }
-              },
-              "ETag": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Segment"
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/AuthenticationProblem"
-          },
-          "422": {
-            "description": "Erreur bornée sans SQL ni PII",
-            "x-fideleo-error-codes": [
-              "SEGMENT_INVALID",
-              "VALIDATION_FAILED"
-            ],
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Erreur bornée sans SQL ni PII",
-            "x-fideleo-error-codes": [
-              "SEGMENT_SCOPE_DENIED",
-              "STAFF_ACCESS_DENIED",
-              "STAFF_MEMBERSHIP_REVOKED",
-              "STAFF_IDENTITY_REVOKED"
-            ],
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Erreur bornée sans SQL ni PII",
-            "x-fideleo-error-codes": [
-              "SEGMENT_NOT_FOUND"
-            ],
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Erreur bornée sans SQL ni PII",
-            "x-fideleo-error-codes": [
-              "SEGMENT_PREVIEW_UNAVAILABLE",
-              "IDENTITY_PROVIDER_UNAVAILABLE"
-            ],
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Erreur bornée sans SQL ni PII",
-            "x-fideleo-error-codes": [
-              "SEGMENT_CONFLICT",
-              "SEGMENT_PREVIEW_CHANGED"
-            ],
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "412": {
-            "description": "Erreur bornée sans SQL ni PII",
-            "x-fideleo-error-codes": [
-              "SEGMENT_VERSION_CONFLICT"
-            ],
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SaveSegment"
-              }
-            }
-          }
-        }
-      }
-    },
-    "/tenants/{tenantId}/segments/preview": {
-      "post": {
-        "operationId": "previewSegment",
-        "summary": "previewSegment",
-        "security": [
-          {
-            "workOsBearer": []
-          }
-        ],
-        "x-fideleo-audience": "staff",
-        "x-fideleo-permission": "customers.read",
-        "description": "Owner/Manager/Marketing uniquement, droits et magasins revalidés ; aucun élargissement de la matrice Staff. Marketing agrégats seulement. Scopes/attributs des définitions sauvegardées revalidés et ressource inaccessible masquée. Sauvegarde versionnée/auditée sans audience figée ni envoi.",
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/TenantId"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Segment tenant-scoped",
-            "headers": {
-              "Cache-Control": {
-                "schema": {
-                  "type": "string",
-                  "const": "no-store"
-                }
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SegmentPreview"
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/AuthenticationProblem"
-          },
-          "422": {
-            "description": "Erreur bornée sans SQL ni PII",
-            "x-fideleo-error-codes": [
-              "SEGMENT_INVALID",
-              "VALIDATION_FAILED"
-            ],
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Erreur bornée sans SQL ni PII",
-            "x-fideleo-error-codes": [
-              "SEGMENT_SCOPE_DENIED",
-              "STAFF_ACCESS_DENIED",
-              "STAFF_MEMBERSHIP_REVOKED",
-              "STAFF_IDENTITY_REVOKED"
-            ],
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Erreur bornée sans SQL ni PII",
-            "x-fideleo-error-codes": [
-              "SEGMENT_NOT_FOUND"
-            ],
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Erreur bornée sans SQL ni PII",
-            "x-fideleo-error-codes": [
-              "SEGMENT_PREVIEW_UNAVAILABLE",
-              "IDENTITY_PROVIDER_UNAVAILABLE"
-            ],
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Erreur bornée sans SQL ni PII",
-            "x-fideleo-error-codes": [
-              "SEGMENT_CONFLICT",
-              "SEGMENT_PREVIEW_CHANGED"
-            ],
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "412": {
-            "description": "Erreur bornée sans SQL ni PII",
-            "x-fideleo-error-codes": [
-              "SEGMENT_VERSION_CONFLICT"
-            ],
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SegmentPreviewQuery"
-              }
-            }
-          }
-        }
-      }
-    },
-    "/tenants/{tenantId}/segments/capabilities": {
-      "get": {
-        "operationId": "getSegmentCapabilities",
-        "summary": "getSegmentCapabilities",
-        "security": [
-          {
-            "workOsBearer": []
-          }
-        ],
-        "x-fideleo-audience": "staff",
-        "x-fideleo-permission": "customers.read",
-        "description": "Owner/Manager/Marketing uniquement, droits et magasins revalidés ; aucun élargissement de la matrice Staff. Marketing agrégats seulement. Scopes/attributs des définitions sauvegardées revalidés et ressource inaccessible masquée. Sauvegarde versionnée/auditée sans audience figée ni envoi.",
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/TenantId"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Segment tenant-scoped",
-            "headers": {
-              "Cache-Control": {
-                "schema": {
-                  "type": "string",
-                  "const": "no-store"
-                }
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SegmentCapabilities"
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/AuthenticationProblem"
-          },
-          "422": {
-            "description": "Erreur bornée sans SQL ni PII",
-            "x-fideleo-error-codes": [
-              "SEGMENT_INVALID",
-              "VALIDATION_FAILED"
-            ],
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Erreur bornée sans SQL ni PII",
-            "x-fideleo-error-codes": [
-              "SEGMENT_SCOPE_DENIED",
-              "STAFF_ACCESS_DENIED",
-              "STAFF_MEMBERSHIP_REVOKED",
-              "STAFF_IDENTITY_REVOKED"
-            ],
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Erreur bornée sans SQL ni PII",
-            "x-fideleo-error-codes": [
-              "SEGMENT_NOT_FOUND"
-            ],
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Erreur bornée sans SQL ni PII",
-            "x-fideleo-error-codes": [
-              "SEGMENT_PREVIEW_UNAVAILABLE",
-              "IDENTITY_PROVIDER_UNAVAILABLE"
-            ],
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Erreur bornée sans SQL ni PII",
-            "x-fideleo-error-codes": [
-              "SEGMENT_CONFLICT",
-              "SEGMENT_PREVIEW_CHANGED"
-            ],
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "412": {
-            "description": "Erreur bornée sans SQL ni PII",
-            "x-fideleo-error-codes": [
-              "SEGMENT_VERSION_CONFLICT"
-            ],
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/health/live": {
       "get": {
         "operationId": "getLiveness",
@@ -4516,6 +3672,850 @@
           }
         }
       }
+    },
+    "/tenants/{tenantId}/segments": {
+      "get": {
+        "operationId": "listSegments",
+        "summary": "listSegments",
+        "security": [
+          {
+            "workOsBearer": []
+          }
+        ],
+        "x-fideleo-audience": "staff",
+        "x-fideleo-permission": "customers.read",
+        "description": "Owner/Manager/Marketing uniquement, droits et magasins revalidés ; aucun élargissement de la matrice Staff. Marketing agrégats seulement. Scopes/attributs des définitions sauvegardées revalidés et ressource inaccessible masquée. Sauvegarde versionnée/auditée sans audience figée ni envoi.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Segment tenant-scoped",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SegmentList"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationProblem"
+          },
+          "422": {
+            "description": "Erreur bornée sans SQL ni PII",
+            "x-fideleo-error-codes": [
+              "SEGMENT_INVALID",
+              "VALIDATION_FAILED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Erreur bornée sans SQL ni PII",
+            "x-fideleo-error-codes": [
+              "SEGMENT_SCOPE_DENIED",
+              "STAFF_ACCESS_DENIED",
+              "STAFF_MEMBERSHIP_REVOKED",
+              "STAFF_IDENTITY_REVOKED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Erreur bornée sans SQL ni PII",
+            "x-fideleo-error-codes": [
+              "SEGMENT_NOT_FOUND"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Erreur bornée sans SQL ni PII",
+            "x-fideleo-error-codes": [
+              "SEGMENT_PREVIEW_UNAVAILABLE",
+              "IDENTITY_PROVIDER_UNAVAILABLE"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Erreur bornée sans SQL ni PII",
+            "x-fideleo-error-codes": [
+              "SEGMENT_CONFLICT",
+              "SEGMENT_PREVIEW_CHANGED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Erreur bornée sans SQL ni PII",
+            "x-fideleo-error-codes": [
+              "SEGMENT_VERSION_CONFLICT"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createSegment",
+        "summary": "createSegment",
+        "security": [
+          {
+            "workOsBearer": []
+          }
+        ],
+        "x-fideleo-audience": "staff",
+        "x-fideleo-permission": "customers.read",
+        "description": "Owner/Manager/Marketing uniquement, droits et magasins revalidés ; aucun élargissement de la matrice Staff. Marketing agrégats seulement. Scopes/attributs des définitions sauvegardées revalidés et ressource inaccessible masquée. Sauvegarde versionnée/auditée sans audience figée ni envoi.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Segment tenant-scoped",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Segment"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationProblem"
+          },
+          "422": {
+            "description": "Erreur bornée sans SQL ni PII",
+            "x-fideleo-error-codes": [
+              "SEGMENT_INVALID",
+              "VALIDATION_FAILED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Erreur bornée sans SQL ni PII",
+            "x-fideleo-error-codes": [
+              "SEGMENT_SCOPE_DENIED",
+              "STAFF_ACCESS_DENIED",
+              "STAFF_MEMBERSHIP_REVOKED",
+              "STAFF_IDENTITY_REVOKED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Erreur bornée sans SQL ni PII",
+            "x-fideleo-error-codes": [
+              "SEGMENT_NOT_FOUND"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Erreur bornée sans SQL ni PII",
+            "x-fideleo-error-codes": [
+              "SEGMENT_PREVIEW_UNAVAILABLE",
+              "IDENTITY_PROVIDER_UNAVAILABLE"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Erreur bornée sans SQL ni PII",
+            "x-fideleo-error-codes": [
+              "SEGMENT_CONFLICT",
+              "SEGMENT_PREVIEW_CHANGED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Erreur bornée sans SQL ni PII",
+            "x-fideleo-error-codes": [
+              "SEGMENT_VERSION_CONFLICT"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveSegment"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tenants/{tenantId}/segments/{id}": {
+      "get": {
+        "operationId": "getSegment",
+        "summary": "getSegment",
+        "security": [
+          {
+            "workOsBearer": []
+          }
+        ],
+        "x-fideleo-audience": "staff",
+        "x-fideleo-permission": "customers.read",
+        "description": "Owner/Manager/Marketing uniquement, droits et magasins revalidés ; aucun élargissement de la matrice Staff. Marketing agrégats seulement. Scopes/attributs des définitions sauvegardées revalidés et ressource inaccessible masquée. Sauvegarde versionnée/auditée sans audience figée ni envoi.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Segment tenant-scoped",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Segment"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationProblem"
+          },
+          "422": {
+            "description": "Erreur bornée sans SQL ni PII",
+            "x-fideleo-error-codes": [
+              "SEGMENT_INVALID",
+              "VALIDATION_FAILED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Erreur bornée sans SQL ni PII",
+            "x-fideleo-error-codes": [
+              "SEGMENT_SCOPE_DENIED",
+              "STAFF_ACCESS_DENIED",
+              "STAFF_MEMBERSHIP_REVOKED",
+              "STAFF_IDENTITY_REVOKED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Erreur bornée sans SQL ni PII",
+            "x-fideleo-error-codes": [
+              "SEGMENT_NOT_FOUND"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Erreur bornée sans SQL ni PII",
+            "x-fideleo-error-codes": [
+              "SEGMENT_PREVIEW_UNAVAILABLE",
+              "IDENTITY_PROVIDER_UNAVAILABLE"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Erreur bornée sans SQL ni PII",
+            "x-fideleo-error-codes": [
+              "SEGMENT_CONFLICT",
+              "SEGMENT_PREVIEW_CHANGED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Erreur bornée sans SQL ni PII",
+            "x-fideleo-error-codes": [
+              "SEGMENT_VERSION_CONFLICT"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "updateSegment",
+        "summary": "updateSegment",
+        "security": [
+          {
+            "workOsBearer": []
+          }
+        ],
+        "x-fideleo-audience": "staff",
+        "x-fideleo-permission": "customers.read",
+        "description": "Owner/Manager/Marketing uniquement, droits et magasins revalidés ; aucun élargissement de la matrice Staff. Marketing agrégats seulement. Scopes/attributs des définitions sauvegardées revalidés et ressource inaccessible masquée. Sauvegarde versionnée/auditée sans audience figée ni envoi.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\"[1-9][0-9]{0,9}\"$"
+            },
+            "description": "ETag numérique observé, borne2147483647 ; conflit412."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Segment tenant-scoped",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Segment"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationProblem"
+          },
+          "422": {
+            "description": "Erreur bornée sans SQL ni PII",
+            "x-fideleo-error-codes": [
+              "SEGMENT_INVALID",
+              "VALIDATION_FAILED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Erreur bornée sans SQL ni PII",
+            "x-fideleo-error-codes": [
+              "SEGMENT_SCOPE_DENIED",
+              "STAFF_ACCESS_DENIED",
+              "STAFF_MEMBERSHIP_REVOKED",
+              "STAFF_IDENTITY_REVOKED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Erreur bornée sans SQL ni PII",
+            "x-fideleo-error-codes": [
+              "SEGMENT_NOT_FOUND"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Erreur bornée sans SQL ni PII",
+            "x-fideleo-error-codes": [
+              "SEGMENT_PREVIEW_UNAVAILABLE",
+              "IDENTITY_PROVIDER_UNAVAILABLE"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Erreur bornée sans SQL ni PII",
+            "x-fideleo-error-codes": [
+              "SEGMENT_CONFLICT",
+              "SEGMENT_PREVIEW_CHANGED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Erreur bornée sans SQL ni PII",
+            "x-fideleo-error-codes": [
+              "SEGMENT_VERSION_CONFLICT"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveSegment"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tenants/{tenantId}/segments/preview": {
+      "post": {
+        "operationId": "previewSegment",
+        "summary": "previewSegment",
+        "security": [
+          {
+            "workOsBearer": []
+          }
+        ],
+        "x-fideleo-audience": "staff",
+        "x-fideleo-permission": "customers.read",
+        "description": "Owner/Manager/Marketing uniquement, droits et magasins revalidés ; aucun élargissement de la matrice Staff. Marketing agrégats seulement. Scopes/attributs des définitions sauvegardées revalidés et ressource inaccessible masquée. Sauvegarde versionnée/auditée sans audience figée ni envoi.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Segment tenant-scoped",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SegmentPreview"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationProblem"
+          },
+          "422": {
+            "description": "Erreur bornée sans SQL ni PII",
+            "x-fideleo-error-codes": [
+              "SEGMENT_INVALID",
+              "VALIDATION_FAILED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Erreur bornée sans SQL ni PII",
+            "x-fideleo-error-codes": [
+              "SEGMENT_SCOPE_DENIED",
+              "STAFF_ACCESS_DENIED",
+              "STAFF_MEMBERSHIP_REVOKED",
+              "STAFF_IDENTITY_REVOKED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Erreur bornée sans SQL ni PII",
+            "x-fideleo-error-codes": [
+              "SEGMENT_NOT_FOUND"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Erreur bornée sans SQL ni PII",
+            "x-fideleo-error-codes": [
+              "SEGMENT_PREVIEW_UNAVAILABLE",
+              "IDENTITY_PROVIDER_UNAVAILABLE"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Erreur bornée sans SQL ni PII",
+            "x-fideleo-error-codes": [
+              "SEGMENT_CONFLICT",
+              "SEGMENT_PREVIEW_CHANGED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Erreur bornée sans SQL ni PII",
+            "x-fideleo-error-codes": [
+              "SEGMENT_VERSION_CONFLICT"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SegmentPreviewQuery"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tenants/{tenantId}/segments/capabilities": {
+      "get": {
+        "operationId": "getSegmentCapabilities",
+        "summary": "getSegmentCapabilities",
+        "security": [
+          {
+            "workOsBearer": []
+          }
+        ],
+        "x-fideleo-audience": "staff",
+        "x-fideleo-permission": "customers.read",
+        "description": "Owner/Manager/Marketing uniquement, droits et magasins revalidés ; aucun élargissement de la matrice Staff. Marketing agrégats seulement. Scopes/attributs des définitions sauvegardées revalidés et ressource inaccessible masquée. Sauvegarde versionnée/auditée sans audience figée ni envoi.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Segment tenant-scoped",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SegmentCapabilities"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationProblem"
+          },
+          "422": {
+            "description": "Erreur bornée sans SQL ni PII",
+            "x-fideleo-error-codes": [
+              "SEGMENT_INVALID",
+              "VALIDATION_FAILED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Erreur bornée sans SQL ni PII",
+            "x-fideleo-error-codes": [
+              "SEGMENT_SCOPE_DENIED",
+              "STAFF_ACCESS_DENIED",
+              "STAFF_MEMBERSHIP_REVOKED",
+              "STAFF_IDENTITY_REVOKED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Erreur bornée sans SQL ni PII",
+            "x-fideleo-error-codes": [
+              "SEGMENT_NOT_FOUND"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Erreur bornée sans SQL ni PII",
+            "x-fideleo-error-codes": [
+              "SEGMENT_PREVIEW_UNAVAILABLE",
+              "IDENTITY_PROVIDER_UNAVAILABLE"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Erreur bornée sans SQL ni PII",
+            "x-fideleo-error-codes": [
+              "SEGMENT_CONFLICT",
+              "SEGMENT_PREVIEW_CHANGED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Erreur bornée sans SQL ni PII",
+            "x-fideleo-error-codes": [
+              "SEGMENT_VERSION_CONFLICT"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -4918,482 +4918,6 @@
       }
     },
     "schemas": {
-      "SegmentRule": {
-        "oneOf": [
-          {
-            "type": "object",
-            "properties": {
-              "field": {
-                "type": "string",
-                "const": "status"
-              },
-              "values": {
-                "type": "array",
-                "items": {
-                  "type": "string",
-                  "enum": [
-                    "ACTIVE",
-                    "SUSPENDED",
-                    "CLOSED"
-                  ]
-                },
-                "minItems": 1,
-                "maxItems": 3
-              }
-            },
-            "required": [
-              "field",
-              "values"
-            ],
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "properties": {
-              "field": {
-                "type": "string",
-                "const": "joinedAt"
-              },
-              "from": {
-                "type": "string",
-                "format": "date-time"
-              },
-              "to": {
-                "type": "string",
-                "format": "date-time"
-              }
-            },
-            "required": [
-              "field",
-              "from",
-              "to"
-            ],
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "properties": {
-              "field": {
-                "type": "string",
-                "const": "recency"
-              },
-              "days": {
-                "type": "integer",
-                "minimum": 1,
-                "maximum": 3650
-              },
-              "mode": {
-                "type": "string",
-                "enum": [
-                  "WITHIN",
-                  "NOT_WITHIN"
-                ]
-              }
-            },
-            "required": [
-              "field",
-              "days",
-              "mode"
-            ],
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "properties": {
-              "field": {
-                "type": "string",
-                "const": "frequency"
-              },
-              "days": {
-                "type": "integer",
-                "minimum": 1,
-                "maximum": 3650
-              },
-              "min": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 1000000
-              },
-              "max": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 1000000
-              }
-            },
-            "required": [
-              "field",
-              "days",
-              "min",
-              "max"
-            ],
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "properties": {
-              "field": {
-                "type": "string",
-                "const": "tier"
-              },
-              "tierDefinitionId": {
-                "type": [
-                  "string",
-                  "null"
-                ],
-                "format": "uuid"
-              }
-            },
-            "required": [
-              "field",
-              "tierDefinitionId"
-            ],
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "properties": {
-              "field": {
-                "type": "string",
-                "const": "consent"
-              },
-              "values": {
-                "type": "array",
-                "items": {
-                  "type": "string",
-                  "enum": [
-                    "GRANTED",
-                    "DENIED",
-                    "UNSET"
-                  ]
-                },
-                "minItems": 1,
-                "maxItems": 3
-              }
-            },
-            "required": [
-              "field",
-              "values"
-            ],
-            "additionalProperties": false
-          }
-        ],
-        "discriminator": {
-          "propertyName": "field"
-        }
-      },
-      "SegmentDefinition": {
-        "type": "object",
-        "properties": {
-          "version": {
-            "type": "integer",
-            "const": 1
-          },
-          "storeIds": {
-            "type": [
-              "array",
-              "null"
-            ],
-            "items": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "minItems": 1,
-            "maxItems": 50,
-            "uniqueItems": true
-          },
-          "rules": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/SegmentRule"
-            },
-            "maxItems": 6
-          }
-        },
-        "required": [
-          "version",
-          "storeIds",
-          "rules"
-        ],
-        "additionalProperties": false,
-        "description": "AND borné, une règle par famille. Fenêtres UTC inclusives. Scope magasin rattaché par activité qualifiante nette365j, distinct de la fenêtre métrique. Tier/consentement refusés hors Owner/Manager allStores, même pour un count. UNSET distingue absence de décision EMAIL et DENIED. Dates from<=to, fréquence min<=max."
-      },
-      "SaveSegment": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 80
-          },
-          "definition": {
-            "$ref": "#/components/schemas/SegmentDefinition"
-          }
-        },
-        "required": [
-          "name",
-          "definition"
-        ],
-        "additionalProperties": false
-      },
-      "Segment": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "name": {
-            "type": "string"
-          },
-          "version": {
-            "type": "integer",
-            "minimum": 1
-          },
-          "definition": {
-            "$ref": "#/components/schemas/SegmentDefinition"
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "updatedAt": {
-            "type": "string",
-            "format": "date-time"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "version",
-          "definition",
-          "createdAt",
-          "updatedAt"
-        ],
-        "additionalProperties": false
-      },
-      "SegmentList": {
-        "type": "object",
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Segment"
-            }
-          },
-          "nextCursor": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "asOf": {
-            "type": "string",
-            "format": "date-time"
-          }
-        },
-        "required": [
-          "items",
-          "nextCursor",
-          "asOf"
-        ],
-        "additionalProperties": false
-      },
-      "SegmentPreviewQuery": {
-        "type": "object",
-        "properties": {
-          "definition": {
-            "$ref": "#/components/schemas/SegmentDefinition"
-          },
-          "limit": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 50,
-            "default": 20
-          },
-          "cursor": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 4096
-          }
-        },
-        "required": [
-          "definition"
-        ],
-        "additionalProperties": false
-      },
-      "SegmentCapabilities": {
-        "type": "object",
-        "properties": {
-          "access": {
-            "type": "string",
-            "enum": [
-              "CRM",
-              "MINIMAL",
-              "AGGREGATE"
-            ]
-          },
-          "allStores": {
-            "type": "boolean"
-          },
-          "stores": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "id": {
-                  "type": "string",
-                  "format": "uuid"
-                },
-                "name": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "id",
-                "name"
-              ],
-              "additionalProperties": false
-            }
-          },
-          "tierDefinitions": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "id": {
-                  "type": "string",
-                  "format": "uuid"
-                },
-                "name": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "id",
-                "name"
-              ],
-              "additionalProperties": false
-            }
-          },
-          "canFilterTenantFacts": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "access",
-          "allStores",
-          "stores",
-          "tierDefinitions",
-          "canFilterTenantFacts"
-        ],
-        "additionalProperties": false
-      },
-      "SegmentPreview": {
-        "type": "object",
-        "properties": {
-          "access": {
-            "type": "string",
-            "enum": [
-              "CRM",
-              "MINIMAL",
-              "AGGREGATE"
-            ]
-          },
-          "items": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "membershipId": {
-                  "type": "string",
-                  "format": "uuid"
-                },
-                "status": {
-                  "type": "string",
-                  "enum": [
-                    "ACTIVE",
-                    "SUSPENDED",
-                    "CLOSED"
-                  ]
-                },
-                "customerStatus": {
-                  "type": "string",
-                  "enum": [
-                    "ACTIVE",
-                    "CLOSED"
-                  ]
-                },
-                "joinedAt": {
-                  "type": "string",
-                  "format": "date-time"
-                }
-              },
-              "required": [
-                "membershipId",
-                "status",
-                "customerStatus",
-                "joinedAt"
-              ],
-              "additionalProperties": false
-            }
-          },
-          "total": {
-            "type": [
-              "integer",
-              "null"
-            ],
-            "minimum": 0
-          },
-          "totalKind": {
-            "type": "string",
-            "enum": [
-              "EXACT",
-              "UNAVAILABLE"
-            ]
-          },
-          "nextCursor": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "freshness": {
-            "$ref": "#/components/schemas/Customer360Freshness"
-          },
-          "attachmentDays": {
-            "type": "integer",
-            "const": 365
-          },
-          "storeIds": {
-            "type": [
-              "array",
-              "null"
-            ],
-            "items": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          "windowAsOf": {
-            "type": "string",
-            "format": "date-time",
-            "description": "Ancre fixe des fenêtres activité/adhésion pour cette pagination ; les droits, consentements et statuts sont relus au freshness.asOf."
-          }
-        },
-        "required": [
-          "access",
-          "items",
-          "total",
-          "totalKind",
-          "nextCursor",
-          "freshness",
-          "attachmentDays",
-          "storeIds",
-          "windowAsOf"
-        ],
-        "additionalProperties": false,
-        "description": "Preview sans effet métier. Marketing : items vide et aucun curseur membre. Aucun email/Customer UUID/note. asOf ancre les fenêtres ; hash de l’audience et champs rendus comparé entre pages, 409 si changés, pas de snapshot PostgreSQL durable. Autorisations et lifecycle relus. Tier sans programme applicable : UNAVAILABLE, total null. Ne vaut jamais autorisation de mutation/envoi."
-      },
       "Liveness": {
         "type": "object",
         "required": ["status", "service", "stage"],
@@ -8231,419 +7755,143 @@
           "VALIDATION_FAILED"
         ],
         "x-fideleo-statuses": {
-          "ADJUSTMENT_ACTIVITY_NOT_FOUND": [
-            404
-          ],
-          "ADJUSTMENT_INVALID": [
-            422
-          ],
-          "ADJUSTMENT_SOURCE_CONFLICT": [
-            409
-          ],
-          "CHALLENGE_INVALID": [
-            422
-          ],
-          "CHALLENGE_MEMBERSHIP_NOT_ELIGIBLE": [
-            422
-          ],
-          "CHALLENGE_MEMBERSHIP_NOT_FOUND": [
-            404
-          ],
-          "CHALLENGE_PROGRAM_UNAVAILABLE": [
-            404
-          ],
-          "CHALLENGE_VERSION_IMMUTABLE": [
-            409
-          ],
-          "ACTIVITY_INVALID": [
-            422
-          ],
-          "ACTIVITY_MEMBERSHIP_NOT_ELIGIBLE": [
-            409
-          ],
-          "ACTIVITY_SOURCE_CONFLICT": [
-            409
-          ],
-          "AUTHENTICATION_REQUIRED": [
-            401
-          ],
-          "CONSENT_INVALID": [
-            422
-          ],
-          "CONSENT_MEMBERSHIP_CLOSED": [
-            409
-          ],
-          "CONSENT_NOT_FOUND": [
-            404
-          ],
-          "CONSENT_POLICY_VERSION_MISMATCH": [
-            409
-          ],
-          "CUSTOMER_CLOSED": [
-            409
-          ],
-          "CUSTOMER_ERASURE_INVALID": [
-            409
-          ],
-          "CUSTOMER_EXPORT_INVALID": [
-            409
-          ],
-          "CUSTOMER_EXPORT_UNAVAILABLE": [
-            404
-          ],
-          "CUSTOMER_LOYALTY_INVALID": [
-            422
-          ],
-          "CUSTOMER_LOYALTY_NOT_FOUND": [
-            404
-          ],
-          "CUSTOMER_LOYALTY_PROGRAM_UNAVAILABLE": [
-            409
-          ],
-          "ENGAGEMENT_SIMULATION_INVALID": [
-            422
-          ],
-          "ENGAGEMENT_SIMULATION_NOT_DRAFT": [
-            409
-          ],
-          "IDENTITY_PROVIDER_UNAVAILABLE": [
-            503
-          ],
-          "IDEMPOTENCY_KEY_REUSED": [
-            409
-          ],
-          "IDEMPOTENCY_NOT_REPLAYABLE": [
-            409
-          ],
-          "LOYALTY_FIFO_ACTIVE_HOLD_CONFLICT": [
-            409
-          ],
-          "MEMBERSHIP_CLOSED": [
-            409
-          ],
-          "MEMBERSHIP_INVALID": [
-            422
-          ],
-          "MEMBERSHIP_JOIN_UNAVAILABLE": [
-            409
-          ],
-          "CUSTOMER_360_NOT_FOUND": [
-            404
-          ],
-          "CUSTOMER_360_INVALID": [
-            422
-          ],
-          "CUSTOMER_NOTE_CONFLICT": [
-            409
-          ],
-          "SEGMENT_INVALID": [
-            422
-          ],
-          "SEGMENT_NOT_FOUND": [
-            404
-          ],
-          "SEGMENT_CONFLICT": [
-            409
-          ],
-          "SEGMENT_VERSION_CONFLICT": [
-            412
-          ],
-          "SEGMENT_PREVIEW_CHANGED": [
-            409
-          ],
-          "SEGMENT_SCOPE_DENIED": [
-            403
-          ],
-          "SEGMENT_PREVIEW_UNAVAILABLE": [
-            503
-          ],
-          "MEMBERSHIP_NOT_FOUND": [
-            404
-          ],
-          "ONBOARDING_ALREADY_COMPLETED": [
-            409
-          ],
-          "ONBOARDING_NOT_FOUND": [
-            404
-          ],
-          "ONBOARDING_NOT_READY": [
-            409
-          ],
-          "ONBOARDING_PUBLICATION_IN_PROGRESS": [
-            409
-          ],
-          "ONBOARDING_PUBLICATION_CONFLICT": [
-            412
-          ],
-          "ONBOARDING_RESOURCE_CONFLICT": [
-            409
-          ],
-          "ONBOARDING_VERSION_CONFLICT": [
-            412
-          ],
-          "ONBOARDING_VERSION_REQUIRED": [
-            428
-          ],
-          "PROGRAM_ALREADY_EXISTS": [
-            409
-          ],
-          "PROGRAM_EXPIRATION_POLICY_INVALID": [
-            422
-          ],
-          "PROGRAM_DRAFT_INCOMPLETE": [
-            422
-          ],
-          "PROGRAM_INVALID": [
-            422
-          ],
-          "PROGRAM_NOT_FOUND": [
-            404
-          ],
-          "PROGRAM_RULE_INCOMPATIBLE": [
-            422
-          ],
-          "PROGRAM_RULE_INVALID": [
-            422
-          ],
-          "PROGRAM_TIER_INVALID": [
-            422
-          ],
-          "PROGRAM_VERSION_NOT_DRAFT": [
-            409
-          ],
-          "PROGRAM_VERSION_NOT_FOUND": [
-            404
-          ],
-          "PROGRAM_VERSION_PRECONDITION_FAILED": [
-            412
-          ],
-          "PROGRAM_VERSION_REQUIRED": [
-            428
-          ],
-          "PROGRAM_VERSION_NOT_AVAILABLE": [
-            409
-          ],
-          "POS_EVENT_INVALID": [
-            422
-          ],
-          "POS_MAPPING_NOT_FOUND": [
-            404
-          ],
-          "POS_MAPPING_VERSION_CONFLICT": [
-            412
-          ],
-          "POS_WEBHOOK_CONFIGURATION_UNAVAILABLE": [
-            503
-          ],
-          "POS_WEBHOOK_PAYLOAD_TOO_LARGE": [
-            413
-          ],
-          "POS_WEBHOOK_RATE_LIMITED": [
-            429
-          ],
-          "POS_WEBHOOK_UNAUTHORIZED": [
-            401
-          ],
-          "QR_SCOPE_INVALID": [
-            403
-          ],
-          "QR_STATE_INVALID": [
-            409
-          ],
-          "QR_TOKEN_INVALID": [
-            409
-          ],
-          "REWARD_ARCHIVED": [
-            409
-          ],
-          "REWARD_CONDITIONS_INVALID": [
-            422
-          ],
-          "REWARD_COST_INVALID": [
-            422
-          ],
-          "REWARD_GRANT_INVALID": [
-            422
-          ],
-          "REWARD_GRANT_MEMBERSHIP_NOT_ELIGIBLE": [
-            409
-          ],
-          "REWARD_GRANT_NOT_FOUND": [
-            404
-          ],
-          "REWARD_GRANT_NOT_USABLE": [
-            409
-          ],
-          "REWARD_GRANT_SOURCE_CONFLICT": [
-            409
-          ],
-          "REWARD_GRANT_VERSION_NOT_AVAILABLE": [
-            409
-          ],
-          "REWARD_INVALID": [
-            422
-          ],
-          "REWARD_NOT_FOUND": [
-            404
-          ],
-          "REWARD_PROGRAM_UNIT_MISMATCH": [
-            409
-          ],
-          "REWARD_STOCK_BELOW_RESERVED": [
-            409
-          ],
-          "REWARD_STOCK_INVALID": [
-            422
-          ],
-          "REWARD_STOCK_NOT_FOUND": [
-            404
-          ],
-          "REWARD_STOCK_VERSION_CONFLICT": [
-            412
-          ],
-          "REWARD_STOCK_VERSION_REQUIRED": [
-            428
-          ],
-          "REWARD_VERSION_NOT_DRAFT": [
-            409
-          ],
-          "REWARD_VERSION_NOT_FOUND": [
-            404
-          ],
-          "REWARD_VERSION_PRECONDITION_FAILED": [
-            412
-          ],
-          "REWARD_VERSION_PROTECTED": [
-            409
-          ],
-          "REWARD_VERSION_REQUIRED": [
-            428
-          ],
-          "REDEMPTION_DEBT_OUTSTANDING": [
-            409
-          ],
-          "REDEMPTION_GRANT_CONFLICT": [
-            409
-          ],
-          "REDEMPTION_GRANT_INVALID": [
-            409
-          ],
-          "REDEMPTION_INSUFFICIENT_STOCK": [
-            409
-          ],
-          "REDEMPTION_INSUFFICIENT_UNITS": [
-            409
-          ],
-          "REDEMPTION_INTENT_CONFLICT": [
-            409
-          ],
-          "REDEMPTION_INVALID": [
-            422
-          ],
-          "REDEMPTION_NOT_FOUND": [
-            404
-          ],
-          "REDEMPTION_NOT_RESERVED": [
-            409
-          ],
-          "REDEMPTION_FULFILLMENT_NOT_FOUND": [
-            404
-          ],
-          "REDEMPTION_FULFILLMENT_NOT_RESERVED": [
-            409
-          ],
-          "REDEMPTION_VERSION_UNAVAILABLE": [
-            409
-          ],
-          "RETURN_QUANTITY_EXCEEDS_SOURCE": [
-            409
-          ],
-          "SESSION_INVALID": [
-            401
-          ],
-          "SESSION_REVOKED": [
-            401
-          ],
-          "STAFF_ACCESS_DENIED": [
-            403
-          ],
-          "STAFF_IDENTITY_REVOKED": [
-            403
-          ],
-          "STAFF_MEMBERSHIP_REVOKED": [
-            403
-          ],
-          "STAFF_SCOPE_REQUIRED": [
-            403
-          ],
-          "STAFF_STATE_INVALID": [
-            403
-          ],
-          "STAFF_STORE_FORBIDDEN": [
-            403
-          ],
-          "STORE_CODE_CONFLICT": [
-            409
-          ],
-          "STORE_INVALID": [
-            422
-          ],
-          "STORE_NOT_FOUND": [
-            404
-          ],
-          "STORE_NOT_OPERATIONAL": [
-            409
-          ],
-          "STORE_VERSION_CONFLICT": [
-            412
-          ],
-          "STORE_VERSION_REQUIRED": [
-            428
-          ],
-          "STREAK_INVALID": [
-            422
-          ],
-          "STREAK_MEMBERSHIP_NOT_FOUND": [
-            404
-          ],
-          "STREAK_PROGRAM_UNAVAILABLE": [
-            404
-          ],
-          "STREAK_VERSION_IMMUTABLE": [
-            409
-          ],
-          "TENANT_INVALID": [
-            422
-          ],
-          "TENANT_NOT_FOUND": [
-            404,
-            422
-          ],
-          "TENANT_NOT_OPERATIONAL": [
-            409,
-            422
-          ],
-          "TENANT_SLUG_CONFLICT": [
-            409
-          ],
-          "TIER_INVALID": [
-            422
-          ],
-          "TIER_MEMBERSHIP_NOT_FOUND": [
-            404
-          ],
-          "TIER_PROGRAM_UNAVAILABLE": [
-            404
-          ],
-          "TIER_REEVALUATION_OUT_OF_ORDER": [
-            409
-          ],
-          "TIER_VERSION_IMMUTABLE": [
-            409
-          ],
-          "VALIDATION_FAILED": [
-            422
-          ]
+          "ADJUSTMENT_ACTIVITY_NOT_FOUND": [404],
+          "ADJUSTMENT_INVALID": [422],
+          "ADJUSTMENT_SOURCE_CONFLICT": [409],
+          "CHALLENGE_INVALID": [422],
+          "CHALLENGE_MEMBERSHIP_NOT_ELIGIBLE": [422],
+          "CHALLENGE_MEMBERSHIP_NOT_FOUND": [404],
+          "CHALLENGE_PROGRAM_UNAVAILABLE": [404],
+          "CHALLENGE_VERSION_IMMUTABLE": [409],
+          "ACTIVITY_INVALID": [422],
+          "ACTIVITY_MEMBERSHIP_NOT_ELIGIBLE": [409],
+          "ACTIVITY_SOURCE_CONFLICT": [409],
+          "AUTHENTICATION_REQUIRED": [401],
+          "CONSENT_INVALID": [422],
+          "CONSENT_MEMBERSHIP_CLOSED": [409],
+          "CONSENT_NOT_FOUND": [404],
+          "CONSENT_POLICY_VERSION_MISMATCH": [409],
+          "CUSTOMER_CLOSED": [409],
+          "CUSTOMER_ERASURE_INVALID": [409],
+          "CUSTOMER_EXPORT_INVALID": [409],
+          "CUSTOMER_EXPORT_UNAVAILABLE": [404],
+          "CUSTOMER_LOYALTY_INVALID": [422],
+          "CUSTOMER_LOYALTY_NOT_FOUND": [404],
+          "CUSTOMER_LOYALTY_PROGRAM_UNAVAILABLE": [409],
+          "ENGAGEMENT_SIMULATION_INVALID": [422],
+          "ENGAGEMENT_SIMULATION_NOT_DRAFT": [409],
+          "IDENTITY_PROVIDER_UNAVAILABLE": [503],
+          "IDEMPOTENCY_KEY_REUSED": [409],
+          "IDEMPOTENCY_NOT_REPLAYABLE": [409],
+          "LOYALTY_FIFO_ACTIVE_HOLD_CONFLICT": [409],
+          "MEMBERSHIP_CLOSED": [409],
+          "MEMBERSHIP_INVALID": [422],
+          "MEMBERSHIP_JOIN_UNAVAILABLE": [409],
+          "CUSTOMER_360_NOT_FOUND": [404],
+          "CUSTOMER_360_INVALID": [422],
+          "CUSTOMER_NOTE_CONFLICT": [409],
+          "SEGMENT_INVALID": [422],
+          "SEGMENT_NOT_FOUND": [404],
+          "SEGMENT_CONFLICT": [409],
+          "SEGMENT_VERSION_CONFLICT": [412],
+          "SEGMENT_PREVIEW_CHANGED": [409],
+          "SEGMENT_SCOPE_DENIED": [403],
+          "SEGMENT_PREVIEW_UNAVAILABLE": [503],
+          "MEMBERSHIP_NOT_FOUND": [404],
+          "ONBOARDING_ALREADY_COMPLETED": [409],
+          "ONBOARDING_NOT_FOUND": [404],
+          "ONBOARDING_NOT_READY": [409],
+          "ONBOARDING_PUBLICATION_IN_PROGRESS": [409],
+          "ONBOARDING_PUBLICATION_CONFLICT": [412],
+          "ONBOARDING_RESOURCE_CONFLICT": [409],
+          "ONBOARDING_VERSION_CONFLICT": [412],
+          "ONBOARDING_VERSION_REQUIRED": [428],
+          "PROGRAM_ALREADY_EXISTS": [409],
+          "PROGRAM_EXPIRATION_POLICY_INVALID": [422],
+          "PROGRAM_DRAFT_INCOMPLETE": [422],
+          "PROGRAM_INVALID": [422],
+          "PROGRAM_NOT_FOUND": [404],
+          "PROGRAM_RULE_INCOMPATIBLE": [422],
+          "PROGRAM_RULE_INVALID": [422],
+          "PROGRAM_TIER_INVALID": [422],
+          "PROGRAM_VERSION_NOT_DRAFT": [409],
+          "PROGRAM_VERSION_NOT_FOUND": [404],
+          "PROGRAM_VERSION_PRECONDITION_FAILED": [412],
+          "PROGRAM_VERSION_REQUIRED": [428],
+          "PROGRAM_VERSION_NOT_AVAILABLE": [409],
+          "POS_EVENT_INVALID": [422],
+          "POS_MAPPING_NOT_FOUND": [404],
+          "POS_MAPPING_VERSION_CONFLICT": [412],
+          "POS_WEBHOOK_CONFIGURATION_UNAVAILABLE": [503],
+          "POS_WEBHOOK_PAYLOAD_TOO_LARGE": [413],
+          "POS_WEBHOOK_RATE_LIMITED": [429],
+          "POS_WEBHOOK_UNAUTHORIZED": [401],
+          "QR_SCOPE_INVALID": [403],
+          "QR_STATE_INVALID": [409],
+          "QR_TOKEN_INVALID": [409],
+          "REWARD_ARCHIVED": [409],
+          "REWARD_CONDITIONS_INVALID": [422],
+          "REWARD_COST_INVALID": [422],
+          "REWARD_GRANT_INVALID": [422],
+          "REWARD_GRANT_MEMBERSHIP_NOT_ELIGIBLE": [409],
+          "REWARD_GRANT_NOT_FOUND": [404],
+          "REWARD_GRANT_NOT_USABLE": [409],
+          "REWARD_GRANT_SOURCE_CONFLICT": [409],
+          "REWARD_GRANT_VERSION_NOT_AVAILABLE": [409],
+          "REWARD_INVALID": [422],
+          "REWARD_NOT_FOUND": [404],
+          "REWARD_PROGRAM_UNIT_MISMATCH": [409],
+          "REWARD_STOCK_BELOW_RESERVED": [409],
+          "REWARD_STOCK_INVALID": [422],
+          "REWARD_STOCK_NOT_FOUND": [404],
+          "REWARD_STOCK_VERSION_CONFLICT": [412],
+          "REWARD_STOCK_VERSION_REQUIRED": [428],
+          "REWARD_VERSION_NOT_DRAFT": [409],
+          "REWARD_VERSION_NOT_FOUND": [404],
+          "REWARD_VERSION_PRECONDITION_FAILED": [412],
+          "REWARD_VERSION_PROTECTED": [409],
+          "REWARD_VERSION_REQUIRED": [428],
+          "REDEMPTION_DEBT_OUTSTANDING": [409],
+          "REDEMPTION_GRANT_CONFLICT": [409],
+          "REDEMPTION_GRANT_INVALID": [409],
+          "REDEMPTION_INSUFFICIENT_STOCK": [409],
+          "REDEMPTION_INSUFFICIENT_UNITS": [409],
+          "REDEMPTION_INTENT_CONFLICT": [409],
+          "REDEMPTION_INVALID": [422],
+          "REDEMPTION_NOT_FOUND": [404],
+          "REDEMPTION_NOT_RESERVED": [409],
+          "REDEMPTION_FULFILLMENT_NOT_FOUND": [404],
+          "REDEMPTION_FULFILLMENT_NOT_RESERVED": [409],
+          "REDEMPTION_VERSION_UNAVAILABLE": [409],
+          "RETURN_QUANTITY_EXCEEDS_SOURCE": [409],
+          "SESSION_INVALID": [401],
+          "SESSION_REVOKED": [401],
+          "STAFF_ACCESS_DENIED": [403],
+          "STAFF_IDENTITY_REVOKED": [403],
+          "STAFF_MEMBERSHIP_REVOKED": [403],
+          "STAFF_SCOPE_REQUIRED": [403],
+          "STAFF_STATE_INVALID": [403],
+          "STAFF_STORE_FORBIDDEN": [403],
+          "STORE_CODE_CONFLICT": [409],
+          "STORE_INVALID": [422],
+          "STORE_NOT_FOUND": [404],
+          "STORE_NOT_OPERATIONAL": [409],
+          "STORE_VERSION_CONFLICT": [412],
+          "STORE_VERSION_REQUIRED": [428],
+          "STREAK_INVALID": [422],
+          "STREAK_MEMBERSHIP_NOT_FOUND": [404],
+          "STREAK_PROGRAM_UNAVAILABLE": [404],
+          "STREAK_VERSION_IMMUTABLE": [409],
+          "TENANT_INVALID": [422],
+          "TENANT_NOT_FOUND": [404, 422],
+          "TENANT_NOT_OPERATIONAL": [409, 422],
+          "TENANT_SLUG_CONFLICT": [409],
+          "TIER_INVALID": [422],
+          "TIER_MEMBERSHIP_NOT_FOUND": [404],
+          "TIER_PROGRAM_UNAVAILABLE": [404],
+          "TIER_REEVALUATION_OUT_OF_ORDER": [409],
+          "TIER_VERSION_IMMUTABLE": [409],
+          "VALIDATION_FAILED": [422]
         }
       },
       "ProblemError": {
@@ -9300,6 +8548,482 @@
           "consent",
           "engagement"
         ]
+      },
+      "SegmentRule": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "field": {
+                "type": "string",
+                "const": "status"
+              },
+              "values": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "ACTIVE",
+                    "SUSPENDED",
+                    "CLOSED"
+                  ]
+                },
+                "minItems": 1,
+                "maxItems": 3
+              }
+            },
+            "required": [
+              "field",
+              "values"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "field": {
+                "type": "string",
+                "const": "joinedAt"
+              },
+              "from": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "to": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "field",
+              "from",
+              "to"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "field": {
+                "type": "string",
+                "const": "recency"
+              },
+              "days": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 3650
+              },
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "WITHIN",
+                  "NOT_WITHIN"
+                ]
+              }
+            },
+            "required": [
+              "field",
+              "days",
+              "mode"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "field": {
+                "type": "string",
+                "const": "frequency"
+              },
+              "days": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 3650
+              },
+              "min": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000
+              },
+              "max": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000
+              }
+            },
+            "required": [
+              "field",
+              "days",
+              "min",
+              "max"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "field": {
+                "type": "string",
+                "const": "tier"
+              },
+              "tierDefinitionId": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid"
+              }
+            },
+            "required": [
+              "field",
+              "tierDefinitionId"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "field": {
+                "type": "string",
+                "const": "consent"
+              },
+              "values": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "GRANTED",
+                    "DENIED",
+                    "UNSET"
+                  ]
+                },
+                "minItems": 1,
+                "maxItems": 3
+              }
+            },
+            "required": [
+              "field",
+              "values"
+            ],
+            "additionalProperties": false
+          }
+        ],
+        "discriminator": {
+          "propertyName": "field"
+        }
+      },
+      "SegmentDefinition": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "const": 1
+          },
+          "storeIds": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "minItems": 1,
+            "maxItems": 50,
+            "uniqueItems": true
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SegmentRule"
+            },
+            "maxItems": 6
+          }
+        },
+        "required": [
+          "version",
+          "storeIds",
+          "rules"
+        ],
+        "additionalProperties": false,
+        "description": "AND borné, une règle par famille. Fenêtres UTC inclusives. Scope magasin rattaché par activité qualifiante nette365j, distinct de la fenêtre métrique. Tier/consentement refusés hors Owner/Manager allStores, même pour un count. UNSET distingue absence de décision EMAIL et DENIED. Dates from<=to, fréquence min<=max."
+      },
+      "SaveSegment": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "definition": {
+            "$ref": "#/components/schemas/SegmentDefinition"
+          }
+        },
+        "required": [
+          "name",
+          "definition"
+        ],
+        "additionalProperties": false
+      },
+      "Segment": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "definition": {
+            "$ref": "#/components/schemas/SegmentDefinition"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "version",
+          "definition",
+          "createdAt",
+          "updatedAt"
+        ],
+        "additionalProperties": false
+      },
+      "SegmentList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Segment"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "asOf": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor",
+          "asOf"
+        ],
+        "additionalProperties": false
+      },
+      "SegmentPreviewQuery": {
+        "type": "object",
+        "properties": {
+          "definition": {
+            "$ref": "#/components/schemas/SegmentDefinition"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "default": 20
+          },
+          "cursor": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          }
+        },
+        "required": [
+          "definition"
+        ],
+        "additionalProperties": false
+      },
+      "SegmentCapabilities": {
+        "type": "object",
+        "properties": {
+          "access": {
+            "type": "string",
+            "enum": [
+              "CRM",
+              "MINIMAL",
+              "AGGREGATE"
+            ]
+          },
+          "allStores": {
+            "type": "boolean"
+          },
+          "stores": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "tierDefinitions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "canFilterTenantFacts": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "access",
+          "allStores",
+          "stores",
+          "tierDefinitions",
+          "canFilterTenantFacts"
+        ],
+        "additionalProperties": false
+      },
+      "SegmentPreview": {
+        "type": "object",
+        "properties": {
+          "access": {
+            "type": "string",
+            "enum": [
+              "CRM",
+              "MINIMAL",
+              "AGGREGATE"
+            ]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "membershipId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "ACTIVE",
+                    "SUSPENDED",
+                    "CLOSED"
+                  ]
+                },
+                "customerStatus": {
+                  "type": "string",
+                  "enum": [
+                    "ACTIVE",
+                    "CLOSED"
+                  ]
+                },
+                "joinedAt": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "membershipId",
+                "status",
+                "customerStatus",
+                "joinedAt"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "total": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "totalKind": {
+            "type": "string",
+            "enum": [
+              "EXACT",
+              "UNAVAILABLE"
+            ]
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "freshness": {
+            "$ref": "#/components/schemas/Customer360Freshness"
+          },
+          "attachmentDays": {
+            "type": "integer",
+            "const": 365
+          },
+          "storeIds": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "windowAsOf": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Ancre fixe des fenêtres activité/adhésion pour cette pagination ; les droits, consentements et statuts sont relus au freshness.asOf."
+          }
+        },
+        "required": [
+          "access",
+          "items",
+          "total",
+          "totalKind",
+          "nextCursor",
+          "freshness",
+          "attachmentDays",
+          "storeIds",
+          "windowAsOf"
+        ],
+        "additionalProperties": false,
+        "description": "Preview sans effet métier. Marketing : items vide et aucun curseur membre. Aucun email/Customer UUID/note. asOf ancre les fenêtres ; hash de l’audience et champs rendus comparé entre pages, 409 si changés, pas de snapshot PostgreSQL durable. Autorisations et lifecycle relus. Tier sans programme applicable : UNAVAILABLE, total null. Ne vaut jamais autorisation de mutation/envoi."
       }
     }
   }
