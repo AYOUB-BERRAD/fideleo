@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "migrate": "pnpm --filter @fideleo/database... build && node --env-file=../../.env.example --env-file-if-exists=../../.env dist/cli.js up",
     "migrate:status": "pnpm --filter @fideleo/database... build && node --env-file=../../.env.example --env-file-if-exists=../../.env dist/cli.js status",
+    "qualify:local-restore": "pnpm --filter @fideleo/database... build && node --env-file=../../.env.example --env-file-if-exists=../../.env scripts/qualify-local-backup-restore.mjs",
     "erasure-journal:export": "pnpm --silent --filter @fideleo/database... build && node --env-file=../../.env.example dist/erasure-journal-cli.js export",
     "erasure-journal:replay": "pnpm --silent --filter @fideleo/database... build && node --env-file=../../.env.example dist/erasure-journal-cli.js replay",
     "loyalty:reconcile": "pnpm --silent --filter @fideleo/database... build && node --env-file=../../.env.example --env-file-if-exists=../../.env dist/loyalty-reconcile-cli.js"
