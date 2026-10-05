@@ -1,29 +1,44 @@
 import { NextResponse, type NextFetchEvent, type NextRequest } from 'next/server';
 import { authkitProxy } from '@workos-inc/authkit-nextjs';
 
-const privateProxy = authkitProxy({
+const protectedProxy = authkitProxy({
   middlewareAuth: {
     enabled: true,
     unauthenticatedPaths: ['/sign-in', '/callback'],
   },
 });
 
-export const config = {
-  matcher: ['/((?!_next/static|_next/image|favicon.ico).*)'],
-};
+const publicDocuments = new Set([
+  '/fideleo',
+  '/fideleo/',
+  '/robots.txt',
+  '/sitemap.xml',
+  '/favicon.svg',
+]);
+const uuid = '[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}';
+const directoryPage = new RegExp(`^/discover/(stores|merchants)/${uuid}/?$`, 'i');
+const directoryStoreApi = new RegExp(`^/discover/api/stores/${uuid}$`, 'i');
 
 export default function proxy(request: NextRequest, event: NextFetchEvent) {
   const path = request.nextUrl.pathname;
-  const uuid = '[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}';
   const read = request.method === 'GET' || request.method === 'HEAD';
+  if (publicDocuments.has(path) && !read) {
+    return new NextResponse(null, { status: 405, headers: { Allow: 'GET, HEAD' } });
+  }
+  // No public route exempts a Next Server Action from the Staff authentication boundary.
+  if (request.headers.has('next-action')) return protectedProxy(request, event);
   const publicPage =
     read &&
-    (path === '/discover' ||
+    (publicDocuments.has(path) ||
+      path === '/discover' ||
       path === '/discover/' ||
-      new RegExp(`^/discover/(stores|merchants)/${uuid}/?$`, 'i').test(path));
+      directoryPage.test(path));
   const publicApi =
-    (read && new RegExp(`^/discover/api/stores/${uuid}$`, 'i').test(path)) ||
+    (read && directoryStoreApi.test(path)) ||
     (request.method === 'POST' && path === '/discover/api/search');
-  if ((publicPage || publicApi) && !request.headers.has('next-action')) return NextResponse.next();
-  return privateProxy(request, event);
+  return publicPage || publicApi ? NextResponse.next() : protectedProxy(request, event);
 }
+
+export const config = {
+  matcher: ['/((?!_next/static|_next/image|favicon.ico).*)'],
+};

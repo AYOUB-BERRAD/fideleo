@@ -1,5 +1,8 @@
 # FID-73 — Annuaire public et carte des commerces
 
+> L’état de la branche source ci-dessous est historique. Pour la pile locale réunie, voir
+> [l’intégration FID-49/FID-72](INTEGRATION-FID-49-FID-72.md).
+
 ## Sources, décision de reprise et base
 
 - Jira : https://qliktable.atlassian.net/browse/FID-73 (To Do), parent FID-71. Dépendances FID-20, FID-24, FID-38 vérifiées Done et intégrées à main.

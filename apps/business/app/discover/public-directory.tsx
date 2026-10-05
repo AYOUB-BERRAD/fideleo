@@ -210,10 +210,11 @@ export function PublicDirectory({ tenantId, storeId }: { tenantId?: string; stor
   return (
     <main className={styles.page}>
       <nav>
-        <a href="/discover" className={styles.brand}>
+        <a href="/fideleo" className={styles.brand}>
           Fideleo
         </a>
         <span>Des commerces à découvrir, des fidélités à choisir.</span>
+        <a href="/discover">Tous les commerces</a>
       </nav>
       <header>
         <p className={styles.eyebrow}>Le réseau Fideleo</p>

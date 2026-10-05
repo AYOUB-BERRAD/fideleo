@@ -44,8 +44,35 @@ que la session WorkOS est toujours active.
 L'application Business charge `apps/business/.env.local` à partir de
 `apps/business/.env.example`. `WORKOS_COOKIE_PASSWORD` scelle la session web côté serveur et
 `NEXT_PUBLIC_WORKOS_REDIRECT_URI` doit correspondre exactement à l'URI de callback déclarée dans
-AuthKit. Les routes `/sign-in` et `/callback` restent publiques ; le reste de l'application exige une
-session AuthKit.
+AuthKit. Les routes `/sign-in` et `/callback` restent publiques ; les écrans Business exigent une
+session AuthKit. Le site public `/fideleo` et ses documents SEO fonctionnent sans configuration WorkOS.
+
+### Site public FID-72
+
+Après `pnpm build`, `pnpm --filter @fideleo/business start` sert la page `/fideleo`.
+Elle présente les expériences Client et Business et une démonstration illustrative à trois étapes,
+sans formulaire, collecte de contacts, analytics tiers ni QR utilisable. Les capacités non annoncées
+disponibles publiquement sont indiquées « En préparation », même si leur socle existe déjà dans Git. Le lien vers l'espace Business conserve
+l'authentification existante.
+
+`FIDELEO_PUBLIC_ORIGIN` doit contenir le domaine HTTPS validé **au moment du build**. Next prérend la
+page, `robots.txt` et `sitemap.xml` : modifier uniquement l'environnement du serveur ne change pas
+ces documents. Sans origine, la page est `noindex, nofollow`, le sitemap est vide et les robots sont
+interdits. Avec une origine explicite, seule `/fideleo` figure au sitemap et reçoit une canonique.
+HTTP n'est accepté que pour une origine locale de recette, par exemple `http://127.0.0.1:3152`.
+Un changement d'origine exige un nouveau build. Le domaine réel et une éventuelle destination de
+prise de rendez-vous restent à valider avant publication ; aucun contact fictif n'est intégré.
+
+Les documents publics sont autorisés en GET/HEAD sur une liste de chemins exacte ; POST, y compris
+les requêtes de Server Actions, reçoit 405. L’annuaire FID-73 conserve ses exceptions exactes :
+GET/HEAD des pages et fiches `/discover`, GET/HEAD de son API de fiche, POST de
+`/discover/api/search`. Aucun `Next-Action` ne bénéficie d’une exemption publique.
+Tous les autres chemins conservent la politique WorkOS. L’annuaire et les pages Business restent
+`noindex, nofollow` ; l’origine configurée autorise uniquement l’indexation de `/fideleo`.
+Le provider AuthKit est limité au shell Business, afin que visiter la page publique ne lance aucune
+requête de session. Les tests de composant s'exécutent avec
+`pnpm --filter @fideleo/business test:browser public-site.spec.tsx` ;
+`PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` permet d'utiliser un Chromium local si nécessaire.
 
 ## PostgreSQL et Redis
 
