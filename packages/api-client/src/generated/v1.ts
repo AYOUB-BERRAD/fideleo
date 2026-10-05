@@ -1240,7 +1240,11 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get?: never;
+    /**
+     * listBusinessCustomers
+     * @description customers.read et memberships.read revalidés. Cashier et Manager limité aux magasins : profil minimal, recherche UUID uniquement. CRM complet et notes : Owner/Manager allStores. Aucun accès Marketing/Analyst. Customer CLOSED : email nul, notes masquées. Lecture seule CRM ; les commandes opérationnelles revalident leurs propres sources.
+     */
+    get: operations['listBusinessCustomers'];
     put?: never;
     /** Crée ou réactive explicitement la Membership du Customer connecté */
     post: operations['joinTenantMembership'];
@@ -1284,6 +1288,70 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/tenants/{tenantId}/memberships/{membershipId}/customer-360': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * getCustomer360
+     * @description customers.read et memberships.read revalidés. Cashier et Manager limité aux magasins : profil minimal, recherche UUID uniquement. CRM complet et notes : Owner/Manager allStores. Aucun accès Marketing/Analyst. Customer CLOSED : email nul, notes masquées. Lecture seule CRM ; les commandes opérationnelles revalident leurs propres sources.
+     */
+    get: operations['getCustomer360'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/tenants/{tenantId}/memberships/{membershipId}/notes': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * listCustomerNotes
+     * @description customers.read et memberships.read revalidés. Cashier et Manager limité aux magasins : profil minimal, recherche UUID uniquement. CRM complet et notes : Owner/Manager allStores. Aucun accès Marketing/Analyst. Customer CLOSED : email nul, notes masquées. Lecture seule CRM ; les commandes opérationnelles revalident leurs propres sources.
+     */
+    get: operations['listCustomerNotes'];
+    put?: never;
+    /**
+     * createCustomerNote
+     * @description customers.read et memberships.read revalidés. Cashier et Manager limité aux magasins : profil minimal, recherche UUID uniquement. CRM complet et notes : Owner/Manager allStores. Aucun accès Marketing/Analyst. Customer CLOSED : email nul, notes masquées. Lecture seule CRM ; les commandes opérationnelles revalident leurs propres sources.
+     */
+    post: operations['createCustomerNote'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/tenants/{tenantId}/memberships/{membershipId}/notes/{noteId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /**
+     * editCustomerNote
+     * @description customers.read et memberships.read revalidés. Cashier et Manager limité aux magasins : profil minimal, recherche UUID uniquement. CRM complet et notes : Owner/Manager allStores. Aucun accès Marketing/Analyst. Customer CLOSED : email nul, notes masquées. Lecture seule CRM ; les commandes opérationnelles revalident leurs propres sources.
+     */
+    patch: operations['editCustomerNote'];
+    trace?: never;
+  };
   '/tenants/{tenantId}/memberships/{membershipId}/suspension': {
     parameters: {
       query?: never;
@@ -1295,6 +1363,26 @@ export interface paths {
     put?: never;
     /** Suspend une Membership ACTIVE via un Owner ou Manager autorisé */
     post: operations['suspendBusinessMembership'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/tenants/{tenantId}/memberships/{membershipId}/timeline': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * listCustomer360Timeline
+     * @description customers.read et memberships.read revalidés. Cashier et Manager limité aux magasins : profil minimal, recherche UUID uniquement. CRM complet et notes : Owner/Manager allStores. Aucun accès Marketing/Analyst. Customer CLOSED : email nul, notes masquées. Lecture seule CRM ; les commandes opérationnelles revalident leurs propres sources.
+     */
+    get: operations['listCustomer360Timeline'];
+    put?: never;
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -1438,6 +1526,9 @@ export interface components {
       | 'MEMBERSHIP_CLOSED'
       | 'MEMBERSHIP_INVALID'
       | 'MEMBERSHIP_JOIN_UNAVAILABLE'
+      | 'CUSTOMER_360_NOT_FOUND'
+      | 'CUSTOMER_360_INVALID'
+      | 'CUSTOMER_NOTE_CONFLICT'
       | 'MEMBERSHIP_NOT_FOUND'
       | 'ONBOARDING_ALREADY_COMPLETED'
       | 'ONBOARDING_NOT_FOUND'
@@ -1754,6 +1845,10 @@ export interface components {
     ConsentPolicyList: {
       items: components['schemas']['ConsentPolicy'][];
     };
+    CreateCustomerNote: {
+      /** @description Texte trim, sans contrôles ni caractères de formatage. Aucun HTML interprété. */
+      body: string;
+    };
     CreateLoyaltyProgramRequest: {
       name: string;
     };
@@ -1820,6 +1915,110 @@ export interface components {
       updatedAt: string;
       /** Format: email */
       verifiedEmail: string;
+    };
+    Customer360Detail: {
+      /** @enum {string} */
+      access: 'MINIMAL' | 'CRM';
+      consent: {
+        decidedAt: string | null;
+        decision: ('GRANTED' | 'DENIED') | null;
+        freshness: components['schemas']['Customer360Freshness'];
+      } | null;
+      engagement: {
+        challenges: {
+          completedAt: string | null;
+          disqualifiedAt: string | null;
+          /** Format: uuid */
+          id: string;
+          name: string;
+          progress: string;
+          target: string;
+        }[];
+        freshness: components['schemas']['Customer360Freshness'];
+        streaks: {
+          consecutiveSuccesses: number;
+          /** Format: uuid */
+          id: string;
+          name: string;
+          targetPeriods: number;
+          timezone: string;
+        }[];
+        tier: {
+          history: {
+            endsAt: string | null;
+            /** Format: uuid */
+            id: string;
+            name: string;
+            qualifyingUnits: string;
+            /** Format: date-time */
+            startsAt: string;
+          }[];
+          historyTruncated: boolean;
+          name: string | null;
+          nextName: string | null;
+          qualifyingUnits: string;
+          unitsToNext: string | null;
+        } | null;
+      } | null;
+      freshness: components['schemas']['Customer360Freshness'];
+      loyalty: {
+        activeHolds: string;
+        available: string;
+        balance: string;
+        debt: string;
+        freshness: components['schemas']['Customer360Freshness'];
+        /** @enum {string} */
+        unit: 'POINTS' | 'VISITS';
+      } | null;
+      profile: components['schemas']['Customer360Profile'];
+    };
+    Customer360Freshness: {
+      /** Format: date-time */
+      asOf: string;
+      sourceAsOf: string | null;
+      /** @enum {string} */
+      status: 'CURRENT' | 'STALE' | 'UNAVAILABLE';
+    };
+    Customer360List: {
+      /** @enum {string} */
+      access: 'MINIMAL' | 'CRM';
+      /** Format: date-time */
+      asOf: string;
+      items: components['schemas']['Customer360Profile'][];
+      nextCursor: string | null;
+    };
+    Customer360Profile: {
+      /** Format: date-time */
+      createdAt: string;
+      /** @enum {string} */
+      customerStatus: 'ACTIVE' | 'CLOSED';
+      /** Format: uuid */
+      membershipId: string;
+      /** @enum {string} */
+      status: 'ACTIVE' | 'SUSPENDED' | 'CLOSED';
+      /** Format: date-time */
+      updatedAt: string;
+      verifiedEmail: string | null;
+    };
+    Customer360Timeline: {
+      /** Format: date-time */
+      asOf: string;
+      items: {
+        id: string;
+        /** @enum {string} */
+        kind:
+          | 'MEMBERSHIP_JOINED'
+          | 'LOYALTY_CREDIT'
+          | 'LOYALTY_DEBIT'
+          | 'CONSENT_GRANTED'
+          | 'CONSENT_DENIED'
+          | 'TIER_ASSIGNED'
+          | 'REWARD_GRANTED';
+        /** Format: date-time */
+        occurredAt: string;
+        quantity: string | null;
+      }[];
+      nextCursor: string | null;
     };
     CustomerAuthentication: {
       customer: components['schemas']['Customer'];
@@ -2005,6 +2204,28 @@ export interface components {
       /** Format: uuid */
       storeId: string;
     };
+    CustomerNote: {
+      /** Format: uuid */
+      authorStaffMembershipId: string;
+      body: string;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      membershipId: string;
+      revision: number;
+      /** Format: date-time */
+      updatedAt: string;
+      /** Format: uuid */
+      updatedByStaffMembershipId: string;
+    };
+    CustomerNotePage: {
+      /** Format: date-time */
+      asOf: string;
+      items: components['schemas']['CustomerNote'][];
+      nextCursor: string | null;
+    };
     CustomerQrToken: {
       /** Format: date-time */
       expiresAt: string;
@@ -2164,6 +2385,11 @@ export interface components {
       priority: number;
       /** @constant */
       trigger: 'QUALIFYING_ACTIVITY';
+    };
+    EditCustomerNote: {
+      /** @description Texte trim, sans contrôles ni caractères de formatage. Aucun HTML interprété. */
+      body: string;
+      expectedRevision: number;
     };
     EngagementSimulation: {
       assumptions: string[];
@@ -6237,6 +6463,55 @@ export interface operations {
       };
     };
   };
+  listBusinessCustomers: {
+    parameters: {
+      query?: {
+        cursor?: string;
+        limit?: number;
+        /** @description Email vérifié exact ou UUID Membership ; jamais de lookup Customer global ni de recherche par préfixe. */
+        search?: string;
+        status?: 'ACTIVE' | 'SUSPENDED' | 'CLOSED';
+      };
+      header?: never;
+      path: {
+        tenantId: components['parameters']['TenantId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Projection tenant-scoped */
+      200: {
+        headers: {
+          'Cache-Control'?: 'no-store';
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Customer360List'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['AuthorizationProblem'];
+      /** @description Erreur Customer 360 */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Erreur Customer 360 */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
   joinTenantMembership: {
     parameters: {
       query?: never;
@@ -6364,6 +6639,203 @@ export interface operations {
       503: components['responses']['IdentityProviderProblem'];
     };
   };
+  getCustomer360: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        membershipId: components['parameters']['MembershipId'];
+        tenantId: components['parameters']['TenantId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Projection tenant-scoped */
+      200: {
+        headers: {
+          'Cache-Control'?: 'no-store';
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Customer360Detail'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['AuthorizationProblem'];
+      /** @description Erreur Customer 360 */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Erreur Customer 360 */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  listCustomerNotes: {
+    parameters: {
+      query?: {
+        cursor?: string;
+        limit?: number;
+      };
+      header?: never;
+      path: {
+        membershipId: components['parameters']['MembershipId'];
+        tenantId: components['parameters']['TenantId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Projection tenant-scoped */
+      200: {
+        headers: {
+          'Cache-Control'?: 'no-store';
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CustomerNotePage'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['AuthorizationProblem'];
+      /** @description Erreur Customer 360 */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Erreur Customer 360 */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  createCustomerNote: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        membershipId: components['parameters']['MembershipId'];
+        tenantId: components['parameters']['TenantId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CreateCustomerNote'];
+      };
+    };
+    responses: {
+      /** @description Projection tenant-scoped */
+      201: {
+        headers: {
+          'Cache-Control'?: 'no-store';
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CustomerNote'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['AuthorizationProblem'];
+      /** @description Erreur Customer 360 */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Erreur Customer 360 */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  editCustomerNote: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        membershipId: components['parameters']['MembershipId'];
+        noteId: string;
+        tenantId: components['parameters']['TenantId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['EditCustomerNote'];
+      };
+    };
+    responses: {
+      /** @description Projection tenant-scoped */
+      200: {
+        headers: {
+          'Cache-Control'?: 'no-store';
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CustomerNote'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['AuthorizationProblem'];
+      /** @description Erreur Customer 360 */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Erreur Customer 360 */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Erreur Customer 360 */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
   suspendBusinessMembership: {
     parameters: {
       query?: never;
@@ -6399,6 +6871,53 @@ export interface operations {
         };
       };
       503: components['responses']['IdentityProviderProblem'];
+    };
+  };
+  listCustomer360Timeline: {
+    parameters: {
+      query?: {
+        cursor?: string;
+        limit?: number;
+      };
+      header?: never;
+      path: {
+        membershipId: components['parameters']['MembershipId'];
+        tenantId: components['parameters']['TenantId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Projection tenant-scoped */
+      200: {
+        headers: {
+          'Cache-Control'?: 'no-store';
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Customer360Timeline'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['AuthorizationProblem'];
+      /** @description Erreur Customer 360 */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Erreur Customer 360 */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
     };
   };
   createStore: {

@@ -68,7 +68,12 @@ describe('FID-44 streak migration upgrade from 0034', () => {
       [tenantId, `fid44-upgrade-${tenantId.slice(0, 8)}`, { primaryColor: '#123ABC' }],
     );
     expect(await runMigrations(ownerPool, migrationsDirectory)).toEqual({
-      applied: ['0035_fid_44_local_calendar_streaks.sql'],
+      applied: [
+        '0035_fid_44_local_calendar_streaks.sql',
+        '0036_fid_46_customer_360.sql',
+        '0037_fid_46_timeline_transaction_visibility.sql',
+        '0038_fid_46_opaque_timeline_ids.sql',
+      ],
       pending: [],
     });
     expect(await runMigrations(ownerPool, migrationsDirectory)).toEqual({

@@ -44,3 +44,4 @@ export * from './pos-webhooks';
 export * from './pos-reconciliation';
 export * from './pos-management';
 export * from './onboarding';
+export { PostgresCustomer360Repository } from './customer-360';

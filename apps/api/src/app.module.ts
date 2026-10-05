@@ -1,3 +1,4 @@
+import { Customer360Controller, Customer360Dependencies } from './customer-360.controller';
 import {
   Controller,
   type DynamicModule,
@@ -173,6 +174,7 @@ export class AppModule {
       module: AppModule,
       controllers: [
         HealthController,
+        Customer360Controller,
         SessionController,
         CustomerAuthenticationController,
         CustomerSessionController,
@@ -210,6 +212,7 @@ export class AppModule {
         EngagementSimulationController,
       ],
       providers: [
+        Customer360Dependencies,
         TenantDependencies,
         StoreDependencies,
         StaffAuthorization,

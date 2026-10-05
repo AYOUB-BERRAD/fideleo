@@ -777,6 +777,119 @@
           },
           "503": { "$ref": "#/components/responses/IdentityProviderProblem" }
         }
+      },
+      "get": {
+        "operationId": "listBusinessCustomers",
+        "summary": "listBusinessCustomers",
+        "security": [
+          {
+            "workOsBearer": []
+          }
+        ],
+        "x-fideleo-audience": "staff",
+        "x-fideleo-permission": "memberships.read",
+        "description": "customers.read et memberships.read revalidés. Cashier et Manager limité aux magasins : profil minimal, recherche UUID uniquement. CRM complet et notes : Owner/Manager allStores. Aucun accès Marketing/Analyst. Customer CLOSED : email nul, notes masquées. Lecture seule CRM ; les commandes opérationnelles revalident leurs propres sources.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ACTIVE",
+                "SUSPENDED",
+                "CLOSED"
+              ]
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 254
+            },
+            "description": "Email vérifié exact ou UUID Membership ; jamais de lookup Customer global ni de recherche par préfixe."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Projection tenant-scoped",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Customer360List"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationProblem"
+          },
+          "403": {
+            "$ref": "#/components/responses/AuthorizationProblem"
+          },
+          "404": {
+            "description": "Erreur Customer 360",
+            "x-fideleo-error-codes": [
+              "CUSTOMER_360_NOT_FOUND"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Erreur Customer 360",
+            "x-fideleo-error-codes": [
+              "CUSTOMER_360_INVALID",
+              "VALIDATION_FAILED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/tenants/{tenantId}/memberships/{membershipId}": {
@@ -3100,6 +3213,463 @@
           },
           "428": { "$ref": "#/components/responses/OnboardingVersionRequiredProblem" },
           "503": { "$ref": "#/components/responses/IdentityProviderProblem" }
+        }
+      }
+    },
+    "/tenants/{tenantId}/memberships/{membershipId}/customer-360": {
+      "get": {
+        "operationId": "getCustomer360",
+        "summary": "getCustomer360",
+        "security": [
+          {
+            "workOsBearer": []
+          }
+        ],
+        "x-fideleo-audience": "staff",
+        "x-fideleo-permission": "memberships.read",
+        "description": "customers.read et memberships.read revalidés. Cashier et Manager limité aux magasins : profil minimal, recherche UUID uniquement. CRM complet et notes : Owner/Manager allStores. Aucun accès Marketing/Analyst. Customer CLOSED : email nul, notes masquées. Lecture seule CRM ; les commandes opérationnelles revalident leurs propres sources.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          },
+          {
+            "$ref": "#/components/parameters/MembershipId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Projection tenant-scoped",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Customer360Detail"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationProblem"
+          },
+          "403": {
+            "$ref": "#/components/responses/AuthorizationProblem"
+          },
+          "404": {
+            "description": "Erreur Customer 360",
+            "x-fideleo-error-codes": [
+              "CUSTOMER_360_NOT_FOUND"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Erreur Customer 360",
+            "x-fideleo-error-codes": [
+              "CUSTOMER_360_INVALID",
+              "VALIDATION_FAILED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tenants/{tenantId}/memberships/{membershipId}/timeline": {
+      "get": {
+        "operationId": "listCustomer360Timeline",
+        "summary": "listCustomer360Timeline",
+        "security": [
+          {
+            "workOsBearer": []
+          }
+        ],
+        "x-fideleo-audience": "staff",
+        "x-fideleo-permission": "memberships.read",
+        "description": "customers.read et memberships.read revalidés. Cashier et Manager limité aux magasins : profil minimal, recherche UUID uniquement. CRM complet et notes : Owner/Manager allStores. Aucun accès Marketing/Analyst. Customer CLOSED : email nul, notes masquées. Lecture seule CRM ; les commandes opérationnelles revalident leurs propres sources.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          },
+          {
+            "$ref": "#/components/parameters/MembershipId"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Projection tenant-scoped",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Customer360Timeline"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationProblem"
+          },
+          "403": {
+            "$ref": "#/components/responses/AuthorizationProblem"
+          },
+          "404": {
+            "description": "Erreur Customer 360",
+            "x-fideleo-error-codes": [
+              "CUSTOMER_360_NOT_FOUND"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Erreur Customer 360",
+            "x-fideleo-error-codes": [
+              "CUSTOMER_360_INVALID",
+              "VALIDATION_FAILED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tenants/{tenantId}/memberships/{membershipId}/notes": {
+      "get": {
+        "operationId": "listCustomerNotes",
+        "summary": "listCustomerNotes",
+        "security": [
+          {
+            "workOsBearer": []
+          }
+        ],
+        "x-fideleo-audience": "staff",
+        "x-fideleo-permission": "memberships.read",
+        "description": "customers.read et memberships.read revalidés. Cashier et Manager limité aux magasins : profil minimal, recherche UUID uniquement. CRM complet et notes : Owner/Manager allStores. Aucun accès Marketing/Analyst. Customer CLOSED : email nul, notes masquées. Lecture seule CRM ; les commandes opérationnelles revalident leurs propres sources.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          },
+          {
+            "$ref": "#/components/parameters/MembershipId"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Projection tenant-scoped",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerNotePage"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationProblem"
+          },
+          "403": {
+            "$ref": "#/components/responses/AuthorizationProblem"
+          },
+          "404": {
+            "description": "Erreur Customer 360",
+            "x-fideleo-error-codes": [
+              "CUSTOMER_360_NOT_FOUND"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Erreur Customer 360",
+            "x-fideleo-error-codes": [
+              "CUSTOMER_360_INVALID",
+              "VALIDATION_FAILED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createCustomerNote",
+        "summary": "createCustomerNote",
+        "security": [
+          {
+            "workOsBearer": []
+          }
+        ],
+        "x-fideleo-audience": "staff",
+        "x-fideleo-permission": "memberships.read",
+        "description": "customers.read et memberships.read revalidés. Cashier et Manager limité aux magasins : profil minimal, recherche UUID uniquement. CRM complet et notes : Owner/Manager allStores. Aucun accès Marketing/Analyst. Customer CLOSED : email nul, notes masquées. Lecture seule CRM ; les commandes opérationnelles revalident leurs propres sources.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          },
+          {
+            "$ref": "#/components/parameters/MembershipId"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Projection tenant-scoped",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerNote"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationProblem"
+          },
+          "403": {
+            "$ref": "#/components/responses/AuthorizationProblem"
+          },
+          "404": {
+            "description": "Erreur Customer 360",
+            "x-fideleo-error-codes": [
+              "CUSTOMER_360_NOT_FOUND"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Erreur Customer 360",
+            "x-fideleo-error-codes": [
+              "CUSTOMER_360_INVALID",
+              "VALIDATION_FAILED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCustomerNote"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tenants/{tenantId}/memberships/{membershipId}/notes/{noteId}": {
+      "patch": {
+        "operationId": "editCustomerNote",
+        "summary": "editCustomerNote",
+        "security": [
+          {
+            "workOsBearer": []
+          }
+        ],
+        "x-fideleo-audience": "staff",
+        "x-fideleo-permission": "memberships.read",
+        "description": "customers.read et memberships.read revalidés. Cashier et Manager limité aux magasins : profil minimal, recherche UUID uniquement. CRM complet et notes : Owner/Manager allStores. Aucun accès Marketing/Analyst. Customer CLOSED : email nul, notes masquées. Lecture seule CRM ; les commandes opérationnelles revalident leurs propres sources.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          },
+          {
+            "$ref": "#/components/parameters/MembershipId"
+          },
+          {
+            "name": "noteId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Projection tenant-scoped",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerNote"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationProblem"
+          },
+          "403": {
+            "$ref": "#/components/responses/AuthorizationProblem"
+          },
+          "404": {
+            "description": "Erreur Customer 360",
+            "x-fideleo-error-codes": [
+              "CUSTOMER_360_NOT_FOUND"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Erreur Customer 360",
+            "x-fideleo-error-codes": [
+              "CUSTOMER_360_INVALID",
+              "VALIDATION_FAILED"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Erreur Customer 360",
+            "x-fideleo-error-codes": [
+              "CUSTOMER_NOTE_CONFLICT"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditCustomerNote"
+              }
+            }
+          }
         }
       }
     }
@@ -6234,6 +6804,9 @@
           "MEMBERSHIP_CLOSED",
           "MEMBERSHIP_INVALID",
           "MEMBERSHIP_JOIN_UNAVAILABLE",
+          "CUSTOMER_360_NOT_FOUND",
+          "CUSTOMER_360_INVALID",
+          "CUSTOMER_NOTE_CONFLICT",
           "MEMBERSHIP_NOT_FOUND",
           "ONBOARDING_ALREADY_COMPLETED",
           "ONBOARDING_NOT_FOUND",
@@ -6457,7 +7030,16 @@
           "TIER_PROGRAM_UNAVAILABLE": [404],
           "TIER_REEVALUATION_OUT_OF_ORDER": [409],
           "TIER_VERSION_IMMUTABLE": [409],
-          "VALIDATION_FAILED": [422]
+          "VALIDATION_FAILED": [422],
+          "CUSTOMER_360_NOT_FOUND": [
+            404
+          ],
+          "CUSTOMER_360_INVALID": [
+            422
+          ],
+          "CUSTOMER_NOTE_CONFLICT": [
+            409
+          ]
         }
       },
       "ProblemError": {
@@ -6486,6 +7068,634 @@
           }
         },
         "additionalProperties": false
+      },
+      "Customer360Freshness": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "asOf": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "sourceAsOf": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "CURRENT",
+              "STALE",
+              "UNAVAILABLE"
+            ]
+          }
+        },
+        "required": [
+          "asOf",
+          "sourceAsOf",
+          "status"
+        ]
+      },
+      "Customer360Profile": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "membershipId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "SUSPENDED",
+              "CLOSED"
+            ]
+          },
+          "customerStatus": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "CLOSED"
+            ]
+          },
+          "verifiedEmail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "membershipId",
+          "status",
+          "customerStatus",
+          "verifiedEmail",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "Customer360List": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Customer360Profile"
+            }
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "asOf": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "access": {
+            "type": "string",
+            "enum": [
+              "MINIMAL",
+              "CRM"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor",
+          "asOf",
+          "access"
+        ]
+      },
+      "CustomerNote": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "membershipId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "authorStaffMembershipId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "updatedByStaffMembershipId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "body": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "membershipId",
+          "authorStaffMembershipId",
+          "updatedByStaffMembershipId",
+          "body",
+          "revision",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "CustomerNotePage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomerNote"
+            }
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "asOf": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor",
+          "asOf"
+        ]
+      },
+      "CreateCustomerNote": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000,
+            "description": "Texte trim, sans contrôles ni caractères de formatage. Aucun HTML interprété."
+          }
+        },
+        "required": [
+          "body"
+        ]
+      },
+      "EditCustomerNote": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000,
+            "description": "Texte trim, sans contrôles ni caractères de formatage. Aucun HTML interprété."
+          },
+          "expectedRevision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483646
+          }
+        },
+        "required": [
+          "body",
+          "expectedRevision"
+        ]
+      },
+      "Customer360Timeline": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "MEMBERSHIP_JOINED",
+                    "LOYALTY_CREDIT",
+                    "LOYALTY_DEBIT",
+                    "CONSENT_GRANTED",
+                    "CONSENT_DENIED",
+                    "TIER_ASSIGNED",
+                    "REWARD_GRANTED"
+                  ]
+                },
+                "occurredAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "quantity": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "kind",
+                "occurredAt",
+                "quantity"
+              ]
+            }
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "asOf": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor",
+          "asOf"
+        ]
+      },
+      "Customer360Detail": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "profile": {
+            "$ref": "#/components/schemas/Customer360Profile"
+          },
+          "access": {
+            "type": "string",
+            "enum": [
+              "MINIMAL",
+              "CRM"
+            ]
+          },
+          "freshness": {
+            "$ref": "#/components/schemas/Customer360Freshness"
+          },
+          "loyalty": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "unit": {
+                    "type": "string",
+                    "enum": [
+                      "POINTS",
+                      "VISITS"
+                    ]
+                  },
+                  "balance": {
+                    "type": "string"
+                  },
+                  "available": {
+                    "type": "string"
+                  },
+                  "debt": {
+                    "type": "string"
+                  },
+                  "activeHolds": {
+                    "type": "string"
+                  },
+                  "freshness": {
+                    "$ref": "#/components/schemas/Customer360Freshness"
+                  }
+                },
+                "required": [
+                  "unit",
+                  "balance",
+                  "available",
+                  "debt",
+                  "activeHolds",
+                  "freshness"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "consent": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "decision": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "GRANTED",
+                          "DENIED"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "decidedAt": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "date-time"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "freshness": {
+                    "$ref": "#/components/schemas/Customer360Freshness"
+                  }
+                },
+                "required": [
+                  "decision",
+                  "decidedAt",
+                  "freshness"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "engagement": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "freshness": {
+                    "$ref": "#/components/schemas/Customer360Freshness"
+                  },
+                  "tier": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "name": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "nextName": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "qualifyingUnits": {
+                            "type": "string"
+                          },
+                          "unitsToNext": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "history": {
+                            "type": "array",
+                            "maxItems": 20,
+                            "items": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": [
+                                "id",
+                                "name",
+                                "startsAt",
+                                "endsAt",
+                                "qualifyingUnits"
+                              ],
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "startsAt": {
+                                  "type": "string",
+                                  "format": "date-time"
+                                },
+                                "endsAt": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "format": "date-time"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "qualifyingUnits": {
+                                  "type": "string"
+                                }
+                              }
+                            }
+                          },
+                          "historyTruncated": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "nextName",
+                          "qualifyingUnits",
+                          "unitsToNext",
+                          "history",
+                          "historyTruncated"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "challenges": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "progress": {
+                          "type": "string"
+                        },
+                        "target": {
+                          "type": "string"
+                        },
+                        "completedAt": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "disqualifiedAt": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "progress",
+                        "target",
+                        "completedAt",
+                        "disqualifiedAt"
+                      ]
+                    }
+                  },
+                  "streaks": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "consecutiveSuccesses": {
+                          "type": "integer"
+                        },
+                        "targetPeriods": {
+                          "type": "integer"
+                        },
+                        "timezone": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "consecutiveSuccesses",
+                        "targetPeriods",
+                        "timezone"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "freshness",
+                  "tier",
+                  "challenges",
+                  "streaks"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "profile",
+          "access",
+          "freshness",
+          "loyalty",
+          "consent",
+          "engagement"
+        ]
       }
     }
   }

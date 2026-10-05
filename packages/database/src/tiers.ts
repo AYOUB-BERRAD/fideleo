@@ -175,10 +175,11 @@ export async function listTierDefinitionsInTransaction(
   return rows.rows.map(definition);
 }
 
-async function readView(
+export async function readMembershipTierInTransaction(
   client: PoolClient,
   membershipId: string,
   asOf: Date,
+  historyLimit: number | null = null,
 ): Promise<MembershipTierView> {
   const version = await client.query<{ program_id: string; program_version_id: string }>(
     `SELECT version.program_id, version.id AS program_version_id
@@ -224,8 +225,8 @@ async function readView(
      JOIN tier_definition definition
        ON definition.tenant_id=assignment.tenant_id AND definition.id=assignment.tier_definition_id
      WHERE assignment.membership_id=$1 AND assignment.program_id=$2
-     ORDER BY assignment.starts_at DESC,assignment.id DESC`,
-    [membershipId, selected.program_id],
+     ORDER BY assignment.starts_at DESC,assignment.id DESC LIMIT $3`,
+    [membershipId, selected.program_id, historyLimit],
   );
   return {
     membershipId,
@@ -325,7 +326,7 @@ export class PostgresTierGateway implements TierGateway {
   }
   getBusiness(tenantId: string, membershipId: string, asOf: Date) {
     return withTenantTransaction(this.pool, tenantId, (client) =>
-      readView(client, membershipId, asOf),
+      readMembershipTierInTransaction(client, membershipId, asOf),
     );
   }
   async getCustomer(customerId: string, membershipId: string, asOf: Date) {

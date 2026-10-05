@@ -115,6 +115,9 @@ describe('FID-57 POS reconciliation migration', () => {
         '0033_fid_43_dated_challenges.sql',
         '0034_fid_43_reward_revocation_projection.sql',
         '0035_fid_44_local_calendar_streaks.sql',
+        '0036_fid_46_customer_360.sql',
+        '0037_fid_46_timeline_transaction_visibility.sql',
+        '0038_fid_46_opaque_timeline_ids.sql',
       ],
       pending: [],
     });
@@ -159,7 +162,7 @@ describe('FID-57 POS reconciliation migration', () => {
   it('migrates fresh through current migrations with narrow FID-57 privileges', async () => {
     const result = await runMigrations(freshPool, migrationsDirectory);
     expect(result.applied.at(0)).toBe('0001_l0_baseline.sql');
-    expect(result.applied.at(-1)).toBe('0035_fid_44_local_calendar_streaks.sql');
+    expect(result.applied.at(-1)).toBe('0038_fid_46_opaque_timeline_ids.sql');
     const proof = await freshPool.query(`SELECT
       (SELECT relforcerowsecurity FROM pg_class WHERE oid='pos_store_mapping'::regclass) forced,
       has_table_privilege('fideleo_app','pos_store_mapping','INSERT') app_insert,

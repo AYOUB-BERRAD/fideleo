@@ -21,3 +21,4 @@ export * from './engagement/challenge';
 export * from './engagement/streak';
 export * from './engagement/simulation';
 export * from './integrations/pos';
+export * from './customer-360';
