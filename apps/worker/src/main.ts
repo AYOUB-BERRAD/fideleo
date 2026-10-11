@@ -4,6 +4,7 @@ import { parseWorkerEnvironment } from '@fideleo/config';
 import {
   PostgresCrmExportProcessor,
   PostgresCampaignPreparationProcessor,
+  PostgresEmailDeliveryRepository,
   PostgresLoyaltyExpirationProcessor,
   PostgresOutboxDeliveryRepository,
   PostgresPosInboxProcessor,
@@ -23,6 +24,8 @@ import {
   bullMqConnectionFromUrl,
   type OutboxJobData,
 } from './outbox-dispatcher';
+import { DisabledEmailDeliveryProvider } from '@fideleo/domain';
+import { EmailDeliveryPoller } from './communications-delivery-poller';
 import { LoyaltyExpirationPoller } from './expiration-poller';
 import { RedemptionExpirationPoller } from './redemption-expiration-poller';
 import { PosInboxPoller } from './pos-inbox-poller';
@@ -74,6 +77,15 @@ async function bootstrap() {
   );
   const crmExports = new PostgresCrmExportProcessor(pool, runtimePool);
   const campaigns = new PostgresCampaignPreparationProcessor(pool);
+  const communicationDelivery = new EmailDeliveryPoller(
+    new PostgresEmailDeliveryRepository(pool),
+    new DisabledEmailDeliveryProvider(),
+    {
+      owner: randomUUID(),
+      leaseMs: environment.COMMUNICATION_DELIVERY_LEASE_MS,
+      batchSize: environment.COMMUNICATION_DELIVERY_BATCH_SIZE,
+    },
+  );
   const observations = new PostgresWorkerObservabilityRepository(pool);
   const instanceId = randomUUID();
   let sequence = 0;
@@ -93,7 +105,13 @@ async function bootstrap() {
         pos_inbox: async () => (await posInboxPoller.processOnce()).claimed,
         tier_reevaluation: async () => (await tierReevaluationPoller.processOnce()).claimed,
         crm_exports: async () => (await crmExports.processDue()).claimed,
-        campaign_preparation: async () => (await campaigns.processDue()).claimed,
+        campaign_preparation: async () => {
+          const prepared = await campaigns.processDue();
+          const delivery = await communicationDelivery.processOnce();
+          if (delivery.claimed !== 0)
+            console.info(JSON.stringify({ code: 'COMMUNICATION_DELIVERY_ITERATION', ...delivery }));
+          return prepared.claimed + delivery.claimed;
+        },
       });
       sequence += 1;
       await observations.record({

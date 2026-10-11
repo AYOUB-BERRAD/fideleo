@@ -81,6 +81,7 @@ describe('FID-44 streak migration upgrade from 0034', () => {
         '0044_fid_73_public_directory.sql',
         '0045_fid_49_internal_campaigns.sql',
         '0046_fid_65_worker_observability.sql',
+        '0047_fid_50_communications_delivery.sql',
       ],
       pending: [],
     });

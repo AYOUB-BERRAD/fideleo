@@ -28,3 +28,4 @@ export * from './crm-governance';
 export { DirectoryError } from './public-directory';
 
 export * from './campaigns';
+export * from './communications/email-delivery';

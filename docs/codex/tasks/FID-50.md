@@ -92,6 +92,14 @@ Workflow classique strict :
 
 Interdictions permanentes : aucun paiement/wallet/missions/collections/parrainage, aucun nouvel app/provider externe, pas de Kafka/Kubernetes/microservice, pas d'ADR auto-acceptée, pas de modification Jira par Codex, pas de déploiement. Ne pas modifier FID-76 ni sa PR #26.
 
+## 7. État d'implémentation Phase A
+
+Implémenté sur `feature/FID-50-communications-delivery` : port EMAIL provider-neutral à identifiants opaques, simulateur déterministe sans réseau, provider runtime désactivé, tentatives/réservations/observations PostgreSQL, claim borné avec lease et fencing, état `UNKNOWN` et réconciliation avant toute nouvelle intention, callback interne dédupliqué sans route HTTP, admission transactionnelle avec relecture du consentement et des droits, quotas transverses par `(tenant, Membership, EMAIL)` et quiet hours IANA.
+
+La migration additive est `0047_fid_50_communications_delivery.sql`. Aucune migration 0001–0046 n'a été modifiée. La politique est absente/inactive par défaut ; les valeurs 1/jour, 3/7 jours et 21h–9h ne sont utilisées que par les fixtures PostgreSQL. Le contrat Campaign public reste `delivery=NOT_CONFIGURED`, aucun état `SENT` n'est créé et aucun adaptateur SMTP/HTTP/provider n'existe.
+
+Restent explicitement hors Phase A et non décidés : fournisseur réel et garanties idempotence/lookup/callback signé, identité d'envoi et opt-out, valeurs produit des quotas/quiet hours/fuseau/rétention, environnement de test autorisé et activation réelle. FID-50 doit rester ouvert tant que cette Phase B n'est pas décidée et livrée.
+
 ## 6. Checklist de compte rendu Codex
 
 - SHA exact `main` de base et SHA final branche ; fichiers/migrations touchés.
