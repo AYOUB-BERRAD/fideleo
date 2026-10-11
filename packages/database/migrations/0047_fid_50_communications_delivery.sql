@@ -124,6 +124,11 @@ BEGIN
   JOIN public.campaign c ON c.tenant_id=r.tenant_id AND c.id=r.campaign_id AND c.version=r.version
   JOIN public.email_delivery_policy p ON p.tenant_id=r.tenant_id AND p.enabled AND p.provider_mode='SIMULATOR'
   WHERE c.status='PREPARED' AND r.status='PREPARED'
+    AND NOT EXISTS (
+      SELECT 1 FROM public.email_delivery_attempt existing
+      WHERE existing.tenant_id=r.tenant_id AND existing.campaign_id=r.campaign_id
+        AND existing.campaign_version=r.version AND existing.membership_id=r.membership_id
+    )
   ORDER BY c.prepared_at,c.id,r.membership_id LIMIT input_limit
   ON CONFLICT(tenant_id,campaign_id,campaign_version,membership_id) DO NOTHING;
 

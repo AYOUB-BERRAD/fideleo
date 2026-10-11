@@ -361,6 +361,41 @@ describe('FID-50 delivery admission with real PostgreSQL', () => {
         (await owner.query('SELECT status FROM email_delivery_attempt WHERE id=$1', [accepted.id]))
           .rows[0].status,
       ).toBe('DELIVERED');
+
+      await owner.query(
+        `UPDATE email_delivery_policy SET enabled=true,timezone='UTC',quiet_start=NULL,quiet_end=NULL
+         WHERE tenant_id=$1`,
+        [tenant],
+      );
+      const pagedCampaigns = await Promise.all([
+        addPreparedCampaign(),
+        addPreparedCampaign(),
+        addPreparedCampaign(),
+      ]);
+      await worker.query('SELECT * FROM fideleo_claim_email_deliveries($1,$2,30000,2)', [
+        randomUUID(),
+        new Date('2026-03-30T12:00:00.000Z'),
+      ]);
+      expect(
+        (
+          await owner.query(
+            'SELECT count(*)::int AS count FROM email_delivery_attempt WHERE campaign_id=ANY($1::uuid[])',
+            [pagedCampaigns],
+          )
+        ).rows[0].count,
+      ).toBe(2);
+      await worker.query('SELECT * FROM fideleo_claim_email_deliveries($1,$2,30000,2)', [
+        randomUUID(),
+        new Date('2026-03-30T12:00:01.000Z'),
+      ]);
+      expect(
+        (
+          await owner.query(
+            'SELECT count(*)::int AS count FROM email_delivery_attempt WHERE campaign_id=ANY($1::uuid[])',
+            [pagedCampaigns],
+          )
+        ).rows[0].count,
+      ).toBe(3);
     } finally {
       await closePoolsAndDropTestDatabase(
         admin,
