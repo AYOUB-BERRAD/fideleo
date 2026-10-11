@@ -302,3 +302,62 @@ for (const race of [false, true])
     await expect(c.getByLabel('Message', { exact: true })).toHaveCount(0);
     expect(staleSegmentReads).toBe(race ? 1 : 0);
   });
+
+test.describe('B14 local scheduling across DST', () => {
+  test.use({ timezoneId: 'Europe/Paris' });
+
+  test('preserves the exact UTC instant when editing content during the repeated local hour', async ({
+    page,
+    mount,
+  }) => {
+    const laterOccurrence = {
+      ...saved,
+      scheduledAt: '2026-10-25T01:30:00.000Z',
+    };
+    let submitted: Record<string, unknown> | undefined;
+    await page.route('**/campaigns/api**', async (route) => {
+      const request = route.request();
+      if (request.method() === 'PUT') {
+        submitted = request.postDataJSON() as Record<string, unknown>;
+        return route.fulfill({
+          json: { ...laterOccurrence, ...submitted, revision: 2, version: 2 },
+        });
+      }
+      return route.fulfill({
+        json: new URL(request.url()).pathname.endsWith(id)
+          ? laterOccurrence
+          : { ...empty, items: [laterOccurrence] },
+      });
+    });
+    const component = await mount(<CampaignsConsoleStory />);
+    await component.getByRole('button', { name: 'Invitation', exact: true }).click();
+    await expect(component.getByLabel('Date de préparation (heure locale)')).toHaveValue(
+      '2026-10-25T02:30',
+    );
+    await component.getByLabel('Message', { exact: true }).fill('Contenu corrigé');
+    await component.getByRole('button', { name: 'Enregistrer le brouillon' }).click();
+    expect(submitted?.scheduledAt).toBe(laterOccurrence.scheduledAt);
+  });
+
+  test('rejects a nonexistent spring-forward local time before preview', async ({
+    page,
+    mount,
+  }) => {
+    let previewCalls = 0;
+    await page.route('**/campaigns/api**', (route) => {
+      if (new URL(route.request().url()).pathname.endsWith('preview')) previewCalls++;
+      return route.fulfill({ json: empty });
+    });
+    const component = await mount(<CampaignsConsoleStory />);
+    await component.getByLabel('Nom de la campagne').fill('Heure d’été');
+    await component.getByLabel('Segment', { exact: true }).selectOption(id + ':1');
+    await component.getByLabel('Objet de l’email').fill('Bonjour');
+    await component.getByLabel('Message', { exact: true }).fill('Message');
+    await component.getByLabel('Date de préparation (heure locale)').fill('2027-03-28T02:30');
+    await component.getByRole('button', { name: 'Prévisualiser sans envoi' }).click();
+    await expect(component.getByRole('alert')).toContainText(
+      'heure locale n’existe pas ou est ambiguë',
+    );
+    expect(previewCalls).toBe(0);
+  });
+});

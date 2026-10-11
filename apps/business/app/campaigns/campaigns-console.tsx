@@ -37,6 +37,28 @@ function localDate(value: string | null) {
   const d = new Date(value);
   return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 }
+export function campaignScheduledInstant(value: string, preserved: string | null) {
+  if (!value) return null;
+  if (preserved && localDate(preserved) === value) return preserved;
+  const parts = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/u.exec(value);
+  if (!parts) throw new RequestError(422, 'CAMPAIGN_LOCAL_TIME_INVALID');
+  const local = Date.UTC(
+    Number(parts[1]),
+    Number(parts[2]) - 1,
+    Number(parts[3]),
+    Number(parts[4]),
+    Number(parts[5]),
+  );
+  const week = 7 * 24 * 60 * 60 * 1000;
+  const offsets = new Set(
+    [-week, 0, week].map((delta) => new Date(local + delta).getTimezoneOffset()),
+  );
+  const candidates = [...offsets]
+    .map((offset) => new Date(local + offset * 60_000).toISOString())
+    .filter((instant) => localDate(instant) === value);
+  if (candidates.length !== 1) throw new RequestError(422, 'CAMPAIGN_LOCAL_TIME_INVALID');
+  return candidates[0]!;
+}
 function message(error: unknown) {
   if (error instanceof RequestError) {
     if ([401, 403, 404].includes(error.status))
@@ -47,6 +69,8 @@ function message(error: unknown) {
       return 'L’audience dépasse 1 000 candidats. Choisissez un segment plus précis.';
     if (error.code === 'CAMPAIGN_SOURCE_CHANGED')
       return 'Le segment a changé. Rechargez les segments et enregistrez une nouvelle version.';
+    if (error.code === 'CAMPAIGN_LOCAL_TIME_INVALID')
+      return 'Cette heure locale n’existe pas ou est ambiguë à cause du changement d’heure. Choisissez une autre heure.';
     if (error.status === 409)
       return 'L’état de la campagne a changé. Rechargez la version avant de continuer.';
     if (error.status === 422)
@@ -172,15 +196,13 @@ export function CampaignsConsole({ tenantId }: { tenantId: string }) {
   }
   function payload(): SaveCampaign {
     const [segmentId = '', version = ''] = source.split(':');
-    const time = planned ? new Date(planned) : null;
-    if (time && !Number.isFinite(time.getTime())) throw new RequestError(422, 'CAMPAIGN_INVALID');
     return {
       name,
       content: { subject, body },
       channel: 'EMAIL',
       segmentId,
       segmentVersion: Number(version),
-      scheduledAt: time?.toISOString() ?? null,
+      scheduledAt: campaignScheduledInstant(planned, selected?.scheduledAt ?? null),
     };
   }
   async function save() {
