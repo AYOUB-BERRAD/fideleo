@@ -74,8 +74,8 @@ describe('FID-46 additive migration', () => {
             }
           }
           const result = await runMigrations(owner, directory);
-          expect(result.applied.at(-1)).toBe('0047_fid_50_communications_delivery.sql');
-          if (upgrade) expect(result.applied).toHaveLength(47 - upgrade);
+          expect(result.applied.at(-1)).toBe('0048_fid_50_delivery_claim_conflict.sql');
+          if (upgrade) expect(result.applied).toHaveLength(48 - upgrade);
           if (previousTimelineDefinition) {
             expect(
               (

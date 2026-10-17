@@ -98,7 +98,7 @@ Implémenté sur `feature/FID-50-communications-delivery` : port EMAIL provider-
 
 Une perte de lease/fencing PostgreSQL `P5002` est isolée au claim devenu obsolète : le batch poursuit les autres claims, sans nouvel envoi aveugle. Toute autre erreur SQL reste bloquante et remonte à la boucle du worker.
 
-La migration additive est `0047_fid_50_communications_delivery.sql`. Aucune migration 0001–0046 n'a été modifiée. La politique est absente/inactive par défaut ; les valeurs 1/jour, 3/7 jours et 21h–9h ne sont utilisées que par les fixtures PostgreSQL. Le contrat Campaign public reste `delivery=NOT_CONFIGURED`, aucun état `SENT` n'est créé et aucun adaptateur SMTP/HTTP/provider n'existe.
+Les migrations additives sont `0047_fid_50_communications_delivery.sql` et `0048_fid_50_delivery_claim_conflict.sql`. `0048` corrige sans réécrire `0047` l'ambiguïté PL/pgSQL de la clause de conflit du claim borné. Aucune migration 0001–0047 n'a été modifiée. La politique est absente/inactive par défaut ; les valeurs 1/jour, 3/7 jours et 21h–9h ne sont utilisées que par les fixtures PostgreSQL. Le contrat Campaign public reste `delivery=NOT_CONFIGURED`, aucun état `SENT` n'est créé et aucun adaptateur SMTP/HTTP/provider n'existe.
 
 Restent explicitement hors Phase A et non décidés : fournisseur réel et garanties idempotence/lookup/callback signé, identité d'envoi et opt-out, valeurs produit des quotas/quiet hours/fuseau/rétention, environnement de test autorisé et activation réelle. FID-50 doit rester ouvert tant que cette Phase B n'est pas décidée et livrée.
 

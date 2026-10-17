@@ -84,6 +84,7 @@ describe('FID-43 dated challenge migrations upgrade from 0032', () => {
         '0045_fid_49_internal_campaigns.sql',
         '0046_fid_65_worker_observability.sql',
         '0047_fid_50_communications_delivery.sql',
+        '0048_fid_50_delivery_claim_conflict.sql',
       ],
       pending: [],
     });
