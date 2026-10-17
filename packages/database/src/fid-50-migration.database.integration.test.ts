@@ -149,7 +149,7 @@ describe('FID-50 delivery admission with real PostgreSQL', () => {
       );
       await owner.query(
         `INSERT INTO store(id,tenant_id,name,code,timezone,status,hours,version,created_at,updated_at)
-         VALUES($1,$2,'Store','MAIN','Europe/Paris','ACTIVE',
+         VALUES($1,$2,'Store','main','Europe/Paris','ACTIVE',
          '{"monday":[],"tuesday":[],"wednesday":[],"thursday":[],"friday":[],"saturday":[],"sunday":[]}',1,now(),now())`,
         [store, tenant],
       );

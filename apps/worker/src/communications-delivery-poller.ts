@@ -12,6 +12,10 @@ export interface EmailDeliveryPollMetrics {
   retried: number;
 }
 
+function isStaleDeliveryLease(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && 'code' in error && error.code === 'P5002';
+}
+
 export class EmailDeliveryPoller {
   constructor(
     private readonly repository: EmailDeliveryRepository,
@@ -38,8 +42,12 @@ export class EmailDeliveryPoller {
       retried: 0,
     };
     for (const claim of claims) {
-      if (claim.action === 'ADMIT') await this.send(claim, metrics);
-      else await this.reconcile(claim, metrics);
+      try {
+        if (claim.action === 'ADMIT') await this.send(claim, metrics);
+        else await this.reconcile(claim, metrics);
+      } catch (error) {
+        if (!isStaleDeliveryLease(error)) throw error;
+      }
     }
     return metrics;
   }
