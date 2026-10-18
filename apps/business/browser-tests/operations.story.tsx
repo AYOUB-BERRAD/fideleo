@@ -11,6 +11,7 @@ export const tenantB = '10000000-0000-4000-8000-000000000002';
 export const storeA = '20000000-0000-4000-8000-000000000001';
 export const storeB = '20000000-0000-4000-8000-000000000002';
 const membershipId = '30000000-0000-4000-8000-000000000001';
+const futureQrExpiry = () => new Date(Date.now() + 5 * 60_000).toISOString();
 
 declare global {
   interface Window {
@@ -51,7 +52,7 @@ function transport(overrides: Partial<OperationsTransport> = {}): OperationsTran
       status: 'MEMBERSHIP_FOUND',
       membershipId,
       membershipStatus: 'ACTIVE',
-      expiresAt: '2099-09-24T12:00:00.000Z',
+      expiresAt: futureQrExpiry(),
     }),
     recordVisit: async () => ({
       activityId: '60000000-0000-4000-8000-000000000001',
@@ -103,7 +104,7 @@ export function CameraDeniedStory() {
           return {
             resolutionId: '50000000-0000-4000-8000-000000000001',
             status: 'MEMBERSHIP_REQUIRED',
-            expiresAt: '2099-09-24T12:00:00.000Z',
+            expiresAt: futureQrExpiry(),
           };
         },
       })}

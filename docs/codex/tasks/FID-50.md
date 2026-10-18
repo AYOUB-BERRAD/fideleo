@@ -102,6 +102,13 @@ Les migrations additives sont `0047_fid_50_communications_delivery.sql` et `0048
 
 Restent explicitement hors Phase A et non décidés : fournisseur réel et garanties idempotence/lookup/callback signé, identité d'envoi et opt-out, valeurs produit des quotas/quiet hours/fuseau/rétention, environnement de test autorisé et activation réelle. FID-50 doit rester ouvert tant que cette Phase B n'est pas décidée et livrée.
 
+Reprise du 18 octobre 2026 : l'échec CI du SHA `ba39d25` venait d'une fixture navigateur B10
+qui fixait une expiration QR en 2099 et faisait déborder le délai Chromium. La fixture utilise
+désormais une expiration relative de cinq minutes, sans changement du comportement de production.
+Sur une base PostgreSQL dédiée et fraîche, `pnpm check` passe 167 fichiers / 1 136 tests, les
+91 scénarios navigateur passent et les 12 builds du monorepo passent après installation frozen et
+migrations 0001→0048 rejouées sans pending.
+
 ## 6. Checklist de compte rendu Codex
 
 - SHA exact `main` de base et SHA final branche ; fichiers/migrations touchés.
