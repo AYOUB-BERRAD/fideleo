@@ -69,6 +69,8 @@ describe('parseWorkerEnvironment', () => {
       POS_INBOX_BATCH_SIZE: 25,
       TIER_REEVALUATION_POLL_MS: 1_000,
       TIER_REEVALUATION_BATCH_SIZE: 25,
+      COMMUNICATION_DELIVERY_LEASE_MS: 30_000,
+      COMMUNICATION_DELIVERY_BATCH_SIZE: 25,
     });
     expect(() =>
       parseWorkerEnvironment({
@@ -89,6 +91,13 @@ describe('parseWorkerEnvironment', () => {
         ...validEnvironment,
         DATABASE_WORKER_URL: 'postgresql://worker:secret@localhost:5432/fideleo',
         TIER_REEVALUATION_BATCH_SIZE: '101',
+      }),
+    ).toThrow();
+    expect(() =>
+      parseWorkerEnvironment({
+        ...validEnvironment,
+        DATABASE_WORKER_URL: 'postgresql://worker:secret@localhost:5432/fideleo',
+        COMMUNICATION_DELIVERY_BATCH_SIZE: '101',
       }),
     ).toThrow();
   });
