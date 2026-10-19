@@ -16,6 +16,11 @@ export interface ClaimedEmailDelivery {
   action: 'ADMIT' | 'RECONCILE';
 }
 
+export interface EmailProviderDeliveryIdentity {
+  idempotencyKey: string;
+  providerReference: string | null;
+}
+
 interface ClaimRow {
   id: string;
   tenant_id: string;
@@ -128,6 +133,105 @@ export class PostgresEmailDeliveryRepository implements EmailDeliveryRepository 
     );
     return completed.rows[0]!.status;
   }
+
+  async prepareProviderIdentity(
+    claim: ClaimedEmailDelivery,
+    owner: string,
+    stamp: Date,
+    provider: 'RESEND',
+    providerAccountKey: string,
+  ): Promise<EmailProviderDeliveryIdentity> {
+    const result = await this.pool.query<{
+      external_id: string;
+      provider_reference: string | null;
+    }>('SELECT * FROM fideleo_prepare_email_provider_identity($1,$2,$3,$4,$5,$6,$7)', [
+      claim.tenantId,
+      claim.id,
+      owner,
+      claim.fencingToken,
+      provider,
+      providerAccountKey,
+      stamp,
+    ]);
+    return {
+      idempotencyKey: result.rows[0]!.external_id,
+      providerReference: result.rows[0]!.provider_reference,
+    };
+  }
+
+  async recordProviderReference(
+    claim: ClaimedEmailDelivery,
+    owner: string,
+    provider: 'RESEND',
+    providerAccountKey: string,
+    idempotencyKey: string,
+    providerReference: string,
+    stamp: Date,
+  ): Promise<boolean> {
+    const result = await this.pool.query<{ recorded: boolean }>(
+      'SELECT fideleo_record_email_provider_reference($1,$2,$3,$4,$5,$6,$7,$8,$9) AS recorded',
+      [
+        claim.tenantId,
+        claim.id,
+        owner,
+        claim.fencingToken,
+        provider,
+        providerAccountKey,
+        idempotencyKey,
+        providerReference,
+        stamp,
+      ],
+    );
+    return result.rows[0]!.recorded;
+  }
+
+  async bindProviderPayload(
+    claim: ClaimedEmailDelivery,
+    owner: string,
+    provider: 'RESEND',
+    providerAccountKey: string,
+    idempotencyKey: string,
+    fingerprint: string,
+    stamp: Date,
+  ): Promise<boolean> {
+    const result = await this.pool.query<{ compatible: boolean }>(
+      'SELECT fideleo_bind_email_provider_payload($1,$2,$3,$4,$5,$6,$7,$8,$9) AS compatible',
+      [
+        claim.tenantId,
+        claim.id,
+        owner,
+        claim.fencingToken,
+        provider,
+        providerAccountKey,
+        idempotencyKey,
+        fingerprint,
+        stamp,
+      ],
+    );
+    return result.rows[0]!.compatible;
+  }
+
+  async findProviderIdentity(
+    providerKey: string,
+    provider: 'RESEND',
+    providerAccountKey: string,
+  ): Promise<EmailProviderDeliveryIdentity | null> {
+    const result = await this.pool.query<{
+      external_id: string;
+      provider_reference: string | null;
+    }>('SELECT * FROM fideleo_get_email_provider_identity($1,$2,$3)', [
+      providerKey,
+      provider,
+      providerAccountKey,
+    ]);
+    const identity = result.rows[0];
+    return identity
+      ? {
+          idempotencyKey: identity.external_id,
+          providerReference: identity.provider_reference,
+        }
+      : null;
+  }
 }
 
 export interface EmailDeliveryCallback extends EmailDeliveryCallbackEvent {
@@ -148,6 +252,29 @@ export async function recordEmailDeliveryCallback(
       callback.status,
       callback.providerReference,
       callback.observedAt,
+    ],
+  );
+  return result.rows[0]!.recorded;
+}
+
+export async function recordResendEmailDeliveryCallback(
+  pool: Pool,
+  input: {
+    providerAccountKey: string;
+    providerReference: string;
+    providerEventId: string;
+    status: EmailDeliveryCallbackEvent['status'];
+    observedAt: Date;
+  },
+): Promise<boolean> {
+  const result = await pool.query<{ recorded: boolean }>(
+    'SELECT fideleo_record_resend_email_callback($1,$2,$3,$4,$5) AS recorded',
+    [
+      input.providerAccountKey,
+      input.providerReference,
+      input.providerEventId,
+      input.status,
+      input.observedAt,
     ],
   );
   return result.rows[0]!.recorded;

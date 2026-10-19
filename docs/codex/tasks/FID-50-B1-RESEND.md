@@ -59,3 +59,11 @@
 - Ne pas démarrer FID-51, FID-76 ou d'autres modules sans mandat.
 
 **Ligne de clôture du rapport Codex :** `FIDELEO_B1_RESEND_AGY_READY` si code/test/CI/revue AGY validés ; sinon `FIDELEO_B1_RESEND_AGY_INCONCLUSIVE`. Mentionner SHA, PR URL, tests, CI, modèle réel, tokens et findings.
+
+## 6. État d'exécution B1 — 2026-10-19
+
+- C1 : migration additive `0049` avec UUIDv4 fournisseur persistant, empreinte de payload, référence Resend, fencing de lease, RLS forcée, privilèges worker minimaux et suppression locale bounce/complaint. Les migrations `0001`–`0048` restent inchangées.
+- C2 : adaptateur Resend purement offline derrière trois ports injectés (identité, composition et transport), sans client réseau concret. Les payloads synthétiques couvrent les headers de désabonnement, l'idempotence stable, les ACK, conflits `409`, limites `429`, rejets `400/401/403`, erreurs `5xx`, timeout/réseau et persistance d'ACK perdue.
+- C3 : vérificateur Svix local sur raw body, fenêtre anti-replay, parsing après signature, statuts monotones et primitive SQL de callback corrélée par compte/référence fournisseur. Aucun endpoint public n'est créé.
+- Sécurité d'activation : `apps/worker/src/main.ts` compose toujours `DisabledEmailDeliveryProvider`; la capacité reste `NOT_CONFIGURED`; la policy ne connaît toujours que `NONE|SIMULATOR`; aucun secret, compte, DNS, domaine, appel Resend ou email réel n'est introduit.
+- Vérifications locales : installation figée réussie ; `pnpm check` vert sur une base PostgreSQL isolée (169 fichiers, 1 159 tests) ; `pnpm build` vert (12/12 tâches). La preuve AGY finale et la CI sont conservées hors dépôt et reportées dans le compte rendu de PR.

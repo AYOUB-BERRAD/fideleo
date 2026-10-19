@@ -54,8 +54,8 @@ describe('FID-50 additive communications delivery migration', () => {
           }
 
           const applied = await runMigrations(owner, path.resolve('packages/database/migrations'));
-          expect(applied.applied).toHaveLength(upgrade ? 2 : 48);
-          expect(applied.applied.at(-1)).toBe('0048_fid_50_delivery_claim_conflict.sql');
+          expect(applied.applied).toHaveLength(upgrade ? 3 : 49);
+          expect(applied.applied.at(-1)).toBe('0049_fid_50_resend_offline_adapter.sql');
           await expect(
             runMigrations(owner, path.resolve('packages/database/migrations')),
           ).resolves.toEqual({ applied: [], pending: [] });
@@ -81,10 +81,12 @@ describe('FID-50 additive communications delivery migration', () => {
                 'email_delivery_observation',
                 'email_delivery_policy',
                 'email_delivery_quota_reservation',
+                'email_delivery_suppression',
+                'email_provider_delivery_identity',
               ],
             ],
           );
-          expect(protections.rows).toHaveLength(4);
+          expect(protections.rows).toHaveLength(6);
           expect(
             protections.rows.every((row) => row.relrowsecurity && row.relforcerowsecurity),
           ).toBe(true);
@@ -93,16 +95,22 @@ describe('FID-50 additive communications delivery migration', () => {
             `SELECT
               has_table_privilege('fideleo_app','email_delivery_attempt','SELECT') AS app_table,
               has_table_privilege('fideleo_worker','email_delivery_attempt','SELECT') AS worker_table,
+              has_table_privilege('fideleo_worker','email_provider_delivery_identity','SELECT') AS worker_identity,
               has_function_privilege('public','fideleo_claim_email_deliveries(uuid,timestamptz,integer,integer)','EXECUTE') AS public_claim,
               has_function_privilege('fideleo_app','fideleo_claim_email_deliveries(uuid,timestamptz,integer,integer)','EXECUTE') AS app_claim,
-              has_function_privilege('fideleo_worker','fideleo_claim_email_deliveries(uuid,timestamptz,integer,integer)','EXECUTE') AS worker_claim`,
+              has_function_privilege('fideleo_worker','fideleo_claim_email_deliveries(uuid,timestamptz,integer,integer)','EXECUTE') AS worker_claim,
+              has_function_privilege('public','fideleo_prepare_email_provider_identity(uuid,uuid,uuid,bigint,text,uuid,timestamptz)','EXECUTE') AS public_prepare,
+              has_function_privilege('fideleo_worker','fideleo_prepare_email_provider_identity(uuid,uuid,uuid,bigint,text,uuid,timestamptz)','EXECUTE') AS worker_prepare`,
           );
           expect(privileges.rows[0]).toEqual({
             app_table: false,
             worker_table: false,
+            worker_identity: false,
             public_claim: false,
             app_claim: false,
             worker_claim: true,
+            public_prepare: false,
+            worker_prepare: true,
           });
 
           const definers = await owner.query<{ proname: string; secure_path: boolean }>(
@@ -244,8 +252,95 @@ describe('FID-50 delivery admission with real PostgreSQL', () => {
         'READY',
       ]);
       const accepted = claimed.find((_, index) => admissions[index]!.rows[0].decision === 'READY')!;
+      const providerAccount = randomUUID();
+      const identities = await Promise.all(
+        Array.from({ length: 12 }, () =>
+          worker!.query(
+            'SELECT * FROM fideleo_prepare_email_provider_identity($1,$2,$3,$4,$5,$6,$7)',
+            [
+              accepted.tenant_id,
+              accepted.id,
+              leaseOwner,
+              accepted.fencing_token,
+              'RESEND',
+              providerAccount,
+              stamp,
+            ],
+          ),
+        ),
+      );
+      const externalIds = identities.map((result) => result.rows[0].external_id);
+      expect(new Set(externalIds).size).toBe(1);
+      expect(externalIds[0]).toMatch(
+        /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+      );
+      expect(externalIds[0]).not.toBe(accepted.provider_key);
+      for (const [fingerprint, compatible] of [
+        ['a'.repeat(64), true],
+        ['a'.repeat(64), true],
+        ['b'.repeat(64), false],
+      ] as const)
+        await expect(
+          worker.query(
+            'SELECT fideleo_bind_email_provider_payload($1,$2,$3,$4,$5,$6,$7,$8,$9) AS compatible',
+            [
+              accepted.tenant_id,
+              accepted.id,
+              leaseOwner,
+              accepted.fencing_token,
+              'RESEND',
+              providerAccount,
+              externalIds[0],
+              fingerprint,
+              stamp,
+            ],
+          ),
+        ).resolves.toMatchObject({ rows: [{ compatible }] });
+      await expect(
+        worker.query('SELECT fideleo_bind_email_provider_payload($1,$2,$3,$4,$5,$6,$7,$8,$9)', [
+          accepted.tenant_id,
+          accepted.id,
+          randomUUID(),
+          accepted.fencing_token,
+          'RESEND',
+          providerAccount,
+          externalIds[0],
+          'a'.repeat(64),
+          stamp,
+        ]),
+      ).rejects.toMatchObject({ code: 'P5002' });
+      await expect(
+        worker.query(
+          'SELECT * FROM fideleo_prepare_email_provider_identity($1,$2,$3,$4,$5,$6,$7)',
+          [
+            randomUUID(),
+            accepted.id,
+            leaseOwner,
+            accepted.fencing_token,
+            'RESEND',
+            providerAccount,
+            stamp,
+          ],
+        ),
+      ).rejects.toMatchObject({ code: 'P5002' });
+      await expect(
+        worker.query(
+          'SELECT fideleo_record_email_provider_reference($1,$2,$3,$4,$5,$6,$7,$8,$9) AS recorded',
+          [
+            accepted.tenant_id,
+            accepted.id,
+            leaseOwner,
+            accepted.fencing_token,
+            'RESEND',
+            providerAccount,
+            externalIds[0],
+            'resend-email-id',
+            stamp,
+          ],
+        ),
+      ).resolves.toMatchObject({ rows: [{ recorded: true }] });
       await worker.query(
-        `SELECT fideleo_complete_email_send($1,$2,$3,$4,'OBSERVED','ACCEPTED','sim:accepted',NULL,false)`,
+        `SELECT fideleo_complete_email_send($1,$2,$3,$4,'OBSERVED','ACCEPTED','resend-email-id',NULL,false)`,
         [accepted.id, leaseOwner, accepted.fencing_token, stamp],
       );
       expect(
@@ -341,19 +436,19 @@ describe('FID-50 delivery admission with real PostgreSQL', () => {
 
       await expect(
         worker.query(
-          `SELECT fideleo_record_email_callback($1,$2,'event-1','DELIVERED','sim:accepted',$3) AS recorded`,
+          `SELECT fideleo_record_email_callback($1,$2,'event-1','DELIVERED','resend-email-id',$3) AS recorded`,
           [tenant, accepted.provider_key, stamp],
         ),
       ).resolves.toMatchObject({ rows: [{ recorded: true }] });
       await expect(
         worker.query(
-          `SELECT fideleo_record_email_callback($1,$2,'event-1','DELIVERED','sim:accepted',$3) AS recorded`,
+          `SELECT fideleo_record_email_callback($1,$2,'event-1','DELIVERED','resend-email-id',$3) AS recorded`,
           [tenant, accepted.provider_key, stamp],
         ),
       ).resolves.toMatchObject({ rows: [{ recorded: false }] });
       await expect(
         worker.query(
-          `SELECT fideleo_record_email_callback($1,$2,'event-2','ACCEPTED','sim:accepted',$3) AS recorded`,
+          `SELECT fideleo_record_email_callback($1,$2,'event-2','ACCEPTED','resend-email-id',$3) AS recorded`,
           [tenant, accepted.provider_key, stamp],
         ),
       ).resolves.toMatchObject({ rows: [{ recorded: true }] });
@@ -396,6 +491,63 @@ describe('FID-50 delivery admission with real PostgreSQL', () => {
           )
         ).rows[0].count,
       ).toBe(3);
+
+      await expect(
+        worker.query(
+          `SELECT fideleo_record_resend_email_callback($1,'resend-email-id','resend-event-1','ACCEPTED',$2) AS recorded`,
+          [providerAccount, new Date('2026-03-30T12:01:00.000Z')],
+        ),
+      ).resolves.toMatchObject({ rows: [{ recorded: true }] });
+      expect(
+        (await owner.query('SELECT status FROM email_delivery_attempt WHERE id=$1', [accepted.id]))
+          .rows[0].status,
+      ).toBe('DELIVERED');
+      await expect(
+        worker.query(
+          `SELECT fideleo_record_resend_email_callback($1,'resend-email-id','resend-event-2','COMPLAINED',$2) AS recorded`,
+          [providerAccount, new Date('2026-03-30T12:02:00.000Z')],
+        ),
+      ).resolves.toMatchObject({ rows: [{ recorded: true }] });
+      await expect(
+        worker.query(
+          `SELECT fideleo_record_resend_email_callback($1,'resend-email-id','resend-event-2','COMPLAINED',$2) AS recorded`,
+          [providerAccount, new Date('2026-03-30T12:02:01.000Z')],
+        ),
+      ).resolves.toMatchObject({ rows: [{ recorded: false }] });
+      await expect(
+        worker.query(
+          `SELECT fideleo_record_resend_email_callback($1,'resend-email-id','spoofed','DELIVERED',$2) AS recorded`,
+          [randomUUID(), new Date('2026-03-30T12:03:00.000Z')],
+        ),
+      ).resolves.toMatchObject({ rows: [{ recorded: false }] });
+      expect(
+        (await owner.query('SELECT status FROM email_delivery_attempt WHERE id=$1', [accepted.id]))
+          .rows[0].status,
+      ).toBe('COMPLAINED');
+      expect(
+        (
+          await owner.query(
+            'SELECT reason FROM email_delivery_suppression WHERE tenant_id=$1 AND membership_id=$2',
+            [tenant, membership],
+          )
+        ).rows[0].reason,
+      ).toBe('COMPLAINT');
+
+      const suppressedCampaign = await addPreparedCampaign();
+      const suppressedClaim = (
+        await worker.query('SELECT * FROM fideleo_claim_email_deliveries($1,$2,30000,10)', [
+          leaseOwner,
+          new Date('2026-03-30T12:04:00.000Z'),
+        ])
+      ).rows.find((item) => item.campaign_id === suppressedCampaign)!;
+      await expect(
+        worker.query('SELECT decision FROM fideleo_admit_email_delivery($1,$2,$3,$4)', [
+          suppressedClaim.id,
+          leaseOwner,
+          suppressedClaim.fencing_token,
+          new Date('2026-03-30T12:04:00.000Z'),
+        ]),
+      ).resolves.toMatchObject({ rows: [{ decision: 'BLOCKED' }] });
     } finally {
       await closePoolsAndDropTestDatabase(
         admin,

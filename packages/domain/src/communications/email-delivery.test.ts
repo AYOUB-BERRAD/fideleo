@@ -6,6 +6,7 @@ import {
 } from './email-delivery';
 
 const command: EmailDeliveryCommand = {
+  attemptId: 'attempt',
   providerKey: 'delivery:tenant:campaign:1:membership',
   tenantId: 'tenant',
   campaignId: 'campaign',
@@ -20,7 +21,7 @@ describe('email delivery provider port', () => {
       outcome: 'UNKNOWN',
       code: 'SIMULATED_AMBIGUOUS_TIMEOUT',
     });
-    await expect(provider.lookup(command.providerKey)).resolves.toMatchObject({
+    await expect(provider.lookup(command)).resolves.toMatchObject({
       outcome: 'OBSERVED',
       status: 'ACCEPTED',
     });
