@@ -18,9 +18,10 @@ garanties attendues par le port Phase A, notamment une recherche fiable par
 
 La recommandation conditionnelle est la suivante :
 
-1. instruire **Resend en premier** dans un spike contractuel sans envoi réel, uniquement
-   si Resend confirme par écrit que le mode retenu est autorisé pour des messages
-   marketing consentis et permet une admission Fideleo par Membership au dernier instant ;
+1. instruire **Resend en premier** dans un spike contractuel sans envoi réel : sa FAQ
+   autorise une newsletter via `/emails` si chaque destinataire a consenti, dispose d'un
+   lien de désabonnement visible et reçoit les headers `List-Unsubscribe` et
+   `List-Unsubscribe-Post` ; le fit métier, données et coût reste à valider ;
 2. conserver **Brevo** comme alternative si la résidence de la base contacts dans l'Union
    européenne devient prioritaire, sous réserve de résoudre l'idempotence courte et
    l'authentification des webhooks ;
@@ -30,7 +31,7 @@ La recommandation conditionnelle est la suivante :
    été accepté.
 
 Ce classement n'est **pas** un choix fournisseur. Le GO B1 requiert les décisions listées
-en section 10 et une validation explicite de l'utilisateur.
+en section 11 et une validation explicite de l'utilisateur.
 
 ## 2. Invariants Fideleo à préserver
 
@@ -41,7 +42,8 @@ La Phase A est un control plane désactivé par défaut :
   globale ;
 - l'admission SQL recontrôle campagne/version/recipient, scope des acteurs, Membership et
   Customer `ACTIVE`, dernier consentement EMAIL `GRANTED`, heures silencieuses et quotas ;
-- `providerKey` est unique, opaque et sans adresse ni contenu ;
+- `providerKey` est une clé **interne** unique et sans adresse ni contenu, mais sa valeur
+  Phase A contient des UUID métier corrélables : elle ne doit jamais sortir de Fideleo ;
 - une exception réseau après l'appel externe devient `UNKNOWN`, jamais un second send
   aveugle ;
 - `lookup(providerKey)` doit produire `OBSERVED`, un `NOT_FOUND` prouvé, ou `UNKNOWN` ;
@@ -72,9 +74,9 @@ destinataire. À défaut, le candidat est bloqué.
 | Critère | Resend | Brevo | AWS SES |
 | --- | --- | --- | --- |
 | Canal marketing officiel | Broadcasts (`/broadcasts`) avec segments, programmation et URL de désabonnement | Email Campaigns (`/emailCampaigns`) avec listes/segments et programmation | `SendEmail` + contact lists/topics ; pas de produit de campagne hébergée comparable dans SES |
-| Canal unitaire | `POST /emails`, présenté comme Email API ; l'usage marketing unitaire doit être confirmé | `POST /v3/smtp/email`, explicitement transactionnel ; ne pas le détourner sans confirmation | `POST /v2/email/outbound-emails` |
-| Admission Fideleo au dernier instant | Compatible seulement avec un send unitaire marketing autorisé ; une Broadcast programmée ne convient pas | Une Campaign programmée ne convient pas ; l'API transactionnelle n'est pas réputée marketing par défaut | Fan-out Fideleo possible, mais sans idempotence de send |
-| Idempotence documentée | `/emails` et batch, clé 1–256 caractères, même payload, TTL 24 h ; 409 pour payload différent ou requête concurrente | Documentée pour les batchs `messageVersions`, UUID, TTL 30 min ; doublon rejeté | Aucune clé cliente documentée sur `SendEmail` |
+| Canal unitaire | `POST /emails` ; la FAQ autorise les newsletters consenties avec lien visible et headers de désabonnement | `POST /v3/smtp/email`, documenté comme transactionnel ; ne pas en déduire seul que le marketing y est autorisé | `POST /v2/email/outbound-emails` |
+| Admission Fideleo au dernier instant | Compatible avec un `/emails` par Membership respectant les exigences newsletter ; une Broadcast programmée ne convient pas | Une Campaign programmée ne convient pas ; l'usage marketing de l'API transactionnelle reste à confirmer | Fan-out Fideleo possible, mais sans idempotence de send |
+| Idempotence documentée | `/emails` et batch, clé 1–256 caractères, même payload, TTL 24 h ; 409 pour payload différent ou requête concurrente | `POST /v3/smtp/email` unitaire ou avec `messageVersions`, UUID, TTL 30 min ; doublon rejeté | Aucune clé cliente documentée sur `SendEmail` |
 | Lookup après timeout par clé | Non documenté. GET seulement par email ID, obtenu après ACK | Non documenté. Recherche des logs par email/template/messageId, pas par clé | Non documenté ; SES demande de conserver le mapping avec son Message ID après ACK |
 | Webhook | Signature sur raw body avec `svix-id`, timestamp et signature ; replay/dédup requis côté Fideleo | IP allowlist ou secret statique Basic/Bearer/header ; aucune signature de payload horodatée documentée sur la page officielle | Événements via SNS/EventBridge ; intégrité IAM/SNS, dédup et absence d'ordre à traiter |
 | Multi-tenant / domaines | Plusieurs domaines ; limites et add-on selon plan. Isolation Fideleo à construire | Domaines/senders gérés par compte ; isolation Fideleo à construire | Fonction Tenants native, identités/configuration sets et réputation par tenant, régionale |
@@ -97,11 +99,13 @@ L'API Broadcast crée une campagne sur un `segment_id`, peut envoyer immédiatem
 classique, mais la programmation hébergée ne peut pas démontrer le recontrôle Fideleo au
 dernier instant par Membership.
 
-`POST /emails` est techniquement compatible avec un fan-out Fideleo et possède la meilleure
-idempotence publique des candidats. Cependant, la documentation publique ne suffit pas à
-établir qu'un usage marketing unitaire de `/emails`, avec désabonnement géré par Fideleo,
-respecte les conditions produit et les exigences de bulk sender. Ce point est une gate
-commerciale et contractuelle, pas une supposition d'architecture.
+`POST /emails` est compatible avec un fan-out Fideleo et possède la meilleure idempotence
+publique des candidats. La FAQ Resend autorise explicitement une newsletter par cet
+endpoint, à condition que les destinataires aient consenti, que le message contienne un
+lien de désabonnement visible et que Fideleo ajoute `List-Unsubscribe` et
+`List-Unsubscribe-Post`. Chaque destinataire consomme alors le quota transactionnel. Ces
+conditions ne remplacent ni la décision métier/compliance Fideleo, ni la dernière admission
+par Membership, ni la validation du coût.
 
 #### Idempotence et réconciliation
 
@@ -130,8 +134,8 @@ La vérification officielle utilise le raw body et les headers `svix-id`,
 
 - vérifier signature et tolérance d'âge avant parsing ;
 - rejeter les timestamps hors fenêtre et conserver `svix-id` comme event ID ;
-- résoudre le tenant par une association serveur `providerReference/providerKey`, jamais
-  par une valeur tenant non signée fournie librement ;
+- résoudre le tenant par le mapping serveur de la référence/UUID externe vers le
+  `providerKey` interne, jamais par une valeur tenant fournie librement ;
 - accepter les replays sans réappliquer un événement ;
 - mapper seulement les transitions monotones `ACCEPTED` → `DELIVERED` ou `BOUNCED` ;
 - ne jamais journaliser raw body, adresse, contenu, secret ou signature.
@@ -157,28 +161,31 @@ une décision produit sont requises.
 
 #### Idempotence et réconciliation
 
-- portée publique explicite : batch transactionnel avec `messageVersions` ; clé UUID dans
-  `headers.Idempotency-Key` ;
+- portée publique explicite : `POST /v3/smtp/email` avec un unique `to` ou avec
+  `messageVersions` ; clé UUID dans `headers.idempotencyKey` ;
 - TTL : 30 minutes ;
 - doublon : `duplicate_parameter`, la requête dupliquée n'est pas retraitée ;
 - concurrence : aucun contrat distinct trouvé pour deux requêtes simultanées ;
-- ACK : un message ID par version ;
+- ACK : un message ID pour le send unitaire, ou un message ID par version ;
 - lookup : les logs transactionnels sont cherchables par `messageId`, email ou template,
   pas par clé d'idempotence ;
 - après timeout ambigu ou après 30 minutes : aucun `NOT_FOUND` probant par clé, donc
   `UNKNOWN` et traitement manuel, sans second send.
 
 Ce TTL court et l'absence de lookup par clé sont moins alignés avec le poller Phase A que
-le contrat Resend. Il faut en plus interdire tout batch couvrant plusieurs Memberships si
-une réponse partielle empêche de prouver l'issue unitaire.
+le contrat Resend. Le scénario privilégié pour un éventuel spike Brevo est donc un appel
+unitaire par Membership avec son UUID externe stable. Il faut interdire tout batch couvrant
+plusieurs Memberships si une réponse partielle empêche de prouver l'issue unitaire.
 
 #### Webhooks, opt-out et domaines
 
 Les événements Brevo contiennent notamment message ID, timestamps, adresse et header
 custom ; les webhooks marketing incluent campagne, liste/segment et unsubscribe. Le
-mécanisme de retry fait quatre nouvelles tentatives jusqu'à huit heures après la
-précédente. La page de sécurisation documente allowlist IP, Basic, Bearer ou headers
-statiques, mais pas une signature cryptographique du raw body avec timestamp.
+mécanisme de retry peut faire quatre nouvelles tentatives jusqu'à huit heures après la
+précédente. Toutefois, Brevo documente que tout `4xx` sauf `429` et tout `5xx` arrêtent les
+reprises et font abandonner l'événement. La page de sécurisation documente allowlist IP,
+Basic, Bearer ou headers statiques, mais pas une signature cryptographique du raw body avec
+timestamp.
 
 Conséquences :
 
@@ -189,6 +196,11 @@ Conséquences :
 - fenêtre de replay fondée sur `ts_event` mais sans preuve cryptographique du timestamp ;
 - corrélation obligatoire par message ID + header opaque, avec validation du tenant côté
   serveur ;
+- ingestion minimale et durable **avant** traitement métier, puis réponse `2xx` seulement
+  après validation et persistance ; aucune réponse `4xx`/`5xx` ne doit être utilisée comme
+  mécanisme normal de backpressure puisque Brevo peut alors supprimer l'observation ;
+- alerte sur silence webhook et réconciliation des événements manquants via les logs
+  Brevo, sans conclure `NOT_FOUND` à partir de leur seule absence ;
 - si Brevo ne fournit pas une signature de payload plus forte contractuellement, gate
   sécurité à arbitrer avant B1.
 
@@ -215,7 +227,44 @@ manuelle. SES ne peut pas être recommandé pour une reprise automatique. Son co
 bas ne compense pas ce risque ni la charge SNS/IAM/KMS/CloudWatch et l'exploitation par
 région.
 
-## 5. Contrat d'idempotence exigé pour B1
+## 5. Clé interne et clé d'idempotence fournisseur
+
+Les migrations 0047/0048 construisent actuellement la clé interne sous la forme
+`email:<tenant_uuid>:<campaign_uuid>:<version>:<membership_uuid>`. Elle est stable et
+unique, mais **ni opaque ni compatible UUID**. Le port la transmet à l'adaptateur comme
+`providerKey` pour permettre la réconciliation interne ; un adaptateur B1 ne devra jamais
+la copier telle quelle dans une clé d'idempotence, un header, un tag, une URL, une métrique
+ou un log fournisseur.
+
+Sans modifier les migrations historiques dans B0, le contrat B1 devra introduire une
+projection durable :
+
+1. générer une fois, avant le premier appel, un UUID aléatoire cryptographiquement sûr
+   (UUIDv4) sans identifiant métier encodé ;
+2. persister dans une nouvelle structure tenant-isolée la correspondance
+   `(provider account, provider, internal providerKey) -> external UUID`, avant tout effet
+   réseau ; la création concurrente doit utiliser une contrainte unique puis relire la
+   valeur gagnante, jamais conserver deux UUID ;
+3. réutiliser exactement cet UUID pour tous les retries autorisés et réconciliations de la
+   même tentative, y compris après redémarrage ou rotation de secrets ;
+4. imposer une unicité par compte fournisseur et interdire toute régénération si le mapping
+   existe ;
+5. exposer au fournisseur uniquement cet UUID externe. Resend accepte cette forme même si
+   son format autorise aussi des chaînes ; Brevo exige un UUID ;
+6. corréler ACK et callbacks par UUID externe et/ou référence fournisseur via la table de
+   mapping, puis retrouver le tenant côté serveur ; ne jamais croire un tenant fourni
+   librement dans le payload ;
+7. après expiration du TTL fournisseur, conserver le mapping mais garder `UNKNOWN` tant
+   qu'aucun lookup ou callback probant ne permet de conclure.
+
+Le mapping est une donnée de contrôle sensible : accès worker minimal, RLS/fencing adaptés,
+aucun export analytique et rétention au moins égale à celle des attempts et de leur
+réconciliation. Les logs applicatifs utilisent un identifiant de trace non corrélable et
+des codes normalisés ; ils n'incluent ni la clé interne, ni les UUID tenant/Membership, ni
+l'UUID externe complet. Cette conception devra être réalisée par une nouvelle migration
+B1 seulement après choix du fournisseur.
+
+## 6. Contrat d'idempotence exigé pour B1
 
 Le spike du candidat validé devra remplir et faire passer cette matrice :
 
@@ -234,7 +283,7 @@ Le spike du candidat validé devra remplir et faire passer cette matrice :
 couvre l'unique namespace/compte/tenant et la période pertinente. Une réponse 404 par
 email ID inconnu ne prouve rien si cet ID n'a jamais été reçu.
 
-## 6. Opt-out, consentement et lifecycle
+## 7. Opt-out, consentement et lifecycle
 
 La vérité d'autorisation reste Fideleo : dernier consentement EMAIL par tenant et
 Membership. Les listes/suppressions distantes sont des barrières supplémentaires.
@@ -255,7 +304,7 @@ Les URLs de désabonnement doivent être opaques, à usage limité, sans tenant,
 email en clair. La portée — campagne, topic ou tout marketing du commerçant — doit être
 choisie explicitement.
 
-## 7. Quotas, planification et expéditeur
+## 8. Quotas, planification et expéditeur
 
 Les caps proposés dans le scope restent `1/jour` et `3/7 jours` par Membership et tenant,
 toutes campagnes/automations marketing confondues, avec plage silencieuse `21:00–09:00`
@@ -279,7 +328,7 @@ Trois stratégies expéditeur restent ouvertes :
 Dans tous les cas : DKIM actif, SPF/custom MAIL FROM aligné si supporté, politique DMARC
 progressive observée avant durcissement, `From` autorisé serveur-side et `Reply-To` séparé.
 
-## 8. Protection des données et supervision
+## 9. Protection des données et supervision
 
 B0 ne conclut à aucune conformité juridique. Avant B1, DPA, sous-traitants, transferts,
 résidence réelle par produit, délai d'effacement et assistance aux droits doivent être
@@ -289,8 +338,9 @@ Règles techniques minimales :
 
 - secrets dans le gestionnaire de secrets, clés séparées par environnement et privilèges
   minimaux ;
-- logs structurés avec tenant ID interne, `providerKey`, référence et code normalisé,
-  jamais adresse, contenu, token, signature ou raw webhook ;
+- logs structurés avec trace non corrélable, référence fournisseur tronquée si nécessaire
+  et code normalisé ; jamais `providerKey`, UUID tenant/Membership, UUID externe complet,
+  adresse, contenu, token, signature ou raw webhook ;
 - contenu distant et logs fournisseur conservés au minimum nécessaire ; politique
   Fideleo chiffrée et versionnée avant activation ;
 - tracking open/click désactivé par défaut jusqu'à décision explicite ;
@@ -301,7 +351,7 @@ Règles techniques minimales :
 - runbook de révocation de clé, pause par tenant, désactivation globale et réconciliation
   manuelle.
 
-## 9. Environnement de preuve avant B1
+## 10. Environnement de preuve avant B1
 
 Sans compte, domaine, webhook public ni email réel, Codex peut ensuite écrire des tests de
 contrat contre un serveur HTTP localhost : ACK, rejet, 429, timeout avant/après acceptation,
@@ -315,7 +365,7 @@ Un test fournisseur réel requerra une autorisation distincte. Il devra utiliser
 - des quotas minimaux et aucun webhook public permanent ;
 - une preuve de suppression des fixtures et secrets à la fin.
 
-## 10. Gates de décision explicite
+## 11. Gates de décision explicite
 
 | Décision requise | Proposition à arbitrer | Statut B0 |
 | --- | --- | --- |
@@ -333,7 +383,7 @@ Un test fournisseur réel requerra une autorisation distincte. Il devra utiliser
 Tant qu'une seule de ces gates structurantes reste ouverte, le provider runtime demeure
 désactivé et aucun endpoint webhook public n'est créé.
 
-## 11. Sources officielles consultées
+## 12. Sources officielles consultées
 
 Consultation effectuée le 2026-10-19 ; les limites commerciales doivent être revérifiées
 au moment de la décision.
@@ -377,7 +427,7 @@ au moment de la décision.
 - [Régions SES](https://docs.aws.amazon.com/ses/latest/dg/regions.html)
 - [Pricing SES](https://aws.amazon.com/ses/pricing/)
 
-## 12. Hors portée confirmé
+## 13. Hors portée confirmé
 
 B0 n'accepte pas ADR-009, n'implémente aucun adaptateur, n'active aucun provider, ne crée
 ni compte, ni credential, ni domaine, ni webhook, n'envoie aucun email, ne déploie rien et
