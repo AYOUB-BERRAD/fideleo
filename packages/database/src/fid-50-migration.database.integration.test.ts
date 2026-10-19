@@ -253,6 +253,63 @@ describe('FID-50 delivery admission with real PostgreSQL', () => {
       ]);
       const accepted = claimed.find((_, index) => admissions[index]!.rows[0].decision === 'READY')!;
       const providerAccount = randomUUID();
+
+      const preIdentityCrashStamp = new Date(stamp.getTime() + 30_001);
+      const preIdentityReclaim = (
+        await worker.query('SELECT * FROM fideleo_claim_email_deliveries($1,$2,30000,10)', [
+          leaseOwner,
+          preIdentityCrashStamp,
+        ])
+      ).rows.find((item) => item.id === accepted.id)!;
+      expect(preIdentityReclaim.action).toBe('RECONCILE');
+      await expect(
+        worker.query('SELECT * FROM fideleo_get_email_provider_identity($1,$2,$3)', [
+          accepted.provider_key,
+          'RESEND',
+          providerAccount,
+        ]),
+      ).resolves.toMatchObject({ rows: [] });
+      await expect(
+        worker.query(
+          `SELECT fideleo_complete_email_reconciliation(
+             $1,$2,$3,$4,'NOT_FOUND',NULL,NULL,NULL
+           ) AS status`,
+          [accepted.id, leaseOwner, preIdentityReclaim.fencing_token, preIdentityCrashStamp],
+        ),
+      ).resolves.toMatchObject({ rows: [{ status: 'QUEUED' }] });
+      await expect(
+        owner.query(
+          `SELECT a.status,q.state FROM email_delivery_attempt a
+           JOIN email_delivery_quota_reservation q ON q.attempt_id=a.id WHERE a.id=$1`,
+          [accepted.id],
+        ),
+      ).resolves.toMatchObject({ rows: [{ status: 'QUEUED', state: 'RELEASED' }] });
+
+      let providerStamp = new Date(preIdentityCrashStamp.getTime() + 5 * 60_000);
+      const preIdentityRetry = (
+        await worker.query('SELECT * FROM fideleo_claim_email_deliveries($1,$2,30000,10)', [
+          leaseOwner,
+          providerStamp,
+        ])
+      ).rows.find((item) => item.id === accepted.id)!;
+      expect(preIdentityRetry.action).toBe('ADMIT');
+      await expect(
+        worker.query('SELECT decision FROM fideleo_admit_email_delivery($1,$2,$3,$4)', [
+          accepted.id,
+          leaseOwner,
+          preIdentityRetry.fencing_token,
+          providerStamp,
+        ]),
+      ).resolves.toMatchObject({ rows: [{ decision: 'READY' }] });
+      await expect(
+        owner.query(
+          `SELECT a.status,q.state FROM email_delivery_attempt a
+           JOIN email_delivery_quota_reservation q ON q.attempt_id=a.id WHERE a.id=$1`,
+          [accepted.id],
+        ),
+      ).resolves.toMatchObject({ rows: [{ status: 'READY', state: 'RESERVED' }] });
+      accepted.fencing_token = preIdentityRetry.fencing_token;
+
       const identities = await Promise.all(
         Array.from({ length: 12 }, () =>
           worker!.query(
@@ -264,7 +321,7 @@ describe('FID-50 delivery admission with real PostgreSQL', () => {
               accepted.fencing_token,
               'RESEND',
               providerAccount,
-              stamp,
+              providerStamp,
             ],
           ),
         ),
@@ -292,7 +349,7 @@ describe('FID-50 delivery admission with real PostgreSQL', () => {
               providerAccount,
               externalIds[0],
               fingerprint,
-              stamp,
+              providerStamp,
             ],
           ),
         ).resolves.toMatchObject({ rows: [{ compatible }] });
@@ -306,7 +363,7 @@ describe('FID-50 delivery admission with real PostgreSQL', () => {
           providerAccount,
           externalIds[0],
           'a'.repeat(64),
-          stamp,
+          providerStamp,
         ]),
       ).rejects.toMatchObject({ code: 'P5002' });
       await expect(
@@ -319,10 +376,56 @@ describe('FID-50 delivery admission with real PostgreSQL', () => {
             accepted.fencing_token,
             'RESEND',
             providerAccount,
-            stamp,
+            providerStamp,
           ],
         ),
       ).rejects.toMatchObject({ code: 'P5002' });
+
+      const noReferenceCrashStamp = new Date(providerStamp.getTime() + 30_001);
+      const noReferenceReclaim = (
+        await worker.query('SELECT * FROM fideleo_claim_email_deliveries($1,$2,30000,10)', [
+          leaseOwner,
+          noReferenceCrashStamp,
+        ])
+      ).rows.find((item) => item.id === accepted.id)!;
+      expect(noReferenceReclaim.action).toBe('RECONCILE');
+      await expect(
+        worker.query('SELECT * FROM fideleo_get_email_provider_identity($1,$2,$3)', [
+          accepted.provider_key,
+          'RESEND',
+          providerAccount,
+        ]),
+      ).resolves.toMatchObject({
+        rows: [{ external_id: externalIds[0], provider_reference: null }],
+      });
+      await expect(
+        worker.query(
+          `SELECT fideleo_complete_email_reconciliation(
+             $1,$2,$3,$4,'UNKNOWN',NULL,NULL,'RESEND_REFERENCE_UNKNOWN'
+           ) AS status`,
+          [accepted.id, leaseOwner, noReferenceReclaim.fencing_token, noReferenceCrashStamp],
+        ),
+      ).resolves.toMatchObject({ rows: [{ status: 'UNKNOWN' }] });
+      await expect(
+        owner.query(
+          `SELECT a.status,a.outcome_code,q.state FROM email_delivery_attempt a
+           JOIN email_delivery_quota_reservation q ON q.attempt_id=a.id WHERE a.id=$1`,
+          [accepted.id],
+        ),
+      ).resolves.toMatchObject({
+        rows: [{ status: 'UNKNOWN', outcome_code: 'RESEND_REFERENCE_UNKNOWN', state: 'RESERVED' }],
+      });
+
+      providerStamp = new Date(noReferenceCrashStamp.getTime() + 1);
+      accepted.fencing_token = (
+        await owner.query<{ fencing_token: string }>(
+          `UPDATE email_delivery_attempt SET status='READY',available_at=$4,lease_owner=$2,
+             lease_expires_at=$3,fencing_token=fencing_token+1,updated_at=$4
+           WHERE id=$1 RETURNING fencing_token`,
+          [accepted.id, leaseOwner, new Date(providerStamp.getTime() + 30_000), providerStamp],
+        )
+      ).rows[0]!.fencing_token;
+
       await expect(
         worker.query(
           'SELECT fideleo_record_email_provider_reference($1,$2,$3,$4,$5,$6,$7,$8,$9) AS recorded',
@@ -335,13 +438,75 @@ describe('FID-50 delivery admission with real PostgreSQL', () => {
             providerAccount,
             externalIds[0],
             'resend-email-id',
-            stamp,
+            providerStamp,
           ],
         ),
       ).resolves.toMatchObject({ rows: [{ recorded: true }] });
+
+      const knownReferenceCrashStamp = new Date(providerStamp.getTime() + 30_001);
+      const knownReferenceReclaim = (
+        await worker.query('SELECT * FROM fideleo_claim_email_deliveries($1,$2,30000,10)', [
+          leaseOwner,
+          knownReferenceCrashStamp,
+        ])
+      ).rows.find((item) => item.id === accepted.id)!;
+      expect(knownReferenceReclaim.action).toBe('RECONCILE');
+      await expect(
+        worker.query('SELECT * FROM fideleo_get_email_provider_identity($1,$2,$3)', [
+          accepted.provider_key,
+          'RESEND',
+          providerAccount,
+        ]),
+      ).resolves.toMatchObject({
+        rows: [{ external_id: externalIds[0], provider_reference: 'resend-email-id' }],
+      });
+      await expect(
+        worker.query(
+          `SELECT fideleo_complete_email_reconciliation(
+             $1,$2,$3,$4,'UNKNOWN',NULL,NULL,'RESEND_LOOKUP_NOT_FOUND'
+           ) AS status`,
+          [accepted.id, leaseOwner, knownReferenceReclaim.fencing_token, knownReferenceCrashStamp],
+        ),
+      ).resolves.toMatchObject({ rows: [{ status: 'UNKNOWN' }] });
+      await expect(
+        owner.query(
+          `SELECT a.status,a.outcome_code,q.state FROM email_delivery_attempt a
+           JOIN email_delivery_quota_reservation q ON q.attempt_id=a.id WHERE a.id=$1`,
+          [accepted.id],
+        ),
+      ).resolves.toMatchObject({
+        rows: [{ status: 'UNKNOWN', outcome_code: 'RESEND_LOOKUP_NOT_FOUND', state: 'RESERVED' }],
+      });
+
+      const competingCampaign = await addPreparedCampaign();
+      const competingStamp = new Date(knownReferenceCrashStamp.getTime() + 1);
+      const competingClaim = (
+        await worker.query('SELECT * FROM fideleo_claim_email_deliveries($1,$2,30000,10)', [
+          leaseOwner,
+          competingStamp,
+        ])
+      ).rows.find((item) => item.campaign_id === competingCampaign)!;
+      await expect(
+        worker.query('SELECT decision FROM fideleo_admit_email_delivery($1,$2,$3,$4)', [
+          competingClaim.id,
+          leaseOwner,
+          competingClaim.fencing_token,
+          competingStamp,
+        ]),
+      ).resolves.toMatchObject({ rows: [{ decision: 'BLOCKED' }] });
+
+      providerStamp = new Date(knownReferenceCrashStamp.getTime() + 2);
+      accepted.fencing_token = (
+        await owner.query<{ fencing_token: string }>(
+          `UPDATE email_delivery_attempt SET status='READY',available_at=$4,lease_owner=$2,
+             lease_expires_at=$3,fencing_token=fencing_token+1,updated_at=$4
+           WHERE id=$1 RETURNING fencing_token`,
+          [accepted.id, leaseOwner, new Date(providerStamp.getTime() + 30_000), providerStamp],
+        )
+      ).rows[0]!.fencing_token;
       await worker.query(
         `SELECT fideleo_complete_email_send($1,$2,$3,$4,'OBSERVED','ACCEPTED','resend-email-id',NULL,false)`,
-        [accepted.id, leaseOwner, accepted.fencing_token, stamp],
+        [accepted.id, leaseOwner, accepted.fencing_token, providerStamp],
       );
       expect(
         (
@@ -351,7 +516,7 @@ describe('FID-50 delivery admission with real PostgreSQL', () => {
         ).rows[0].count,
       ).toBe(1);
 
-      const reconcileStamp = new Date(stamp.getTime() + 100);
+      const reconcileStamp = new Date(providerStamp.getTime() + 100);
       const reconcileFence = (
         await owner.query<{ fencing_token: string }>(
           `UPDATE email_delivery_attempt SET status='UNKNOWN',lease_owner=$2,
@@ -391,7 +556,7 @@ describe('FID-50 delivery admission with real PostgreSQL', () => {
       const withdrawn = (
         await worker.query('SELECT * FROM fideleo_claim_email_deliveries($1,$2,30000,10)', [
           leaseOwner,
-          new Date(stamp.getTime() + 1_000),
+          new Date(reconcileStamp.getTime() + 1_000),
         ])
       ).rows.find((item) => item.action === 'ADMIT')!;
       const blocker = await owner.connect();
@@ -399,7 +564,12 @@ describe('FID-50 delivery admission with real PostgreSQL', () => {
       await blocker.query('SELECT id FROM membership WHERE id=$1 FOR UPDATE', [membership]);
       const pendingAdmission = worker.query(
         'SELECT decision FROM fideleo_admit_email_delivery($1,$2,$3,$4)',
-        [withdrawn.id, leaseOwner, withdrawn.fencing_token, new Date(stamp.getTime() + 1_000)],
+        [
+          withdrawn.id,
+          leaseOwner,
+          withdrawn.fencing_token,
+          new Date(reconcileStamp.getTime() + 1_000),
+        ],
       );
       await new Promise((resolve) => setTimeout(resolve, 20));
       await blocker.query(

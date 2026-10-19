@@ -221,7 +221,8 @@ export class ResendEmailDeliveryProvider implements EmailDeliveryProvider {
     } catch {
       return { outcome: 'UNKNOWN', code: 'RESEND_IDENTITY_LOOKUP_FAILED' };
     }
-    if (!identity?.providerReference)
+    if (!identity) return { outcome: 'NOT_FOUND' };
+    if (!identity.providerReference)
       return { outcome: 'UNKNOWN', code: 'RESEND_REFERENCE_UNKNOWN' };
 
     let response: ResendTransportResponse;
@@ -230,7 +231,7 @@ export class ResendEmailDeliveryProvider implements EmailDeliveryProvider {
     } catch {
       return { outcome: 'UNKNOWN', code: 'RESEND_LOOKUP_AMBIGUOUS' };
     }
-    if (response.status === 404) return { outcome: 'NOT_FOUND' };
+    if (response.status === 404) return { outcome: 'UNKNOWN', code: 'RESEND_LOOKUP_NOT_FOUND' };
     if (response.status < 200 || response.status >= 300)
       return { outcome: 'UNKNOWN', code: 'RESEND_LOOKUP_FAILED' };
     const status = observedStatus(response.body);

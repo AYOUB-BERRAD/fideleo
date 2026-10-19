@@ -29,16 +29,22 @@ const message: ResendEmailMessage = {
 };
 
 class MemoryIdentityStore implements ResendProviderIdentityStore {
-  identity: ResendProviderIdentity = { idempotencyKey: externalKey, providerReference: null };
+  identity: ResendProviderIdentity | null = {
+    idempotencyKey: externalKey,
+    providerReference: null,
+  };
   failReference = false;
+  findError: Error | null = null;
   prepareCount = 0;
   fingerprint: string | null = null;
 
   async prepare() {
     this.prepareCount++;
+    if (!this.identity) throw new Error('synthetic missing identity');
     return this.identity;
   }
   async find() {
+    if (this.findError) throw this.findError;
     return this.identity;
   }
   async bindPayload(_command: EmailDeliveryCommand, fingerprint: string) {
@@ -48,12 +54,14 @@ class MemoryIdentityStore implements ResendProviderIdentityStore {
   }
   async recordProviderReference(_command: EmailDeliveryCommand, reference: string) {
     if (this.failReference) throw new Error('synthetic persistence failure');
+    if (!this.identity) throw new Error('synthetic missing identity');
     this.identity = { ...this.identity, providerReference: reference };
   }
 }
 
 class FakeResendTransport implements ResendTransport {
   requests: ResendSendRequest[] = [];
+  lookupReferences: string[] = [];
   sendResponse: ResendTransportResponse = { status: 200, body: { id: 'resend-email-id' } };
   lookupResponse: ResendTransportResponse = {
     status: 200,
@@ -67,8 +75,8 @@ class FakeResendTransport implements ResendTransport {
     if (this.sendError) throw this.sendError;
     return this.sendResponse;
   }
-  async lookup(_providerReference: string) {
-    void _providerReference;
+  async lookup(providerReference: string) {
+    this.lookupReferences.push(providerReference);
     if (this.lookupError) throw this.lookupError;
     return this.lookupResponse;
   }
@@ -175,7 +183,7 @@ describe('offline Resend email delivery provider', () => {
 
   it('fails closed before transport for invalid identity or message fields', async () => {
     const invalidIdentity = new MemoryIdentityStore();
-    invalidIdentity.identity.idempotencyKey = command.providerKey;
+    invalidIdentity.identity!.idempotencyKey = command.providerKey;
     const transport = new FakeResendTransport();
     await expect(
       new ResendEmailDeliveryProvider(invalidIdentity, source, transport).send(command),
@@ -227,7 +235,7 @@ describe('offline Resend email delivery provider', () => {
     ['complained', 'COMPLAINED'],
   ] as const)('maps a known Resend reference status %s', async (lastEvent, status) => {
     const identities = new MemoryIdentityStore();
-    identities.identity.providerReference = 'resend-email-id';
+    identities.identity!.providerReference = 'resend-email-id';
     const transport = new FakeResendTransport();
     transport.lookupResponse = {
       status: 200,
@@ -242,13 +250,49 @@ describe('offline Resend email delivery provider', () => {
     });
   });
 
-  it('returns NOT_FOUND only for a read-only lookup by an already known provider reference', async () => {
+  it('keeps a 404 for an already known provider reference UNKNOWN', async () => {
     const identities = new MemoryIdentityStore();
-    identities.identity.providerReference = 'resend-email-id';
+    identities.identity!.providerReference = 'resend-email-id';
     const transport = new FakeResendTransport();
     transport.lookupResponse = { status: 404, body: {} };
     await expect(
       new ResendEmailDeliveryProvider(identities, source, transport).lookup(command),
+    ).resolves.toEqual({ outcome: 'UNKNOWN', code: 'RESEND_LOOKUP_NOT_FOUND' });
+    expect(transport.lookupReferences).toEqual(['resend-email-id']);
+  });
+
+  it('returns NOT_FOUND only when no provider identity exists before any transport', async () => {
+    const identities = new MemoryIdentityStore();
+    identities.identity = null;
+    const transport = new FakeResendTransport();
+
+    await expect(
+      new ResendEmailDeliveryProvider(identities, source, transport).lookup(command),
     ).resolves.toEqual({ outcome: 'NOT_FOUND' });
+    expect(transport.lookupReferences).toEqual([]);
+    expect(transport.requests).toEqual([]);
+  });
+
+  it('keeps an identity without a provider reference UNKNOWN after an ambiguous crash', async () => {
+    const identities = new MemoryIdentityStore();
+    const transport = new FakeResendTransport();
+
+    await expect(
+      new ResendEmailDeliveryProvider(identities, source, transport).lookup(command),
+    ).resolves.toEqual({ outcome: 'UNKNOWN', code: 'RESEND_REFERENCE_UNKNOWN' });
+    expect(transport.lookupReferences).toEqual([]);
+    expect(transport.requests).toEqual([]);
+  });
+
+  it('keeps an identity read failure UNKNOWN without consulting the provider', async () => {
+    const identities = new MemoryIdentityStore();
+    identities.findError = new Error('synthetic database read failure');
+    const transport = new FakeResendTransport();
+
+    await expect(
+      new ResendEmailDeliveryProvider(identities, source, transport).lookup(command),
+    ).resolves.toEqual({ outcome: 'UNKNOWN', code: 'RESEND_IDENTITY_LOOKUP_FAILED' });
+    expect(transport.lookupReferences).toEqual([]);
+    expect(transport.requests).toEqual([]);
   });
 });
