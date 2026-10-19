@@ -38,13 +38,17 @@ CREATE TABLE email_delivery_suppression (
   membership_id uuid NOT NULL,
   reason text NOT NULL CHECK(reason IN ('BOUNCE','COMPLAINT')),
   source_attempt_id uuid NOT NULL,
-  provider_event_id text NOT NULL CHECK(char_length(provider_event_id) BETWEEN 1 AND 300),
+  source text NOT NULL CHECK(source IN ('SEND','RECONCILE','CALLBACK')),
+  provider_event_id text CHECK(
+    provider_event_id IS NULL OR char_length(provider_event_id) BETWEEN 1 AND 300
+  ),
   created_at timestamptz NOT NULL,
   updated_at timestamptz NOT NULL,
   PRIMARY KEY(tenant_id,membership_id),
   FOREIGN KEY(tenant_id,membership_id) REFERENCES membership(tenant_id,id) ON DELETE RESTRICT,
   FOREIGN KEY(tenant_id,source_attempt_id)
-    REFERENCES email_delivery_attempt(tenant_id,id) ON DELETE RESTRICT
+    REFERENCES email_delivery_attempt(tenant_id,id) ON DELETE RESTRICT,
+  CHECK((source='CALLBACK')=(provider_event_id IS NOT NULL))
 );
 
 ALTER TABLE email_provider_delivery_identity ENABLE ROW LEVEL SECURITY;
@@ -335,6 +339,22 @@ BEGIN
     UPDATE public.email_provider_delivery_identity SET provider_reference=input_reference,updated_at=input_stamp
       WHERE tenant_id=a.tenant_id AND attempt_id=a.id
         AND (provider_reference IS NULL OR provider_reference=input_reference);
+    IF input_observed_status IN ('BOUNCED','COMPLAINED') THEN
+      INSERT INTO public.email_delivery_suppression(
+        tenant_id,membership_id,reason,source_attempt_id,source,provider_event_id,created_at,updated_at
+      ) VALUES(
+        a.tenant_id,a.membership_id,
+        CASE input_observed_status WHEN 'COMPLAINED' THEN 'COMPLAINT' ELSE 'BOUNCE' END,
+        a.id,'SEND',NULL,input_stamp,input_stamp
+      ) ON CONFLICT(tenant_id,membership_id) DO UPDATE SET
+        reason=CASE
+          WHEN public.email_delivery_suppression.reason='COMPLAINT' THEN 'COMPLAINT'
+          ELSE EXCLUDED.reason END,
+        source_attempt_id=EXCLUDED.source_attempt_id,
+        source=EXCLUDED.source,
+        provider_event_id=EXCLUDED.provider_event_id,
+        updated_at=EXCLUDED.updated_at;
+    END IF;
   ELSIF input_outcome='UNKNOWN' THEN
     next_status:='UNKNOWN';
   ELSIF input_outcome='REJECTED' THEN
@@ -368,6 +388,22 @@ BEGIN
     INSERT INTO public.email_delivery_observation VALUES(gen_random_uuid(),a.tenant_id,a.id,'RECONCILE',NULL,
       input_observed_status,input_reference,input_stamp);
     UPDATE public.email_delivery_quota_reservation SET state='COMMITTED',updated_at=input_stamp WHERE attempt_id=a.id;
+    IF input_observed_status IN ('BOUNCED','COMPLAINED') THEN
+      INSERT INTO public.email_delivery_suppression(
+        tenant_id,membership_id,reason,source_attempt_id,source,provider_event_id,created_at,updated_at
+      ) VALUES(
+        a.tenant_id,a.membership_id,
+        CASE input_observed_status WHEN 'COMPLAINED' THEN 'COMPLAINT' ELSE 'BOUNCE' END,
+        a.id,'RECONCILE',NULL,input_stamp,input_stamp
+      ) ON CONFLICT(tenant_id,membership_id) DO UPDATE SET
+        reason=CASE
+          WHEN public.email_delivery_suppression.reason='COMPLAINT' THEN 'COMPLAINT'
+          ELSE EXCLUDED.reason END,
+        source_attempt_id=EXCLUDED.source_attempt_id,
+        source=EXCLUDED.source,
+        provider_event_id=EXCLUDED.provider_event_id,
+        updated_at=EXCLUDED.updated_at;
+    END IF;
   ELSIF input_outcome='NOT_FOUND' THEN
     next_status:='QUEUED';
     UPDATE public.email_delivery_quota_reservation SET state='RELEASED',updated_at=input_stamp
@@ -407,16 +443,17 @@ BEGIN
   END IF;
   IF input_status IN ('BOUNCED','COMPLAINED') THEN
     INSERT INTO public.email_delivery_suppression(
-      tenant_id,membership_id,reason,source_attempt_id,provider_event_id,created_at,updated_at
+      tenant_id,membership_id,reason,source_attempt_id,source,provider_event_id,created_at,updated_at
     ) VALUES(
       a.tenant_id,a.membership_id,
       CASE input_status WHEN 'COMPLAINED' THEN 'COMPLAINT' ELSE 'BOUNCE' END,
-      a.id,input_event_id,input_stamp,input_stamp
+      a.id,'CALLBACK',input_event_id,input_stamp,input_stamp
     ) ON CONFLICT(tenant_id,membership_id) DO UPDATE SET
       reason=CASE
         WHEN public.email_delivery_suppression.reason='COMPLAINT' THEN 'COMPLAINT'
         ELSE EXCLUDED.reason END,
       source_attempt_id=EXCLUDED.source_attempt_id,
+      source=EXCLUDED.source,
       provider_event_id=EXCLUDED.provider_event_id,
       updated_at=EXCLUDED.updated_at;
   END IF;
@@ -466,16 +503,17 @@ BEGIN
   END IF;
   IF input_status IN ('BOUNCED','COMPLAINED') THEN
     INSERT INTO public.email_delivery_suppression(
-      tenant_id,membership_id,reason,source_attempt_id,provider_event_id,created_at,updated_at
+      tenant_id,membership_id,reason,source_attempt_id,source,provider_event_id,created_at,updated_at
     ) VALUES(
       a.tenant_id,a.membership_id,
       CASE input_status WHEN 'COMPLAINED' THEN 'COMPLAINT' ELSE 'BOUNCE' END,
-      a.id,input_event_id,input_stamp,input_stamp
+      a.id,'CALLBACK',input_event_id,input_stamp,input_stamp
     ) ON CONFLICT(tenant_id,membership_id) DO UPDATE SET
       reason=CASE
         WHEN public.email_delivery_suppression.reason='COMPLAINT' THEN 'COMPLAINT'
         ELSE EXCLUDED.reason END,
       source_attempt_id=EXCLUDED.source_attempt_id,
+      source=EXCLUDED.source,
       provider_event_id=EXCLUDED.provider_event_id,
       updated_at=EXCLUDED.updated_at;
   END IF;

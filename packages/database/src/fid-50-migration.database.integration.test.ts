@@ -351,6 +351,42 @@ describe('FID-50 delivery admission with real PostgreSQL', () => {
         ).rows[0].count,
       ).toBe(1);
 
+      const reconcileStamp = new Date(stamp.getTime() + 100);
+      const reconcileFence = (
+        await owner.query<{ fencing_token: string }>(
+          `UPDATE email_delivery_attempt SET status='UNKNOWN',lease_owner=$2,
+             lease_expires_at=$3,fencing_token=fencing_token+1,updated_at=$4
+           WHERE id=$1 RETURNING fencing_token`,
+          [accepted.id, leaseOwner, new Date(reconcileStamp.getTime() + 30_000), reconcileStamp],
+        )
+      ).rows[0]!.fencing_token;
+      await expect(
+        worker.query(
+          `SELECT fideleo_complete_email_reconciliation(
+             $1,$2,$3,$4,'OBSERVED','BOUNCED','resend-email-id',NULL
+           ) AS status`,
+          [accepted.id, leaseOwner, reconcileFence, reconcileStamp],
+        ),
+      ).resolves.toMatchObject({ rows: [{ status: 'BOUNCED' }] });
+      await expect(
+        owner.query(
+          `SELECT reason,source,provider_event_id FROM email_delivery_suppression
+           WHERE tenant_id=$1 AND membership_id=$2`,
+          [tenant, membership],
+        ),
+      ).resolves.toMatchObject({
+        rows: [{ reason: 'BOUNCE', source: 'RECONCILE', provider_event_id: null }],
+      });
+      await owner.query(
+        `DELETE FROM email_delivery_suppression WHERE tenant_id=$1 AND membership_id=$2`,
+        [tenant, membership],
+      );
+      await owner.query(
+        `UPDATE email_delivery_attempt SET status='ACCEPTED',lease_owner=NULL,
+           lease_expires_at=NULL,updated_at=$2 WHERE id=$1`,
+        [accepted.id, new Date(reconcileStamp.getTime() + 1)],
+      );
+
       await addPreparedCampaign();
       const withdrawn = (
         await worker.query('SELECT * FROM fideleo_claim_email_deliveries($1,$2,30000,10)', [
