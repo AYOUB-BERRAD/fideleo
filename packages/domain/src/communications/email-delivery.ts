@@ -1,7 +1,8 @@
-export type EmailDeliveryObservedStatus = 'ACCEPTED' | 'DELIVERED' | 'BOUNCED';
+export type EmailDeliveryObservedStatus = 'ACCEPTED' | 'DELIVERED' | 'BOUNCED' | 'COMPLAINED';
 
 /** Opaque delivery coordinates. Deliberately excludes addresses, content and Customer ids. */
 export interface EmailDeliveryCommand {
+  attemptId: string;
   providerKey: string;
   tenantId: string;
   campaignId: string;
@@ -21,7 +22,7 @@ export type EmailDeliveryLookupResult =
 
 export interface EmailDeliveryProvider {
   send(command: EmailDeliveryCommand): Promise<EmailDeliverySendResult>;
-  lookup(providerKey: string): Promise<EmailDeliveryLookupResult>;
+  lookup(command: EmailDeliveryCommand): Promise<EmailDeliveryLookupResult>;
 }
 
 export interface EmailDeliveryCallbackEvent {
@@ -60,8 +61,8 @@ export class DeterministicEmailDeliverySimulator implements EmailDeliveryProvide
     return { outcome: 'OBSERVED', ...observation };
   }
 
-  async lookup(providerKey: string): Promise<EmailDeliveryLookupResult> {
-    const observed = this.observations.get(providerKey);
+  async lookup(command: EmailDeliveryCommand): Promise<EmailDeliveryLookupResult> {
+    const observed = this.observations.get(command.providerKey);
     return observed ? { outcome: 'OBSERVED', ...observed } : { outcome: 'NOT_FOUND' };
   }
 
@@ -77,8 +78,8 @@ export class DisabledEmailDeliveryProvider implements EmailDeliveryProvider {
     return { outcome: 'REJECTED', retryable: false, code: 'DELIVERY_NOT_CONFIGURED' };
   }
 
-  async lookup(_providerKey: string): Promise<EmailDeliveryLookupResult> {
-    void _providerKey;
+  async lookup(_command: EmailDeliveryCommand): Promise<EmailDeliveryLookupResult> {
+    void _command;
     return { outcome: 'UNKNOWN', code: 'DELIVERY_NOT_CONFIGURED' };
   }
 }

@@ -336,6 +336,7 @@ describe('FID-33 migration backfill from FID-32 data', () => {
         '0046_fid_65_worker_observability.sql',
         '0047_fid_50_communications_delivery.sql',
         '0048_fid_50_delivery_claim_conflict.sql',
+        '0049_fid_50_resend_offline_adapter.sql',
       ],
       pending: [],
     });

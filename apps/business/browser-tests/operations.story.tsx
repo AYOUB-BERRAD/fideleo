@@ -129,11 +129,19 @@ export function CameraSuccessStory() {
 
 export function ActivityRetryStory() {
   let calls = 0;
+  const activityNow = Date.parse('2026-09-24T14:15:16.123Z');
   window.operationKeys = [];
   window.activityInputs = [];
   return (
     <OperationsConsole
       transport={transport({
+        resolveQr: async () => ({
+          resolutionId: '50000000-0000-4000-8000-000000000001',
+          status: 'MEMBERSHIP_FOUND',
+          membershipId,
+          membershipStatus: 'ACTIVE',
+          expiresAt: new Date(activityNow + 5 * 60_000).toISOString(),
+        }),
         recordVisit: async (input) => {
           window.operationKeys!.push(input.operationKey);
           window.activityInputs!.push({ ...input });
@@ -150,7 +158,7 @@ export function ActivityRetryStory() {
         },
       })}
       revalidationMs={0}
-      now={() => Date.parse('2026-09-24T14:15:16.123Z')}
+      now={() => activityNow}
     />
   );
 }

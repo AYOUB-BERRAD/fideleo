@@ -61,6 +61,7 @@ test('double click records one visit and a lost response retries the same durabl
   const component = await mount(<ActivityRetryStory />);
   await component.getByLabel('Code sécurisé du client').fill('opaque-customer-token');
   await component.getByRole('button', { name: 'Identifier le client' }).click();
+  await expect(component.getByText('Client identifié. Fidélité active.')).toBeVisible();
   const visit = component.getByRole('button', { name: 'Enregistrer une visite' });
   await visit.evaluate((button: HTMLButtonElement) => {
     button.click();
@@ -70,7 +71,7 @@ test('double click records one visit and a lost response retries the same durabl
     component.getByText('Résultat incertain. Réessayez avec la même opération.'),
   ).toBeVisible();
   expect(await page.evaluate(() => window.operationKeys)).toHaveLength(1);
-  await visit.click();
+  await component.getByRole('button', { name: 'Enregistrer une visite' }).click();
   await expect(component.getByText('Gain : 1 visites · Solde serveur : 12')).toBeVisible();
   const keys = await page.evaluate(() => window.operationKeys!);
   expect(keys).toHaveLength(2);

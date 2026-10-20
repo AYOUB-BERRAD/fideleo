@@ -62,6 +62,7 @@ export class EmailDeliveryPoller {
     let result: EmailDeliverySendResult;
     try {
       result = await this.provider.send({
+        attemptId: claim.id,
         providerKey: claim.providerKey,
         tenantId: claim.tenantId,
         campaignId: claim.campaignId,
@@ -85,7 +86,14 @@ export class EmailDeliveryPoller {
     metrics.reconciled++;
     let result;
     try {
-      result = await this.provider.lookup(claim.providerKey);
+      result = await this.provider.lookup({
+        attemptId: claim.id,
+        providerKey: claim.providerKey,
+        tenantId: claim.tenantId,
+        campaignId: claim.campaignId,
+        campaignVersion: claim.campaignVersion,
+        membershipId: claim.membershipId,
+      });
     } catch {
       result = { outcome: 'UNKNOWN' as const, code: 'PROVIDER_LOOKUP_UNKNOWN' };
     }
@@ -102,6 +110,7 @@ export class EmailDeliveryPoller {
     if (status === 'UNKNOWN') metrics.unknown++;
     else if (status === 'QUEUED') metrics.retried++;
     else if (status === 'BLOCKED') metrics.blocked++;
-    else if (['ACCEPTED', 'DELIVERED', 'BOUNCED'].includes(status)) metrics.observed++;
+    else if (['ACCEPTED', 'DELIVERED', 'BOUNCED', 'COMPLAINED'].includes(status))
+      metrics.observed++;
   }
 }
