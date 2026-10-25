@@ -29,3 +29,4 @@ export { DirectoryError } from './public-directory';
 
 export * from './campaigns';
 export * from './communications/email-delivery';
+export * from './communications/resend-activation-readiness';
