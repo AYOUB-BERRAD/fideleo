@@ -165,6 +165,9 @@ describe('Resend activation readiness', () => {
     expect(() =>
       evaluateResendActivationReadiness(manifest({ ianaTimezone: 'Mars/Olympus' })),
     ).toThrow(expect.objectContaining({ code: 'RESEND_READINESS_TIMEZONE_INVALID' }));
+    expect(() => evaluateResendActivationReadiness(manifest({ ianaTimezone: '+01:00' }))).toThrow(
+      expect.objectContaining({ code: 'RESEND_READINESS_TIMEZONE_INVALID' }),
+    );
     expect(() =>
       evaluateResendActivationReadiness(
         manifest({

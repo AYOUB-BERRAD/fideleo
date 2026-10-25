@@ -202,7 +202,8 @@ function assertOptionalDomain(value: unknown): asserts value is string | null {
 
 function assertTimezone(value: unknown): asserts value is string | null {
   if (value === null) return;
-  if (typeof value !== 'string' || value.length > 100) fail('RESEND_READINESS_TIMEZONE_INVALID');
+  if (typeof value !== 'string' || value.length > 100 || /^[+-]/.test(value))
+    fail('RESEND_READINESS_TIMEZONE_INVALID');
   try {
     new Intl.DateTimeFormat('en-US', { timeZone: value }).format();
   } catch {
