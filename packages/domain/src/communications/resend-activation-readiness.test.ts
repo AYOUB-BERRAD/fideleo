@@ -3,6 +3,7 @@ import {
   RESEND_READINESS_CONTROL_CODES,
   ResendReadinessManifestError,
   evaluateResendActivationReadiness,
+  evidenceAlias,
   type ResendActivationReadinessManifest,
   type ResendReadinessControlCode,
 } from './resend-activation-readiness';
@@ -213,5 +214,50 @@ describe('Resend activation readiness', () => {
     }
     expect(error).toBeInstanceOf(ResendReadinessManifestError);
     expect(String(error)).not.toContain(sensitive.address);
+  });
+
+  it('never echoes caller evidenceId values from manifest.controls in the report', () => {
+    const syntheticSensitive = {
+      WEBHOOK_SECRET_VAULT_REFERENCE: 'whsec_syntheticSecretAbc123',
+      PROVIDER_TERMS: 're_syntheticApiKeyAbc123',
+      EMAIL_CONSENT: '7f6c9088-7d2b-4bdb-9c4d-e61b3ad3e5bb',
+      DPA: 'delivery:private-provider-key',
+    } as const;
+    const controls = completeControls();
+    for (const [control, evidenceId] of Object.entries(syntheticSensitive))
+      controls[control as ResendReadinessControlCode] = { kind: 'DECLARED', evidenceId };
+
+    const report = evaluateResendActivationReadiness(manifest({ controls }));
+    const serialized = JSON.stringify(report);
+    for (const value of Object.values(syntheticSensitive)) expect(serialized).not.toContain(value);
+    for (const evidence of Object.values(controls))
+      expect(serialized).not.toContain(evidence!.evidenceId);
+    expect(serialized).not.toMatch(/whsec_|re_synthetic|[0-9a-f]{8}-[0-9a-f]{4}-/);
+
+    const reviewFinding = report.findings.find(
+      ({ code }) => code === 'RESEND_AUTHENTICATED_EXTERNAL_REVIEW_REQUIRED',
+    );
+    expect(reviewFinding?.evidenceIds).toEqual(
+      [...RESEND_READINESS_CONTROL_CODES].map(evidenceAlias).sort(),
+    );
+  });
+
+  it('emits only aliases of declared controls, in a deterministic order', () => {
+    const controls = withoutControls('DKIM', 'BUDGET');
+    controls.DMARC_ALIGNMENT = { kind: 'DECLARED', evidenceId: 'whsec_syntheticSecretAbc123' };
+    const reordered = Object.fromEntries(
+      Object.entries(controls).reverse(),
+    ) as ResendActivationReadinessManifest['controls'];
+
+    const first = evaluateResendActivationReadiness(manifest({ controls }));
+    const second = evaluateResendActivationReadiness(manifest({ controls: reordered }));
+    expect(JSON.stringify(first)).toBe(JSON.stringify(second));
+
+    const evidenceIds = first.findings.at(-1)?.evidenceIds ?? [];
+    expect(evidenceIds).toContain('evidence:DMARC_ALIGNMENT');
+    expect(evidenceIds).not.toContain('evidence:DKIM');
+    expect(evidenceIds).not.toContain('evidence:BUDGET');
+    expect(evidenceIds).toHaveLength(RESEND_READINESS_CONTROL_CODES.length - 2);
+    for (const id of evidenceIds) expect(id).toMatch(/^evidence:[A-Z0-9_]+$/);
   });
 });
