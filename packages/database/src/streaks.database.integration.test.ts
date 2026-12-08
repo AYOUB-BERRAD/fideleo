@@ -14,6 +14,17 @@ const migrationUrl =
 const prefix = `fid44-${randomUUID().slice(0, 8)}`;
 const createdAt = new Date('2026-01-01T00:00:00.000Z');
 
+/**
+ * node-pg parses PostgreSQL `date` values as a JavaScript Date at local midnight of the
+ * process timezone. Reading them with toISOString() shifts the day whenever the process runs
+ * east of UTC (e.g. Africa/Casablanca), so compare calendar dates with local getters instead.
+ */
+function calendarDate(value: Date | string): string {
+  if (typeof value === 'string') return value.slice(0, 10);
+  const pad = (part: number) => String(part).padStart(2, '0');
+  return `${value.getFullYear()}-${pad(value.getMonth() + 1)}-${pad(value.getDate())}`;
+}
+
 describe('PostgreSQL local-calendar streaks', () => {
   const runtime = new Pool({ connectionString: runtimeUrl, max: 16 });
   const owner = new Pool({ connectionString: migrationUrl });
@@ -192,30 +203,18 @@ describe('PostgreSQL local-calendar streaks', () => {
       ORDER BY input.label`,
     );
     const byLabel = Object.fromEntries(bounds.rows.map((row) => [row.label, row]));
-    expect(new Date(byLabel.spring!.period_start_local).toISOString().slice(0, 10)).toBe(
-      '2026-03-08',
-    );
+    expect(calendarDate(byLabel.spring!.period_start_local)).toBe('2026-03-08');
     expect(byLabel.spring!.ends_at.getTime() - byLabel.spring!.starts_at.getTime()).toBe(
       23 * 60 * 60 * 1000,
     );
-    expect(new Date(byLabel['fall-first']!.period_start_local).toISOString().slice(0, 10)).toBe(
-      '2026-11-01',
-    );
-    expect(new Date(byLabel['fall-second']!.period_start_local).toISOString().slice(0, 10)).toBe(
-      '2026-11-01',
-    );
+    expect(calendarDate(byLabel['fall-first']!.period_start_local)).toBe('2026-11-01');
+    expect(calendarDate(byLabel['fall-second']!.period_start_local)).toBe('2026-11-01');
     expect(
       byLabel['fall-first']!.ends_at.getTime() - byLabel['fall-first']!.starts_at.getTime(),
     ).toBe(25 * 60 * 60 * 1000);
-    expect(new Date(byLabel.monday!.period_start_local).toISOString().slice(0, 10)).toBe(
-      '2026-03-09',
-    );
-    expect(new Date(byLabel.sunday!.period_start_local).toISOString().slice(0, 10)).toBe(
-      '2026-03-02',
-    );
-    expect(new Date(byLabel.kathmandu!.period_start_local).toISOString().slice(0, 10)).toBe(
-      '2026-03-09',
-    );
+    expect(calendarDate(byLabel.monday!.period_start_local)).toBe('2026-03-09');
+    expect(calendarDate(byLabel.sunday!.period_start_local)).toBe('2026-03-02');
+    expect(calendarDate(byLabel.kathmandu!.period_start_local)).toBe('2026-03-09');
   });
 
   it('counts one success per local day/week and awards one bonus under concurrency', async () => {
@@ -414,7 +413,7 @@ describe('PostgreSQL local-calendar streaks', () => {
       [dailyRuleId, membershipId],
     );
     expect(projection.rows.map((row) => row.consecutive_successes)).toEqual([1, 2, 3]);
-    expect(projection.rows.map((row) => row.series_started_on.toISOString().slice(0, 10))).toEqual([
+    expect(projection.rows.map((row) => calendarDate(row.series_started_on))).toEqual([
       '2026-05-01',
       '2026-05-01',
       '2026-05-01',
@@ -463,7 +462,7 @@ describe('PostgreSQL local-calendar streaks', () => {
        ORDER BY completion.series_started_on`,
       [dailyRuleId, membershipId],
     );
-    expect(newSeries.rows.map((row) => row.series_started_on.toISOString().slice(0, 10))).toEqual([
+    expect(newSeries.rows.map((row) => calendarDate(row.series_started_on))).toEqual([
       '2026-03-02',
       '2026-05-01',
       '2026-05-02',
@@ -692,10 +691,10 @@ describe('PostgreSQL local-calendar streaks', () => {
     const next = facts.rows.find((row) => row.source_ref.endsWith('current-new-timezone'))!;
     expect(old.program_version_id).toBe(versionId);
     expect(old.timezone).toBe('America/New_York');
-    expect(old.period_start_local.toISOString().slice(0, 10)).toBe('2026-06-30');
+    expect(calendarDate(old.period_start_local)).toBe('2026-06-30');
     expect(next.program_version_id).toBe(nextVersionId);
     expect(next.timezone).toBe('Asia/Tokyo');
-    expect(next.period_start_local.toISOString().slice(0, 10)).toBe('2026-07-02');
+    expect(calendarDate(next.period_start_local)).toBe('2026-07-02');
     const visibleReview = await streaks.getCustomer(
       customerId,
       membershipId,
@@ -799,6 +798,6 @@ describe('PostgreSQL local-calendar streaks', () => {
       events: '3',
       consecutive_successes: 3,
     });
-    expect(facts.rows[0]!.series_started_on.toISOString().slice(0, 10)).toBe('2026-08-01');
+    expect(calendarDate(facts.rows[0]!.series_started_on)).toBe('2026-08-01');
   });
 });
