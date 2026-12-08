@@ -15,7 +15,7 @@
     "@fideleo/ui-web": "workspace:*",
     "@workos-inc/authkit-nextjs": "4.3.1",
     "@workos-inc/node": "10.13.0",
-    "next": "16.3.5",
+    "next": "16.4.6",
     "react": "19.2.3",
     "react-dom": "19.2.3"
   },
