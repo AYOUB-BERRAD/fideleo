@@ -237,6 +237,13 @@ function validateManifest(manifest: ResendActivationReadinessManifest): void {
   }
 }
 
+/**
+ * Non-sensitive, deterministic alias for a declared control's evidence.
+ */
+export function evidenceAlias(control: ResendReadinessControlCode): string {
+  return `evidence:${control}`;
+}
+
 function issue(
   code: ResendReadinessFindingCode,
   severity: ResendReadinessSeverity,
@@ -323,10 +330,12 @@ export function evaluateResendActivationReadiness(
       );
   }
 
-  const evidenceIds = RESEND_READINESS_CONTROL_CODES.flatMap((control) => {
-    const evidence = manifest.controls[control];
-    return evidence ? [evidence.evidenceId] : [];
-  });
+  // Caller-supplied evidenceId values are validated but never echoed: they may carry secrets,
+  // provider keys or customer identifiers. The report only exposes deterministic internal
+  // aliases derived from the closed control-code list.
+  const evidenceIds = RESEND_READINESS_CONTROL_CODES.flatMap((control) =>
+    manifest.controls[control] ? [evidenceAlias(control)] : [],
+  );
   findings.push(
     issue(
       'RESEND_AUTHENTICATED_EXTERNAL_REVIEW_REQUIRED',
