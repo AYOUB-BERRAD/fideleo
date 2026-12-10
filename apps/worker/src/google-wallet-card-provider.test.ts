@@ -1,0 +1,159 @@
+import { createVerify, generateKeyPairSync } from 'node:crypto';
+import { buildWalletCardContent, encodeWalletCardCode } from '@fideleo/domain';
+import { describe, expect, it } from 'vitest';
+import {
+  GoogleWalletCardProvider,
+  googleWalletSaveUrl,
+  type GoogleWalletTransport,
+} from './google-wallet-card-provider';
+
+const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+const config = {
+  issuerId: '3388000000012345678',
+  serviceAccountEmail: 'wallet@fideleo-test.iam.gserviceaccount.com',
+  privateKeyPem: privateKey.export({ type: 'pkcs8', format: 'pem' }).toString(),
+  origins: ['https://fideleo.ma'],
+};
+const content = buildWalletCardContent({
+  tenantId: '3f1d8c2a-5b6e-4f70-8a91-b2c3d4e5f607',
+  membershipId: 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d',
+  membershipStatus: 'ACTIVE',
+  merchantName: 'Café Atlas',
+  programName: 'Carte café',
+  mode: 'VISITS',
+  availableUnits: 3n,
+  nextReward: { name: 'Café offert', costUnits: 5n },
+  holderDisplayName: null,
+  brandColor: '#58BAF9',
+  logoUrl: null,
+  cardCode: encodeWalletCardCode(new Uint8Array(16).fill(7)),
+});
+const now = () => new Date('2026-12-10T12:00:00Z');
+
+function decode(segment: string): Record<string, unknown> {
+  return JSON.parse(Buffer.from(segment, 'base64url').toString('utf8')) as Record<string, unknown>;
+}
+
+class RecordingTransport implements GoogleWalletTransport {
+  readonly calls: { method: string; path: string; body: Record<string, unknown> }[] = [];
+  constructor(private readonly statuses: (number | Error)[]) {}
+  async request(method: 'POST' | 'PATCH', path: string, body: Record<string, unknown>) {
+    this.calls.push({ method, path, body });
+    const next = this.statuses.shift() ?? 200;
+    if (next instanceof Error) throw next;
+    return { status: next };
+  }
+}
+
+describe('GoogleWalletCardProvider', () => {
+  it('signs a verifiable savetowallet JWT holding only card content', async () => {
+    const provider = new GoogleWalletCardProvider(config, null, now);
+    const result = await provider.saveLink({ content, revision: 1n });
+    expect(result.outcome).toBe('READY');
+    if (result.outcome !== 'READY') return;
+    expect(result.url.startsWith(googleWalletSaveUrl)).toBe(true);
+
+    const jwt = result.url.slice(googleWalletSaveUrl.length);
+    const [header, claims, signature] = jwt.split('.');
+    expect(decode(header!)).toEqual({ alg: 'RS256', typ: 'JWT' });
+    expect(
+      createVerify('RSA-SHA256')
+        .update(`${header}.${claims}`)
+        .verify(publicKey, Buffer.from(signature!, 'base64url')),
+    ).toBe(true);
+
+    const decoded = decode(claims!);
+    expect(decoded).toMatchObject({
+      iss: config.serviceAccountEmail,
+      aud: 'google',
+      typ: 'savetowallet',
+      iat: 1_796_904_000,
+      origins: ['https://fideleo.ma'],
+    });
+    const payload = decoded.payload as {
+      loyaltyClasses: Record<string, unknown>[];
+      loyaltyObjects: Record<string, unknown>[];
+    };
+    expect(payload.loyaltyClasses[0]).toMatchObject({
+      id: `${config.issuerId}.tenant-${content.tenantId}`,
+      issuerName: 'Café Atlas',
+      hexBackgroundColor: '#58BAF9',
+      countryCode: 'MA',
+    });
+    expect(payload.loyaltyObjects[0]).toMatchObject({
+      id: `${config.issuerId}.${content.cardId}`,
+      state: 'ACTIVE',
+      loyaltyPoints: { label: 'Tampons', balance: { string: '3' } },
+      barcode: { type: 'QR_CODE', value: content.barcode.value },
+      textModulesData: [
+        { id: 'stamps', body: '●●●○○' },
+        { id: 'next_reward', body: 'Café offert : encore 2 tampons' },
+      ],
+    });
+    expect(JSON.stringify(decoded)).not.toContain('accountName');
+  });
+
+  it('refuses a save link for an inactive card or a broken key without leaking it', async () => {
+    const inactive = { ...content, state: 'INACTIVE' as const };
+    await expect(
+      new GoogleWalletCardProvider(config, null, now).saveLink({ content: inactive, revision: 1n }),
+    ).resolves.toEqual({ outcome: 'REJECTED', code: 'WALLET_CARD_INACTIVE' });
+    await expect(
+      new GoogleWalletCardProvider({ ...config, privateKeyPem: 'nope' }, null, now).saveLink({
+        content,
+        revision: 1n,
+      }),
+    ).resolves.toEqual({ outcome: 'REJECTED', code: 'WALLET_SIGNING_FAILED' });
+  });
+
+  it('rejects invalid configuration', () => {
+    expect(() => new GoogleWalletCardProvider({ ...config, issuerId: 'abc' })).toThrow();
+    expect(() => new GoogleWalletCardProvider({ ...config, origins: ['http://x.test'] })).toThrow();
+  });
+
+  it('fails closed without a transport', async () => {
+    await expect(
+      new GoogleWalletCardProvider(config).upsert({ content, revision: 1n }),
+    ).resolves.toMatchObject({ outcome: 'REJECTED', code: 'WALLET_PROVIDER_NOT_CONFIGURED' });
+  });
+
+  it('patches an existing card', async () => {
+    const transport = new RecordingTransport([200]);
+    const result = await new GoogleWalletCardProvider(config, transport).upsert({
+      content,
+      revision: 2n,
+    });
+    expect(result).toEqual({
+      outcome: 'APPLIED',
+      providerReference: `${config.issuerId}.${content.cardId}`,
+    });
+    expect(transport.calls.map((call) => `${call.method} ${call.path}`)).toEqual([
+      `PATCH /walletobjects/v1/loyaltyObject/${config.issuerId}.${content.cardId}`,
+    ]);
+  });
+
+  it('creates class and object when the card does not exist yet, tolerating an existing class', async () => {
+    const transport = new RecordingTransport([404, 409, 200]);
+    await expect(
+      new GoogleWalletCardProvider(config, transport).upsert({ content, revision: 1n }),
+    ).resolves.toMatchObject({ outcome: 'APPLIED' });
+    expect(transport.calls.map((call) => `${call.method} ${call.path}`)).toEqual([
+      `PATCH /walletobjects/v1/loyaltyObject/${config.issuerId}.${content.cardId}`,
+      'POST /walletobjects/v1/loyaltyClass',
+      'POST /walletobjects/v1/loyaltyObject',
+    ]);
+  });
+
+  it.each([
+    [[429], { outcome: 'REJECTED', retryable: true, code: 'GOOGLE_WALLET_HTTP_429' }],
+    [[503], { outcome: 'REJECTED', retryable: true, code: 'GOOGLE_WALLET_HTTP_503' }],
+    [[400], { outcome: 'REJECTED', retryable: false, code: 'GOOGLE_WALLET_HTTP_400' }],
+    [[404, 403], { outcome: 'REJECTED', retryable: false, code: 'GOOGLE_WALLET_HTTP_403' }],
+    [[new Error('socket hang up')], { outcome: 'UNKNOWN', code: 'WALLET_TRANSPORT_FAILED' }],
+  ] as const)('maps provider responses %#', async (statuses, expected) => {
+    const transport = new RecordingTransport([...statuses]);
+    await expect(
+      new GoogleWalletCardProvider(config, transport).upsert({ content, revision: 1n }),
+    ).resolves.toEqual(expected);
+  });
+});

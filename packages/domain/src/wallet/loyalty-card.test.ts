@@ -1,0 +1,140 @@
+import { describe, expect, it } from 'vitest';
+import {
+  DisabledWalletCardProvider,
+  WalletCardError,
+  WalletCardProviderSimulator,
+  buildWalletCardContent,
+  encodeWalletCardCode,
+  isWalletCardCode,
+  walletCardId,
+  type WalletCardSource,
+} from './loyalty-card';
+
+const code = encodeWalletCardCode(new Uint8Array(16).fill(0xab));
+const source: WalletCardSource = {
+  tenantId: '3f1d8c2a-5b6e-4f70-8a91-b2c3d4e5f607',
+  membershipId: 'A1B2C3D4-E5F6-4a7b-8c9d-0e1f2a3b4c5d',
+  membershipStatus: 'ACTIVE',
+  merchantName: 'Café Atlas',
+  programName: 'Carte café',
+  mode: 'VISITS',
+  availableUnits: 7n,
+  nextReward: { name: 'Café offert', costUnits: 10n },
+  holderDisplayName: 'Salma',
+  brandColor: '#6d2c15',
+  logoUrl: 'https://cdn.example.test/logo.png',
+  cardCode: code,
+};
+
+describe('Wallet card code', () => {
+  it('encodes 16 random bytes as a versioned 26-character base32 code', () => {
+    expect(code).toMatch(/^FDC1-[A-Z2-7]{26}$/u);
+    expect(isWalletCardCode(code)).toBe(true);
+    expect(encodeWalletCardCode(new Uint8Array(16))).toBe(`FDC1-${'A'.repeat(26)}`);
+    expect(encodeWalletCardCode(new Uint8Array(16).fill(1))).not.toBe(
+      encodeWalletCardCode(new Uint8Array(16).fill(2)),
+    );
+  });
+
+  it('refuses another entropy size and foreign formats', () => {
+    expect(() => encodeWalletCardCode(new Uint8Array(15))).toThrow(WalletCardError);
+    expect(isWalletCardCode('FDC1-abc')).toBe(false);
+    expect(isWalletCardCode(code.toLowerCase())).toBe(false);
+  });
+});
+
+describe('buildWalletCardContent', () => {
+  it('shows stamps for a visits program and the distance to the next reward', () => {
+    const content = buildWalletCardContent(source);
+    expect(content).toMatchObject({
+      cardId: 'membership-a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d',
+      state: 'ACTIVE',
+      balanceLabel: 'Tampons',
+      balanceValue: '7',
+      stamps: { filled: 7, total: 10 },
+      nextRewardLabel: 'Café offert : encore 3 tampons',
+      brandColor: '#6D2C15',
+      barcode: { format: 'QR_CODE', value: code, alternateText: code.slice(-6) },
+    });
+  });
+
+  it('caps filled stamps, announces an available reward and never shows a negative balance', () => {
+    expect(buildWalletCardContent({ ...source, availableUnits: 12n })).toMatchObject({
+      stamps: { filled: 10, total: 10 },
+      nextRewardLabel: 'Café offert : disponible',
+    });
+    expect(buildWalletCardContent({ ...source, availableUnits: -4n })).toMatchObject({
+      balanceValue: '0',
+      stamps: { filled: 0, total: 10 },
+    });
+  });
+
+  it('uses a counter instead of stamps for points or long stamp cards', () => {
+    expect(
+      buildWalletCardContent({
+        ...source,
+        mode: 'POINTS',
+        availableUnits: 1250n,
+        nextReward: { name: 'Dessert', costUnits: 1251n },
+      }),
+    ).toMatchObject({
+      balanceLabel: 'Points',
+      balanceValue: '1 250',
+      stamps: null,
+      nextRewardLabel: 'Dessert : encore 1 point',
+    });
+    expect(
+      buildWalletCardContent({ ...source, nextReward: { name: 'Coupe', costUnits: 25n } }).stamps,
+    ).toBeNull();
+    expect(buildWalletCardContent({ ...source, nextReward: null }).nextRewardLabel).toBeNull();
+  });
+
+  it('deactivates the card of a suspended or closed Membership', () => {
+    expect(buildWalletCardContent({ ...source, membershipStatus: 'SUSPENDED' }).state).toBe(
+      'INACTIVE',
+    );
+    expect(buildWalletCardContent({ ...source, membershipStatus: 'CLOSED' }).state).toBe(
+      'INACTIVE',
+    );
+  });
+
+  it.each([
+    { brandColor: 'red' },
+    { cardCode: 'not-a-card-code' },
+    { logoUrl: 'http://insecure.test/logo.png' },
+    { merchantName: '  ' },
+    { holderDisplayName: 'Salma\u0007' },
+    { nextReward: { name: 'Gratuit', costUnits: 0n } },
+    { tenantId: 'tenant' },
+  ])('rejects invalid source %#', (override) =>
+    expect(() => buildWalletCardContent({ ...source, ...override })).toThrow(WalletCardError),
+  );
+
+  it('derives the provider id from the Membership only', () => {
+    expect(walletCardId(source.membershipId)).not.toContain(source.tenantId);
+    expect(() => walletCardId('customer@example.test')).toThrow(WalletCardError);
+  });
+});
+
+describe('Wallet card providers', () => {
+  const command = { content: buildWalletCardContent(source), revision: 2n };
+
+  it('fails closed until a provider is configured', async () => {
+    const provider = new DisabledWalletCardProvider('APPLE_WALLET');
+    await expect(provider.saveLink(command)).resolves.toEqual({
+      outcome: 'REJECTED',
+      code: 'WALLET_PROVIDER_NOT_CONFIGURED',
+    });
+    await expect(provider.upsert(command)).resolves.toMatchObject({ retryable: false });
+  });
+
+  it('ignores an older revision in the simulator', async () => {
+    const provider = new WalletCardProviderSimulator();
+    await provider.upsert(command);
+    await provider.upsert({
+      content: buildWalletCardContent({ ...source, availableUnits: 1n }),
+      revision: 1n,
+    });
+    expect(provider.card(command.content.cardId)?.balanceValue).toBe('7');
+  });
+});
