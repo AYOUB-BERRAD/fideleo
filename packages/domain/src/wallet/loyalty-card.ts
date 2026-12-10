@@ -194,7 +194,10 @@ export function buildWalletCardContent(source: WalletCardSource): WalletCardCont
 /** Commande vers un fournisseur : contenu de carte uniquement, jamais d'e-mail ni de téléphone. */
 export interface WalletCardCommand {
   content: WalletCardContent;
-  /** Révision monotone de la carte, pour ignorer une mise à jour plus ancienne. */
+  /**
+   * Révision monotone de la carte. Un fournisseur refuse une révision plus ancienne que la
+   * dernière qu'il a vue ; l'ordre entre processus est garanti par PostgreSQL (ADR-014 §6).
+   */
   revision: bigint;
 }
 

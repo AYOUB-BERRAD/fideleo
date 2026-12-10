@@ -156,4 +156,37 @@ describe('GoogleWalletCardProvider', () => {
       new GoogleWalletCardProvider(config, transport).upsert({ content, revision: 1n }),
     ).resolves.toEqual(expected);
   });
+
+  it('re-applies the content when the object appeared between the 404 and the insert', async () => {
+    const transport = new RecordingTransport([404, 200, 409, 200]);
+    await expect(
+      new GoogleWalletCardProvider(config, transport).upsert({ content, revision: 1n }),
+    ).resolves.toMatchObject({ outcome: 'APPLIED' });
+    expect(transport.calls.map((call) => call.method)).toEqual(['PATCH', 'POST', 'POST', 'PATCH']);
+    expect(transport.calls[3]!.body).toMatchObject({ state: 'ACTIVE' });
+
+    const failing = new RecordingTransport([404, 200, 409, 503]);
+    await expect(
+      new GoogleWalletCardProvider(config, failing).upsert({ content, revision: 1n }),
+    ).resolves.toMatchObject({ outcome: 'REJECTED', retryable: true });
+  });
+
+  it('refuses an older revision instead of overwriting newer card state', async () => {
+    const transport = new RecordingTransport([200, 200]);
+    const provider = new GoogleWalletCardProvider(config, transport);
+    const inactive = { ...content, state: 'INACTIVE' as const };
+    await expect(provider.upsert({ content: inactive, revision: 2n })).resolves.toMatchObject({
+      outcome: 'APPLIED',
+    });
+    await expect(provider.upsert({ content, revision: 1n })).resolves.toEqual({
+      outcome: 'REJECTED',
+      retryable: false,
+      code: 'WALLET_CARD_STALE_REVISION',
+    });
+    await expect(provider.upsert({ content: inactive, revision: 2n })).resolves.toMatchObject({
+      outcome: 'APPLIED',
+    });
+    expect(transport.calls).toHaveLength(2);
+    expect(transport.calls.every((call) => call.body.state === 'INACTIVE')).toBe(true);
+  });
 });

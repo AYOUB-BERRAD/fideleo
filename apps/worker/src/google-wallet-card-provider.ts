@@ -47,6 +47,12 @@ function base64Url(value: string | Buffer): string {
 
 export class GoogleWalletCardProvider implements WalletCardProvider {
   readonly kind = 'GOOGLE_WALLET' as const;
+  /**
+   * Dernière révision envoyée par carte dans ce processus. Garde locale seulement : l'ordre entre
+   * workers est garanti par l'état de synchronisation PostgreSQL (FID-78 étape 2), qui sérialise
+   * les envois par carte et ne transmet que la dernière révision.
+   */
+  private readonly revisions = new Map<string, bigint>();
 
   constructor(
     private readonly config: GoogleWalletConfig,
@@ -169,6 +175,10 @@ export class GoogleWalletCardProvider implements WalletCardProvider {
       return { outcome: 'REJECTED', retryable: false, code: 'WALLET_PROVIDER_NOT_CONFIGURED' };
     const content = command.content;
     const objectId = this.objectId(content);
+    const latest = this.revisions.get(objectId);
+    if (latest !== undefined && command.revision < latest)
+      return { outcome: 'REJECTED', retryable: false, code: 'WALLET_CARD_STALE_REVISION' };
+    this.revisions.set(objectId, command.revision);
     try {
       const patched = await this.transport.request(
         'PATCH',
@@ -190,7 +200,15 @@ export class GoogleWalletCardProvider implements WalletCardProvider {
         '/walletobjects/v1/loyaltyObject',
         this.loyaltyObject(content),
       );
-      return this.outcome(inserted.status === 409 ? 200 : inserted.status, objectId);
+      if (inserted.status !== 409) return this.outcome(inserted.status, objectId);
+
+      // Objet créé entre-temps par un autre envoi : appliquer quand même ce contenu.
+      const repatched = await this.transport.request(
+        'PATCH',
+        `/walletobjects/v1/loyaltyObject/${encodeURIComponent(objectId)}`,
+        this.loyaltyObject(content),
+      );
+      return this.outcome(repatched.status, objectId);
     } catch {
       return { outcome: 'UNKNOWN', code: 'WALLET_TRANSPORT_FAILED' };
     }
