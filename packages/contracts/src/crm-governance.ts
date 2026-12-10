@@ -1,6 +1,7 @@
 import { z } from 'zod';
-const uuid = z.string().uuid();
-const instant = z.string().datetime({ offset: true });
+import { isoDateTime } from './scalars';
+const uuid = z.guid();
+const instant = isoDateTime();
 export const crmAuditKinds = [
   'CRM_LIST',
   'CRM_PROFILE',

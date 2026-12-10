@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { iso4217CurrencySchema, postgresPositiveBigintSchema } from './scalars';
+import { iso4217CurrencySchema, postgresPositiveBigintSchema, isoDateTime } from './scalars';
 
 export const posEventTypesV1 = ['SaleObserved', 'VisitObserved', 'SaleReversed'] as const;
 
@@ -19,7 +19,7 @@ const posEventBaseShape = {
   schemaVersion: z.literal(1),
   eventId: posExternalReferenceSchema,
   externalStoreRef: posExternalReferenceSchema,
-  occurredAt: z.string().datetime({ offset: true }),
+  occurredAt: isoDateTime(),
 } as const;
 
 export const saleObservedPayloadV1Schema = z
@@ -85,7 +85,7 @@ export type PosEventV1 = z.infer<typeof posEventV1Schema>;
 
 export const posWebhookAcceptedResponseSchema = z
   .object({
-    inboxId: z.string().uuid(),
+    inboxId: z.guid(),
     status: z.enum(['RECEIVED', 'DUPLICATE', 'QUARANTINED']),
   })
   .strict();

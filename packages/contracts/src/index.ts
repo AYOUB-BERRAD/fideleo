@@ -6,6 +6,7 @@ import {
   positiveDecimalIntegerSchema,
   postgresNonNegativeBigintSchema,
   postgresPositiveBigintSchema,
+  isoDateTime,
 } from './scalars';
 
 export {
@@ -47,15 +48,15 @@ export type CreateTenantRequest = z.infer<typeof createTenantRequestSchema>;
 
 export const tenantResponseSchema = z
   .object({
-    id: z.string().uuid(),
+    id: z.guid(),
     name: z.string(),
     slug: z.string(),
     status: z.enum(['ACTIVE', 'SUSPENDED']),
     locale: z.string(),
     brandConfiguration: tenantBrandConfigurationSchema,
-    createdAt: z.string().datetime({ offset: true }),
-    updatedAt: z.string().datetime({ offset: true }),
-    suspendedAt: z.string().datetime({ offset: true }).nullable(),
+    createdAt: isoDateTime(),
+    updatedAt: isoDateTime(),
+    suspendedAt: isoDateTime().nullable(),
   })
   .strict();
 
@@ -143,8 +144,8 @@ export type UpdateStoreRequest = z.infer<typeof updateStoreRequestSchema>;
 
 export const storeResponseSchema = z
   .object({
-    id: z.string().uuid(),
-    tenantId: z.string().uuid(),
+    id: z.guid(),
+    tenantId: z.guid(),
     name: z.string(),
     code: z.string(),
     timezone: z.string(),
@@ -154,9 +155,9 @@ export const storeResponseSchema = z
     brandConfiguration: tenantBrandConfigurationSchema,
     brandSource: z.enum(['TENANT', 'STORE']),
     version: z.string().regex(/^[1-9]\d*$/u),
-    createdAt: z.string().datetime({ offset: true }),
-    updatedAt: z.string().datetime({ offset: true }),
-    suspendedAt: z.string().datetime({ offset: true }).nullable(),
+    createdAt: isoDateTime(),
+    updatedAt: isoDateTime(),
+    suspendedAt: isoDateTime().nullable(),
   })
   .strict();
 
@@ -253,27 +254,27 @@ export type UpdateMerchantOnboardingRequest = z.infer<typeof updateMerchantOnboa
 
 export const merchantOnboardingResourceResponseSchema = z
   .object({
-    storeId: z.string().uuid().nullable(),
-    programId: z.string().uuid().nullable(),
-    programVersionId: z.string().uuid().nullable(),
-    rewardId: z.string().uuid().nullable(),
-    rewardVersionId: z.string().uuid().nullable(),
+    storeId: z.guid().nullable(),
+    programId: z.guid().nullable(),
+    programVersionId: z.guid().nullable(),
+    rewardId: z.guid().nullable(),
+    rewardVersionId: z.guid().nullable(),
   })
   .strict();
 
 export const merchantOnboardingResponseSchema = z
   .object({
-    id: z.string().uuid(),
-    tenantId: z.string().uuid(),
+    id: z.guid(),
+    tenantId: z.guid(),
     status: merchantOnboardingStatusSchema,
     currentStep: merchantOnboardingStepSchema,
     publicationStep: merchantOnboardingPublicationStepSchema,
     version: positiveDecimalIntegerSchema,
     draft: merchantOnboardingDraftSchema,
     resources: merchantOnboardingResourceResponseSchema,
-    startedAt: z.string().datetime({ offset: true }),
-    updatedAt: z.string().datetime({ offset: true }),
-    completedAt: z.string().datetime({ offset: true }).nullable(),
+    startedAt: isoDateTime(),
+    updatedAt: isoDateTime(),
+    completedAt: isoDateTime().nullable(),
   })
   .strict();
 export type MerchantOnboardingResponse = z.infer<typeof merchantOnboardingResponseSchema>;
@@ -321,12 +322,12 @@ export function parsePublishMerchantOnboardingRequest(value: unknown): { confirm
 
 export const customerResponseSchema = z
   .object({
-    id: z.string().uuid(),
+    id: z.guid(),
     verifiedEmail: z.string().email(),
-    emailVerifiedAt: z.string().datetime({ offset: true }),
+    emailVerifiedAt: isoDateTime(),
     status: z.enum(['ACTIVE', 'CLOSED']),
-    createdAt: z.string().datetime({ offset: true }),
-    updatedAt: z.string().datetime({ offset: true }),
+    createdAt: isoDateTime(),
+    updatedAt: isoDateTime(),
   })
   .strict();
 
@@ -335,7 +336,7 @@ export type CustomerResponse = z.infer<typeof customerResponseSchema>;
 export const customerSessionResponseSchema = z
   .object({
     customer: customerResponseSchema,
-    authenticatedAt: z.string().datetime({ offset: true }).nullable(),
+    authenticatedAt: isoDateTime().nullable(),
   })
   .strict();
 
@@ -345,7 +346,7 @@ const sessionTokensSchema = z
   .object({
     accessToken: z.string().min(1),
     refreshToken: z.string().min(1),
-    expiresAt: z.string().datetime({ offset: true }),
+    expiresAt: isoDateTime(),
   })
   .strict();
 
@@ -399,14 +400,14 @@ export function parseJoinMembershipRequest(value: unknown): JoinMembershipReques
 
 export const membershipResponseSchema = z
   .object({
-    membershipId: z.string().uuid(),
-    tenantId: z.string().uuid(),
+    membershipId: z.guid(),
+    tenantId: z.guid(),
     status: z.enum(['ACTIVE', 'SUSPENDED', 'CLOSED']),
-    createdAt: z.string().datetime({ offset: true }),
-    updatedAt: z.string().datetime({ offset: true }),
-    suspendedAt: z.string().datetime({ offset: true }).nullable(),
-    closedAt: z.string().datetime({ offset: true }).nullable(),
-    reactivatedAt: z.string().datetime({ offset: true }).nullable(),
+    createdAt: isoDateTime(),
+    updatedAt: isoDateTime(),
+    suspendedAt: isoDateTime().nullable(),
+    closedAt: isoDateTime().nullable(),
+    reactivatedAt: isoDateTime().nullable(),
   })
   .strict();
 
@@ -446,11 +447,11 @@ export type CustomerLoyaltyHistoryQuery = z.infer<typeof customerLoyaltyHistoryQ
 const customerLoyaltyActivitySourceSchema = z
   .object({
     kind: z.literal('ACTIVITY'),
-    activityId: z.string().uuid(),
+    activityId: z.guid(),
     activityKind: z.enum(['VISIT', 'PURCHASE']),
-    activityOccurredAt: z.string().datetime({ offset: true }),
+    activityOccurredAt: isoDateTime(),
     originalQuantity: positiveDecimalIntegerSchema,
-    storeId: z.string().uuid(),
+    storeId: z.guid(),
     storeName: z.string(),
   })
   .strict();
@@ -458,13 +459,13 @@ const customerLoyaltyActivitySourceSchema = z
 const customerLoyaltyAdjustmentSourceSchema = z
   .object({
     kind: z.literal('ADJUSTMENT'),
-    adjustmentId: z.string().uuid(),
+    adjustmentId: z.guid(),
     adjustmentKind: z.enum(['RETURN', 'CORRECTION']),
-    activityId: z.string().uuid(),
+    activityId: z.guid(),
     activityKind: z.enum(['VISIT', 'PURCHASE']),
-    activityOccurredAt: z.string().datetime({ offset: true }),
+    activityOccurredAt: isoDateTime(),
     originalQuantity: positiveDecimalIntegerSchema,
-    storeId: z.string().uuid(),
+    storeId: z.guid(),
     storeName: z.string(),
   })
   .strict();
@@ -472,9 +473,9 @@ const customerLoyaltyAdjustmentSourceSchema = z
 const customerLoyaltyRewardSourceSchema = z
   .object({
     kind: z.literal('REWARD_FULFILLMENT'),
-    redemptionId: z.string().uuid(),
+    redemptionId: z.guid(),
     rewardName: z.string(),
-    storeId: z.string().uuid(),
+    storeId: z.guid(),
     storeName: z.string(),
   })
   .strict();
@@ -489,18 +490,18 @@ export const customerLoyaltyHistorySourceSchema = z.discriminatedUnion('kind', [
 
 export const customerLoyaltyHistoryEntrySchema = z
   .object({
-    ledgerEntryId: z.string().uuid(),
+    ledgerEntryId: z.guid(),
     entryKind: z.enum(['CREDIT', 'DEBIT']),
     quantity: decimalIntegerSchema,
-    occurredAt: z.string().datetime({ offset: true }),
-    recordedAt: z.string().datetime({ offset: true }),
+    occurredAt: isoDateTime(),
+    recordedAt: isoDateTime(),
     source: customerLoyaltyHistorySourceSchema,
   })
   .strict();
 
 export const customerLoyaltyResponseSchema = z
   .object({
-    membershipId: z.string().uuid(),
+    membershipId: z.guid(),
     membershipStatus: z.enum(['ACTIVE', 'SUSPENDED', 'CLOSED']),
     programName: z.string(),
     programStatus: z.enum(['ACTIVE', 'RETIRED']),
@@ -509,7 +510,7 @@ export const customerLoyaltyResponseSchema = z
     available: nonNegativeDecimalIntegerSchema,
     debt: nonNegativeDecimalIntegerSchema,
     activeHolds: nonNegativeDecimalIntegerSchema,
-    asOf: z.string().datetime({ offset: true }),
+    asOf: isoDateTime(),
     tier: z.lazy(() => membershipTierResponseSchema),
     history: z
       .object({
@@ -544,15 +545,13 @@ export function parseCustomerMerchantDirectoryQuery(
 
 export const customerMerchantResponseSchema = z
   .object({
-    tenantId: z.string().uuid(),
+    tenantId: z.guid(),
     name: z.string().min(1).max(120),
-    programId: z.string().uuid(),
+    programId: z.guid(),
     programName: z.string().min(1).max(120),
     unit: z.enum(['POINTS', 'VISITS']),
-    stores: z.array(
-      z.object({ storeId: z.string().uuid(), name: z.string().min(1).max(120) }).strict(),
-    ),
-    membershipId: z.string().uuid().nullable(),
+    stores: z.array(z.object({ storeId: z.guid(), name: z.string().min(1).max(120) }).strict()),
+    membershipId: z.guid().nullable(),
     membershipStatus: z.enum(['ACTIVE', 'SUSPENDED', 'CLOSED']).nullable(),
   })
   .strict();
@@ -574,7 +573,7 @@ export type BusinessMembershipProfileResponse = z.infer<typeof businessMembershi
 export const customerQrTokenResponseSchema = z
   .object({
     token: z.string().regex(/^[A-Za-z0-9_-]{32}$/u),
-    expiresAt: z.string().datetime({ offset: true }),
+    expiresAt: isoDateTime(),
   })
   .strict();
 
@@ -583,8 +582,8 @@ export type CustomerQrTokenResponse = z.infer<typeof customerQrTokenResponseSche
 export const businessQrResolutionRequestSchema = z
   .object({
     token: z.string().regex(/^[A-Za-z0-9_-]{32}$/u),
-    tenantId: z.string().uuid(),
-    storeId: z.string().uuid(),
+    tenantId: z.guid(),
+    storeId: z.guid(),
   })
   .strict();
 
@@ -595,15 +594,15 @@ export function parseBusinessQrResolutionRequest(value: unknown): BusinessQrReso
 }
 
 const qrResolutionBaseSchema = z.object({
-  resolutionId: z.string().uuid(),
-  expiresAt: z.string().datetime({ offset: true }),
+  resolutionId: z.guid(),
+  expiresAt: isoDateTime(),
 });
 
 export const businessQrResolutionResponseSchema = z.discriminatedUnion('status', [
   qrResolutionBaseSchema
     .extend({
       status: z.literal('MEMBERSHIP_FOUND'),
-      membershipId: z.string().uuid(),
+      membershipId: z.guid(),
       membershipStatus: z.enum(['ACTIVE', 'SUSPENDED', 'CLOSED']),
     })
     .strict(),
@@ -614,14 +613,14 @@ export type BusinessQrResolutionResponse = z.infer<typeof businessQrResolutionRe
 
 export const businessOperationContextSchema = z
   .object({
-    tenantId: z.string().uuid(),
+    tenantId: z.guid(),
     tenantName: z.string().min(1).max(120),
-    staffMembershipId: z.string().uuid(),
+    staffMembershipId: z.guid(),
     role: z.enum(['OWNER', 'MANAGER', 'CASHIER', 'MARKETING', 'ANALYST']),
     stores: z.array(
       z
         .object({
-          storeId: z.string().uuid(),
+          storeId: z.guid(),
           storeName: z.string().min(1).max(120),
           canResolveQr: z.boolean(),
           canEarn: z.boolean(),
@@ -648,18 +647,18 @@ const posMappingExternalReferenceSchema = z
 
 export const upsertPosStoreMappingRequestSchema = z
   .object({
-    tenantId: z.string().uuid(),
-    connectionId: z.string().uuid(),
+    tenantId: z.guid(),
+    connectionId: z.guid(),
     externalStoreRef: posMappingExternalReferenceSchema,
-    storeId: z.string().uuid(),
+    storeId: z.guid(),
   })
   .strict();
 export const upsertPosMemberMappingRequestSchema = z
   .object({
-    tenantId: z.string().uuid(),
-    connectionId: z.string().uuid(),
+    tenantId: z.guid(),
+    connectionId: z.guid(),
     externalMemberRef: posMappingExternalReferenceSchema,
-    membershipId: z.string().uuid(),
+    membershipId: z.guid(),
   })
   .strict();
 export type UpsertPosStoreMappingRequest = z.infer<typeof upsertPosStoreMappingRequestSchema>;
@@ -671,7 +670,7 @@ export const parseUpsertPosMemberMappingRequest = (value: unknown) =>
 
 export const posMappingResponseSchema = z
   .object({
-    mappingId: z.string().uuid(),
+    mappingId: z.guid(),
     version: postgresPositiveBigintSchema,
     outcome: z.enum(['CREATED', 'UPDATED', 'REPLAY']),
   })
@@ -680,7 +679,7 @@ export type PosMappingResponse = z.infer<typeof posMappingResponseSchema>;
 
 export const businessPosConnectionSchema = z
   .object({
-    connectionId: z.string().uuid(),
+    connectionId: z.guid(),
     providerKey: z.string().min(1).max(80),
     name: z.string().min(1).max(120),
     status: z.enum(['ACTIVE', 'SUSPENDED']),
@@ -699,18 +698,18 @@ export type BusinessPosConnectionListResponse = z.infer<typeof businessPosConnec
 export const businessPosMappingSchema = z
   .object({
     kind: z.enum(['STORE', 'MEMBER']),
-    mappingId: z.string().uuid(),
+    mappingId: z.guid(),
     externalRef: posMappingExternalReferenceSchema,
-    targetId: z.string().uuid(),
+    targetId: z.guid(),
     targetName: z.string(),
     targetStatus: z.enum(['ACTIVE', 'SUSPENDED', 'CLOSED']),
     version: postgresPositiveBigintSchema,
-    updatedAt: z.string().datetime({ offset: true }),
+    updatedAt: isoDateTime(),
   })
   .strict();
 export const businessPosDiagnosticSchema = z
   .object({
-    inboxId: z.string().uuid(),
+    inboxId: z.guid(),
     eventType: z.enum(['SaleObserved', 'VisitObserved', 'SaleReversed']),
     externalEventId: posMappingExternalReferenceSchema,
     status: z.enum([
@@ -724,8 +723,8 @@ export const businessPosDiagnosticSchema = z
     reason: z.string().nullable(),
     externalStoreRef: posMappingExternalReferenceSchema,
     externalMemberRef: posMappingExternalReferenceSchema.nullable(),
-    receivedAt: z.string().datetime({ offset: true }),
-    processedAt: z.string().datetime({ offset: true }).nullable(),
+    receivedAt: isoDateTime(),
+    processedAt: isoDateTime().nullable(),
   })
   .strict();
 export const businessPosConnectionDetailSchema = z
@@ -757,7 +756,7 @@ export const currentConsentResponseSchema = z
     channel: consentChannelSchema,
     decision: consentDecisionValueSchema,
     policyVersion: z.string().min(1).max(100),
-    recordedAt: z.string().datetime({ offset: true }),
+    recordedAt: isoDateTime(),
   })
   .strict();
 
@@ -785,9 +784,9 @@ export type ConsentPolicyListResponse = z.infer<typeof consentPolicyListResponse
 
 export const customerExportGrantResponseSchema = z
   .object({
-    exportId: z.string().uuid(),
+    exportId: z.guid(),
     downloadUrl: z.string().regex(/^\/v1\/me\/exports\/[0-9a-f-]{36}$/iu),
-    expiresAt: z.string().datetime({ offset: true }),
+    expiresAt: isoDateTime(),
   })
   .strict();
 
@@ -795,24 +794,22 @@ export type CustomerExportGrantResponse = z.infer<typeof customerExportGrantResp
 
 export const customerExportConsentDecisionSchema = z
   .object({
-    decisionId: z.string().uuid(),
+    decisionId: z.guid(),
     channel: consentChannelSchema,
     decision: consentDecisionValueSchema,
     policyVersion: z.string().min(1).max(100),
     policyText: z.string().min(1).max(10_000),
     source: z.literal('CUSTOMER_APP'),
     sequence: positiveDecimalIntegerSchema,
-    recordedAt: z.string().datetime({ offset: true }),
+    recordedAt: isoDateTime(),
   })
   .strict();
 
 export const customerDataExportResponseSchema = z
   .object({
     schemaVersion: z.literal(1),
-    exportedAt: z.string().datetime({ offset: true }),
-    customer: customerResponseSchema
-      .extend({ closedAt: z.string().datetime({ offset: true }).nullable() })
-      .strict(),
+    exportedAt: isoDateTime(),
+    customer: customerResponseSchema.extend({ closedAt: isoDateTime().nullable() }).strict(),
     memberships: z.array(
       membershipResponseSchema
         .extend({ consentHistory: z.array(customerExportConsentDecisionSchema) })
@@ -857,7 +854,7 @@ export const createProgramDraftRequestSchema = z
   .object({
     mode: programModeSchema,
     timezone: timezoneSchema,
-    effectiveFrom: z.string().datetime({ offset: true }),
+    effectiveFrom: isoDateTime(),
     expirationPolicy: expirationPolicySchema.optional(),
   })
   .strict();
@@ -898,7 +895,7 @@ export const updateProgramDraftConfigurationRequestSchema = z
   .object({
     mode: programModeSchema,
     timezone: timezoneSchema,
-    effectiveFrom: z.string().datetime({ offset: true }),
+    effectiveFrom: isoDateTime(),
     expirationPolicy: expirationPolicySchema.optional(),
     rules: z.array(earningRuleInputSchema).max(100),
   })
@@ -909,39 +906,39 @@ export type UpdateProgramDraftConfigurationRequest = z.infer<
 
 export const loyaltyProgramResponseSchema = z
   .object({
-    id: z.string().uuid(),
+    id: z.guid(),
     name: z.string(),
     status: z.enum(['ACTIVE', 'RETIRED']),
-    createdAt: z.string().datetime({ offset: true }),
-    updatedAt: z.string().datetime({ offset: true }),
+    createdAt: isoDateTime(),
+    updatedAt: isoDateTime(),
   })
   .strict();
 export type LoyaltyProgramResponse = z.infer<typeof loyaltyProgramResponseSchema>;
 
 export const earningRuleResponseSchema = earningRuleInputSchema
   .extend({
-    id: z.string().uuid(),
-    createdAt: z.string().datetime({ offset: true }),
-    updatedAt: z.string().datetime({ offset: true }),
+    id: z.guid(),
+    createdAt: isoDateTime(),
+    updatedAt: isoDateTime(),
   })
   .strict();
 export type EarningRuleResponse = z.infer<typeof earningRuleResponseSchema>;
 
 export const programVersionResponseSchema = z
   .object({
-    id: z.string().uuid(),
-    programId: z.string().uuid(),
+    id: z.guid(),
+    programId: z.guid(),
     version: z.number().int().positive(),
     mode: programModeSchema,
     status: programVersionStatusSchema,
     timezone: timezoneSchema,
-    effectiveFrom: z.string().datetime({ offset: true }),
+    effectiveFrom: isoDateTime(),
     expiresAfterDays: z.null(),
     expirationPolicy: expirationPolicySchema.optional(),
-    createdAt: z.string().datetime({ offset: true }),
-    updatedAt: z.string().datetime({ offset: true }),
-    publishedAt: z.string().datetime({ offset: true }).nullable(),
-    retiredAt: z.string().datetime({ offset: true }).nullable(),
+    createdAt: isoDateTime(),
+    updatedAt: isoDateTime(),
+    publishedAt: isoDateTime().nullable(),
+    retiredAt: isoDateTime().nullable(),
     rules: z.array(earningRuleResponseSchema),
   })
   .strict();
@@ -959,7 +956,7 @@ export const programPreviewResponseSchema = z
     explanations: z.array(
       z
         .object({
-          ruleId: z.string().uuid(),
+          ruleId: z.guid(),
           priority: z.number().int().positive(),
           type: z.enum(['FIXED_POINTS', 'FIXED_VISIT']),
           applied: z.literal(true),
@@ -974,7 +971,7 @@ export type ProgramPreviewResponse = z.infer<typeof programPreviewResponseSchema
 export const tierRewardGrantBenefitSchema = z
   .object({
     type: z.literal('REWARD_GRANT'),
-    rewardVersionId: z.string().uuid(),
+    rewardVersionId: z.guid(),
     expiresAfterDays: z.number().int().min(1).max(36_500).nullable(),
   })
   .strict();
@@ -1010,8 +1007,8 @@ export const replaceTierDefinitionsRequestSchema = z
   });
 export type ReplaceTierDefinitionsRequest = z.infer<typeof replaceTierDefinitionsRequestSchema>;
 export const tierDefinitionResponseSchema = tierDefinitionInputSchema.extend({
-  id: z.string().uuid(),
-  programVersionId: z.string().uuid(),
+  id: z.guid(),
+  programVersionId: z.guid(),
 });
 export const tierDefinitionListResponseSchema = z
   .object({ items: z.array(tierDefinitionResponseSchema) })
@@ -1019,20 +1016,20 @@ export const tierDefinitionListResponseSchema = z
 export type TierDefinitionListResponse = z.infer<typeof tierDefinitionListResponseSchema>;
 export const tierAssignmentResponseSchema = z
   .object({
-    id: z.string().uuid(),
-    programVersionId: z.string().uuid(),
-    tierDefinitionId: z.string().uuid(),
+    id: z.guid(),
+    programVersionId: z.guid(),
+    tierDefinitionId: z.guid(),
     tierName: z.string().trim().min(1).max(120),
-    startsAt: z.string().datetime({ offset: true }),
-    endsAt: z.string().datetime({ offset: true }).nullable(),
+    startsAt: isoDateTime(),
+    endsAt: isoDateTime().nullable(),
     qualifyingUnits: nonNegativeDecimalIntegerSchema,
   })
   .strict();
 export const membershipTierResponseSchema = z
   .object({
-    membershipId: z.string().uuid(),
-    programId: z.string().uuid(),
-    programVersionId: z.string().uuid(),
+    membershipId: z.guid(),
+    programId: z.guid(),
+    programVersionId: z.guid(),
     qualifyingUnits: nonNegativeDecimalIntegerSchema,
     windowDays: z.literal(365),
     current: tierDefinitionResponseSchema.nullable(),
@@ -1049,10 +1046,10 @@ const challengeDefinitionFieldsSchema = z
     name: z.string().trim().min(1).max(120),
     metric: challengeMetricSchema,
     target: postgresPositiveBigintSchema,
-    startsAt: z.string().datetime({ offset: true }),
-    endsAt: z.string().datetime({ offset: true }),
+    startsAt: isoDateTime(),
+    endsAt: isoDateTime(),
     bonusUnits: postgresNonNegativeBigintSchema,
-    rewardVersionId: z.string().uuid().nullable(),
+    rewardVersionId: z.guid().nullable(),
     rewardExpiresAfterDays: z.number().int().min(1).max(36_500).nullable(),
   })
   .strict();
@@ -1081,8 +1078,8 @@ export type ReplaceChallengeDefinitionsRequest = z.infer<
   typeof replaceChallengeDefinitionsRequestSchema
 >;
 export const challengeDefinitionResponseSchema = challengeDefinitionFieldsSchema.extend({
-  id: z.string().uuid(),
-  programVersionId: z.string().uuid(),
+  id: z.guid(),
+  programVersionId: z.guid(),
 });
 export const challengeDefinitionListResponseSchema = z
   .object({ items: z.array(challengeDefinitionResponseSchema) })
@@ -1091,14 +1088,14 @@ export type ChallengeDefinitionListResponse = z.infer<typeof challengeDefinition
 export const membershipChallengeResponseSchema = challengeDefinitionResponseSchema.extend({
   state: z.enum(['UPCOMING', 'ACTIVE', 'ENDED']),
   progress: nonNegativeDecimalIntegerSchema,
-  completedAt: z.string().datetime({ offset: true }).nullable(),
-  disqualifiedAt: z.string().datetime({ offset: true }).nullable(),
+  completedAt: isoDateTime().nullable(),
+  disqualifiedAt: isoDateTime().nullable(),
   rewardRevoked: z.boolean(),
 });
 export const membershipChallengeListResponseSchema = z
   .object({
-    membershipId: z.string().uuid(),
-    programVersionId: z.string().uuid(),
+    membershipId: z.guid(),
+    programVersionId: z.guid(),
     items: z.array(membershipChallengeResponseSchema),
   })
   .strict();
@@ -1127,8 +1124,8 @@ export const replaceStreakRulesRequestSchema = z
   .strict();
 export type ReplaceStreakRulesRequest = z.infer<typeof replaceStreakRulesRequestSchema>;
 export const streakRuleResponseSchema = streakRuleFieldsSchema.extend({
-  id: z.string().uuid(),
-  programVersionId: z.string().uuid(),
+  id: z.guid(),
+  programVersionId: z.guid(),
 });
 export const streakRuleListResponseSchema = z
   .object({ items: z.array(streakRuleResponseSchema) })
@@ -1137,33 +1134,33 @@ export type StreakRuleListResponse = z.infer<typeof streakRuleListResponseSchema
 export const streakPeriodHistorySchema = z
   .object({
     periodStartLocal: localDateSchema,
-    startsAt: z.string().datetime({ offset: true }),
-    endsAt: z.string().datetime({ offset: true }),
+    startsAt: isoDateTime(),
+    endsAt: isoDateTime(),
     success: z.boolean(),
     consecutiveSuccesses: z.number().int().nonnegative(),
     seriesStartedOn: localDateSchema.nullable(),
-    firstSucceededAt: z.string().datetime({ offset: true }).nullable(),
-    invalidatedAt: z.string().datetime({ offset: true }).nullable(),
+    firstSucceededAt: isoDateTime().nullable(),
+    invalidatedAt: isoDateTime().nullable(),
   })
   .strict();
 export const streakLateReviewSchema = z
   .object({
-    id: z.string().uuid(),
-    activityId: z.string().uuid(),
+    id: z.guid(),
+    activityId: z.guid(),
     periodStartLocal: localDateSchema,
-    periodEndsAt: z.string().datetime({ offset: true }),
-    receivedAt: z.string().datetime({ offset: true }),
+    periodEndsAt: isoDateTime(),
+    receivedAt: isoDateTime(),
     status: z.literal('PENDING'),
   })
   .strict();
 export const historicalStreakLateReviewSchema = streakLateReviewSchema.extend({
-  streakRuleId: z.string().uuid(),
-  programVersionId: z.string().uuid(),
+  streakRuleId: z.guid(),
+  programVersionId: z.guid(),
 });
 export const membershipStreakResponseSchema = streakRuleResponseSchema.extend({
   currentPeriodStartLocal: localDateSchema,
-  currentPeriodStartsAt: z.string().datetime({ offset: true }),
-  currentPeriodEndsAt: z.string().datetime({ offset: true }),
+  currentPeriodStartsAt: isoDateTime(),
+  currentPeriodEndsAt: isoDateTime(),
   currentPeriodSuccess: z.boolean(),
   consecutiveSuccesses: z.number().int().nonnegative(),
   longestStreak: z.number().int().nonnegative(),
@@ -1175,8 +1172,8 @@ export const membershipStreakResponseSchema = streakRuleResponseSchema.extend({
 });
 export const membershipStreakListResponseSchema = z
   .object({
-    membershipId: z.string().uuid(),
-    programVersionId: z.string().uuid(),
+    membershipId: z.guid(),
+    programVersionId: z.guid(),
     historicalPendingReviewCount: z.number().int().nonnegative(),
     historicalLateReviews: z.array(historicalStreakLateReviewSchema).max(20),
     items: z.array(membershipStreakResponseSchema),
@@ -1193,8 +1190,8 @@ export const engagementSimulationRequestSchema = z
     tier: z.object({ qualifyingUnits: postgresNonNegativeBigintSchema }).strict().optional(),
     challenge: z
       .object({
-        challengeDefinitionId: z.string().uuid(),
-        occurredAt: z.string().datetime({ offset: true }),
+        challengeDefinitionId: z.guid(),
+        occurredAt: isoDateTime(),
         activityCount: postgresNonNegativeBigintSchema,
         earnedUnits: postgresNonNegativeBigintSchema,
       })
@@ -1202,7 +1199,7 @@ export const engagementSimulationRequestSchema = z
       .optional(),
     streak: z
       .object({
-        streakRuleId: z.string().uuid(),
+        streakRuleId: z.guid(),
         periods: z
           .array(z.object({ periodStartLocal: localDateSchema, success: z.boolean() }).strict())
           .max(366),
@@ -1225,7 +1222,7 @@ const simulationNarrativeSchema = z
 
 export const engagementSimulationResponseSchema = z
   .object({
-    programVersionId: z.string().uuid(),
+    programVersionId: z.guid(),
     assumptions: z.array(z.string()),
     tier: simulationNarrativeSchema
       .extend({
@@ -1237,7 +1234,7 @@ export const engagementSimulationResponseSchema = z
       .nullable(),
     challenge: simulationNarrativeSchema
       .extend({
-        challengeDefinitionId: z.string().uuid(),
+        challengeDefinitionId: z.guid(),
         state: z.enum(['UPCOMING', 'ACTIVE', 'ENDED']),
         metric: challengeMetricSchema,
         hypotheticalQuantity: postgresNonNegativeBigintSchema,
@@ -1248,7 +1245,7 @@ export const engagementSimulationResponseSchema = z
       .nullable(),
     streak: simulationNarrativeSchema
       .extend({
-        streakRuleId: z.string().uuid(),
+        streakRuleId: z.guid(),
         period: streakPeriodicitySchema,
         consecutiveSuccesses: z.number().int().nonnegative(),
         longestStreak: z.number().int().nonnegative(),
@@ -1288,7 +1285,7 @@ const rewardVersionFieldsSchema = z
 
 export const createRewardRequestSchema = rewardVersionFieldsSchema
   .extend({
-    programId: z.string().uuid(),
+    programId: z.guid(),
     name: z.string().trim().min(1).max(120),
   })
   .strict();
@@ -1333,7 +1330,7 @@ export type RewardListQuery = z.infer<typeof rewardListQuerySchema>;
 
 export const rewardVersionResponseSchema = z
   .object({
-    id: z.string().uuid(),
+    id: z.guid(),
     version: z.number().int().positive(),
     unit: programModeSchema,
     status: rewardVersionStatusSchema,
@@ -1341,41 +1338,41 @@ export const rewardVersionResponseSchema = z
     costUnits: postgresNonNegativeBigintSchema,
     conditions: rewardConditionsSchema,
     revision: positiveDecimalIntegerSchema,
-    validFrom: z.string().datetime({ offset: true }),
-    validTo: z.string().datetime({ offset: true }).nullable(),
-    createdAt: z.string().datetime({ offset: true }),
-    updatedAt: z.string().datetime({ offset: true }),
-    publishedAt: z.string().datetime({ offset: true }).nullable(),
-    retiredAt: z.string().datetime({ offset: true }).nullable(),
+    validFrom: isoDateTime(),
+    validTo: isoDateTime().nullable(),
+    createdAt: isoDateTime(),
+    updatedAt: isoDateTime(),
+    publishedAt: isoDateTime().nullable(),
+    retiredAt: isoDateTime().nullable(),
   })
   .strict();
 export type RewardVersionResponse = z.infer<typeof rewardVersionResponseSchema>;
 
 export const rewardStockResponseSchema = z
   .object({
-    id: z.string().uuid(),
-    storeId: z.string().uuid(),
+    id: z.guid(),
+    storeId: z.guid(),
     mode: rewardStockModeSchema,
     remainingQuantity: postgresNonNegativeBigintSchema.nullable(),
     reservedQuantity: postgresNonNegativeBigintSchema,
     availableQuantity: postgresNonNegativeBigintSchema.nullable(),
     revision: positiveDecimalIntegerSchema,
-    createdAt: z.string().datetime({ offset: true }),
-    updatedAt: z.string().datetime({ offset: true }),
+    createdAt: isoDateTime(),
+    updatedAt: isoDateTime(),
   })
   .strict();
 export type RewardStockResponse = z.infer<typeof rewardStockResponseSchema>;
 
 export const businessRewardResponseSchema = z
   .object({
-    id: z.string().uuid(),
-    programId: z.string().uuid(),
+    id: z.guid(),
+    programId: z.guid(),
     name: z.string(),
     status: z.enum(['ACTIVE', 'ARCHIVED']),
     revision: positiveDecimalIntegerSchema,
-    createdAt: z.string().datetime({ offset: true }),
-    updatedAt: z.string().datetime({ offset: true }),
-    archivedAt: z.string().datetime({ offset: true }).nullable(),
+    createdAt: isoDateTime(),
+    updatedAt: isoDateTime(),
+    archivedAt: isoDateTime().nullable(),
     versions: z.array(rewardVersionResponseSchema),
     stocks: z.array(rewardStockResponseSchema),
   })
@@ -1390,16 +1387,16 @@ export type BusinessRewardListResponse = z.infer<typeof businessRewardListRespon
 export const businessRewardOptionsResponseSchema = z
   .object({
     programs: z.array(
-      z.object({ id: z.string().uuid(), name: z.string(), unit: programModeSchema }).strict(),
+      z.object({ id: z.guid(), name: z.string(), unit: programModeSchema }).strict(),
     ),
-    stores: z.array(z.object({ id: z.string().uuid(), name: z.string() }).strict()),
+    stores: z.array(z.object({ id: z.guid(), name: z.string() }).strict()),
   })
   .strict();
 export type BusinessRewardOptionsResponse = z.infer<typeof businessRewardOptionsResponseSchema>;
 
 export const customerRewardStockResponseSchema = z
   .object({
-    storeId: z.string().uuid(),
+    storeId: z.guid(),
     storeName: z.string(),
     mode: rewardStockModeSchema,
     remainingQuantity: postgresNonNegativeBigintSchema.nullable(),
@@ -1411,8 +1408,8 @@ export const customerRewardStockResponseSchema = z
 
 export const customerRewardResponseSchema = z
   .object({
-    rewardId: z.string().uuid(),
-    rewardVersionId: z.string().uuid(),
+    rewardId: z.guid(),
+    rewardVersionId: z.guid(),
     name: z.string(),
     description: z.string(),
     version: z.number().int().positive(),
@@ -1433,17 +1430,17 @@ export const rewardGrantValiditySchema = z.enum(['NOT_YET_VALID', 'VALID', 'EXPI
 
 export const customerRewardGrantResponseSchema = z
   .object({
-    grantId: z.string().uuid(),
-    rewardId: z.string().uuid(),
-    rewardVersionId: z.string().uuid(),
+    grantId: z.guid(),
+    rewardId: z.guid(),
+    rewardVersionId: z.guid(),
     rewardVersion: z.number().int().positive(),
     name: z.string(),
     description: z.string(),
     unit: programModeSchema,
     costUnits: postgresNonNegativeBigintSchema,
     conditions: rewardConditionsSchema,
-    grantedAt: z.string().datetime({ offset: true }),
-    expiresAt: z.string().datetime({ offset: true }).nullable(),
+    grantedAt: isoDateTime(),
+    expiresAt: isoDateTime().nullable(),
     validity: rewardGrantValiditySchema,
     revoked: z.boolean().optional(),
     consumed: z.boolean().optional(),
@@ -1458,10 +1455,10 @@ export type CustomerRewardGrantListResponse = z.infer<typeof customerRewardGrant
 
 export const createRedemptionRequestSchema = z
   .object({
-    rewardVersionId: z.string().uuid(),
-    storeId: z.string().uuid(),
-    grantId: z.string().uuid().nullable().optional(),
-    intentKey: z.string().uuid(),
+    rewardVersionId: z.guid(),
+    storeId: z.guid(),
+    grantId: z.guid().nullable().optional(),
+    intentKey: z.guid(),
   })
   .strict();
 export type CreateRedemptionRequest = z.infer<typeof createRedemptionRequestSchema>;
@@ -1475,26 +1472,26 @@ export const redemptionStatusSchema = z.enum(['RESERVED', 'CANCELLED', 'EXPIRED'
 export const legacyRedemptionStatusSchema = z.enum(['RESERVED', 'CANCELLED', 'EXPIRED']);
 export const customerRedemptionResponseSchema = z
   .object({
-    redemptionId: z.string().uuid(),
-    intentKey: z.string().uuid(),
-    rewardId: z.string().uuid(),
-    rewardVersionId: z.string().uuid(),
+    redemptionId: z.guid(),
+    intentKey: z.guid(),
+    rewardId: z.guid(),
+    rewardVersionId: z.guid(),
     rewardVersion: z.number().int().positive(),
     rewardName: z.string(),
     description: z.string(),
     conditions: rewardConditionsSchema,
-    storeId: z.string().uuid(),
+    storeId: z.guid(),
     storeName: z.string(),
-    grantId: z.string().uuid().nullable(),
+    grantId: z.guid().nullable(),
     unit: programModeSchema,
     costUnits: postgresNonNegativeBigintSchema,
     status: legacyRedemptionStatusSchema,
     redemptionState: redemptionStatusSchema.optional(),
-    reservedAt: z.string().datetime({ offset: true }),
-    expiresAt: z.string().datetime({ offset: true }),
-    cancelledAt: z.string().datetime({ offset: true }).nullable(),
-    expiredAt: z.string().datetime({ offset: true }).nullable(),
-    fulfilledAt: z.string().datetime({ offset: true }).nullable().optional(),
+    reservedAt: isoDateTime(),
+    expiresAt: isoDateTime(),
+    cancelledAt: isoDateTime().nullable(),
+    expiredAt: isoDateTime().nullable(),
+    fulfilledAt: isoDateTime().nullable().optional(),
     fulfillmentNonce: z
       .string()
       .regex(/^[A-Za-z0-9_-]{32}$/u)
@@ -1554,9 +1551,9 @@ export const staffVisitActivityRequestSchema = z
     source: z.literal('STAFF'),
     kind: z.literal('VISIT'),
     sourceRef: activitySourceRefSchema,
-    membershipId: z.string().uuid(),
-    storeId: z.string().uuid(),
-    occurredAt: z.string().datetime({ offset: true }),
+    membershipId: z.guid(),
+    storeId: z.guid(),
+    occurredAt: isoDateTime(),
   })
   .strict();
 
@@ -1565,9 +1562,9 @@ export const posPurchaseActivityRequestSchema = z
     source: z.literal('POS'),
     kind: z.literal('PURCHASE'),
     sourceRef: activitySourceRefSchema,
-    membershipId: z.string().uuid(),
-    storeId: z.string().uuid(),
-    occurredAt: z.string().datetime({ offset: true }),
+    membershipId: z.guid(),
+    storeId: z.guid(),
+    occurredAt: isoDateTime(),
     observedMinor: postgresPositiveBigintSchema,
     currency: iso4217CurrencySchema,
   })
@@ -1578,9 +1575,9 @@ export const posVisitActivityRequestSchema = z
     source: z.literal('POS'),
     kind: z.literal('VISIT'),
     sourceRef: activitySourceRefSchema,
-    membershipId: z.string().uuid(),
-    storeId: z.string().uuid(),
-    occurredAt: z.string().datetime({ offset: true }),
+    membershipId: z.guid(),
+    storeId: z.guid(),
+    occurredAt: isoDateTime(),
   })
   .strict();
 
@@ -1593,16 +1590,16 @@ export type RecordActivityRequest = z.infer<typeof recordActivityRequestSchema>;
 
 export const activityResponseSchema = z
   .object({
-    activityId: z.string().uuid(),
+    activityId: z.guid(),
     status: z.literal('ACCEPTED'),
-    programVersionId: z.string().uuid(),
+    programVersionId: z.guid(),
     programVersion: z.number().int().positive(),
     unit: programModeSchema,
     earnedQuantity: positiveDecimalIntegerSchema,
-    accountId: z.string().uuid(),
-    ledgerEntryId: z.string().uuid(),
+    accountId: z.guid(),
+    ledgerEntryId: z.guid(),
     balance: decimalIntegerSchema,
-    occurredAt: z.string().datetime({ offset: true }),
+    occurredAt: isoDateTime(),
   })
   .strict();
 export type ActivityResponse = z.infer<typeof activityResponseSchema>;
@@ -1620,7 +1617,7 @@ const adjustmentTextSchema = (maximum: number) =>
 
 export const loyaltyAdjustmentRequestSchema = z
   .object({
-    activityId: z.string().uuid(),
+    activityId: z.guid(),
     kind: z.enum(['RETURN', 'CORRECTION']),
     sourceRef: adjustmentTextSchema(200),
     quantity: postgresPositiveBigintSchema,
@@ -1631,12 +1628,12 @@ export type LoyaltyAdjustmentRequest = z.infer<typeof loyaltyAdjustmentRequestSc
 
 export const loyaltyAdjustmentResponseSchema = z
   .object({
-    adjustmentId: z.string().uuid(),
-    activityId: z.string().uuid(),
+    adjustmentId: z.guid(),
+    activityId: z.guid(),
     kind: z.enum(['RETURN', 'CORRECTION']),
     unit: programModeSchema,
     quantity: positiveDecimalIntegerSchema,
-    ledgerEntryId: z.string().uuid(),
+    ledgerEntryId: z.guid(),
     balance: decimalIntegerSchema,
     available: nonNegativeDecimalIntegerSchema,
     debt: nonNegativeDecimalIntegerSchema,
@@ -2014,7 +2011,7 @@ export const problemDetailSchema = z
     code: apiErrorCodeSchema,
     detail: z.string(),
     instance: z.string(),
-    requestId: z.string().uuid(),
+    requestId: z.guid(),
     errors: z.array(problemErrorSchema).optional(),
   })
   .strict()
@@ -2033,15 +2030,15 @@ export type ProblemError = z.infer<typeof problemErrorSchema>;
 export type ProblemDetail = z.infer<typeof problemDetailSchema>;
 
 export const domainEventMetadataSchema = z.object({
-  eventId: z.string().uuid(),
-  tenantId: z.string().uuid().nullable(),
+  eventId: z.guid(),
+  tenantId: z.guid().nullable(),
   aggregateType: z.string().min(1),
-  aggregateId: z.string().uuid(),
+  aggregateId: z.guid(),
   aggregateVersion: positiveDecimalIntegerSchema,
-  occurredAt: z.string().datetime({ offset: true }),
-  recordedAt: z.string().datetime({ offset: true }),
-  correlationId: z.string().uuid(),
-  causationId: z.string().uuid().nullable(),
+  occurredAt: isoDateTime(),
+  recordedAt: isoDateTime(),
+  correlationId: z.guid(),
+  causationId: z.guid().nullable(),
   actorRef: z.string().min(1),
 });
 
@@ -2061,13 +2058,11 @@ export const storeCreatedEventV1PayloadSchema = z
   })
   .strict();
 
-export const membershipJoinedEventV1PayloadSchema = z
-  .object({ customerId: z.string().uuid() })
-  .strict();
+export const membershipJoinedEventV1PayloadSchema = z.object({ customerId: z.guid() }).strict();
 
 export const consentDecisionRecordedEventV1PayloadSchema = z
   .object({
-    membershipId: z.string().uuid(),
+    membershipId: z.guid(),
     channel: consentChannelSchema,
     decision: consentDecisionValueSchema,
     policyVersion: z.string().min(1).max(100),
@@ -2076,23 +2071,23 @@ export const consentDecisionRecordedEventV1PayloadSchema = z
 
 export const activityAcceptedEventV1PayloadSchema = z
   .object({
-    activityId: z.string().uuid(),
-    membershipId: z.string().uuid(),
-    storeId: z.string().uuid(),
-    programVersionId: z.string().uuid(),
+    activityId: z.guid(),
+    membershipId: z.guid(),
+    storeId: z.guid(),
+    programVersionId: z.guid(),
     unit: programModeSchema,
     earnedQuantity: positiveDecimalIntegerSchema,
-    accountId: z.string().uuid(),
-    ledgerEntryId: z.string().uuid(),
+    accountId: z.guid(),
+    ledgerEntryId: z.guid(),
   })
   .strict();
 
 export const loyaltyAdjustedEventV1PayloadSchema = z
   .object({
-    adjustmentId: z.string().uuid(),
-    activityId: z.string().uuid(),
-    accountId: z.string().uuid(),
-    ledgerEntryId: z.string().uuid(),
+    adjustmentId: z.guid(),
+    activityId: z.guid(),
+    accountId: z.guid(),
+    ledgerEntryId: z.guid(),
     kind: z.enum(['RETURN', 'CORRECTION']),
     unit: programModeSchema,
     quantity: positiveDecimalIntegerSchema,
@@ -2104,31 +2099,31 @@ export const loyaltyAdjustedEventV1PayloadSchema = z
 
 export const loyaltyExpiredEventV1PayloadSchema = z
   .object({
-    lotId: z.string().uuid(),
-    accountId: z.string().uuid(),
-    ledgerEntryId: z.string().uuid(),
+    lotId: z.guid(),
+    accountId: z.guid(),
+    ledgerEntryId: z.guid(),
     quantity: positiveDecimalIntegerSchema,
     balance: decimalIntegerSchema,
     available: nonNegativeDecimalIntegerSchema,
     debt: nonNegativeDecimalIntegerSchema,
-    expiredAt: z.string().datetime({ offset: true }),
+    expiredAt: isoDateTime(),
   })
   .strict();
 
 export const rewardChangedEventV1PayloadSchema = z
   .object({
     action: z.enum(['CREATED', 'DRAFT_CREATED', 'DRAFT_UPDATED', 'PUBLISHED', 'ARCHIVED']),
-    rewardId: z.string().uuid(),
-    rewardVersionId: z.string().uuid().nullable(),
+    rewardId: z.guid(),
+    rewardVersionId: z.guid().nullable(),
     rewardVersion: z.number().int().positive().nullable(),
   })
   .strict();
 
 export const rewardStockUpdatedEventV1PayloadSchema = z
   .object({
-    rewardId: z.string().uuid(),
-    stockId: z.string().uuid(),
-    storeId: z.string().uuid(),
+    rewardId: z.guid(),
+    stockId: z.guid(),
+    storeId: z.guid(),
     mode: rewardStockModeSchema,
     remainingQuantity: postgresNonNegativeBigintSchema.nullable(),
     reservedQuantity: postgresNonNegativeBigintSchema,
@@ -2138,74 +2133,74 @@ export const rewardStockUpdatedEventV1PayloadSchema = z
 
 export const rewardGrantedEventV1PayloadSchema = z
   .object({
-    grantId: z.string().uuid(),
-    membershipId: z.string().uuid(),
-    rewardVersionId: z.string().uuid(),
-    grantedAt: z.string().datetime({ offset: true }),
-    expiresAt: z.string().datetime({ offset: true }).nullable(),
+    grantId: z.guid(),
+    membershipId: z.guid(),
+    rewardVersionId: z.guid(),
+    grantedAt: isoDateTime(),
+    expiresAt: isoDateTime().nullable(),
   })
   .strict();
 
 export const tierChangedEventV1PayloadSchema = z
   .object({
-    membershipId: z.string().uuid(),
-    programVersionId: z.string().uuid(),
-    previousTierDefinitionId: z.string().uuid().nullable(),
-    tierDefinitionId: z.string().uuid().nullable(),
+    membershipId: z.guid(),
+    programVersionId: z.guid(),
+    previousTierDefinitionId: z.guid().nullable(),
+    tierDefinitionId: z.guid().nullable(),
     qualifyingUnits: nonNegativeDecimalIntegerSchema,
-    effectiveAt: z.string().datetime({ offset: true }),
+    effectiveAt: isoDateTime(),
   })
   .strict();
 
 export const challengeCompletedEventV1PayloadSchema = z
   .object({
-    challengeId: z.string().uuid(),
-    challengeProgressId: z.string().uuid(),
-    membershipId: z.string().uuid(),
-    programVersionId: z.string().uuid(),
+    challengeId: z.guid(),
+    challengeProgressId: z.guid(),
+    membershipId: z.guid(),
+    programVersionId: z.guid(),
     progress: nonNegativeDecimalIntegerSchema,
     target: positiveDecimalIntegerSchema,
-    completedAt: z.string().datetime({ offset: true }),
+    completedAt: isoDateTime(),
     bonusUnits: nonNegativeDecimalIntegerSchema,
-    bonusLedgerEntryId: z.string().uuid().nullable(),
-    rewardGrantId: z.string().uuid().nullable(),
+    bonusLedgerEntryId: z.guid().nullable(),
+    rewardGrantId: z.guid().nullable(),
   })
   .strict();
 
 export const streakChangedEventV1PayloadSchema = z
   .object({
-    streakRuleId: z.string().uuid(),
-    streakProgressId: z.string().uuid(),
-    streakPeriodId: z.string().uuid(),
-    membershipId: z.string().uuid(),
-    programVersionId: z.string().uuid(),
+    streakRuleId: z.guid(),
+    streakProgressId: z.guid(),
+    streakPeriodId: z.guid(),
+    membershipId: z.guid(),
+    programVersionId: z.guid(),
     periodStartLocal: localDateSchema,
     success: z.boolean(),
     consecutiveSuccesses: z.number().int().nonnegative(),
     seriesStartedOn: localDateSchema.nullable(),
-    changedAt: z.string().datetime({ offset: true }),
-    bonusLedgerEntryId: z.string().uuid().nullable(),
+    changedAt: isoDateTime(),
+    bonusLedgerEntryId: z.guid().nullable(),
   })
   .strict();
 
 export const redemptionEventV1PayloadSchema = z
   .object({
-    redemptionId: z.string().uuid(),
-    membershipId: z.string().uuid(),
-    rewardVersionId: z.string().uuid(),
-    storeId: z.string().uuid(),
-    grantId: z.string().uuid().nullable(),
+    redemptionId: z.guid(),
+    membershipId: z.guid(),
+    rewardVersionId: z.guid(),
+    storeId: z.guid(),
+    grantId: z.guid().nullable(),
     unit: programModeSchema,
     costUnits: postgresNonNegativeBigintSchema,
-    reservedAt: z.string().datetime({ offset: true }),
-    expiresAt: z.string().datetime({ offset: true }),
-    fulfilledAt: z.string().datetime({ offset: true }).optional(),
+    reservedAt: isoDateTime(),
+    expiresAt: isoDateTime(),
+    fulfilledAt: isoDateTime().optional(),
     status: redemptionStatusSchema,
   })
   .strict();
 
 export const redemptionFulfilledEventV1PayloadSchema = redemptionEventV1PayloadSchema.extend({
-  fulfilledAt: z.string().datetime({ offset: true }),
+  fulfilledAt: isoDateTime(),
   status: z.literal('FULFILLED'),
 });
 
@@ -2213,7 +2208,7 @@ export const tenantCreatedEventV1Schema = domainEventMetadataSchema
   .extend({
     type: z.literal('tenant.created'),
     schemaVersion: z.literal(1),
-    tenantId: z.string().uuid(),
+    tenantId: z.guid(),
     aggregateType: z.literal('tenant'),
     payload: tenantCreatedEventV1PayloadSchema,
   })
@@ -2223,7 +2218,7 @@ export const storeCreatedEventV1Schema = domainEventMetadataSchema
   .extend({
     type: z.literal('store.created'),
     schemaVersion: z.literal(1),
-    tenantId: z.string().uuid(),
+    tenantId: z.guid(),
     aggregateType: z.literal('store'),
     payload: storeCreatedEventV1PayloadSchema,
   })
@@ -2233,7 +2228,7 @@ export const membershipJoinedEventV1Schema = domainEventMetadataSchema
   .extend({
     type: z.literal('membership.joined'),
     schemaVersion: z.literal(1),
-    tenantId: z.string().uuid(),
+    tenantId: z.guid(),
     aggregateType: z.literal('membership'),
     payload: membershipJoinedEventV1PayloadSchema,
   })
@@ -2243,7 +2238,7 @@ export const consentDecisionRecordedEventV1Schema = domainEventMetadataSchema
   .extend({
     type: z.literal('consent.decision-recorded'),
     schemaVersion: z.literal(1),
-    tenantId: z.string().uuid(),
+    tenantId: z.guid(),
     aggregateType: z.literal('membership-consent'),
     payload: consentDecisionRecordedEventV1PayloadSchema,
   })
@@ -2253,7 +2248,7 @@ export const activityAcceptedEventV1Schema = domainEventMetadataSchema
   .extend({
     type: z.literal('activity.accepted'),
     schemaVersion: z.literal(1),
-    tenantId: z.string().uuid(),
+    tenantId: z.guid(),
     aggregateType: z.literal('activity'),
     payload: activityAcceptedEventV1PayloadSchema,
   })
@@ -2263,7 +2258,7 @@ export const loyaltyAdjustedEventV1Schema = domainEventMetadataSchema
   .extend({
     type: z.literal('loyalty.adjusted'),
     schemaVersion: z.literal(1),
-    tenantId: z.string().uuid(),
+    tenantId: z.guid(),
     aggregateType: z.literal('activity-reversal'),
     payload: loyaltyAdjustedEventV1PayloadSchema,
   })
@@ -2273,7 +2268,7 @@ export const loyaltyExpiredEventV1Schema = domainEventMetadataSchema
   .extend({
     type: z.literal('loyalty.expired'),
     schemaVersion: z.literal(1),
-    tenantId: z.string().uuid(),
+    tenantId: z.guid(),
     aggregateType: z.literal('point-lot'),
     payload: loyaltyExpiredEventV1PayloadSchema,
   })
@@ -2283,7 +2278,7 @@ export const rewardChangedEventV1Schema = domainEventMetadataSchema
   .extend({
     type: z.literal('reward.changed'),
     schemaVersion: z.literal(1),
-    tenantId: z.string().uuid(),
+    tenantId: z.guid(),
     aggregateType: z.literal('reward'),
     payload: rewardChangedEventV1PayloadSchema,
   })
@@ -2293,7 +2288,7 @@ export const rewardStockUpdatedEventV1Schema = domainEventMetadataSchema
   .extend({
     type: z.literal('reward.stock-updated'),
     schemaVersion: z.literal(1),
-    tenantId: z.string().uuid(),
+    tenantId: z.guid(),
     aggregateType: z.literal('reward-stock'),
     payload: rewardStockUpdatedEventV1PayloadSchema,
   })
@@ -2303,7 +2298,7 @@ export const rewardGrantedEventV1Schema = domainEventMetadataSchema
   .extend({
     type: z.literal('reward.granted'),
     schemaVersion: z.literal(1),
-    tenantId: z.string().uuid(),
+    tenantId: z.guid(),
     aggregateType: z.literal('reward-grant'),
     payload: rewardGrantedEventV1PayloadSchema,
   })
@@ -2313,7 +2308,7 @@ export const tierChangedEventV1Schema = domainEventMetadataSchema
   .extend({
     type: z.literal('tier.changed'),
     schemaVersion: z.literal(1),
-    tenantId: z.string().uuid(),
+    tenantId: z.guid(),
     aggregateType: z.literal('membership-tier'),
     payload: tierChangedEventV1PayloadSchema,
   })
@@ -2323,7 +2318,7 @@ export const challengeCompletedEventV1Schema = domainEventMetadataSchema
   .extend({
     type: z.literal('challenge.completed'),
     schemaVersion: z.literal(1),
-    tenantId: z.string().uuid(),
+    tenantId: z.guid(),
     aggregateType: z.literal('challenge-progress'),
     payload: challengeCompletedEventV1PayloadSchema,
   })
@@ -2333,7 +2328,7 @@ export const streakChangedEventV1Schema = domainEventMetadataSchema
   .extend({
     type: z.literal('streak.changed'),
     schemaVersion: z.literal(1),
-    tenantId: z.string().uuid(),
+    tenantId: z.guid(),
     aggregateType: z.literal('membership-streak'),
     payload: streakChangedEventV1PayloadSchema,
   })
@@ -2341,7 +2336,7 @@ export const streakChangedEventV1Schema = domainEventMetadataSchema
 
 const redemptionEventBaseSchema = domainEventMetadataSchema.extend({
   schemaVersion: z.literal(1),
-  tenantId: z.string().uuid(),
+  tenantId: z.guid(),
   aggregateType: z.literal('redemption'),
   payload: redemptionEventV1PayloadSchema,
 });

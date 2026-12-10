@@ -23,3 +23,20 @@ export const iso4217CurrencySchema = z
   .regex(/^[A-Za-z]{3}$/u)
   .transform((value) => value.toUpperCase())
   .refine((value) => iso4217Currencies.has(value), 'Currency must be a recognized ISO-4217 code.');
+
+// Zod 4 requires seconds and a colon in UTC offsets; the public API has always accepted the
+// RFC 3339-like forms validated by Zod 3 (optional seconds, `+0200`). Keep that contract stable.
+const isoDateSource =
+  '((\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-((0[13578]|1[02])-(0[1-9]|[12]\\d|3[01])|(0[469]|11)-(0[1-9]|[12]\\d|30)|(02)-(0[1-9]|1\\d|2[0-8])))';
+const isoTimeSource = '([01]\\d|2[0-3]):[0-5]\\d(:[0-5]\\d(\\.\\d+)?)?';
+const isoDateTimeWithOffset = new RegExp(
+  `^${isoDateSource}T${isoTimeSource}(Z|([+-]\\d{2}:?\\d{2}))$`,
+  'u',
+);
+const isoDateTimeUtc = new RegExp(`^${isoDateSource}T${isoTimeSource}(Z)$`, 'u');
+
+/** ISO 8601 instant. Accepts `Z` and, unless `offset` is false, numeric UTC offsets. */
+export const isoDateTime = (options: { offset?: boolean } = {}) =>
+  z
+    .string()
+    .regex(options.offset === false ? isoDateTimeUtc : isoDateTimeWithOffset, 'Invalid datetime');

@@ -1,21 +1,16 @@
 import { z } from 'zod';
+import { isoDateTime } from './scalars';
 import { customer360FreshnessSchema } from './customer-360';
 
-const uuid = z
-  .string()
-  .uuid()
-  .transform((value) => value.toLowerCase());
+const uuid = z.guid().transform((value) => value.toLowerCase());
 const statuses = z.enum(['ACTIVE', 'SUSPENDED', 'CLOSED']);
 const days = z.number().int().min(1).max(3650);
-const instant = z
-  .string()
-  .datetime({ offset: true })
-  .refine((value) => {
-    const date = new Date(value);
-    return (
-      Number.isFinite(date.getTime()) && date.getUTCFullYear() >= 1 && date.getUTCFullYear() <= 9999
-    );
-  }, 'Invalid supported instant.');
+const instant = isoDateTime().refine((value) => {
+  const date = new Date(value);
+  return (
+    Number.isFinite(date.getTime()) && date.getUTCFullYear() >= 1 && date.getUTCFullYear() <= 9999
+  );
+}, 'Invalid supported instant.');
 export const segmentRuleSchema = z.discriminatedUnion('field', [
   z.object({ field: z.literal('status'), values: z.array(statuses).min(1).max(3) }).strict(),
   z.object({ field: z.literal('joinedAt'), from: instant, to: instant }).strict(),
