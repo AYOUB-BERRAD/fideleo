@@ -136,13 +136,15 @@ CREATE TRIGGER wallet_card_sync_card_revocation_trigger
   EXECUTE FUNCTION fideleo_wallet_card_sync_on_card_revocation();
 
 -- Inscription d'une carte chez un fournisseur, par le Customer propriétaire, au moment où il
--- reçoit son lien « Ajouter à Wallet ». Idempotente. Avec une empreinte, la carte part
--- synchronisée : le lien porte déjà l'état affiché, seul un changement ultérieur sera envoyé.
+-- reçoit son lien « Ajouter à Wallet ». Idempotente. Avec input_start_synced, la carte part
+-- synchronisée : le lien, produit APRÈS cette inscription, porte déjà l'état affiché, et tout
+-- changement postérieur à l'inscription est marqué par les déclencheurs puis envoyé. L'empreinte
+-- reste vide : le premier changement est donc toujours envoyé.
 CREATE FUNCTION fideleo_register_wallet_card_sync(
   input_wallet_card_id uuid,
   input_provider text,
   input_registered_at timestamptz,
-  input_synced_state_hash bytea
+  input_start_synced boolean
 )
 RETURNS void
 LANGUAGE plpgsql
@@ -155,7 +157,7 @@ DECLARE
 BEGIN
   IF owner_customer_id IS NULL OR input_registered_at IS NULL
     OR input_provider NOT IN ('GOOGLE_WALLET', 'APPLE_WALLET')
-    OR (input_synced_state_hash IS NOT NULL AND octet_length(input_synced_state_hash) <> 32)
+    OR input_start_synced IS NULL
   THEN
     RAISE EXCEPTION 'Wallet card sync scope is invalid.' USING ERRCODE = 'insufficient_privilege';
   END IF;
@@ -178,9 +180,9 @@ BEGIN
     created_at, updated_at
   ) VALUES (
     card.id, input_provider, card.tenant_id, card.membership_id, 'ACTIVE', 1,
-    CASE WHEN input_synced_state_hash IS NULL THEN 0 ELSE 1 END,
-    input_synced_state_hash,
-    CASE WHEN input_synced_state_hash IS NULL THEN input_registered_at END,
+    CASE WHEN input_start_synced THEN 1 ELSE 0 END,
+    NULL,
+    CASE WHEN input_start_synced THEN NULL ELSE input_registered_at END,
     0, NULL, NULL, NULL, input_registered_at, input_registered_at
   )
   ON CONFLICT (wallet_card_id, provider) DO NOTHING;
@@ -311,14 +313,14 @@ REVOKE ALL ON FUNCTION fideleo_mark_wallet_card_syncs_dirty(uuid, uuid, uuid) FR
 REVOKE ALL ON FUNCTION fideleo_wallet_card_sync_on_account_change() FROM PUBLIC;
 REVOKE ALL ON FUNCTION fideleo_wallet_card_sync_on_membership_change() FROM PUBLIC;
 REVOKE ALL ON FUNCTION fideleo_wallet_card_sync_on_card_revocation() FROM PUBLIC;
-REVOKE ALL ON FUNCTION fideleo_register_wallet_card_sync(uuid, text, timestamptz, bytea) FROM PUBLIC;
+REVOKE ALL ON FUNCTION fideleo_register_wallet_card_sync(uuid, text, timestamptz, boolean) FROM PUBLIC;
 REVOKE ALL ON FUNCTION fideleo_claim_wallet_card_syncs(text, timestamptz, integer, integer)
   FROM PUBLIC;
 REVOKE ALL ON FUNCTION fideleo_complete_wallet_card_sync(
   uuid, text, text, bigint, timestamptz, text, bytea, text, timestamptz
 ) FROM PUBLIC;
 
-GRANT EXECUTE ON FUNCTION fideleo_register_wallet_card_sync(uuid, text, timestamptz, bytea)
+GRANT EXECUTE ON FUNCTION fideleo_register_wallet_card_sync(uuid, text, timestamptz, boolean)
   TO fideleo_app;
 GRANT EXECUTE ON FUNCTION fideleo_claim_wallet_card_syncs(text, timestamptz, integer, integer)
   TO fideleo_worker;
