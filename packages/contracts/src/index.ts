@@ -17,6 +17,7 @@ export {
   postgresPositiveBigintPattern,
 } from './scalars';
 export * from './pos';
+export * from './wallet-cards';
 const hexColorSchema = z
   .string()
   .regex(/^#[0-9a-fA-F]{6}$/u)
@@ -1831,6 +1832,9 @@ export const apiErrorCodeValues = [
   'TIER_REEVALUATION_OUT_OF_ORDER',
   'TIER_VERSION_IMMUTABLE',
   'VALIDATION_FAILED',
+  'WALLET_CARD_CODE_INVALID',
+  'WALLET_CARD_MEMBERSHIP_INACTIVE',
+  'WALLET_CARD_SCOPE_INVALID',
 ] as const;
 
 export const apiErrorCodeSchema = z.enum(apiErrorCodeValues);
@@ -1997,6 +2001,9 @@ export const apiErrorStatuses = {
   TIER_REEVALUATION_OUT_OF_ORDER: [409],
   TIER_VERSION_IMMUTABLE: [409],
   VALIDATION_FAILED: [422],
+  WALLET_CARD_CODE_INVALID: [409],
+  WALLET_CARD_MEMBERSHIP_INACTIVE: [409],
+  WALLET_CARD_SCOPE_INVALID: [403],
 } as const satisfies Record<ApiErrorCode, readonly number[]>;
 
 export const problemErrorSchema = z

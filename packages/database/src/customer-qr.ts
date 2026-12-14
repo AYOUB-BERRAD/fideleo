@@ -6,6 +6,7 @@ import {
   type QrResolution,
 } from '@fideleo/domain';
 import type { Pool } from 'pg';
+import { staffCanOperateStore } from './store-operation-scope';
 import { withCustomerTransaction, withTenantTransaction } from './tenant-context';
 
 interface ConsumedTokenRow {
@@ -72,33 +73,8 @@ export class PostgresCustomerQrRepository implements CustomerQrRepository {
     expiresAt: Date;
   }): Promise<QrResolution | null> {
     return withTenantTransaction(this.pool, input.tenantId, async (client) => {
-      const scope = await client.query<{ authorized: boolean }>(
-        `SELECT EXISTS (
-           SELECT 1
-           FROM staff_membership
-           JOIN staff_user ON staff_user.id = staff_membership.staff_user_id
-           JOIN store
-             ON store.tenant_id = staff_membership.tenant_id
-            AND store.id = $2
-            AND store.status = 'ACTIVE'
-           WHERE staff_membership.tenant_id = $1
-             AND staff_membership.id = $3
-             AND staff_membership.status = 'ACTIVE'
-             AND staff_membership.role IN ('OWNER', 'MANAGER', 'CASHIER')
-             AND staff_user.status = 'ACTIVE'
-             AND (
-               staff_membership.all_stores
-               OR EXISTS (
-                 SELECT 1 FROM staff_store_scope
-                 WHERE staff_store_scope.tenant_id = staff_membership.tenant_id
-                   AND staff_store_scope.staff_membership_id = staff_membership.id
-                   AND staff_store_scope.store_id = store.id
-               )
-             )
-         ) AS authorized`,
-        [input.tenantId, input.storeId, input.staffMembershipId],
-      );
-      if (!scope.rows[0]?.authorized) {
+      const authorized = await staffCanOperateStore(client, input);
+      if (!authorized) {
         throw new CustomerQrError('QR_SCOPE_INVALID', 'The QR resolution scope is invalid.');
       }
 

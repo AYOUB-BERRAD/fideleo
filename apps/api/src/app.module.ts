@@ -56,6 +56,12 @@ import {
   type CustomerQrOperations,
 } from './customer-qr.controller';
 import {
+  BusinessWalletCardResolutionsController,
+  CustomerWalletCardController,
+  WalletCardDependencies,
+  type WalletCardOperations,
+} from './wallet-cards.controller';
+import {
   CustomerDataRightsController,
   CustomerDataRightsDependencies,
   type CustomerDataRightsOperations,
@@ -181,6 +187,7 @@ export class AppModule {
       membershipOperations?: MembershipOperations;
       consentOperations?: ConsentOperations;
       customerQrOperations?: CustomerQrOperations;
+      walletCardOperations?: WalletCardOperations;
       customerDataRightsOperations?: CustomerDataRightsOperations;
       activityOperations?: ActivityOperations;
       loyaltyAdjustmentOperations?: LoyaltyAdjustmentOperations;
@@ -220,6 +227,8 @@ export class AppModule {
         CustomerQrTokensController,
         CustomerDataRightsController,
         BusinessQrResolutionsController,
+        CustomerWalletCardController,
+        BusinessWalletCardResolutionsController,
         BusinessOperationContextsController,
         TenantsController,
         StoresController,
@@ -316,6 +325,9 @@ export class AppModule {
         options.customerQrOperations
           ? { provide: CustomerQrDependencies, useValue: options.customerQrOperations }
           : CustomerQrDependencies,
+        options.walletCardOperations
+          ? { provide: WalletCardDependencies, useValue: options.walletCardOperations }
+          : WalletCardDependencies,
         options.customerDataRightsOperations
           ? {
               provide: CustomerDataRightsDependencies,

@@ -259,3 +259,52 @@ export class WalletCardProviderSimulator implements WalletCardProvider {
     return this.cards.get(cardId)?.content;
   }
 }
+
+export type WalletCardAccessErrorCode =
+  | 'WALLET_CARD_CODE_INVALID'
+  | 'WALLET_CARD_SCOPE_INVALID'
+  | 'WALLET_CARD_MEMBERSHIP_INACTIVE';
+
+/** Erreurs d'accès à la carte (émission, révocation, lecture en caisse). */
+export class WalletCardAccessError extends Error {
+  constructor(
+    readonly code: WalletCardAccessErrorCode,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'WalletCardAccessError';
+  }
+}
+
+export interface IssuedWalletCardRecord {
+  tenantId: string;
+  revision: bigint;
+}
+
+/** Lecture d'un code de carte en caisse : identifie la Membership, sans aucun droit de remise. */
+export interface WalletCardResolution {
+  resolutionId: string;
+  membershipId: string;
+  membershipStatus: MembershipStatus;
+  expiresAt: Date;
+}
+
+export interface WalletCardRepository {
+  issue(input: {
+    id: string;
+    customerId: string;
+    membershipId: string;
+    codeHash: string;
+    issuedAt: Date;
+  }): Promise<IssuedWalletCardRecord>;
+  revoke(input: { customerId: string; membershipId: string; revokedAt: Date }): Promise<number>;
+  resolve(input: {
+    codeHash: string;
+    tenantId: string;
+    storeId: string;
+    staffMembershipId: string;
+    resolutionId: string;
+    now: Date;
+    expiresAt: Date;
+  }): Promise<WalletCardResolution | null>;
+}
