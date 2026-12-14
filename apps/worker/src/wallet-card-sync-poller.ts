@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { walletCardContentHash } from '@fideleo/application';
 import {
   buildWalletCardContent,
   maximumWalletCardSyncAttempts,
@@ -18,11 +18,6 @@ export interface WalletCardSyncPollMetrics {
   unchanged: number;
   retried: number;
   failed: number;
-}
-
-/** Empreinte stable de l'affichage : une carte inchangée n'est pas renvoyée au fournisseur. */
-export function walletCardContentHash(content: WalletCardContent): string {
-  return createHash('sha256').update(JSON.stringify(content)).digest('hex');
 }
 
 const errorCodePattern = /^[A-Z0-9_]{1,80}$/u;

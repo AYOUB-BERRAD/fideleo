@@ -8,6 +8,7 @@ import {
 import type { Pool } from 'pg';
 import { staffCanOperateStore } from './store-operation-scope';
 import { withCustomerTransaction, withTenantTransaction } from './tenant-context';
+import { loadWalletCardSource } from './wallet-card-sync';
 
 function hashBytes(codeHash: string): Buffer {
   if (!/^[0-9a-f]{64}$/u.test(codeHash))
@@ -116,6 +117,28 @@ export class PostgresWalletCardRepository implements WalletCardRepository {
         membershipStatus: row.status,
         expiresAt: new Date(input.expiresAt),
       };
+    });
+  }
+
+  loadSource(input: Parameters<WalletCardRepository['loadSource']>[0]) {
+    return withTenantTransaction(this.pool, input.tenantId, (client) =>
+      loadWalletCardSource(client, input.tenantId, input.walletCardId, input.now),
+    );
+  }
+
+  async registerSync(input: Parameters<WalletCardRepository['registerSync']>[0]): Promise<void> {
+    const stateHash = input.syncedStateHash === null ? null : hashBytes(input.syncedStateHash);
+    await withCustomerTransaction(this.pool, input.customerId, async (client) => {
+      try {
+        await client.query('SELECT fideleo_register_wallet_card_sync($1, $2, $3, $4)', [
+          input.walletCardId,
+          input.provider,
+          input.registeredAt,
+          stateHash,
+        ]);
+      } catch (error) {
+        mapIssueError(error);
+      }
     });
   }
 }

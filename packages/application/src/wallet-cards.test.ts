@@ -1,13 +1,17 @@
 import {
+  buildWalletCardContent,
   WalletCardAccessError,
+  WalletCardProviderSimulator,
   type Customer,
   type WalletCardRepository,
   type WalletCardResolution,
+  type WalletCardSource,
 } from '@fideleo/domain';
 import { describe, expect, it } from 'vitest';
 import {
   hashWalletCardCode,
   IssueWalletCard,
+  walletCardContentHash,
   ResolveWalletCard,
   RevokeWalletCards,
   WALLET_CARD_RESOLUTION_TTL_MS,
@@ -17,13 +21,39 @@ const now = new Date('2026-12-14T10:00:00.000Z');
 const customer = { id: '6f1c2b8e-1d2a-4c3b-9e4f-5a6b7c8d9e0f' } as Customer;
 const membershipId = '0e1f2a3b-4c5d-4e6f-8a9b-0c1d2e3f4a5b';
 
+const source: WalletCardSource = {
+  tenantId: 'a0b1c2d3-e4f5-4a6b-8c7d-9e0f1a2b3c4d',
+  walletCardId: 'b1c2d3e4-f5a6-4b7c-8d9e-0f1a2b3c4d5e',
+  membershipStatus: 'ACTIVE',
+  cardRevoked: false,
+  merchantName: 'Café Sync',
+  programName: 'Points café',
+  mode: 'POINTS',
+  availableUnits: 4n,
+  nextReward: { name: 'Café offert', costUnits: 10n },
+  holderDisplayName: null,
+  brandColor: '#00838F',
+  logoUrl: null,
+  cardCode: null,
+};
+
 class RecordingRepository implements WalletCardRepository {
   readonly issued: Parameters<WalletCardRepository['issue']>[0][] = [];
   readonly resolved: Parameters<WalletCardRepository['resolve']>[0][] = [];
-  constructor(private readonly resolution: WalletCardResolution | null = null) {}
+  readonly registered: Parameters<WalletCardRepository['registerSync']>[0][] = [];
+  constructor(
+    private readonly resolution: WalletCardResolution | null = null,
+    private readonly loaded: WalletCardSource | null = source,
+  ) {}
+  async loadSource() {
+    return this.loaded;
+  }
+  async registerSync(input: Parameters<WalletCardRepository['registerSync']>[0]) {
+    this.registered.push(input);
+  }
   async issue(input: Parameters<WalletCardRepository['issue']>[0]) {
     this.issued.push(input);
-    return { tenantId: 'tenant', revision: 3n };
+    return { tenantId: source.tenantId, revision: 3n };
   }
   async revoke() {
     return 1;
@@ -36,7 +66,7 @@ class RecordingRepository implements WalletCardRepository {
 
 const dependencies = (repository: WalletCardRepository) => ({
   repository,
-  newId: () => 'id-1',
+  newId: () => source.walletCardId,
   now: () => now,
   randomBytes: (size: number) => new Uint8Array(size).fill(0x42),
 });
@@ -49,10 +79,10 @@ describe('wallet card use cases', () => {
       membershipId,
     );
     expect(issued.code).toMatch(/^FDC1-[A-Z2-7]{26}$/u);
-    expect(issued).toMatchObject({ tenantId: 'tenant', revision: 3n, issuedAt: now });
+    expect(issued).toMatchObject({ tenantId: source.tenantId, revision: 3n, issuedAt: now });
     expect(repository.issued).toEqual([
       {
-        id: 'id-1',
+        id: source.walletCardId,
         customerId: customer.id,
         membershipId,
         codeHash: hashWalletCardCode(issued.code),
@@ -60,11 +90,46 @@ describe('wallet card use cases', () => {
       },
     ]);
     expect(JSON.stringify(repository.issued)).not.toContain(issued.code);
+    expect(issued.googleWalletSaveUrl).toBeNull();
+    expect(repository.registered).toEqual([]);
+  });
+
+  it('returns a Google Wallet link carrying the QR and registers the card as synchronized', async () => {
+    const repository = new RecordingRepository();
+    const googleWallet = new WalletCardProviderSimulator('GOOGLE_WALLET');
+    const issued = await new IssueWalletCard({
+      ...dependencies(repository),
+      googleWallet,
+    }).execute(customer, membershipId);
+    expect(issued.googleWalletSaveUrl).toBe(
+      `https://wallet.invalid/save/card-${source.walletCardId}`,
+    );
+    expect(googleWallet.card(`card-${source.walletCardId}`)?.barcode?.value).toBe(issued.code);
+    expect(repository.registered).toEqual([
+      {
+        customerId: customer.id,
+        walletCardId: source.walletCardId,
+        provider: 'GOOGLE_WALLET',
+        registeredAt: now,
+        syncedStateHash: walletCardContentHash(buildWalletCardContent(source)),
+      },
+    ]);
+    expect(JSON.stringify(repository.registered)).not.toContain(issued.code);
+  });
+
+  it('still issues the card when no link can be produced', async () => {
+    const repository = new RecordingRepository(null, null);
+    const issued = await new IssueWalletCard({
+      ...dependencies(repository),
+      googleWallet: new WalletCardProviderSimulator('GOOGLE_WALLET'),
+    }).execute(customer, membershipId);
+    expect(issued.googleWalletSaveUrl).toBeNull();
+    expect(repository.registered).toEqual([]);
   });
 
   it('normalizes a typed code and bounds the resolution context', async () => {
     const resolution = {
-      resolutionId: 'id-1',
+      resolutionId: source.walletCardId,
       membershipId,
       membershipStatus: 'ACTIVE' as const,
       expiresAt: new Date(now.getTime() + WALLET_CARD_RESOLUTION_TTL_MS),

@@ -317,4 +317,21 @@ export interface WalletCardRepository {
     now: Date;
     expiresAt: Date;
   }): Promise<WalletCardResolution | null>;
+  /** État affichable d'une carte (sans code), lu après autorisation. Null si absente. */
+  loadSource(input: {
+    tenantId: string;
+    walletCardId: string;
+    now: Date;
+  }): Promise<WalletCardSource | null>;
+  /**
+   * Inscrit la carte du Customer chez un fournisseur. Avec `syncedStateHash`, la carte part
+   * synchronisée (le lien « Ajouter à Wallet » porte déjà cet état).
+   */
+  registerSync(input: {
+    customerId: string;
+    walletCardId: string;
+    provider: WalletCardProviderKind;
+    registeredAt: Date;
+    syncedStateHash: string | null;
+  }): Promise<void>;
 }

@@ -23,3 +23,5 @@ export * from './redemptions';
 export * from './pos';
 export * from './pos-webhook';
 export * from './wallet-cards';
+export * from './google-wallet/card-provider';
+export * from './google-wallet/transport';

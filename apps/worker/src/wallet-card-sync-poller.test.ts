@@ -9,7 +9,8 @@ import {
   type WalletCardSyncRepository,
 } from '@fideleo/domain';
 import { describe, expect, it } from 'vitest';
-import { walletCardContentHash, WalletCardSyncPoller } from './wallet-card-sync-poller';
+import { walletCardContentHash } from '@fideleo/application';
+import { WalletCardSyncPoller } from './wallet-card-sync-poller';
 
 const tenantId = '00000000-0000-4000-8000-000000000001';
 const walletCardId = '00000000-0000-4000-8000-000000000002';

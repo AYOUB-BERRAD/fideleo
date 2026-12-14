@@ -3113,6 +3113,11 @@ export interface components {
     CustomerWalletCard: {
       /** @description Code retourné une seule fois : préfixe FDC1 et 128 bits CSPRNG en base32 */
       code: string;
+      /**
+       * Format: uri
+       * @description Lien « Ajouter à Google Wallet » (JWT signé), null tant que Google Wallet n'est pas configuré
+       */
+      googleWalletSaveUrl: string | null;
       /** Format: date-time */
       issuedAt: string;
     };

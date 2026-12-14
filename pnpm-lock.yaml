@@ -179,6 +179,9 @@ importers:
 
   apps/worker:
     dependencies:
+      '@fideleo/application':
+        specifier: workspace:*
+        version: link:../../packages/application
       '@fideleo/config':
         specifier: workspace:*
         version: link:../../packages/config

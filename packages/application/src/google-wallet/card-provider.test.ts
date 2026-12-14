@@ -5,7 +5,7 @@ import {
   GoogleWalletCardProvider,
   googleWalletSaveUrl,
   type GoogleWalletTransport,
-} from './google-wallet-card-provider';
+} from './card-provider';
 
 const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const config = {
