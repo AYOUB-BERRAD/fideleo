@@ -156,7 +156,7 @@ export function buildWalletCardContent(source: WalletCardSource): WalletCardCont
 
   let nextRewardLabel: string | null = null;
   if (reward !== null) {
-    const rewardName = text(reward.name, 'nextReward.name', 80);
+    const rewardName = text(reward.name, 'nextReward.name', 120);
     const missing = reward.costUnits - available;
     nextRewardLabel =
       missing <= 0n
@@ -176,8 +176,8 @@ export function buildWalletCardContent(source: WalletCardSource): WalletCardCont
     cardId: walletCardId(source.walletCardId),
     tenantId: source.tenantId.toLowerCase(),
     state: source.membershipStatus === 'ACTIVE' && !source.cardRevoked ? 'ACTIVE' : 'INACTIVE',
-    merchantName: text(source.merchantName, 'merchantName', 80),
-    programName: text(source.programName, 'programName', 80),
+    merchantName: text(source.merchantName, 'merchantName', 120),
+    programName: text(source.programName, 'programName', 120),
     mode: source.mode,
     balanceLabel: source.mode === 'VISITS' ? 'Tampons' : 'Points',
     balanceValue: formatUnits(available),

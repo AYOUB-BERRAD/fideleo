@@ -232,8 +232,7 @@ BEGIN
 END;
 $$;
 
--- Worker : termine une synchronisation réservée. Un changement survenu pendant le traitement
--- (dirty_version plus récent) laisse la carte due pour un nouveau passage.
+-- Worker : termine une synchronisation réservée (voir le commentaire de la mise à jour ci-dessous).
 CREATE FUNCTION fideleo_complete_wallet_card_sync(
   input_wallet_card_id uuid,
   input_provider text,
@@ -261,6 +260,9 @@ BEGIN
     RAISE EXCEPTION 'Wallet card sync completion input is invalid.' USING ERRCODE = 'P4782';
   END IF;
 
+  -- Un changement survenu pendant l'appel (dirty_version plus récent) n'est jamais abandonné :
+  -- même après un échec définitif de l'ancienne version, la carte reste active et due pour la
+  -- nouvelle, avec un compteur d'essais remis à zéro.
   UPDATE public.wallet_card_sync sync
   SET synced_version = CASE
         WHEN input_outcome = 'SYNCED' THEN GREATEST(sync.synced_version, input_dirty_version)
@@ -269,14 +271,20 @@ BEGIN
       synced_state_hash = CASE
         WHEN input_outcome = 'SYNCED' THEN input_state_hash ELSE sync.synced_state_hash
       END,
-      status = CASE WHEN input_outcome = 'FAILED' THEN 'FAILED' ELSE 'ACTIVE' END,
+      status = CASE
+        WHEN input_outcome = 'FAILED' AND sync.dirty_version <= input_dirty_version THEN 'FAILED'
+        ELSE 'ACTIVE'
+      END,
       due_at = CASE
         WHEN input_outcome = 'RETRY' THEN input_retry_at
-        WHEN input_outcome = 'FAILED' THEN NULL
         WHEN sync.dirty_version > input_dirty_version THEN input_now
         ELSE NULL
       END,
-      attempt_count = CASE WHEN input_outcome = 'SYNCED' THEN 0 ELSE sync.attempt_count + 1 END,
+      attempt_count = CASE
+        WHEN input_outcome = 'SYNCED' THEN 0
+        WHEN input_outcome = 'FAILED' AND sync.dirty_version > input_dirty_version THEN 0
+        ELSE sync.attempt_count + 1
+      END,
       last_error_code = CASE WHEN input_outcome = 'SYNCED' THEN NULL ELSE input_error_code END,
       lease_owner = NULL,
       lease_expires_at = NULL,

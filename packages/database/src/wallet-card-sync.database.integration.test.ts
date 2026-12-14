@@ -344,6 +344,41 @@ describe('PostgreSQL Wallet card sync (FID-78)', () => {
     });
   });
 
+  it('keeps a change made during a failing call active and due', async () => {
+    const card = await issue(customerY, membershipY);
+    await register(customerY, card);
+    const claim = await claimFor(card);
+    if (!claim) throw new Error('expected claim');
+    await ownerPool.query(
+      'UPDATE wallet_card SET revoked_at = $2 WHERE id = $1 AND revoked_at IS NULL',
+      [card, now()],
+    );
+    await sync.complete({
+      claim,
+      owner,
+      now: now(),
+      completion: { outcome: 'FAILED', code: 'WALLET_PROVIDER_REJECTED' },
+    });
+    expect(await syncRow(card)).toMatchObject({
+      status: 'ACTIVE',
+      dirty_version: '2',
+      synced_version: '0',
+      attempt_count: 0,
+      due: true,
+      last_error_code: 'WALLET_PROVIDER_REJECTED',
+    });
+    const next = await claimFor(card);
+    if (!next) throw new Error('expected claim for the newer version');
+    expect(next.dirtyVersion).toBe(2n);
+    await expect(sync.loadSource(next, now())).resolves.toMatchObject({ cardRevoked: true });
+    await sync.complete({
+      claim: next,
+      owner,
+      now: now(),
+      completion: { outcome: 'SYNCED', stateHash: stateHash('revoked') },
+    });
+  });
+
   it('marks the replaced card dirty when the code rotates', async () => {
     const first = await issue(customerY, membershipY);
     await register(customerY, first);

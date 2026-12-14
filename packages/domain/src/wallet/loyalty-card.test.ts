@@ -119,6 +119,20 @@ describe('buildWalletCardContent', () => {
     expect(() => buildWalletCardContent({ ...source, ...override })).toThrow(WalletCardError),
   );
 
+  it('accepts the 120-character names allowed for tenants, programs and rewards', () => {
+    const name = 'N'.repeat(120);
+    const content = buildWalletCardContent({
+      ...source,
+      merchantName: name,
+      programName: name,
+      nextReward: { name, costUnits: 1n },
+    });
+    expect([content.merchantName, content.programName]).toEqual([name, name]);
+    expect(() => buildWalletCardContent({ ...source, merchantName: 'N'.repeat(121) })).toThrow(
+      WalletCardError,
+    );
+  });
+
   it('derives the provider id from the card only', () => {
     expect(walletCardId(source.walletCardId)).not.toContain(source.tenantId);
     expect(() => walletCardId('customer@example.test')).toThrow(WalletCardError);
