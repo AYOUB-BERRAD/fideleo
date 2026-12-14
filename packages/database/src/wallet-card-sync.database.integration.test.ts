@@ -61,14 +61,14 @@ describe('PostgreSQL Wallet card sync (FID-78)', () => {
     customerId: string,
     walletCardId: string,
     provider = 'GOOGLE_WALLET',
-    syncedStateHash: string | null = null,
+    startSynced = false,
   ) {
     return withCustomerTransaction(runtimePool, customerId, (client) =>
       client.query('SELECT fideleo_register_wallet_card_sync($1, $2, $3, $4)', [
         walletCardId,
         provider,
         now(),
-        syncedStateHash ? Buffer.from(syncedStateHash, 'hex') : null,
+        startSynced,
       ]),
     );
   }
@@ -297,7 +297,7 @@ describe('PostgreSQL Wallet card sync (FID-78)', () => {
 
   it('starts synchronized when the save link already carries the displayed state', async () => {
     const card = await issue(customerX, membershipX);
-    await register(customerX, card, 'GOOGLE_WALLET', stateHash('at-issuance'));
+    await register(customerX, card, 'GOOGLE_WALLET', true);
     expect(await syncRow(card)).toMatchObject({
       dirty_version: '1',
       synced_version: '1',
@@ -306,7 +306,8 @@ describe('PostgreSQL Wallet card sync (FID-78)', () => {
     await expect(claimFor(card)).resolves.toBeUndefined();
     await credit(1n);
     const claim = await claimFor(card);
-    expect(claim).toMatchObject({ dirtyVersion: 2n, syncedStateHash: stateHash('at-issuance') });
+    // Sans empreinte, le premier changement est toujours envoyé.
+    expect(claim).toMatchObject({ dirtyVersion: 2n, syncedStateHash: null });
     if (!claim) throw new Error('expected claim');
     await sync.complete({
       claim,
