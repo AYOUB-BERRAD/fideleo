@@ -128,11 +128,16 @@ export class GoogleWalletCardProvider implements WalletCardProvider {
         label: content.balanceLabel,
         balance: { string: content.balanceValue },
       },
-      barcode: {
-        type: 'QR_CODE',
-        value: content.barcode.value,
-        alternateText: content.barcode.alternateText,
-      },
+      // Sans code connu (mise à jour), le QR déjà enregistré chez Google reste inchangé.
+      ...(content.barcode
+        ? {
+            barcode: {
+              type: 'QR_CODE',
+              value: content.barcode.value,
+              alternateText: content.barcode.alternateText,
+            },
+          }
+        : {}),
       textModulesData,
     };
   }
@@ -159,6 +164,7 @@ export class GoogleWalletCardProvider implements WalletCardProvider {
   async saveLink(command: WalletCardCommand): Promise<WalletCardSaveLinkResult> {
     if (command.content.state !== 'ACTIVE')
       return { outcome: 'REJECTED', code: 'WALLET_CARD_INACTIVE' };
+    if (!command.content.barcode) return { outcome: 'REJECTED', code: 'WALLET_CARD_CODE_REQUIRED' };
     try {
       return {
         outcome: 'READY',
@@ -186,6 +192,10 @@ export class GoogleWalletCardProvider implements WalletCardProvider {
         this.loyaltyObject(content),
       );
       if (patched.status !== 404) return this.outcome(patched.status, objectId);
+      // Jamais enregistrée et code inconnu : ne pas créer une carte sans QR. Le client l'ajoutera
+      // par son lien, qui porte le QR ; la synchronisation réessaiera plus tard.
+      if (!content.barcode)
+        return { outcome: 'REJECTED', retryable: true, code: 'WALLET_CARD_NOT_SAVED_YET' };
 
       // Carte jamais enregistrée par le client : créer la classe (409 = déjà là) puis l'objet.
       const created = await this.transport.request(

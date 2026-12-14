@@ -38,8 +38,11 @@ const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{1
 /** Données lues dans PostgreSQL pour composer une carte. Aucune donnée de contact du Customer. */
 export interface WalletCardSource {
   tenantId: string;
-  membershipId: string;
+  /** Identifiant de la carte (`wallet_card.id`) : une rotation de code crée une nouvelle carte. */
+  walletCardId: string;
   membershipStatus: MembershipStatus;
+  /** Carte révoquée ou remplacée : elle reste affichée, mais inactive. */
+  cardRevoked: boolean;
   merchantName: string;
   programName: string;
   mode: ProgramMode;
@@ -51,8 +54,11 @@ export interface WalletCardSource {
   holderDisplayName: string | null;
   brandColor: string;
   logoUrl: string | null;
-  /** Code opaque imprimé dans le QR de la carte (voir ADR-014). */
-  cardCode: string;
+  /**
+   * Code opaque imprimé dans le QR de la carte (voir ADR-014). Connu seulement à l'émission :
+   * null pour une mise à jour, qui ne touche alors pas au QR déjà enregistré chez le fournisseur.
+   */
+  cardCode: string | null;
 }
 
 export interface WalletCardStamps {
@@ -62,7 +68,7 @@ export interface WalletCardStamps {
 
 /** Contenu neutre, traduit ensuite par chaque adaptateur dans le format du fournisseur. */
 export interface WalletCardContent {
-  /** Identifiant stable côté fournisseur, dérivé de la Membership et jamais du Customer. */
+  /** Identifiant stable côté fournisseur, dérivé de la carte et jamais du Customer. */
   cardId: string;
   tenantId: string;
   state: WalletCardState;
@@ -76,7 +82,7 @@ export interface WalletCardContent {
   holderDisplayName: string | null;
   brandColor: string;
   logoUrl: string | null;
-  barcode: { format: 'QR_CODE'; value: string; alternateText: string };
+  barcode: { format: 'QR_CODE'; value: string; alternateText: string } | null;
 }
 
 function invalid(message: string): never {
@@ -117,10 +123,10 @@ export function encodeWalletCardCode(randomBytes: Uint8Array): string {
   return `${walletCardCodePrefix}-${output}`;
 }
 
-/** Identifiant fournisseur stable : un objet Wallet par Membership. */
-export function walletCardId(membershipId: string): string {
-  if (!uuidPattern.test(membershipId)) invalid('membershipId must be a UUID.');
-  return `membership-${membershipId.toLowerCase()}`;
+/** Identifiant fournisseur stable : un objet Wallet par carte émise (rotation = nouvel objet). */
+export function walletCardId(cardId: string): string {
+  if (!uuidPattern.test(cardId)) invalid('walletCardId must be a UUID.');
+  return `card-${cardId.toLowerCase()}`;
 }
 
 function formatUnits(value: bigint): string {
@@ -131,7 +137,8 @@ export function buildWalletCardContent(source: WalletCardSource): WalletCardCont
   if (!uuidPattern.test(source.tenantId)) invalid('tenantId must be a UUID.');
   if (!hexColorPattern.test(source.brandColor.toUpperCase()))
     invalid('brandColor must be a #RRGGBB color.');
-  if (!isWalletCardCode(source.cardCode)) invalid('cardCode has an unsupported format.');
+  if (source.cardCode !== null && !isWalletCardCode(source.cardCode))
+    invalid('cardCode has an unsupported format.');
   if (source.logoUrl !== null && !/^https:\/\/[^\s]+$/u.test(source.logoUrl))
     invalid('logoUrl must be an https URL.');
   if (source.nextReward !== null && source.nextReward.costUnits <= 0n)
@@ -166,9 +173,9 @@ export function buildWalletCardContent(source: WalletCardSource): WalletCardCont
   }
 
   return {
-    cardId: walletCardId(source.membershipId),
+    cardId: walletCardId(source.walletCardId),
     tenantId: source.tenantId.toLowerCase(),
-    state: source.membershipStatus === 'ACTIVE' ? 'ACTIVE' : 'INACTIVE',
+    state: source.membershipStatus === 'ACTIVE' && !source.cardRevoked ? 'ACTIVE' : 'INACTIVE',
     merchantName: text(source.merchantName, 'merchantName', 80),
     programName: text(source.programName, 'programName', 80),
     mode: source.mode,
@@ -182,12 +189,15 @@ export function buildWalletCardContent(source: WalletCardSource): WalletCardCont
         : text(source.holderDisplayName, 'holderDisplayName', 40),
     brandColor: source.brandColor.toUpperCase(),
     logoUrl: source.logoUrl,
-    barcode: {
-      format: 'QR_CODE',
-      value: source.cardCode,
-      // Texte sous le QR : seulement la fin du code, pour une saisie de secours en caisse.
-      alternateText: source.cardCode.slice(-6),
-    },
+    barcode:
+      source.cardCode === null
+        ? null
+        : {
+            format: 'QR_CODE',
+            value: source.cardCode,
+            // Texte sous le QR : le code complet, pour une saisie de secours en caisse.
+            alternateText: source.cardCode,
+          },
   };
 }
 

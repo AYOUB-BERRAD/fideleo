@@ -11,6 +11,7 @@ import {
   PostgresPosInboxRepository,
   PostgresRedemptionExpirationProcessor,
   PostgresTierReevaluationProcessor,
+  PostgresWalletCardSyncRepository,
   PostgresWorkerObservabilityRepository,
 } from '@fideleo/database';
 import { Module } from '@nestjs/common';
@@ -24,12 +25,13 @@ import {
   bullMqConnectionFromUrl,
   type OutboxJobData,
 } from './outbox-dispatcher';
-import { DisabledEmailDeliveryProvider } from '@fideleo/domain';
+import { DisabledEmailDeliveryProvider, DisabledWalletCardProvider } from '@fideleo/domain';
 import { EmailDeliveryPoller } from './communications-delivery-poller';
 import { LoyaltyExpirationPoller } from './expiration-poller';
 import { RedemptionExpirationPoller } from './redemption-expiration-poller';
 import { PosInboxPoller } from './pos-inbox-poller';
 import { TierReevaluationPoller } from './tier-reevaluation-poller';
+import { WalletCardSyncPoller } from './wallet-card-sync-poller';
 import { observeWorkerIteration, workerObservationLog } from './worker-observability';
 
 @Module({})
@@ -86,6 +88,15 @@ async function bootstrap() {
       batchSize: environment.COMMUNICATION_DELIVERY_BATCH_SIZE,
     },
   );
+  // FID-78 : fournisseurs désactivés tant que les comptes Google/Apple Wallet ne sont pas branchés.
+  const walletCardSync = new WalletCardSyncPoller(
+    new PostgresWalletCardSyncRepository(pool, runtimePool),
+    new Map([
+      ['GOOGLE_WALLET', new DisabledWalletCardProvider('GOOGLE_WALLET')],
+      ['APPLE_WALLET', new DisabledWalletCardProvider('APPLE_WALLET')],
+    ] as const),
+    { owner: `wallet-worker-${randomUUID()}`, leaseMs: 60_000, batchSize: 25 },
+  );
   const observations = new PostgresWorkerObservabilityRepository(pool);
   const instanceId = randomUUID();
   let sequence = 0;
@@ -99,7 +110,15 @@ async function bootstrap() {
     while (!stopping) {
       const operationId = randomUUID();
       const observation = await observeWorkerIteration({
-        outbox: async () => (await dispatcher.dispatchOnce()).claimed,
+        // La synchronisation Wallet suit le même principe que l'outbox (PostgreSQL vers un
+        // système externe) et partage sa métrique, la liste des composants étant figée en base.
+        outbox: async () => {
+          const dispatched = await dispatcher.dispatchOnce();
+          const wallet = await walletCardSync.processOnce();
+          if (wallet.claimed !== 0)
+            console.info(JSON.stringify({ code: 'WALLET_CARD_SYNC_ITERATION', ...wallet }));
+          return dispatched.claimed + wallet.claimed;
+        },
         loyalty_expiration: async () => (await expirationPoller.processOnce()).claimedAccounts,
         redemption_expiration: async () => (await redemptionExpirationPoller.processOnce()).claimed,
         pos_inbox: async () => (await posInboxPoller.processOnce()).claimed,

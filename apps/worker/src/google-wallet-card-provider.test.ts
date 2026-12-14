@@ -16,8 +16,9 @@ const config = {
 };
 const content = buildWalletCardContent({
   tenantId: '3f1d8c2a-5b6e-4f70-8a91-b2c3d4e5f607',
-  membershipId: 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d',
+  walletCardId: 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d',
   membershipStatus: 'ACTIVE',
+  cardRevoked: false,
   merchantName: 'Café Atlas',
   programName: 'Carte café',
   mode: 'VISITS',
@@ -84,7 +85,7 @@ describe('GoogleWalletCardProvider', () => {
       id: `${config.issuerId}.${content.cardId}`,
       state: 'ACTIVE',
       loyaltyPoints: { label: 'Tampons', balance: { string: '3' } },
-      barcode: { type: 'QR_CODE', value: content.barcode.value },
+      barcode: { type: 'QR_CODE', value: content.barcode!.value },
       textModulesData: [
         { id: 'stamps', body: '●●●○○' },
         { id: 'next_reward', body: 'Café offert : encore 2 tampons' },
@@ -188,5 +189,27 @@ describe('GoogleWalletCardProvider', () => {
     });
     expect(transport.calls).toHaveLength(2);
     expect(transport.calls.every((call) => call.body.state === 'INACTIVE')).toBe(true);
+  });
+
+  it('updates without touching the QR and never creates a card without QR', async () => {
+    const update = { ...content, barcode: null };
+    const provider = new GoogleWalletCardProvider(config);
+    expect(provider.loyaltyObject(update)).not.toHaveProperty('barcode');
+    await expect(provider.saveLink({ content: update, revision: 1n })).resolves.toEqual({
+      outcome: 'REJECTED',
+      code: 'WALLET_CARD_CODE_REQUIRED',
+    });
+
+    const patched = new RecordingTransport([200]);
+    await expect(
+      new GoogleWalletCardProvider(config, patched).upsert({ content: update, revision: 1n }),
+    ).resolves.toMatchObject({ outcome: 'APPLIED' });
+    expect(patched.calls[0]!.body).not.toHaveProperty('barcode');
+
+    const missing = new RecordingTransport([404]);
+    await expect(
+      new GoogleWalletCardProvider(config, missing).upsert({ content: update, revision: 1n }),
+    ).resolves.toEqual({ outcome: 'REJECTED', retryable: true, code: 'WALLET_CARD_NOT_SAVED_YET' });
+    expect(missing.calls).toHaveLength(1);
   });
 });
