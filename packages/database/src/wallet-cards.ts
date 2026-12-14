@@ -127,14 +127,13 @@ export class PostgresWalletCardRepository implements WalletCardRepository {
   }
 
   async registerSync(input: Parameters<WalletCardRepository['registerSync']>[0]): Promise<void> {
-    const stateHash = input.syncedStateHash === null ? null : hashBytes(input.syncedStateHash);
     await withCustomerTransaction(this.pool, input.customerId, async (client) => {
       try {
         await client.query('SELECT fideleo_register_wallet_card_sync($1, $2, $3, $4)', [
           input.walletCardId,
           input.provider,
           input.registeredAt,
-          stateHash,
+          input.startSynced,
         ]);
       } catch (error) {
         mapIssueError(error);

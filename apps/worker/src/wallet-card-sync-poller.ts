@@ -36,21 +36,28 @@ export class WalletCardSyncPoller {
     private readonly now: () => Date = () => new Date(),
   ) {}
 
+  /**
+   * Réserve une carte à la fois : le bail ne couvre que l'appel en cours, jamais une file de
+   * cartes en attente qu'un autre worker pourrait reprendre pendant qu'un envoi plus ancien est
+   * encore en vol. Le bail doit dépasser la durée maximale d'un envoi (délais du transport).
+   */
   async processOnce(): Promise<WalletCardSyncPollMetrics> {
-    const claims = await this.repository.claimDue({
-      owner: this.options.owner,
-      now: this.now(),
-      leaseMs: this.options.leaseMs,
-      limit: this.options.batchSize,
-    });
     const metrics: WalletCardSyncPollMetrics = {
-      claimed: claims.length,
+      claimed: 0,
       synced: 0,
       unchanged: 0,
       retried: 0,
       failed: 0,
     };
-    for (const claim of claims) {
+    for (let index = 0; index < this.options.batchSize; index++) {
+      const [claim] = await this.repository.claimDue({
+        owner: this.options.owner,
+        now: this.now(),
+        leaseMs: this.options.leaseMs,
+        limit: 1,
+      });
+      if (!claim) break;
+      metrics.claimed++;
       let completion = await this.synchronize(claim, metrics);
       if (completion.outcome !== 'SYNCED')
         completion = { ...completion, code: safeCode(completion.code) };

@@ -324,14 +324,15 @@ export interface WalletCardRepository {
     now: Date;
   }): Promise<WalletCardSource | null>;
   /**
-   * Inscrit la carte du Customer chez un fournisseur. Avec `syncedStateHash`, la carte part
-   * synchronisée (le lien « Ajouter à Wallet » porte déjà cet état).
+   * Inscrit la carte du Customer chez un fournisseur. Avec `startSynced`, la carte part
+   * synchronisée : à appeler AVANT de lire l'état mis dans le lien « Ajouter à Wallet », pour que
+   * tout changement ultérieur soit marqué et envoyé.
    */
   registerSync(input: {
     customerId: string;
     walletCardId: string;
     provider: WalletCardProviderKind;
     registeredAt: Date;
-    syncedStateHash: string | null;
+    startSynced: boolean;
   }): Promise<void>;
 }

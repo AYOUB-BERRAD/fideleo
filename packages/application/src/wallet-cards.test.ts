@@ -1,5 +1,4 @@
 import {
-  buildWalletCardContent,
   WalletCardAccessError,
   WalletCardProviderSimulator,
   type Customer,
@@ -11,7 +10,6 @@ import { describe, expect, it } from 'vitest';
 import {
   hashWalletCardCode,
   IssueWalletCard,
-  walletCardContentHash,
   ResolveWalletCard,
   RevokeWalletCards,
   WALLET_CARD_RESOLUTION_TTL_MS,
@@ -111,7 +109,7 @@ describe('wallet card use cases', () => {
         walletCardId: source.walletCardId,
         provider: 'GOOGLE_WALLET',
         registeredAt: now,
-        syncedStateHash: walletCardContentHash(buildWalletCardContent(source)),
+        startSynced: true,
       },
     ]);
     expect(JSON.stringify(repository.registered)).not.toContain(issued.code);
@@ -124,7 +122,29 @@ describe('wallet card use cases', () => {
       googleWallet: new WalletCardProviderSimulator('GOOGLE_WALLET'),
     }).execute(customer, membershipId);
     expect(issued.googleWalletSaveUrl).toBeNull();
-    expect(repository.registered).toEqual([]);
+  });
+
+  it('registers the card before reading the state put in the link', async () => {
+    const order: string[] = [];
+    const repository = new RecordingRepository();
+    const tracked: WalletCardRepository = {
+      issue: (input) => repository.issue(input),
+      revoke: () => repository.revoke(),
+      resolve: (input) => repository.resolve(input),
+      registerSync: async (input) => {
+        order.push('register');
+        await repository.registerSync(input);
+      },
+      loadSource: async () => {
+        order.push('load');
+        return repository.loadSource();
+      },
+    };
+    await new IssueWalletCard({
+      ...dependencies(tracked),
+      googleWallet: new WalletCardProviderSimulator('GOOGLE_WALLET'),
+    }).execute(customer, membershipId);
+    expect(order).toEqual(['register', 'load']);
   });
 
   it('normalizes a typed code and bounds the resolution context', async () => {

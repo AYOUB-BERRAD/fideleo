@@ -107,7 +107,8 @@ async function bootstrap() {
       ],
       ['APPLE_WALLET', new DisabledWalletCardProvider('APPLE_WALLET')],
     ]),
-    { owner: `wallet-worker-${randomUUID()}`, leaseMs: 60_000, batchSize: 25 },
+    // Bail > pire durée d'un envoi Google (jeton 10 s, 4 requêtes de 15 s, un renouvellement).
+    { owner: `wallet-worker-${randomUUID()}`, leaseMs: 300_000, batchSize: 25 },
   );
   const observations = new PostgresWorkerObservabilityRepository(pool);
   const instanceId = randomUUID();

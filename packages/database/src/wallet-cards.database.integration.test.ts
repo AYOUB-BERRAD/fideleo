@@ -261,19 +261,19 @@ describe('PostgreSQL Wallet cards (FID-78)', () => {
         walletCardId: id,
         provider: 'GOOGLE_WALLET',
         registeredAt: now(),
-        syncedStateHash: hash('state'),
+        startSynced: true,
       });
     await expect(register(customerY)).rejects.toMatchObject({
       code: 'WALLET_CARD_SCOPE_INVALID',
     });
     await register(customerX);
     const row = await ownerPool.query(
-      `SELECT dirty_version::text, synced_version::text, due_at, encode(synced_state_hash, 'hex') AS hash
+      `SELECT dirty_version::text, synced_version::text, due_at, synced_state_hash AS hash
        FROM wallet_card_sync WHERE wallet_card_id = $1`,
       [id],
     );
     expect(row.rows).toEqual([
-      { dirty_version: '1', synced_version: '1', due_at: null, hash: hash('state') },
+      { dirty_version: '1', synced_version: '1', due_at: null, hash: null },
     ]);
   });
 

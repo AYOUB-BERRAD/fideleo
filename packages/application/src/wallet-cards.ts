@@ -73,8 +73,9 @@ export class IssueWalletCard {
   }
 
   /**
-   * Le lien porte la carte complète avec son QR. La carte est ensuite inscrite dans la file de
-   * synchronisation comme déjà à jour : seul un changement ultérieur sera envoyé à Google.
+   * La carte est d'abord inscrite dans la file comme déjà synchronisée, puis son état est lu et mis
+   * dans le lien avec le QR. Tout changement postérieur à l'inscription est donc marqué par les
+   * déclencheurs PostgreSQL et envoyé à Google, même s'il survient pendant la lecture.
    */
   private async googleWalletLink(input: {
     customer: Customer;
@@ -85,6 +86,13 @@ export class IssueWalletCard {
   }): Promise<string | null> {
     const provider = this.dependencies.googleWallet;
     if (!provider) return null;
+    await this.dependencies.repository.registerSync({
+      customerId: input.customer.id,
+      walletCardId: input.walletCardId,
+      provider: provider.kind,
+      registeredAt: input.issuedAt,
+      startSynced: true,
+    });
     const source = await this.dependencies.repository.loadSource({
       tenantId: input.tenantId,
       walletCardId: input.walletCardId,
@@ -95,15 +103,7 @@ export class IssueWalletCard {
       content: buildWalletCardContent({ ...source, cardCode: input.code }),
       revision: 1n,
     });
-    if (link.outcome !== 'READY') return null;
-    await this.dependencies.repository.registerSync({
-      customerId: input.customer.id,
-      walletCardId: input.walletCardId,
-      provider: provider.kind,
-      registeredAt: input.issuedAt,
-      syncedStateHash: walletCardContentHash(buildWalletCardContent(source)),
-    });
-    return link.url;
+    return link.outcome === 'READY' ? link.url : null;
   }
 }
 
