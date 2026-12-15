@@ -18,6 +18,8 @@ const publicDocuments = new Set([
 const uuid = '[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}';
 const directoryPage = new RegExp(`^/discover/(stores|merchants)/${uuid}/?$`, 'i');
 const directoryStoreApi = new RegExp(`^/discover/api/stores/${uuid}$`, 'i');
+// FID-79: public web join (customer sign-in via WorkOS, never a Staff session).
+const joinPage = new RegExp(`^/join/(${uuid}(/(sign-in|carte))?|callback)/?$`, 'i');
 
 export default function proxy(request: NextRequest, event: NextFetchEvent) {
   const path = request.nextUrl.pathname;
@@ -32,7 +34,8 @@ export default function proxy(request: NextRequest, event: NextFetchEvent) {
     (publicDocuments.has(path) ||
       path === '/discover' ||
       path === '/discover/' ||
-      directoryPage.test(path));
+      directoryPage.test(path) ||
+      joinPage.test(path));
   const publicApi =
     (read && directoryStoreApi.test(path)) ||
     (request.method === 'POST' && path === '/discover/api/search');
