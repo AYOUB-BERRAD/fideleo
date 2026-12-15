@@ -1,7 +1,7 @@
 # 00 — Référentiel Fideleo et audit
 
 ## Baseline du 13 septembre 2026
-Responsable produit et décisions : Mahir. Réalisation assistée par Codex. Aucune affectation automatique à Ayoub ou à une équipe historique de QlikTable.
+Responsable produit et décisions : Mahir jusqu'au 15 décembre 2026, puis ayoub, propriétaire du dépôt `AYOUB-BERRAD/fideleo` depuis cette date. Réalisation assistée par Codex et Claude. Aucune affectation automatique à une équipe historique de QlikTable.
 Cette baseline formalise la demande courante, prioritaire sur toute conversation antérieure. Les décisions utilisateur sont acceptées ; les choix complémentaires sont des ADR proposés, explicitement identifiés. Un document publié n’équivaut pas à une validation de toutes les propositions.
 
 ## Audit effectué avant création
@@ -30,7 +30,7 @@ Avant import : relire les projets, chercher nom Fideleo/Fidelio et label fideleo
 Ne pas déplacer ou renommer des éléments QlikTable. La création d’un projet Jira Software n’est pas exposée par l’intégration consultée : le backlog reste prêt à publier dans un projet dédié, non créé à ce stade.
 
 ## Changements et validations
-Toute décision structurante suit un ADR : contexte, options, décision, statut, conséquences, validation, condition de réexamen. Ne jamais transformer un ADR proposé en accepté sans décision de Mahir. Un changement de scope, d’isolation, de ledger, de fournisseur d’identité, d’hébergement ou d’usage IA nécessite un ADR. Les lots sont un ordre de développement ; V1 reste la cible complète décrite dans Scope V1.
+Toute décision structurante suit un ADR : contexte, options, décision, statut, conséquences, validation, condition de réexamen. Ne jamais transformer un ADR proposé en accepté sans décision du responsable produit (ayoub depuis le 15 décembre 2026 ; les ADR acceptés avant cette date l'ont été par Mahir). Un changement de scope, d’isolation, de ledger, de fournisseur d’identité, d’hébergement ou d’usage IA nécessite un ADR. Les lots sont un ordre de développement ; V1 reste la cible complète décrite dans Scope V1.
 
 
 Source Confluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3244034

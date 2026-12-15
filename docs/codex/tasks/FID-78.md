@@ -2,7 +2,7 @@
 
 ## Sources et autorisation
 
-- Jira FID-78 (créé le 10/12/2026). ADR-014 proposé. Décision fournisseurs d'ayoub du 04/12/2026.
+- Jira FID-78 (créé le 10/12/2026). ADR-014 accepté par ayoub le 15/12/2026. Décision fournisseurs d'ayoub du 04/12/2026.
 - ADR-003 : aucune valeur monétaire ; « wallet » = porte-cartes.
 
 ## État
@@ -38,7 +38,7 @@
 ## Risques
 
 - Formats Google `loyaltyClass`/`loyaltyObject` à qualifier en sandbox avant activation.
-- Règle QR (§5) confirmée par ayoub le 14/12/2026 ; ADR-014 en attente de Mahir.
+- Règle QR (§5) confirmée par ayoub le 14/12/2026 ; ADR-014 accepté par ayoub le 15/12/2026.
 - Fermeture ou effacement Customer (FID-27) : les cartes ne sont pas encore révoquées
   automatiquement ; la lecture renvoie l'état CLOSED de la Membership et l'activité est refusée.
   Révocation automatique à ajouter avec l'étape 3b ou 4.
