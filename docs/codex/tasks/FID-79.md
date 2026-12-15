@@ -18,7 +18,7 @@ son adhésion est créée et sa carte Wallet émise (FID-78), puis il l'ajoute �
 ## Dependencies
 
 - Jira : FID-79 (dépend de FID-78).
-- ADRs : ADR-011 (identité client WorkOS), ADR-014 (cartes Wallet, à accepter).
+- ADRs : ADR-011 (identité client WorkOS), ADR-014 (cartes Wallet, accepté le 15/12/2026).
 - Existing modules : `GET /public/directory/stores/{id}`, `POST /tenants/{id}/memberships`,
   `POST /me/memberships/{id}/wallet-card`.
 
