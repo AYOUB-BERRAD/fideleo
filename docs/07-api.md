@@ -317,3 +317,14 @@ La version0 signifie absence de configuration ; conflit412, saisie invalide422, 
 magasin absent404. Chaque écriture acceptée incrémente la version et audite ses métadonnées.
 Le deep link `fideleo://discover/{tenantId}` ouvre une confirmation après authentification ;
 il ne crée aucune adhésion.
+
+## FID-80 — caisses activées par lien ou code (ADR-015, proposé)
+
+`POST /v1/tenants/{tenantId}/stores/{storeId}/terminals` (OWNER, `staff.manage`, session revalidée)
+crée une caisse et renvoie une seule fois `activationToken` (lien, à placer dans le fragment `#`)
+et `activationCode` (`XXXX-XXXX`), valables 24 h. `GET` sur la même ressource liste les caisses sans
+aucun secret ; `POST /v1/tenants/{tenantId}/store-terminals/{terminalId}/revocation` révoque.
+`POST /v1/terminal-activations` est public : il consomme le lien ou le code et renvoie une seule
+fois l'identifiant `fdt_…`. Envoyé en `Authorization: Bearer`, cet identifiant donne sur les routes
+Staff l'identité technique `fideleo-terminal`, CASHIER limitée à son magasin ; il est refusé sur
+toute route Customer et perd tout effet dès la révocation.

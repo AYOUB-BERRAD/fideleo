@@ -1905,6 +1905,29 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/tenants/{tenantId}/store-terminals/{terminalId}/revocation': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tenantId: string;
+        terminalId: string;
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Révoque une caisse : elle perd l'accès dès la requête suivante
+     * @description Session Staff revalidée. Idempotent : revoked=false si la caisse l'était déjà. FID-80, ADR-015 (proposé). Requiert staff.manage (OWNER) ; une caisse n'a jamais ce droit.
+     */
+    post: operations['revokeStoreTerminal'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/tenants/{tenantId}/stores': {
     parameters: {
       query?: never;
@@ -1960,6 +1983,33 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/tenants/{tenantId}/stores/{storeId}/terminals': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        storeId: string;
+        tenantId: string;
+      };
+      cookie?: never;
+    };
+    /**
+     * Liste les caisses d'un magasin, sans aucun secret
+     * @description Au plus 200 caisses, les plus récentes d'abord. Une caisse en attente dont l'échéance est passée apparaît EXPIRED. FID-80, ADR-015 (proposé). Requiert staff.manage (OWNER) ; une caisse n'a jamais ce droit.
+     */
+    get: operations['listStoreTerminals'];
+    put?: never;
+    /**
+     * Crée une caisse de magasin et renvoie une seule fois son lien et son code d'activation
+     * @description Session Staff revalidée. FID-80, ADR-015 (proposé). Requiert staff.manage (OWNER) ; une caisse n'a jamais ce droit. La caisse agit ensuite comme un CASHIER limité à ce magasin. Lien (jeton 256 bits) et code (8 caractères, 40 bits) valent 24 h, à usage unique, et ne sont stockés que hachés.
+     */
+    post: operations['createStoreTerminal'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/tenants/{tenantId}/suspension': {
     parameters: {
       query?: never;
@@ -1971,6 +2021,26 @@ export interface paths {
     put?: never;
     /** Suspend un tenant et audite la suspension */
     post: operations['suspendTenant'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/terminal-activations': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Active une caisse sur l'appareil avec le jeton du lien ou le code
+     * @description Route publique (FID-80, ADR-015 proposé). Exactement un des deux champs. Le lien et le code sont consommés ensemble ; jeton expiré, déjà utilisé, révoqué ou inconnu partagent la même erreur. Renvoie une seule fois l'identifiant de caisse `fdt_…`, à envoyer ensuite en `Authorization: Bearer` sur les routes Staff.
+     */
+    post: operations['activateStoreTerminal'];
     delete?: never;
     options?: never;
     head?: never;
@@ -2153,6 +2223,10 @@ export interface components {
       | 'STORE_INVALID'
       | 'STORE_NOT_FOUND'
       | 'STORE_NOT_OPERATIONAL'
+      | 'STORE_TERMINAL_ACTIVATION_INVALID'
+      | 'STORE_TERMINAL_NOT_FOUND'
+      | 'STORE_TERMINAL_SCOPE_INVALID'
+      | 'STORE_TERMINAL_STORE_INACTIVE'
       | 'STORE_VERSION_CONFLICT'
       | 'STORE_VERSION_REQUIRED'
       | 'STREAK_INVALID'
@@ -2495,6 +2569,13 @@ export interface components {
       /** @description Texte trim, sans contrôles ni caractères de formatage. Aucun HTML interprété. */
       body: string;
     };
+    CreatedStoreTerminal: {
+      activationCode: string;
+      /** Format: date-time */
+      activationExpiresAt: string;
+      activationToken: string;
+      terminal: components['schemas']['StoreTerminal'];
+    };
     CreateLoyaltyProgramRequest: {
       name: string;
     };
@@ -2531,6 +2612,9 @@ export interface components {
       hours: components['schemas']['WeeklyHours'];
       name: string;
       timezone: string;
+    };
+    CreateStoreTerminalRequest: {
+      label: string;
     };
     CreateTenantRequest: {
       brandConfiguration: components['schemas']['BrandConfiguration'];
@@ -4117,6 +4201,52 @@ export interface components {
       /** Format: date-time */
       updatedAt: string;
       version: string;
+    };
+    StoreTerminal: {
+      /** Format: date-time */
+      activatedAt: string | null;
+      /** Format: date-time */
+      activationExpiresAt: string | null;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: uuid */
+      id: string;
+      label: string;
+      /** Format: date-time */
+      lastSeenAt: string | null;
+      /** Format: date-time */
+      revokedAt: string | null;
+      /** @enum {unknown} */
+      status: 'PENDING' | 'EXPIRED' | 'ACTIVE' | 'REVOKED';
+      /** Format: uuid */
+      storeId: string;
+    };
+    StoreTerminalActivation: {
+      /** Format: date-time */
+      activatedAt: string;
+      credential: string;
+      label: string;
+      /** Format: uuid */
+      storeId: string;
+      storeName: string;
+      /** Format: uuid */
+      tenantId: string;
+      tenantName: string;
+      /** Format: uuid */
+      terminalId: string;
+    };
+    StoreTerminalActivationRequest:
+      | {
+          activationToken: string;
+        }
+      | {
+          activationCode: string;
+        };
+    StoreTerminalList: {
+      items: components['schemas']['StoreTerminal'][];
+    };
+    StoreTerminalRevocation: {
+      revoked: boolean;
     };
     StreakLateReview: {
       /** Format: uuid */
@@ -9921,6 +10051,58 @@ export interface operations {
       };
     };
   };
+  revokeStoreTerminal: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tenantId: string;
+        terminalId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Révocation appliquée ou déjà faite */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['StoreTerminalRevocation'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      /** @description Staff sans staff.manage, caisse ou autre tenant */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Caisse absente de ce tenant */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Portée invalide */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      503: components['responses']['IdentityProviderProblem'];
+    };
+  };
   createStore: {
     parameters: {
       query?: never;
@@ -10161,6 +10343,104 @@ export interface operations {
       503: components['responses']['IdentityProviderProblem'];
     };
   };
+  listStoreTerminals: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        storeId: string;
+        tenantId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Caisses du magasin */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['StoreTerminalList'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      /** @description Staff sans staff.manage, caisse ou autre tenant */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Portée invalide */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  createStoreTerminal: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        storeId: string;
+        tenantId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CreateStoreTerminalRequest'];
+      };
+    };
+    responses: {
+      /** @description Caisse en attente d'activation */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CreatedStoreTerminal'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      /** @description Staff sans staff.manage, caisse ou autre tenant */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Magasin inactif ou d'un autre tenant */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Libellé ou portée invalide */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      503: components['responses']['IdentityProviderProblem'];
+    };
+  };
   suspendTenant: {
     parameters: {
       query?: never;
@@ -10202,6 +10482,48 @@ export interface operations {
         };
       };
       503: components['responses']['IdentityProviderProblem'];
+    };
+  };
+  activateStoreTerminal: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['StoreTerminalActivationRequest'];
+      };
+    };
+    responses: {
+      /** @description Caisse active */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['StoreTerminalActivation'];
+        };
+      };
+      /** @description Lien ou code inutilisable */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Requête mal formée */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
     };
   };
 }
