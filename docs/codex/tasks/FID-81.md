@@ -18,7 +18,7 @@ en 4 écrans (planche « écrans Essaouira » validée le 15 décembre 2026).
 
 ## Dependencies
 
-- Jira : FID-81. ADR : ADR-016 (proposé), ADR-011 (WorkOS), ADR-005 (RLS).
+- Jira : FID-81. ADR : ADR-016 (accepté), ADR-011 (WorkOS), ADR-005 (RLS).
 - Existing modules : création d'enseigne FID-19, onboarding marchand FID-74, adhésion web FID-79.
 
 ## Durable decisions
@@ -39,6 +39,6 @@ en 4 écrans (planche « écrans Essaouira » validée le 15 décembre 2026).
 
 ## Handoff
 
-- ADR-016 doit être accepté par ayoub avant le merge.
+- ADR-016 accepté par ayoub le 15 décembre 2026.
 - WorkOS : activer Google, Apple et le lien magique dans AuthKit ; l'URI de retour `/callback`
   sert aussi à l'inscription.

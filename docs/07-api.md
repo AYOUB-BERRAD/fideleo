@@ -329,7 +329,7 @@ fois l'identifiant `fdt_…`. Envoyé en `Authorization: Bearer`, cet identifian
 Staff l'identité technique `fideleo-terminal`, CASHIER limitée à son magasin ; il est refusé sur
 toute route Customer et perd tout effet dès la révocation.
 
-## FID-81 — inscription commerçant en libre-service (ADR-016, proposé)
+## FID-81 — inscription commerçant en libre-service (ADR-016, accepté)
 
 `POST /business/signup` (session Staff WorkOS, sans `X-Tenant-Id`) crée en une transaction
 l'enseigne (`fr-MA`, `#00838F`, identifiant `nom-xxxxxx`), la StaffMembership OWNER de l'appelant,
