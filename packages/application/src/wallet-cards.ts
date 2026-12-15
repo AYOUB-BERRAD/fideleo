@@ -1,8 +1,11 @@
 import {
+  buildWalletCardContent,
   encodeWalletCardCode,
   isWalletCardCode,
   WalletCardAccessError,
   type Customer,
+  type WalletCardContent,
+  type WalletCardProvider,
   type WalletCardRepository,
   type WalletCardResolution,
 } from '@fideleo/domain';
@@ -16,6 +19,13 @@ export interface WalletCardDependencies {
   newId: () => string;
   now: () => Date;
   randomBytes?: (size: number) => Uint8Array;
+  /** Google Wallet, seulement si configuré (sinon aucun lien n'est proposé). */
+  googleWallet?: WalletCardProvider | null;
+}
+
+/** Empreinte stable de l'affichage : une carte inchangée n'est pas renvoyée au fournisseur. */
+export function walletCardContentHash(content: WalletCardContent): string {
+  return createHash('sha256').update(JSON.stringify(content)).digest('hex');
 }
 
 export function hashWalletCardCode(code: string): string {
@@ -27,6 +37,8 @@ export interface IssuedWalletCard {
   tenantId: string;
   revision: bigint;
   issuedAt: Date;
+  /** Lien « Ajouter à Google Wallet », ou null si Google Wallet n'est pas configuré. */
+  googleWalletSaveUrl: string | null;
 }
 
 /** Émet (ou renouvelle) le code de carte d'une Membership du Customer connecté. */
@@ -36,14 +48,62 @@ export class IssueWalletCard {
   async execute(customer: Customer, membershipId: string): Promise<IssuedWalletCard> {
     const issuedAt = this.dependencies.now();
     const code = encodeWalletCardCode((this.dependencies.randomBytes ?? randomBytes)(16));
+    const walletCardId = this.dependencies.newId();
     const record = await this.dependencies.repository.issue({
-      id: this.dependencies.newId(),
+      id: walletCardId,
       customerId: customer.id,
       membershipId,
       codeHash: hashWalletCardCode(code),
       issuedAt,
     });
-    return { code, tenantId: record.tenantId, revision: record.revision, issuedAt };
+    const googleWalletSaveUrl = await this.googleWalletLink({
+      customer,
+      walletCardId,
+      tenantId: record.tenantId,
+      code,
+      issuedAt,
+    });
+    return {
+      code,
+      tenantId: record.tenantId,
+      revision: record.revision,
+      issuedAt,
+      googleWalletSaveUrl,
+    };
+  }
+
+  /**
+   * La carte est d'abord inscrite dans la file comme déjà synchronisée, puis son état est lu et mis
+   * dans le lien avec le QR. Tout changement postérieur à l'inscription est donc marqué par les
+   * déclencheurs PostgreSQL et envoyé à Google, même s'il survient pendant la lecture.
+   */
+  private async googleWalletLink(input: {
+    customer: Customer;
+    walletCardId: string;
+    tenantId: string;
+    code: string;
+    issuedAt: Date;
+  }): Promise<string | null> {
+    const provider = this.dependencies.googleWallet;
+    if (!provider) return null;
+    await this.dependencies.repository.registerSync({
+      customerId: input.customer.id,
+      walletCardId: input.walletCardId,
+      provider: provider.kind,
+      registeredAt: input.issuedAt,
+      startSynced: true,
+    });
+    const source = await this.dependencies.repository.loadSource({
+      tenantId: input.tenantId,
+      walletCardId: input.walletCardId,
+      now: input.issuedAt,
+    });
+    if (!source) return null;
+    const link = await provider.saveLink({
+      content: buildWalletCardContent({ ...source, cardCode: input.code }),
+      revision: 1n,
+    });
+    return link.outcome === 'READY' ? link.url : null;
   }
 }
 

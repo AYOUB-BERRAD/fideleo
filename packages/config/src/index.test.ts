@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { parseApiEnvironment, parseWorkerEnvironment, parseWorkOsEnvironment } from './index';
+import {
+  parseApiEnvironment,
+  parseGoogleWalletEnvironment,
+  parseWorkerEnvironment,
+  parseWorkOsEnvironment,
+} from './index';
 
 const validEnvironment = {
   DATABASE_URL: 'postgresql://app:secret@localhost:5432/fideleo',
@@ -138,5 +143,60 @@ describe('parseWorkOsEnvironment', () => {
         WORKOS_AUTHKIT_ISSUER: 'https://api.workos.com',
       }),
     ).toThrow('distinct WorkOS applications');
+  });
+});
+
+describe('parseGoogleWalletEnvironment', () => {
+  // Fausse clé construite à l'exécution pour ne pas déclencher le détecteur de secrets.
+  const fakePem = `-----BEGIN ${'PRIVATE'} KEY-----\nTEST\n-----END ${'PRIVATE'} KEY-----\n`;
+  const key = Buffer.from(
+    JSON.stringify({
+      type: 'service_account',
+      client_email: 'wallet@fideleo-test.iam.gserviceaccount.com',
+      private_key: fakePem,
+    }),
+  ).toString('base64');
+  const google = {
+    GOOGLE_WALLET_ISSUER_ID: '3388000000012345678',
+    GOOGLE_WALLET_SERVICE_ACCOUNT_KEY_BASE64: key,
+    GOOGLE_WALLET_ORIGINS: 'https://fideleo.ma, https://www.fideleo.ma',
+  };
+
+  it('stays disabled without any variable', () => {
+    expect(parseGoogleWalletEnvironment(validEnvironment)).toBeNull();
+  });
+
+  it('decodes the service account key and the allowed origins', () => {
+    expect(parseGoogleWalletEnvironment({ ...validEnvironment, ...google })).toEqual({
+      issuerId: '3388000000012345678',
+      serviceAccountEmail: 'wallet@fideleo-test.iam.gserviceaccount.com',
+      privateKeyPem: fakePem,
+      origins: ['https://fideleo.ma', 'https://www.fideleo.ma'],
+    });
+  });
+
+  it('refuses a partial configuration, a broken key and plain http origins', () => {
+    expect(() =>
+      parseGoogleWalletEnvironment({ GOOGLE_WALLET_ISSUER_ID: '3388000000012345678' }),
+    ).toThrow('together');
+    const broken = Buffer.from(JSON.stringify({ private_key: `${fakePem}SECRET` })).toString(
+      'base64',
+    );
+    const error = (() => {
+      try {
+        parseGoogleWalletEnvironment({
+          ...google,
+          GOOGLE_WALLET_SERVICE_ACCOUNT_KEY_BASE64: broken,
+        });
+      } catch (caught) {
+        return String(caught);
+      }
+      return '';
+    })();
+    expect(error).toContain('not a service account key');
+    expect(error).not.toContain('SECRET');
+    expect(() =>
+      parseGoogleWalletEnvironment({ ...google, GOOGLE_WALLET_ORIGINS: 'http://fideleo.ma' }),
+    ).toThrow('https origins');
   });
 });

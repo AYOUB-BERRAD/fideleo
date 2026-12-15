@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
-import { parseWorkerEnvironment } from '@fideleo/config';
+import { createGoogleWalletCardProvider } from '@fideleo/application';
+import { parseGoogleWalletEnvironment, parseWorkerEnvironment } from '@fideleo/config';
 import {
   PostgresCrmExportProcessor,
   PostgresCampaignPreparationProcessor,
@@ -25,7 +26,12 @@ import {
   bullMqConnectionFromUrl,
   type OutboxJobData,
 } from './outbox-dispatcher';
-import { DisabledEmailDeliveryProvider, DisabledWalletCardProvider } from '@fideleo/domain';
+import {
+  DisabledEmailDeliveryProvider,
+  DisabledWalletCardProvider,
+  type WalletCardProvider,
+  type WalletCardProviderKind,
+} from '@fideleo/domain';
 import { EmailDeliveryPoller } from './communications-delivery-poller';
 import { LoyaltyExpirationPoller } from './expiration-poller';
 import { RedemptionExpirationPoller } from './redemption-expiration-poller';
@@ -88,14 +94,21 @@ async function bootstrap() {
       batchSize: environment.COMMUNICATION_DELIVERY_BATCH_SIZE,
     },
   );
-  // FID-78 : fournisseurs désactivés tant que les comptes Google/Apple Wallet ne sont pas branchés.
+  // FID-78 : Google Wallet seulement si ses secrets sont configurés ; Apple reste désactivé.
+  const googleWallet = parseGoogleWalletEnvironment(process.env);
   const walletCardSync = new WalletCardSyncPoller(
     new PostgresWalletCardSyncRepository(pool, runtimePool),
-    new Map([
-      ['GOOGLE_WALLET', new DisabledWalletCardProvider('GOOGLE_WALLET')],
+    new Map<WalletCardProviderKind, WalletCardProvider>([
+      [
+        'GOOGLE_WALLET',
+        googleWallet
+          ? createGoogleWalletCardProvider(googleWallet, fetch)
+          : new DisabledWalletCardProvider('GOOGLE_WALLET'),
+      ],
       ['APPLE_WALLET', new DisabledWalletCardProvider('APPLE_WALLET')],
-    ] as const),
-    { owner: `wallet-worker-${randomUUID()}`, leaseMs: 60_000, batchSize: 25 },
+    ]),
+    // Bail > pire durée d'un envoi Google (jeton 10 s, 4 requêtes de 15 s, un renouvellement).
+    { owner: `wallet-worker-${randomUUID()}`, leaseMs: 300_000, batchSize: 25 },
   );
   const observations = new PostgresWorkerObservabilityRepository(pool);
   const instanceId = randomUUID();

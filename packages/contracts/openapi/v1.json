@@ -8275,14 +8275,21 @@
       },
       "CustomerWalletCard": {
         "type": "object",
-        "required": ["code", "issuedAt"],
+        "required": ["code", "issuedAt", "googleWalletSaveUrl"],
         "properties": {
           "code": {
             "type": "string",
             "pattern": "^FDC1-[A-Z2-7]{26}$",
             "description": "Code retourné une seule fois : préfixe FDC1 et 128 bits CSPRNG en base32"
           },
-          "issuedAt": { "type": "string", "format": "date-time" }
+          "issuedAt": { "type": "string", "format": "date-time" },
+          "googleWalletSaveUrl": {
+            "type": ["string", "null"],
+            "format": "uri",
+            "maxLength": 16384,
+            "pattern": "^https://pay\\.google\\.com/gp/v/save/",
+            "description": "Lien « Ajouter à Google Wallet » (JWT signé), null tant que Google Wallet n'est pas configuré"
+          }
         },
         "additionalProperties": false
       },

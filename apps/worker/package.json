@@ -9,6 +9,7 @@
     "start": "node --env-file=../../.env.example --env-file-if-exists=../../.env dist/main.js"
   },
   "dependencies": {
+    "@fideleo/application": "workspace:*",
     "@fideleo/config": "workspace:*",
     "@fideleo/database": "workspace:*",
     "@fideleo/domain": "workspace:*",

@@ -1,5 +1,10 @@
-import { IssueWalletCard, ResolveWalletCard, RevokeWalletCards } from '@fideleo/application';
-import { parseApiEnvironment } from '@fideleo/config';
+import {
+  createGoogleWalletCardProvider,
+  IssueWalletCard,
+  ResolveWalletCard,
+  RevokeWalletCards,
+} from '@fideleo/application';
+import { parseApiEnvironment, parseGoogleWalletEnvironment } from '@fideleo/config';
 import {
   parseBusinessWalletCardResolutionRequest,
   type BusinessWalletCardResolutionResponse,
@@ -38,7 +43,10 @@ import { mapAccessError, StaffAuthorization } from './staff-authorization';
 
 /** Carte Wallet (FID-78, ADR-014) : code de carte par Membership et lecture en caisse. */
 export interface WalletCardOperations {
-  issue(customer: Customer, membershipId: string): Promise<{ code: string; issuedAt: Date }>;
+  issue(
+    customer: Customer,
+    membershipId: string,
+  ): Promise<{ code: string; issuedAt: Date; googleWalletSaveUrl: string | null }>;
   revoke(customer: Customer, membershipId: string): Promise<number>;
   resolve(input: {
     code: string;
@@ -57,10 +65,12 @@ export class WalletCardDependencies implements WalletCardOperations, OnModuleDes
 
   constructor() {
     this.pool = new Pool({ connectionString: parseApiEnvironment(process.env).DATABASE_URL });
+    const googleWallet = parseGoogleWalletEnvironment(process.env);
     const dependencies = {
       repository: new PostgresWalletCardRepository(this.pool),
       newId: randomUUID,
       now: () => new Date(),
+      googleWallet: googleWallet ? createGoogleWalletCardProvider(googleWallet, fetch) : null,
     };
     this.issueCard = new IssueWalletCard(dependencies);
     this.revokeCards = new RevokeWalletCards(dependencies);
@@ -157,7 +167,11 @@ export class CustomerWalletCardController {
     const membershipId = membershipIdParam(membershipValue, currentRequestId);
     try {
       const issued = await this.cards.issue(await this.customers.current(identity), membershipId);
-      return { code: issued.code, issuedAt: issued.issuedAt.toISOString() };
+      return {
+        code: issued.code,
+        issuedAt: issued.issuedAt.toISOString(),
+        googleWalletSaveUrl: issued.googleWalletSaveUrl,
+      };
     } catch (error) {
       return mapWalletCardError(error, currentRequestId, 'customer');
     }

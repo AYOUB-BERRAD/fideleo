@@ -45,6 +45,7 @@ describe('PostgreSQL Wallet cards (FID-78)', () => {
     const tenants = `SELECT id FROM tenant WHERE slug LIKE $1`;
     for (const table of [
       'wallet_card_resolution',
+      'wallet_card_sync',
       'wallet_card',
       'wallet_card_revision',
       'membership',
@@ -239,6 +240,41 @@ describe('PostgreSQL Wallet cards (FID-78)', () => {
     await expect(
       repository.revoke({ customerId: customerY, membershipId: membershipXA, revokedAt: now() }),
     ).rejects.toBeInstanceOf(WalletCardAccessError);
+  });
+
+  it('registers a card for Wallet updates only for its owner', async () => {
+    const id = randomUUID();
+    await repository.issue({
+      id,
+      customerId: customerX,
+      membershipId: membershipXA,
+      codeHash: hash(newCode()),
+      issuedAt: now(),
+    });
+    // Sans programme publié, la carte n'a rien à afficher.
+    await expect(
+      repository.loadSource({ tenantId: tenantA, walletCardId: id, now: now() }),
+    ).resolves.toBeNull();
+    const register = (customerId: string) =>
+      repository.registerSync({
+        customerId,
+        walletCardId: id,
+        provider: 'GOOGLE_WALLET',
+        registeredAt: now(),
+        startSynced: true,
+      });
+    await expect(register(customerY)).rejects.toMatchObject({
+      code: 'WALLET_CARD_SCOPE_INVALID',
+    });
+    await register(customerX);
+    const row = await ownerPool.query(
+      `SELECT dirty_version::text, synced_version::text, due_at, synced_state_hash AS hash
+       FROM wallet_card_sync WHERE wallet_card_id = $1`,
+      [id],
+    );
+    expect(row.rows).toEqual([
+      { dirty_version: '1', synced_version: '1', due_at: null, hash: null },
+    ]);
   });
 
   it('refuses issuance for an inactive Membership and reports the status when read', async () => {

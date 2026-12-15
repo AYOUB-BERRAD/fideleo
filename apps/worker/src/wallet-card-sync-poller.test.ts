@@ -9,7 +9,8 @@ import {
   type WalletCardSyncRepository,
 } from '@fideleo/domain';
 import { describe, expect, it } from 'vitest';
-import { walletCardContentHash, WalletCardSyncPoller } from './wallet-card-sync-poller';
+import { walletCardContentHash } from '@fideleo/application';
+import { WalletCardSyncPoller } from './wallet-card-sync-poller';
 
 const tenantId = '00000000-0000-4000-8000-000000000001';
 const walletCardId = '00000000-0000-4000-8000-000000000002';
@@ -49,8 +50,10 @@ class MemoryRepository implements WalletCardSyncRepository {
     private readonly claims: ClaimedWalletCardSync[],
     private readonly loaded: WalletCardSource | null | Error = source,
   ) {}
-  async claimDue() {
-    return this.claims.splice(0);
+  readonly limits: number[] = [];
+  async claimDue(input: { limit: number }) {
+    this.limits.push(input.limit);
+    return this.claims.splice(0, input.limit);
   }
   async loadSource() {
     if (this.loaded instanceof Error) throw this.loaded;
@@ -81,6 +84,18 @@ const failing = (result: Awaited<ReturnType<WalletCardProvider['upsert']>> | Err
   }) satisfies WalletCardProvider;
 
 describe('WalletCardSyncPoller (FID-78)', () => {
+  it('leases one card at a time, up to the batch size', async () => {
+    const repository = new MemoryRepository([claim(), claim(), claim()]);
+    const metrics = await new WalletCardSyncPoller(
+      repository,
+      new Map([['GOOGLE_WALLET', new WalletCardProviderSimulator()]]),
+      { owner: 'test-worker', leaseMs: 300_000, batchSize: 2 },
+      () => fixedNow,
+    ).processOnce();
+    expect(metrics.claimed).toBe(2);
+    expect(repository.limits).toEqual([1, 1]);
+  });
+
   it('pushes the card without its QR and records the displayed state hash', async () => {
     const repository = new MemoryRepository([claim()]);
     const provider = new WalletCardProviderSimulator('GOOGLE_WALLET');

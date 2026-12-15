@@ -102,3 +102,60 @@ export function parseWorkOsEnvironment(
 ): WorkOsEnvironment {
   return workOsEnvironmentSchema.parse(environment);
 }
+
+const googleWalletKeys = [
+  'GOOGLE_WALLET_ISSUER_ID',
+  'GOOGLE_WALLET_SERVICE_ACCOUNT_KEY_BASE64',
+  'GOOGLE_WALLET_ORIGINS',
+] as const;
+
+const googleWalletEnvironmentSchema = z.object({
+  GOOGLE_WALLET_ISSUER_ID: z.string().regex(/^\d{1,32}$/u),
+  GOOGLE_WALLET_SERVICE_ACCOUNT_KEY_BASE64: z.string().min(1).max(16_384),
+  GOOGLE_WALLET_ORIGINS: z.string().min(1).max(1_024),
+});
+
+const googleServiceAccountKeySchema = z.object({
+  client_email: z.string().email(),
+  private_key: z.string().regex(/^-----BEGIN [A-Z ]*PRIVATE KEY-----\n/u),
+});
+
+export interface GoogleWalletEnvironment {
+  issuerId: string;
+  serviceAccountEmail: string;
+  privateKeyPem: string;
+  origins: string[];
+}
+
+/**
+ * Google Wallet (FID-78, ADR-014) : facultatif. Sans aucune variable, la carte reste désactivée ;
+ * une configuration partielle est refusée. La clé du compte de service (fichier JSON encodé en
+ * base64) vient du gestionnaire de secrets, jamais du dépôt.
+ */
+export function parseGoogleWalletEnvironment(
+  environment: Record<string, string | undefined>,
+): GoogleWalletEnvironment | null {
+  const present = googleWalletKeys.filter((key) => (environment[key] ?? '') !== '');
+  if (present.length === 0) return null;
+  if (present.length !== googleWalletKeys.length)
+    throw new Error(`Google Wallet needs ${googleWalletKeys.join(', ')} together.`);
+  const value = googleWalletEnvironmentSchema.parse(environment);
+  let key: z.infer<typeof googleServiceAccountKeySchema>;
+  try {
+    key = googleServiceAccountKeySchema.parse(
+      JSON.parse(Buffer.from(value.GOOGLE_WALLET_SERVICE_ACCOUNT_KEY_BASE64, 'base64').toString()),
+    );
+  } catch {
+    // Ne jamais citer le contenu : il contient la clé privée.
+    throw new Error('GOOGLE_WALLET_SERVICE_ACCOUNT_KEY_BASE64 is not a service account key.');
+  }
+  const origins = value.GOOGLE_WALLET_ORIGINS.split(',').map((origin) => origin.trim());
+  if (origins.some((origin) => !/^https:\/\/[A-Za-z0-9.-]+(?::\d+)?$/u.test(origin)))
+    throw new Error('GOOGLE_WALLET_ORIGINS must list https origins.');
+  return {
+    issuerId: value.GOOGLE_WALLET_ISSUER_ID,
+    serviceAccountEmail: key.client_email,
+    privateKeyPem: key.private_key,
+    origins,
+  };
+}

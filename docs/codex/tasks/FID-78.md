@@ -18,16 +18,20 @@
   routes `POST /me/memberships/{id}/wallet-card`, `.../wallet-card/revocation` et
   `POST /business/wallet-card-resolutions` (permission `qr.resolve`). Contrôle de périmètre caisse
   factorisé avec le QR (`store-operation-scope.ts`).
-- **Étape 3a (cette branche)** : migration `0051` (`wallet_card_sync`, déclencheurs sur
+- **Étape 3a (PR #56)** : migration `0051` (`wallet_card_sync`, déclencheurs sur
   `ledger_entry`, `loyalty_hold`, `membership.status` et `wallet_card.revoked_at`, fonctions
   `fideleo_register_wallet_card_sync` pour le Customer, `fideleo_claim_wallet_card_syncs` et
   `fideleo_complete_wallet_card_sync` pour le worker) ; lecture de l'état affichable
   (`wallet-card-sync.ts`) ; `WalletCardSyncPoller` branché dans le worker avec les fournisseurs
   désactivés (métrique partagée avec `outbox`, la liste des composants étant figée en base).
   Contenu de carte : objet par carte émise (`card-<uuid>`), QR seulement à l'émission.
-- Étape 3b : transport OAuth Google, configuration (facultative) des fournisseurs, lien
-  « Ajouter à Google Wallet » renvoyé après émission avec inscription dans la file, adaptateur
-  Passinstance (Apple).
+- **Étape 3b (cette branche)** : adaptateur Google déplacé dans `packages/application`
+  (`google-wallet/`) pour l'API et le worker ; jeton OAuth du compte de service (JWT bearer,
+  RFC 7523) et transport `fetch` vers `walletobjects` ; configuration facultative
+  `GOOGLE_WALLET_ISSUER_ID`, `GOOGLE_WALLET_SERVICE_ACCOUNT_KEY_BASE64`, `GOOGLE_WALLET_ORIGINS`
+  (tout ou rien, vide = désactivé). L'émission renvoie `googleWalletSaveUrl` (null sans
+  configuration) et inscrit la carte dans la file comme déjà synchronisée.
+- Étape 3c : adaptateur Passinstance (Apple Wallet), sur le même port.
 - Étape 4 : remise de récompense en caisse pour un client sans application (code à 4 chiffres),
   qualification sandbox puis activation.
 

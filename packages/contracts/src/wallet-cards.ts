@@ -7,6 +7,13 @@ export const customerWalletCardSchema = z
   .object({
     code: z.string().regex(new RegExp(walletCardCodePattern, 'u')),
     issuedAt: z.string().datetime({ offset: true }),
+    /** Lien « Ajouter à Google Wallet », null tant que Google Wallet n'est pas configuré. */
+    googleWalletSaveUrl: z
+      .string()
+      .url()
+      .startsWith('https://pay.google.com/gp/v/save/')
+      .max(16_384)
+      .nullable(),
   })
   .strict();
 export type CustomerWalletCardResponse = z.infer<typeof customerWalletCardSchema>;

@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { walletCardContentHash } from '@fideleo/application';
 import {
   buildWalletCardContent,
   maximumWalletCardSyncAttempts,
@@ -20,11 +20,6 @@ export interface WalletCardSyncPollMetrics {
   failed: number;
 }
 
-/** Empreinte stable de l'affichage : une carte inchangée n'est pas renvoyée au fournisseur. */
-export function walletCardContentHash(content: WalletCardContent): string {
-  return createHash('sha256').update(JSON.stringify(content)).digest('hex');
-}
-
 const errorCodePattern = /^[A-Z0-9_]{1,80}$/u;
 const safeCode = (code: string): string =>
   errorCodePattern.test(code) ? code : 'WALLET_PROVIDER_ERROR';
@@ -41,21 +36,28 @@ export class WalletCardSyncPoller {
     private readonly now: () => Date = () => new Date(),
   ) {}
 
+  /**
+   * Réserve une carte à la fois : le bail ne couvre que l'appel en cours, jamais une file de
+   * cartes en attente qu'un autre worker pourrait reprendre pendant qu'un envoi plus ancien est
+   * encore en vol. Le bail doit dépasser la durée maximale d'un envoi (délais du transport).
+   */
   async processOnce(): Promise<WalletCardSyncPollMetrics> {
-    const claims = await this.repository.claimDue({
-      owner: this.options.owner,
-      now: this.now(),
-      leaseMs: this.options.leaseMs,
-      limit: this.options.batchSize,
-    });
     const metrics: WalletCardSyncPollMetrics = {
-      claimed: claims.length,
+      claimed: 0,
       synced: 0,
       unchanged: 0,
       retried: 0,
       failed: 0,
     };
-    for (const claim of claims) {
+    for (let index = 0; index < this.options.batchSize; index++) {
+      const [claim] = await this.repository.claimDue({
+        owner: this.options.owner,
+        now: this.now(),
+        leaseMs: this.options.leaseMs,
+        limit: 1,
+      });
+      if (!claim) break;
+      metrics.claimed++;
       let completion = await this.synchronize(claim, metrics);
       if (completion.outcome !== 'SYNCED')
         completion = { ...completion, code: safeCode(completion.code) };

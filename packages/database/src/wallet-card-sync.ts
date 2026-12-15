@@ -79,7 +79,7 @@ export class PostgresWalletCardSyncRepository implements WalletCardSyncRepositor
   }
 }
 
-async function loadWalletCardSource(
+export async function loadWalletCardSource(
   client: PoolClient,
   tenantId: string,
   walletCardId: string,
