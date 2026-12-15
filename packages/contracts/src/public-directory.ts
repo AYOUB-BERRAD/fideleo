@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isoDateTime } from './scalars';
 const text = (max: number) =>
   z
     .string()
@@ -7,7 +8,7 @@ const text = (max: number) =>
     .max(max)
     .refine((v) => !/\p{Cc}/u.test(v));
 export const directoryCategorySchema = z.enum(['FOOD', 'RETAIL', 'BEAUTY', 'SERVICES', 'OTHER']);
-export const directoryStoreInputSchema = z
+const directoryStoreFieldsSchema = z
   .object({
     published: z.boolean(),
     category: directoryCategorySchema,
@@ -18,15 +19,17 @@ export const directoryStoreInputSchema = z
     longitude: z.number().finite().min(-180).max(180).nullable(),
     visibility: z.enum(['ALWAYS', 'OPEN_ONLY']),
   })
-  .strict()
-  .refine((v) => (v.latitude === null) === (v.longitude === null));
+  .strict();
+export const directoryStoreInputSchema = directoryStoreFieldsSchema.refine(
+  (v) => (v.latitude === null) === (v.longitude === null),
+);
 export type DirectoryStoreInput = z.infer<typeof directoryStoreInputSchema>;
 export const directorySearchSchema = z
   .object({
     query: z.string().trim().max(120).default(''),
     city: z.string().trim().max(80).default(''),
     category: directoryCategorySchema.optional(),
-    tenantId: z.string().uuid().optional(),
+    tenantId: z.guid().optional(),
     nearby: z
       .object({
         latitude: z.number().finite().min(-90).max(90),
@@ -41,21 +44,23 @@ export const directorySearchSchema = z
   })
   .strict();
 export type DirectorySearch = z.infer<typeof directorySearchSchema>;
-export const publicStoreSchema = directoryStoreInputSchema
-  .innerType()
+export const publicStoreSchema = directoryStoreFieldsSchema
   .omit({ published: true, visibility: true })
   .extend({
-    id: z.string().uuid(),
-    tenantId: z.string().uuid(),
+    id: z.guid(),
+    tenantId: z.guid(),
     tenantName: z.string(),
     name: z.string(),
     timezone: z.string(),
-    hours: z.record(z.array(z.object({ opensAt: z.string(), closesAt: z.string() }).strict())),
+    hours: z.record(
+      z.string(),
+      z.array(z.object({ opensAt: z.string(), closesAt: z.string() }).strict()),
+    ),
     isOpen: z.boolean(),
     distanceKm: z.number().nullable(),
     program: z
       .object({
-        id: z.string().uuid(),
+        id: z.guid(),
         name: z.string(),
         version: z.number().int(),
         mode: z.enum(['POINTS', 'VISITS']),
@@ -68,7 +73,7 @@ export const publicDirectoryPageSchema = z
   .object({
     items: z.array(publicStoreSchema),
     nextCursor: z.string().nullable(),
-    asOf: z.string().datetime(),
+    asOf: isoDateTime({ offset: false }),
   })
   .strict();
 export type PublicDirectoryPage = z.infer<typeof publicDirectoryPageSchema>;
@@ -79,7 +84,7 @@ export const directorySettingsSchema = z
     stores: z.array(
       z
         .object({
-          id: z.string().uuid(),
+          id: z.guid(),
           name: z.string(),
           status: z.enum(['ACTIVE', 'SUSPENDED']),
           version: z.number().int().min(0),

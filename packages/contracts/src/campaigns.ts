@@ -1,12 +1,8 @@
 import { z } from 'zod';
+import { isoDateTime } from './scalars';
 import { segmentDefinitionSchema } from './segments';
-const uuid = z
-  .string()
-  .uuid()
-  .transform((value) => value.toLowerCase());
-const instant = z
-  .string()
-  .datetime({ offset: true })
+const uuid = z.guid().transform((value) => value.toLowerCase());
+const instant = isoDateTime()
   .refine((value) => {
     const date = new Date(value);
     return (

@@ -1,7 +1,8 @@
 import { z } from 'zod';
+import { isoDateTime } from './scalars';
 
-const instant = z.string().datetime({ offset: true });
-const uuid = z.string().uuid();
+const instant = isoDateTime();
+const uuid = z.guid();
 const text = z
   .string()
   .trim()

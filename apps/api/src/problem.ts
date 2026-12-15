@@ -39,6 +39,17 @@ export function problem(
   );
 }
 
+// Keep the public `errors[].code` values published before the Zod 4 upgrade.
+function legacyIssueCode(code: string, issue: object): string {
+  if (code === 'invalid_format') return 'invalid_string';
+  if (code === 'invalid_value')
+    return 'values' in issue && Array.isArray(issue.values) && issue.values.length === 1
+      ? 'invalid_literal'
+      : 'invalid_enum_value';
+  if (code === 'invalid_union' && 'discriminator' in issue) return 'invalid_union_discriminator';
+  return code;
+}
+
 export function asValidationErrors(error: unknown): ProblemDetail['errors'] {
   if (
     typeof error !== 'object' ||
@@ -53,7 +64,7 @@ export function asValidationErrors(error: unknown): ProblemDetail['errors'] {
     const path = 'path' in issue && Array.isArray(issue.path) ? issue.path.join('.') : '$';
     const code =
       'code' in issue && typeof issue.code === 'string'
-        ? issue.code.toUpperCase()
+        ? legacyIssueCode(issue.code, issue).toUpperCase()
         : 'INVALID_VALUE';
     return { path: path || '$', code };
   });
