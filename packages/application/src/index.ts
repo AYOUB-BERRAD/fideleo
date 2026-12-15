@@ -22,3 +22,4 @@ export * from './engagement-simulation';
 export * from './redemptions';
 export * from './pos';
 export * from './pos-webhook';
+export * from './wallet-cards';

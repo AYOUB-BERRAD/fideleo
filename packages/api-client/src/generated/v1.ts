@@ -791,6 +791,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/business/wallet-card-resolutions': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Lit le code d'une carte Wallet en caisse et renvoie la Membership du commerce
+     * @description Audience Staff uniquement. Requiert qr.resolve, un staff de caisse actif (OWNER, MANAGER, CASHIER) et un store ACTIVE dans son scope. Le code reste valable à chaque passage ; chaque lecture est journalisée. Codes inconnus, révoqués ou d'un autre commerce partagent la même erreur. Aucune PII ni remise de récompense.
+     */
+    post: operations['resolveWalletCard'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/customer/session': {
     parameters: {
       query?: never;
@@ -1202,6 +1222,46 @@ export interface paths {
     get: operations['getMyMembershipStreaks'];
     put?: never;
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/me/memberships/{membershipId}/wallet-card': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Émet ou renouvelle le code de la carte Wallet d'une Membership (FID-78)
+     * @description Audience Customer uniquement, Membership ACTIVE du Customer connecté. Le code brut est retourné une seule fois ; seul son hash SHA-256 est persisté. Une nouvelle émission révoque la carte active précédente. Le code identifie la Membership en caisse et ne permet aucune remise de récompense (ADR-014).
+     */
+    post: operations['issueMyWalletCard'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/me/memberships/{membershipId}/wallet-card/revocation': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Révoque la carte Wallet active d'une Membership (perte ou partage)
+     * @description Audience Customer uniquement. Idempotent : sans carte active, revokedCount vaut 0. Le Customer peut ensuite émettre une nouvelle carte.
+     */
+    post: operations['revokeMyWalletCard'];
     delete?: never;
     options?: never;
     head?: never;
@@ -2108,7 +2168,10 @@ export interface components {
       | 'TIER_PROGRAM_UNAVAILABLE'
       | 'TIER_REEVALUATION_OUT_OF_ORDER'
       | 'TIER_VERSION_IMMUTABLE'
-      | 'VALIDATION_FAILED';
+      | 'VALIDATION_FAILED'
+      | 'WALLET_CARD_CODE_INVALID'
+      | 'WALLET_CARD_MEMBERSHIP_INACTIVE'
+      | 'WALLET_CARD_SCOPE_INVALID';
     BrandConfiguration: {
       /** Format: uri */
       logoUrl?: string;
@@ -2282,6 +2345,30 @@ export interface components {
         id: string;
         name: string;
       }[];
+    };
+    BusinessWalletCardResolution: {
+      /** Format: date-time */
+      expiresAt: string;
+      /** Format: uuid */
+      membershipId: string;
+      /** @enum {unknown} */
+      membershipStatus: 'ACTIVE' | 'SUSPENDED' | 'CLOSED';
+      /** Format: uuid */
+      resolutionId: string;
+    };
+    BusinessWalletCardResolutionRequest: {
+      /** @description Code lu dans le QR ou saisi ; espaces autour et minuscules normalisés avant validation (^FDC1-[A-Z2-7]{26}$) */
+      code: string;
+      /**
+       * Format: uuid
+       * @description Store ACTIVE à revalider contre le tenant et le scope Staff
+       */
+      storeId: string;
+      /**
+       * Format: uuid
+       * @description Sélection à revalider; ne confère aucune autorisation
+       */
+      tenantId: string;
     };
     /** @description PREPARED is internal, timestamped preparation only, never sent/delivered or a durable consent authorization. audienceCount is the frozen candidate count, never an eligible-recipient count. No recipient IDs or contact data are exposed. */
     Campaign: {
@@ -3022,6 +3109,15 @@ export interface components {
       /** Format: date-time */
       expiresAt: string;
       refreshToken: string;
+    };
+    CustomerWalletCard: {
+      /** @description Code retourné une seule fois : préfixe FDC1 et 128 bits CSPRNG en base32 */
+      code: string;
+      /** Format: date-time */
+      issuedAt: string;
+    };
+    CustomerWalletCardRevocation: {
+      revokedCount: number;
     };
     DailyHours: components['schemas']['OpeningInterval'][];
     DependencyChecks: {
@@ -6559,6 +6655,59 @@ export interface operations {
       503: components['responses']['IdentityProviderProblem'];
     };
   };
+  resolveWalletCard: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['BusinessWalletCardResolutionRequest'];
+      };
+    };
+    responses: {
+      /** @description Membership identifiée ; contexte de lecture valable 3 minutes */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['BusinessWalletCardResolution'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      /** @description Staff, permission, tenant ou scope store non autorisé */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Code inconnu, révoqué ou d'un autre commerce */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Payload de carte mal formé */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      503: components['responses']['IdentityProviderProblem'];
+    };
+  };
   getCustomerSession: {
     parameters: {
       query?: never;
@@ -7463,6 +7612,99 @@ export interface operations {
           'application/problem+json': components['schemas']['Problem'];
         };
       };
+    };
+  };
+  issueMyWalletCard: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        membershipId: components['parameters']['MembershipId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Code de carte de 128 bits émis */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CustomerWalletCard'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      /** @description Membership introuvable pour ce Customer */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Membership non ACTIVE */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Identifiant de Membership mal formé */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      503: components['responses']['IdentityProviderProblem'];
+    };
+  };
+  revokeMyWalletCard: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        membershipId: components['parameters']['MembershipId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Cartes révoquées */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CustomerWalletCardRevocation'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      /** @description Membership introuvable pour ce Customer */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Identifiant de Membership mal formé */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      503: components['responses']['IdentityProviderProblem'];
     };
   };
   listCustomerMerchants: {

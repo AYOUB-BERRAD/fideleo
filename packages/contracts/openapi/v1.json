@@ -465,6 +465,143 @@
         }
       }
     },
+    "/me/memberships/{membershipId}/wallet-card": {
+      "post": {
+        "operationId": "issueMyWalletCard",
+        "summary": "Émet ou renouvelle le code de la carte Wallet d'une Membership (FID-78)",
+        "description": "Audience Customer uniquement, Membership ACTIVE du Customer connecté. Le code brut est retourné une seule fois ; seul son hash SHA-256 est persisté. Une nouvelle émission révoque la carte active précédente. Le code identifie la Membership en caisse et ne permet aucune remise de récompense (ADR-014).",
+        "security": [{ "workOsBearer": [] }],
+        "x-fideleo-audience": "customer",
+        "parameters": [{ "$ref": "#/components/parameters/MembershipId" }],
+        "responses": {
+          "201": {
+            "description": "Code de carte de 128 bits émis",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CustomerWalletCard" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "404": {
+            "description": "Membership introuvable pour ce Customer",
+            "x-fideleo-error-codes": ["MEMBERSHIP_NOT_FOUND"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "409": {
+            "description": "Membership non ACTIVE",
+            "x-fideleo-error-codes": ["WALLET_CARD_MEMBERSHIP_INACTIVE"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "422": {
+            "description": "Identifiant de Membership mal formé",
+            "x-fideleo-error-codes": ["VALIDATION_FAILED"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "503": { "$ref": "#/components/responses/IdentityProviderProblem" }
+        }
+      }
+    },
+    "/me/memberships/{membershipId}/wallet-card/revocation": {
+      "post": {
+        "operationId": "revokeMyWalletCard",
+        "summary": "Révoque la carte Wallet active d'une Membership (perte ou partage)",
+        "description": "Audience Customer uniquement. Idempotent : sans carte active, revokedCount vaut 0. Le Customer peut ensuite émettre une nouvelle carte.",
+        "security": [{ "workOsBearer": [] }],
+        "x-fideleo-audience": "customer",
+        "parameters": [{ "$ref": "#/components/parameters/MembershipId" }],
+        "responses": {
+          "200": {
+            "description": "Cartes révoquées",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CustomerWalletCardRevocation" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "404": {
+            "description": "Membership introuvable pour ce Customer",
+            "x-fideleo-error-codes": ["MEMBERSHIP_NOT_FOUND"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "422": {
+            "description": "Identifiant de Membership mal formé",
+            "x-fideleo-error-codes": ["VALIDATION_FAILED"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "503": { "$ref": "#/components/responses/IdentityProviderProblem" }
+        }
+      }
+    },
+    "/business/wallet-card-resolutions": {
+      "post": {
+        "operationId": "resolveWalletCard",
+        "summary": "Lit le code d'une carte Wallet en caisse et renvoie la Membership du commerce",
+        "description": "Audience Staff uniquement. Requiert qr.resolve, un staff de caisse actif (OWNER, MANAGER, CASHIER) et un store ACTIVE dans son scope. Le code reste valable à chaque passage ; chaque lecture est journalisée. Codes inconnus, révoqués ou d'un autre commerce partagent la même erreur. Aucune PII ni remise de récompense.",
+        "security": [{ "workOsBearer": [] }],
+        "x-fideleo-audience": "staff",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/BusinessWalletCardResolutionRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Membership identifiée ; contexte de lecture valable 3 minutes",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/BusinessWalletCardResolution" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "403": {
+            "description": "Staff, permission, tenant ou scope store non autorisé",
+            "x-fideleo-error-codes": [
+              "STAFF_ACCESS_DENIED",
+              "STAFF_IDENTITY_REVOKED",
+              "STAFF_MEMBERSHIP_REVOKED",
+              "STAFF_SCOPE_REQUIRED",
+              "STAFF_STATE_INVALID",
+              "STAFF_STORE_FORBIDDEN",
+              "WALLET_CARD_SCOPE_INVALID"
+            ],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "409": {
+            "description": "Code inconnu, révoqué ou d'un autre commerce",
+            "x-fideleo-error-codes": ["WALLET_CARD_CODE_INVALID"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "422": {
+            "description": "Payload de carte mal formé",
+            "x-fideleo-error-codes": ["VALIDATION_FAILED"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "503": { "$ref": "#/components/responses/IdentityProviderProblem" }
+        }
+      }
+    },
     "/business/qr-resolutions": {
       "post": {
         "operationId": "resolveCustomerQrToken",
@@ -8136,6 +8273,57 @@
           }
         ]
       },
+      "CustomerWalletCard": {
+        "type": "object",
+        "required": ["code", "issuedAt"],
+        "properties": {
+          "code": {
+            "type": "string",
+            "pattern": "^FDC1-[A-Z2-7]{26}$",
+            "description": "Code retourné une seule fois : préfixe FDC1 et 128 bits CSPRNG en base32"
+          },
+          "issuedAt": { "type": "string", "format": "date-time" }
+        },
+        "additionalProperties": false
+      },
+      "CustomerWalletCardRevocation": {
+        "type": "object",
+        "required": ["revokedCount"],
+        "properties": { "revokedCount": { "type": "integer", "minimum": 0 } },
+        "additionalProperties": false
+      },
+      "BusinessWalletCardResolutionRequest": {
+        "type": "object",
+        "required": ["code", "tenantId", "storeId"],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Code lu dans le QR ou saisi ; espaces autour et minuscules normalisés avant validation (^FDC1-[A-Z2-7]{26}$)"
+          },
+          "tenantId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Sélection à revalider; ne confère aucune autorisation"
+          },
+          "storeId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Store ACTIVE à revalider contre le tenant et le scope Staff"
+          }
+        },
+        "additionalProperties": false
+      },
+      "BusinessWalletCardResolution": {
+        "type": "object",
+        "required": ["resolutionId", "membershipId", "membershipStatus", "expiresAt"],
+        "properties": {
+          "resolutionId": { "type": "string", "format": "uuid" },
+          "membershipId": { "type": "string", "format": "uuid" },
+          "membershipStatus": { "enum": ["ACTIVE", "SUSPENDED", "CLOSED"] },
+          "expiresAt": { "type": "string", "format": "date-time" }
+        },
+        "additionalProperties": false
+      },
       "BusinessOperationContextList": {
         "type": "object",
         "additionalProperties": false,
@@ -10257,7 +10445,10 @@
           "TIER_PROGRAM_UNAVAILABLE",
           "TIER_REEVALUATION_OUT_OF_ORDER",
           "TIER_VERSION_IMMUTABLE",
-          "VALIDATION_FAILED"
+          "VALIDATION_FAILED",
+          "WALLET_CARD_CODE_INVALID",
+          "WALLET_CARD_MEMBERSHIP_INACTIVE",
+          "WALLET_CARD_SCOPE_INVALID"
         ],
         "x-fideleo-statuses": {
         "CAMPAIGN_INVALID": [422],
@@ -10418,7 +10609,10 @@
           "TIER_PROGRAM_UNAVAILABLE": [404],
           "TIER_REEVALUATION_OUT_OF_ORDER": [409],
           "TIER_VERSION_IMMUTABLE": [409],
-          "VALIDATION_FAILED": [422]
+          "VALIDATION_FAILED": [422],
+          "WALLET_CARD_CODE_INVALID": [409],
+          "WALLET_CARD_MEMBERSHIP_INACTIVE": [409],
+          "WALLET_CARD_SCOPE_INVALID": [403]
         }
       },
       "ProblemError": {

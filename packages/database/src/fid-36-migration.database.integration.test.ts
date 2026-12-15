@@ -99,6 +99,7 @@ describe('FID-36 review-fix migration upgrade from 0019', () => {
         '0047_fid_50_communications_delivery.sql',
         '0048_fid_50_delivery_claim_conflict.sql',
         '0049_fid_50_resend_offline_adapter.sql',
+        '0050_fid_78_wallet_cards.sql',
       ],
       pending: [],
     });
