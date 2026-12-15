@@ -56,6 +56,10 @@ import {
   type CustomerQrOperations,
 } from './customer-qr.controller';
 import {
+  MerchantSignupController,
+  MerchantSignupDependencies,
+} from './merchant-signup.controller';
+import {
   StoreTerminalActivationsController,
   StoreTerminalAwareSessionAuthenticator,
   StoreTerminalDependencies,
@@ -240,6 +244,7 @@ export class AppModule {
         StoreTerminalsController,
         StoreTerminalActivationsController,
         BusinessOperationContextsController,
+        MerchantSignupController,
         TenantsController,
         StoresController,
         ProgramsController,
@@ -276,6 +281,7 @@ export class AppModule {
         CampaignDependencies,
         CrmGovernanceDependencies,
         TenantDependencies,
+        MerchantSignupDependencies,
         StoreDependencies,
         StaffAuthorization,
         BusinessOperationContextDependencies,

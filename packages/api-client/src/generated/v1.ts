@@ -791,6 +791,30 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/business/signup': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Liste les inscriptions commerçant à reprendre (enseigne sans magasin actif)
+     * @description FID-81, ADR-016 proposé. Seulement les enseignes dont l'appelant est Owner, créées par l'inscription et encore sans magasin actif.
+     */
+    get: operations['listPendingMerchantSignups'];
+    put?: never;
+    /**
+     * Crée l'enseigne d'un commerçant inscrit en libre-service
+     * @description FID-81, ADR-016 proposé. Enseigne, Owner, profil commerce (métier, ville, quartier, WhatsApp) et audit créés dans une seule transaction. Le magasin, le programme et la récompense suivent l'onboarding.
+     */
+    post: operations['signUpMerchant'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/business/wallet-card-resolutions': {
     parameters: {
       query?: never;
@@ -2252,6 +2276,16 @@ export interface components {
       primaryColor: string;
       secondaryColor?: string;
     };
+    /** @enum {string} */
+    BusinessActivity:
+      | 'CAFE'
+      | 'BARBER'
+      | 'BEAUTY_INSTITUTE'
+      | 'DRY_CLEANING'
+      | 'BAKERY'
+      | 'CAR_WASH'
+      | 'GYM'
+      | 'OTHER';
     BusinessMembershipProfile: {
       /** Format: date-time */
       closedAt: string | null;
@@ -3568,6 +3602,28 @@ export interface components {
       /** Format: uuid */
       storeId: string | null;
     };
+    MerchantSignup: {
+      /** Format: date-time */
+      createdAt: string;
+      profile: {
+        activity: components['schemas']['BusinessActivity'];
+        city: string;
+        district: string | null;
+        whatsappPhone: string;
+      };
+      slug: string;
+      /** Format: uuid */
+      tenantId: string;
+      tenantName: string;
+    };
+    MerchantSignupRequest: {
+      activity: components['schemas']['BusinessActivity'];
+      businessName: string;
+      city: string;
+      district?: string | null;
+      /** @description Numéro marocain du commerce, normalisé en +212XXXXXXXXX. */
+      whatsappPhone: string;
+    };
     OnboardingReadiness: {
       checks: {
         /** @enum {string} */
@@ -3590,6 +3646,15 @@ export interface components {
     OpeningInterval: {
       closesAt: string;
       opensAt: string;
+    };
+    PendingMerchantSignups: {
+      items: {
+        /** Format: date-time */
+        createdAt: string;
+        /** Format: uuid */
+        tenantId: string;
+        tenantName: string;
+      }[];
     };
     /**
      * @description Code ISO-4217 canonique en majuscules
@@ -6788,6 +6853,71 @@ export interface operations {
       403: components['responses']['AuthorizationProblem'];
       422: components['responses']['RewardValidationProblem'];
       503: components['responses']['IdentityProviderProblem'];
+    };
+  };
+  listPendingMerchantSignups: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Inscriptions à reprendre */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PendingMerchantSignups'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+    };
+  };
+  signUpMerchant: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['MerchantSignupRequest'];
+      };
+    };
+    responses: {
+      /** @description Enseigne et profil commerce créés */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['MerchantSignup'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['AuthorizationProblem'];
+      /** @description Identifiant d'enseigne déjà utilisé, réessayer */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Payload invalide */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
     };
   };
   resolveWalletCard: {

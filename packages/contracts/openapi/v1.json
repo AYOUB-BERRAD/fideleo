@@ -715,6 +715,61 @@
         }
       }
     },
+    "/business/signup": {
+      "get": {
+        "operationId": "listPendingMerchantSignups",
+        "summary": "Liste les inscriptions commerçant à reprendre (enseigne sans magasin actif)",
+        "description": "FID-81, ADR-016 proposé. Seulement les enseignes dont l'appelant est Owner, créées par l'inscription et encore sans magasin actif.",
+        "security": [{ "workOsBearer": [] }],
+        "responses": {
+          "200": {
+            "description": "Inscriptions à reprendre",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PendingMerchantSignups" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" }
+        }
+      },
+      "post": {
+        "operationId": "signUpMerchant",
+        "summary": "Crée l'enseigne d'un commerçant inscrit en libre-service",
+        "description": "FID-81, ADR-016 proposé. Enseigne, Owner, profil commerce (métier, ville, quartier, WhatsApp) et audit créés dans une seule transaction. Le magasin, le programme et la récompense suivent l'onboarding.",
+        "security": [{ "workOsBearer": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/MerchantSignupRequest" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Enseigne et profil commerce créés",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/MerchantSignup" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "403": { "$ref": "#/components/responses/AuthorizationProblem" },
+          "409": {
+            "description": "Identifiant d'enseigne déjà utilisé, réessayer",
+            "x-fideleo-error-codes": ["TENANT_SLUG_CONFLICT"],
+            "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+          },
+          "422": {
+            "description": "Payload invalide",
+            "x-fideleo-error-codes": ["VALIDATION_FAILED"],
+            "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+          }
+        }
+      }
+    },
     "/tenants": {
       "post": {
         "operationId": "createTenant",
@@ -7943,6 +7998,69 @@
       "additionalProperties": false
     }
   ]
+},
+"BusinessActivity": {
+  "type": "string",
+  "enum": ["CAFE", "BARBER", "BEAUTY_INSTITUTE", "DRY_CLEANING", "BAKERY", "CAR_WASH", "GYM", "OTHER"]
+},
+"MerchantSignupRequest": {
+  "type": "object",
+  "required": ["businessName", "activity", "city", "whatsappPhone"],
+  "properties": {
+    "businessName": { "type": "string", "minLength": 1, "maxLength": 120 },
+    "activity": { "$ref": "#/components/schemas/BusinessActivity" },
+    "city": { "type": "string", "minLength": 1, "maxLength": 80 },
+    "district": { "type": ["string", "null"], "maxLength": 80 },
+    "whatsappPhone": {
+      "type": "string",
+      "minLength": 9,
+      "maxLength": 20,
+      "description": "Numéro marocain du commerce, normalisé en +212XXXXXXXXX."
+    }
+  },
+  "additionalProperties": false
+},
+"MerchantSignup": {
+  "type": "object",
+  "required": ["tenantId", "tenantName", "slug", "profile", "createdAt"],
+  "properties": {
+    "tenantId": { "type": "string", "format": "uuid" },
+    "tenantName": { "type": "string", "minLength": 1, "maxLength": 120 },
+    "slug": { "type": "string", "minLength": 3, "maxLength": 63 },
+    "profile": {
+      "type": "object",
+      "required": ["activity", "city", "district", "whatsappPhone"],
+      "properties": {
+        "activity": { "$ref": "#/components/schemas/BusinessActivity" },
+        "city": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "district": { "type": ["string", "null"], "minLength": 1, "maxLength": 80 },
+        "whatsappPhone": { "type": "string", "pattern": "^\\+212[5-7][0-9]{8}$" }
+      },
+      "additionalProperties": false
+    },
+    "createdAt": { "type": "string", "format": "date-time" }
+  },
+  "additionalProperties": false
+},
+"PendingMerchantSignups": {
+  "type": "object",
+  "required": ["items"],
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["tenantId", "tenantName", "createdAt"],
+        "properties": {
+          "tenantId": { "type": "string", "format": "uuid" },
+          "tenantName": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "createdAt": { "type": "string", "format": "date-time" }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
 },
 "StoreTerminalActivation": {
   "type": "object",

@@ -19,6 +19,7 @@ export {
 } from './scalars';
 export * from './pos';
 export * from './store-terminals';
+export * from './merchant-signup';
 export * from './wallet-cards';
 const hexColorSchema = z
   .string()

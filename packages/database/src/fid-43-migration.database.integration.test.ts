@@ -89,6 +89,7 @@ describe('FID-43 dated challenge migrations upgrade from 0032', () => {
         '0050_fid_78_wallet_cards.sql',
         '0051_fid_78_wallet_card_sync.sql',
         '0052_fid_80_store_terminals.sql',
+        '0053_fid_81_merchant_signup.sql',
       ],
       pending: [],
     });

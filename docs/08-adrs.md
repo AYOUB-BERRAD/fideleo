@@ -19,5 +19,6 @@ Chaque ADR a un statut explicite. Les ADR acceptés reflètent la demande utilis
 | ADR-013 | Gouvernance dédiée Fideleo | Proposé — espace Confluence créé sur demande |
 | ADR-014 | Carte de fidélité Wallet (Google, Apple) | Accepté — décision ayoub du 15 décembre 2026 |
 | ADR-015 | Caisses activées par lien ou code | Accepté — décision ayoub du 15 décembre 2026 |
+| ADR-016 | Inscription commerçant en libre-service | Proposé — validation ayoub |
 
 Source Confluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3473409

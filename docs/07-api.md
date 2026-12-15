@@ -328,3 +328,14 @@ aucun secret ; `POST /v1/tenants/{tenantId}/store-terminals/{terminalId}/revocat
 fois l'identifiant `fdt_…`. Envoyé en `Authorization: Bearer`, cet identifiant donne sur les routes
 Staff l'identité technique `fideleo-terminal`, CASHIER limitée à son magasin ; il est refusé sur
 toute route Customer et perd tout effet dès la révocation.
+
+## FID-81 — inscription commerçant en libre-service (ADR-016, proposé)
+
+`POST /business/signup` (session Staff WorkOS, sans `X-Tenant-Id`) crée en une transaction
+l'enseigne (`fr-MA`, `#00838F`, identifiant `nom-xxxxxx`), la StaffMembership OWNER de l'appelant,
+le profil commerce (`activity` parmi 8 métiers, `city`, `district` facultatif, `whatsappPhone`
+marocain normalisé `+212…`) et l'audit `tenant.created`. 422 `VALIDATION_FAILED` sur un champ
+invalide, 409 `TENANT_SLUG_CONFLICT` (rare : réessayer), 403 pour une identité de caisse.
+`GET /business/signup` liste les enseignes dont l'appelant est Owner, créées par l'inscription et
+encore sans magasin actif, pour reprendre le parcours. Magasin, programme, récompense et
+publication passent ensuite par `/business/onboarding`.
