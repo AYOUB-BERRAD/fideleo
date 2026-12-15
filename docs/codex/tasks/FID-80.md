@@ -20,7 +20,7 @@ le propriétaire crée la caisse, l'appareil l'active avec un lien ou un code, p
 
 ## Dependencies
 
-- Jira : FID-80. ADR : ADR-015 (proposé), ADR-011 (WorkOS reste l'identité des personnes),
+- Jira : FID-80. ADR : ADR-015 (accepté), ADR-011 (WorkOS reste l'identité des personnes),
   ADR-005 (RLS).
 - Existing modules : accès Staff FID-21, poste d'opérations FID-40.
 

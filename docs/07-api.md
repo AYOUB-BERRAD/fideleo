@@ -318,7 +318,7 @@ magasin absent404. Chaque écriture acceptée incrémente la version et audite s
 Le deep link `fideleo://discover/{tenantId}` ouvre une confirmation après authentification ;
 il ne crée aucune adhésion.
 
-## FID-80 — caisses activées par lien ou code (ADR-015, proposé)
+## FID-80 — caisses activées par lien ou code (ADR-015, accepté)
 
 `POST /v1/tenants/{tenantId}/stores/{storeId}/terminals` (OWNER, `staff.manage`, session revalidée)
 crée une caisse et renvoie une seule fois `activationToken` (lien, à placer dans le fragment `#`)
