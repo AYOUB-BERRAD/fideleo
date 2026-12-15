@@ -54,8 +54,8 @@ describe('FID-50 additive communications delivery migration', () => {
           }
 
           const applied = await runMigrations(owner, path.resolve('packages/database/migrations'));
-          expect(applied.applied).toHaveLength(upgrade ? 5 : 51);
-          expect(applied.applied.at(-1)).toBe('0051_fid_78_wallet_card_sync.sql');
+          expect(applied.applied).toHaveLength(upgrade ? 6 : 52);
+          expect(applied.applied.at(-1)).toBe('0052_fid_80_store_terminals.sql');
           await expect(
             runMigrations(owner, path.resolve('packages/database/migrations')),
           ).resolves.toEqual({ applied: [], pending: [] });

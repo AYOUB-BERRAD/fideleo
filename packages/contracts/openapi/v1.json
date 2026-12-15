@@ -6,6 +6,323 @@
   },
   "servers": [{ "url": "/v1" }],
   "paths": {
+"/tenants/{tenantId}/stores/{storeId}/terminals": {
+  "parameters": [
+    {
+      "name": "tenantId",
+      "in": "path",
+      "required": true,
+      "schema": {
+        "type": "string",
+        "format": "uuid"
+      }
+    },
+    {
+      "name": "storeId",
+      "in": "path",
+      "required": true,
+      "schema": {
+        "type": "string",
+        "format": "uuid"
+      }
+    }
+  ],
+  "post": {
+    "operationId": "createStoreTerminal",
+    "summary": "Crée une caisse de magasin et renvoie une seule fois son lien et son code d'activation",
+    "description": "Session Staff revalidée. FID-80, ADR-015 (proposé). Requiert staff.manage (OWNER) ; une caisse n'a jamais ce droit. La caisse agit ensuite comme un CASHIER limité à ce magasin. Lien (jeton 256 bits) et code (8 caractères, 40 bits) valent 24 h, à usage unique, et ne sont stockés que hachés.",
+    "security": [
+      {
+        "workOsBearer": []
+      }
+    ],
+    "x-fideleo-audience": "staff",
+    "requestBody": {
+      "required": true,
+      "content": {
+        "application/json": {
+          "schema": {
+            "$ref": "#/components/schemas/CreateStoreTerminalRequest"
+          }
+        }
+      }
+    },
+    "responses": {
+      "201": {
+        "description": "Caisse en attente d'activation",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/CreatedStoreTerminal"
+            }
+          }
+        }
+      },
+      "401": {
+        "$ref": "#/components/responses/AuthenticationProblem"
+      },
+      "403": {
+        "description": "Staff sans staff.manage, caisse ou autre tenant",
+        "x-fideleo-error-codes": [
+          "STAFF_ACCESS_DENIED",
+          "STAFF_IDENTITY_REVOKED",
+          "STAFF_MEMBERSHIP_REVOKED",
+          "STAFF_SCOPE_REQUIRED",
+          "STAFF_STATE_INVALID",
+          "STAFF_STORE_FORBIDDEN",
+          "STORE_TERMINAL_SCOPE_INVALID"
+        ],
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "409": {
+        "description": "Magasin inactif ou d'un autre tenant",
+        "x-fideleo-error-codes": [
+          "STORE_TERMINAL_STORE_INACTIVE"
+        ],
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "422": {
+        "description": "Libellé ou portée invalide",
+        "x-fideleo-error-codes": [
+          "VALIDATION_FAILED"
+        ],
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "503": {
+        "$ref": "#/components/responses/IdentityProviderProblem"
+      }
+    }
+  },
+  "get": {
+    "operationId": "listStoreTerminals",
+    "summary": "Liste les caisses d'un magasin, sans aucun secret",
+    "description": "Au plus 200 caisses, les plus récentes d'abord. Une caisse en attente dont l'échéance est passée apparaît EXPIRED. FID-80, ADR-015 (proposé). Requiert staff.manage (OWNER) ; une caisse n'a jamais ce droit.",
+    "security": [
+      {
+        "workOsBearer": []
+      }
+    ],
+    "x-fideleo-audience": "staff",
+    "responses": {
+      "200": {
+        "description": "Caisses du magasin",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/StoreTerminalList"
+            }
+          }
+        }
+      },
+      "401": {
+        "$ref": "#/components/responses/AuthenticationProblem"
+      },
+      "403": {
+        "description": "Staff sans staff.manage, caisse ou autre tenant",
+        "x-fideleo-error-codes": [
+          "STAFF_ACCESS_DENIED",
+          "STAFF_IDENTITY_REVOKED",
+          "STAFF_MEMBERSHIP_REVOKED",
+          "STAFF_SCOPE_REQUIRED",
+          "STAFF_STATE_INVALID",
+          "STAFF_STORE_FORBIDDEN",
+          "STORE_TERMINAL_SCOPE_INVALID"
+        ],
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "422": {
+        "description": "Portée invalide",
+        "x-fideleo-error-codes": [
+          "VALIDATION_FAILED"
+        ],
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      }
+    }
+  }
+},
+"/tenants/{tenantId}/store-terminals/{terminalId}/revocation": {
+  "parameters": [
+    {
+      "name": "tenantId",
+      "in": "path",
+      "required": true,
+      "schema": {
+        "type": "string",
+        "format": "uuid"
+      }
+    },
+    {
+      "name": "terminalId",
+      "in": "path",
+      "required": true,
+      "schema": {
+        "type": "string",
+        "format": "uuid"
+      }
+    }
+  ],
+  "post": {
+    "operationId": "revokeStoreTerminal",
+    "summary": "Révoque une caisse : elle perd l'accès dès la requête suivante",
+    "description": "Session Staff revalidée. Idempotent : revoked=false si la caisse l'était déjà. FID-80, ADR-015 (proposé). Requiert staff.manage (OWNER) ; une caisse n'a jamais ce droit.",
+    "security": [
+      {
+        "workOsBearer": []
+      }
+    ],
+    "x-fideleo-audience": "staff",
+    "responses": {
+      "200": {
+        "description": "Révocation appliquée ou déjà faite",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/StoreTerminalRevocation"
+            }
+          }
+        }
+      },
+      "401": {
+        "$ref": "#/components/responses/AuthenticationProblem"
+      },
+      "403": {
+        "description": "Staff sans staff.manage, caisse ou autre tenant",
+        "x-fideleo-error-codes": [
+          "STAFF_ACCESS_DENIED",
+          "STAFF_IDENTITY_REVOKED",
+          "STAFF_MEMBERSHIP_REVOKED",
+          "STAFF_SCOPE_REQUIRED",
+          "STAFF_STATE_INVALID",
+          "STAFF_STORE_FORBIDDEN",
+          "STORE_TERMINAL_SCOPE_INVALID"
+        ],
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "404": {
+        "description": "Caisse absente de ce tenant",
+        "x-fideleo-error-codes": [
+          "STORE_TERMINAL_NOT_FOUND"
+        ],
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "422": {
+        "description": "Portée invalide",
+        "x-fideleo-error-codes": [
+          "VALIDATION_FAILED"
+        ],
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "503": {
+        "$ref": "#/components/responses/IdentityProviderProblem"
+      }
+    }
+  }
+},
+"/terminal-activations": {
+  "post": {
+    "operationId": "activateStoreTerminal",
+    "summary": "Active une caisse sur l'appareil avec le jeton du lien ou le code",
+    "description": "Route publique (FID-80, ADR-015 proposé). Exactement un des deux champs. Le lien et le code sont consommés ensemble ; jeton expiré, déjà utilisé, révoqué ou inconnu partagent la même erreur. Renvoie une seule fois l'identifiant de caisse `fdt_…`, à envoyer ensuite en `Authorization: Bearer` sur les routes Staff.",
+    "security": [],
+    "x-fideleo-public": true,
+    "requestBody": {
+      "required": true,
+      "content": {
+        "application/json": {
+          "schema": {
+            "$ref": "#/components/schemas/StoreTerminalActivationRequest"
+          }
+        }
+      }
+    },
+    "responses": {
+      "200": {
+        "description": "Caisse active",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/StoreTerminalActivation"
+            }
+          }
+        }
+      },
+      "409": {
+        "description": "Lien ou code inutilisable",
+        "x-fideleo-error-codes": [
+          "STORE_TERMINAL_ACTIVATION_INVALID"
+        ],
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "422": {
+        "description": "Requête mal formée",
+        "x-fideleo-error-codes": [
+          "VALIDATION_FAILED"
+        ],
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      }
+    }
+  }
+},
     "/health/live": {
       "parameters": [
         { "$ref": "#/components/parameters/RequestId" },
@@ -6870,7 +7187,7 @@
         "type": "http",
         "scheme": "bearer",
         "bearerFormat": "JWT",
-        "description": "Jeton d'accès WorkOS AuthKit; rôles et scopes métier sont relus dans PostgreSQL"
+        "description": "Jeton d'accès WorkOS AuthKit; rôles et scopes métier sont relus dans PostgreSQL. Les routes Staff acceptent aussi l'identifiant de caisse `fdt_…` (FID-80, ADR-015) : identité technique CASHIER limitée à un magasin."
       },
       "posWebhookTimestamp": {
         "type": "apiKey",
@@ -7458,6 +7775,224 @@
       }
     },
     "schemas": {
+"CreateStoreTerminalRequest": {
+  "type": "object",
+  "required": [
+    "label"
+  ],
+  "properties": {
+    "label": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60
+    }
+  },
+  "additionalProperties": false
+},
+"StoreTerminal": {
+  "type": "object",
+  "required": [
+    "id",
+    "storeId",
+    "label",
+    "status",
+    "activationExpiresAt",
+    "createdAt",
+    "activatedAt",
+    "lastSeenAt",
+    "revokedAt"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "storeId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "label": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60
+    },
+    "status": {
+      "enum": [
+        "PENDING",
+        "EXPIRED",
+        "ACTIVE",
+        "REVOKED"
+      ]
+    },
+    "activationExpiresAt": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "activatedAt": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "lastSeenAt": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "revokedAt": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    }
+  },
+  "additionalProperties": false
+},
+"StoreTerminalList": {
+  "type": "object",
+  "required": [
+    "items"
+  ],
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "$ref": "#/components/schemas/StoreTerminal"
+      }
+    }
+  },
+  "additionalProperties": false
+},
+"CreatedStoreTerminal": {
+  "type": "object",
+  "required": [
+    "terminal",
+    "activationToken",
+    "activationCode",
+    "activationExpiresAt"
+  ],
+  "properties": {
+    "terminal": {
+      "$ref": "#/components/schemas/StoreTerminal"
+    },
+    "activationToken": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{43}$"
+    },
+    "activationCode": {
+      "type": "string",
+      "pattern": "^[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$"
+    },
+    "activationExpiresAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "additionalProperties": false
+},
+"StoreTerminalRevocation": {
+  "type": "object",
+  "required": [
+    "revoked"
+  ],
+  "properties": {
+    "revoked": {
+      "type": "boolean"
+    }
+  },
+  "additionalProperties": false
+},
+"StoreTerminalActivationRequest": {
+  "oneOf": [
+    {
+      "type": "object",
+      "required": [
+        "activationToken"
+      ],
+      "properties": {
+        "activationToken": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{43}$"
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "activationCode"
+      ],
+      "properties": {
+        "activationCode": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 32
+        }
+      },
+      "additionalProperties": false
+    }
+  ]
+},
+"StoreTerminalActivation": {
+  "type": "object",
+  "required": [
+    "credential",
+    "terminalId",
+    "tenantId",
+    "storeId",
+    "label",
+    "tenantName",
+    "storeName",
+    "activatedAt"
+  ],
+  "properties": {
+    "credential": {
+      "type": "string",
+      "pattern": "^fdt_[A-Za-z0-9_-]{43}$"
+    },
+    "terminalId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "tenantId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "storeId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "label": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60
+    },
+    "tenantName": {
+      "type": "string",
+      "minLength": 1
+    },
+    "storeName": {
+      "type": "string",
+      "minLength": 1
+    },
+    "activatedAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "additionalProperties": false
+},
       "Liveness": {
         "type": "object",
         "required": ["status", "service", "stage"],
@@ -10437,6 +10972,10 @@
           "STORE_INVALID",
           "STORE_NOT_FOUND",
           "STORE_NOT_OPERATIONAL",
+          "STORE_TERMINAL_ACTIVATION_INVALID",
+          "STORE_TERMINAL_NOT_FOUND",
+          "STORE_TERMINAL_SCOPE_INVALID",
+          "STORE_TERMINAL_STORE_INACTIVE",
           "STORE_VERSION_CONFLICT",
           "STORE_VERSION_REQUIRED",
           "STREAK_INVALID",
@@ -10601,6 +11140,10 @@
           "STORE_INVALID": [422],
           "STORE_NOT_FOUND": [404],
           "STORE_NOT_OPERATIONAL": [409],
+          "STORE_TERMINAL_ACTIVATION_INVALID": [409],
+          "STORE_TERMINAL_NOT_FOUND": [404],
+          "STORE_TERMINAL_SCOPE_INVALID": [403],
+          "STORE_TERMINAL_STORE_INACTIVE": [409],
           "STORE_VERSION_CONFLICT": [412],
           "STORE_VERSION_REQUIRED": [428],
           "STREAK_INVALID": [422],

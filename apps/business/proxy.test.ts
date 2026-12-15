@@ -17,7 +17,10 @@ const pages = [
   `/join/${id}/sign-in`,
   `/join/${id}/carte`,
   '/join/callback',
+  '/caisse',
+  '/caisse/activer',
 ];
+const terminalCookie = `fideleo_terminal=fdt_${'C'.repeat(43)}`;
 
 describe('Integrated public site, directory and protected Business boundary', () => {
   beforeEach(() => {
@@ -98,8 +101,49 @@ describe('Integrated public site, directory and protected Business boundary', ()
     ['GET', '/join/not-a-uuid'],
     ['GET', `/join/${id}/private`],
     ['GET', `/join/${id}/carte/extra`],
+    ['GET', '/caisses'],
+    ['GET', '/caisse/activer/extra'],
+    ['GET', '/caisse/api/activation'],
+    ['POST', '/caisse/api/sortie'],
   ])('%s %s retains the private guard', async (method, path) => {
     const request = new NextRequest(`https://example.test${path}`, { method });
+    expect((await proxy(request, event))?.status).toBe(401);
+    expect(protect).toHaveBeenCalledExactlyOnceWith(request, event);
+  });
+  it('keeps terminal activation as a public POST', async () => {
+    const request = new NextRequest('https://example.test/caisse/api/activation', {
+      method: 'POST',
+    });
+    expect((await proxy(request, event))?.status).toBe(200);
+    expect(protect).not.toHaveBeenCalled();
+  });
+  it.each([
+    ['GET', '/operations/api/contexts'],
+    ['POST', '/operations/api/qr'],
+    ['POST', '/operations/api/activity'],
+    ['POST', '/operations/api/fulfillment'],
+    ['POST', '/caisse/api/sortie'],
+  ])('lets an activated terminal reach %s %s', async (method, path) => {
+    const request = new NextRequest(`https://example.test${path}`, {
+      method,
+      headers: { cookie: terminalCookie },
+    });
+    expect((await proxy(request, event))?.status).toBe(200);
+    expect(protect).not.toHaveBeenCalled();
+  });
+  it.each([
+    ['GET', '/operations', terminalCookie],
+    ['GET', '/settings', terminalCookie],
+    ['GET', '/caisses', terminalCookie],
+    ['POST', '/caisses/api', terminalCookie],
+    ['GET', '/operations/api/contexts', 'fideleo_terminal=not-a-credential'],
+    ['POST', '/operations/api/qr', ''],
+    ['PUT', '/operations/api/qr', terminalCookie],
+  ])('keeps %s %s behind WorkOS for a terminal', async (method, path, cookie) => {
+    const request = new NextRequest(`https://example.test${path}`, {
+      method,
+      headers: cookie ? { cookie } : {},
+    });
     expect((await proxy(request, event))?.status).toBe(401);
     expect(protect).toHaveBeenCalledExactlyOnceWith(request, event);
   });

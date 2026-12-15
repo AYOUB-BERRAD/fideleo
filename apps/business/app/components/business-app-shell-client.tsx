@@ -26,6 +26,7 @@ const navigation: Array<{
     label: 'Fidélité',
     items: [
       { href: '/operations', label: 'Opérations', icon: 'operations' },
+      { href: '/caisses', label: 'Caisses', icon: 'operations' },
       { href: '/rewards', label: 'Rewards', icon: 'rewards' },
       { href: '/customers', label: 'Clients', icon: 'customers' },
       { href: '/segments', label: 'Segments', icon: 'customers' },

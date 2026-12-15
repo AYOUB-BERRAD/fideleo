@@ -18,6 +18,7 @@ export {
   postgresPositiveBigintPattern,
 } from './scalars';
 export * from './pos';
+export * from './store-terminals';
 export * from './wallet-cards';
 const hexColorSchema = z
   .string()
@@ -1813,6 +1814,10 @@ export const apiErrorCodeValues = [
   'STORE_INVALID',
   'STORE_NOT_FOUND',
   'STORE_NOT_OPERATIONAL',
+  'STORE_TERMINAL_ACTIVATION_INVALID',
+  'STORE_TERMINAL_NOT_FOUND',
+  'STORE_TERMINAL_SCOPE_INVALID',
+  'STORE_TERMINAL_STORE_INACTIVE',
   'STORE_VERSION_CONFLICT',
   'STORE_VERSION_REQUIRED',
   'STREAK_INVALID',
@@ -1982,6 +1987,10 @@ export const apiErrorStatuses = {
   STORE_INVALID: [422],
   STORE_NOT_FOUND: [404],
   STORE_NOT_OPERATIONAL: [409],
+  STORE_TERMINAL_ACTIVATION_INVALID: [409],
+  STORE_TERMINAL_NOT_FOUND: [404],
+  STORE_TERMINAL_SCOPE_INVALID: [403],
+  STORE_TERMINAL_STORE_INACTIVE: [409],
   STORE_VERSION_CONFLICT: [412],
   STORE_VERSION_REQUIRED: [428],
   STREAK_INVALID: [422],

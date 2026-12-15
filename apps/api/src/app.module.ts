@@ -56,6 +56,13 @@ import {
   type CustomerQrOperations,
 } from './customer-qr.controller';
 import {
+  StoreTerminalActivationsController,
+  StoreTerminalAwareSessionAuthenticator,
+  StoreTerminalDependencies,
+  StoreTerminalsController,
+  type StoreTerminalOperations,
+} from './store-terminals.controller';
+import {
   BusinessWalletCardResolutionsController,
   CustomerWalletCardController,
   WalletCardDependencies,
@@ -188,6 +195,7 @@ export class AppModule {
       consentOperations?: ConsentOperations;
       customerQrOperations?: CustomerQrOperations;
       walletCardOperations?: WalletCardOperations;
+      storeTerminalOperations?: StoreTerminalOperations;
       customerDataRightsOperations?: CustomerDataRightsOperations;
       activityOperations?: ActivityOperations;
       loyaltyAdjustmentOperations?: LoyaltyAdjustmentOperations;
@@ -229,6 +237,8 @@ export class AppModule {
         BusinessQrResolutionsController,
         CustomerWalletCardController,
         BusinessWalletCardResolutionsController,
+        StoreTerminalsController,
+        StoreTerminalActivationsController,
         BusinessOperationContextsController,
         TenantsController,
         StoresController,
@@ -303,9 +313,18 @@ export class AppModule {
         options.redemptionOperations
           ? { provide: RedemptionDependencies, useValue: options.redemptionOperations }
           : RedemptionDependencies,
+        options.storeTerminalOperations
+          ? { provide: StoreTerminalDependencies, useValue: options.storeTerminalOperations }
+          : StoreTerminalDependencies,
         {
           provide: SESSION_AUTHENTICATOR,
-          useValue: options.sessionAuthenticator ?? createWorkOsSessionAuthenticator(),
+          // FID-80 : un identifiant de caisse `fdt_…` est lu avant le jeton WorkOS.
+          useFactory: (terminals: StoreTerminalOperations) =>
+            new StoreTerminalAwareSessionAuthenticator(
+              options.sessionAuthenticator ?? createWorkOsSessionAuthenticator(),
+              terminals,
+            ),
+          inject: [StoreTerminalDependencies],
         },
         options.customerSessions
           ? { provide: CustomerSessionDependencies, useValue: options.customerSessions }

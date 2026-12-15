@@ -131,6 +131,7 @@ describe('FID-57 POS reconciliation migration', () => {
         '0049_fid_50_resend_offline_adapter.sql',
         '0050_fid_78_wallet_cards.sql',
         '0051_fid_78_wallet_card_sync.sql',
+        '0052_fid_80_store_terminals.sql',
       ],
       pending: [],
     });
@@ -175,7 +176,7 @@ describe('FID-57 POS reconciliation migration', () => {
   it('migrates fresh through current migrations with narrow FID-57 privileges', async () => {
     const result = await runMigrations(freshPool, migrationsDirectory);
     expect(result.applied.at(0)).toBe('0001_l0_baseline.sql');
-    expect(result.applied.at(-1)).toBe('0051_fid_78_wallet_card_sync.sql');
+    expect(result.applied.at(-1)).toBe('0052_fid_80_store_terminals.sql');
     const proof = await freshPool.query(`SELECT
       (SELECT relforcerowsecurity FROM pg_class WHERE oid='pos_store_mapping'::regclass) forced,
       has_table_privilege('fideleo_app','pos_store_mapping','INSERT') app_insert,

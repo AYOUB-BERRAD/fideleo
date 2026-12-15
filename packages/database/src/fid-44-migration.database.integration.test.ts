@@ -86,6 +86,7 @@ describe('FID-44 streak migration upgrade from 0034', () => {
         '0049_fid_50_resend_offline_adapter.sql',
         '0050_fid_78_wallet_cards.sql',
         '0051_fid_78_wallet_card_sync.sql',
+        '0052_fid_80_store_terminals.sql',
       ],
       pending: [],
     });
