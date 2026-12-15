@@ -2,6 +2,7 @@ export * from './tenancy/tenant';
 export * from './tenancy/store';
 export * from './tenancy/staff-access';
 export * from './tenancy/store-terminal';
+export * from './tenancy/merchant-signup';
 export * from './identity/customer';
 export * from './identity/customer-data-rights';
 export * from './identity/customer-qr';

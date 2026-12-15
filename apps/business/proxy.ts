@@ -4,7 +4,8 @@ import { authkitProxy } from '@workos-inc/authkit-nextjs';
 const protectedProxy = authkitProxy({
   middlewareAuth: {
     enabled: true,
-    unauthenticatedPaths: ['/sign-in', '/callback'],
+    // FID-81 : l'écran 1 de l'inscription et le renvoi vers l'inscription WorkOS sont publics.
+    unauthenticatedPaths: ['/sign-in', '/callback', '/inscription', '/inscription/compte'],
   },
 });
 
