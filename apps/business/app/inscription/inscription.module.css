@@ -1,0 +1,468 @@
+/* Inscription commerçant, kit Essaouira (planche validée le 15/12/2026). */
+.screen {
+  --turquoise: #00838f;
+  --encre: #04191b;
+  --creme: #f2f7f4;
+  --jaune: #ffd84d;
+  --gris: #3d5557;
+  --bord: #b7ccca;
+  --brume: #e3eeea;
+  min-height: 100dvh;
+  max-width: 520px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  background: var(--creme);
+  color: var(--encre);
+  font-family: Inter, system-ui, sans-serif;
+}
+.dark {
+  background: var(--encre);
+  color: #fff;
+}
+.hero {
+  background: var(--turquoise);
+  color: #fff;
+  padding: 24px 20px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.brand {
+  font-family: Anton, Impact, sans-serif;
+  font-size: 22px;
+}
+.dot {
+  color: var(--jaune);
+}
+.tag {
+  align-self: flex-start;
+  font-family: Caveat, cursive;
+  font-weight: 700;
+  font-size: 20px;
+  background: var(--encre);
+  color: var(--jaune);
+  border-radius: 999px;
+  padding: 1px 14px 3px;
+  transform: rotate(-3deg);
+}
+.tagTurquoise {
+  composes: tag;
+  background: var(--turquoise);
+  color: #fff;
+}
+.title {
+  margin: 0;
+  font-family: Anton, Impact, sans-serif;
+  font-weight: 400;
+  font-size: 40px;
+  line-height: 1.04;
+  text-transform: uppercase;
+}
+.heroTitle {
+  composes: title;
+  font-size: 46px;
+}
+.yellow {
+  color: var(--jaune);
+}
+.lead {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.45;
+}
+.body {
+  padding: 24px 20px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  flex: 1;
+}
+.progress {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.bars {
+  display: flex;
+  gap: 6px;
+}
+.bar {
+  flex: 1;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--bord);
+}
+.barDone {
+  composes: bar;
+  background: var(--encre);
+}
+.barBright {
+  composes: bar;
+  background: var(--jaune);
+}
+.step {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--gris);
+  letter-spacing: 0.06em;
+}
+.dark .step {
+  color: rgb(255 255 255 / 80%);
+}
+.back {
+  align-self: flex-start;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  background: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.input {
+  border: 1.5px solid var(--bord);
+  background: #fff;
+  border-radius: 12px;
+  padding: 13px 14px;
+  font-size: 16px;
+  font-family: inherit;
+  color: var(--encre);
+  min-width: 0;
+}
+.input:focus-visible,
+.button:focus-visible,
+.chip:focus-visible,
+.segment button:focus-visible,
+.round:focus-visible {
+  outline: 3px solid var(--jaune);
+  outline-offset: 2px;
+}
+.phone {
+  display: flex;
+  gap: 8px;
+}
+.prefix {
+  border: 1.5px solid var(--bord);
+  background: var(--brume);
+  border-radius: 12px;
+  padding: 13px 12px;
+  font-size: 16px;
+  font-weight: 500;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.chips legend {
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 8px;
+  padding: 0;
+}
+.chip {
+  background: #fff;
+  color: var(--encre);
+  border: 1.5px solid var(--encre);
+  border-radius: 999px;
+  padding: 10px 14px;
+  font-size: 14px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+}
+.chip[aria-pressed='true'] {
+  background: var(--encre);
+  color: #fff;
+}
+.spacer {
+  flex: 1;
+}
+.button {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  border-radius: 14px;
+  padding: 15px;
+  font-size: 16px;
+  font-weight: 600;
+  font-family: inherit;
+  border: 0;
+  cursor: pointer;
+  background: var(--encre);
+  color: #fff;
+}
+.button:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+.buttonLight {
+  composes: button;
+  background: #fff;
+  color: var(--encre);
+  border: 1.5px solid var(--bord);
+}
+.buttonTurquoise {
+  composes: button;
+  background: var(--turquoise);
+}
+.buttonYellow {
+  composes: button;
+  background: var(--jaune);
+  color: var(--encre);
+}
+.buttonOutline {
+  composes: button;
+  background: transparent;
+  border: 2px solid #fff;
+  padding: 13px;
+}
+.or {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--gris);
+  font-size: 13px;
+}
+.or::before,
+.or::after {
+  content: '';
+  flex: 1;
+  height: 1.5px;
+  background: var(--brume);
+}
+.small {
+  text-align: center;
+  font-size: 13px;
+  color: var(--gris);
+}
+.small a,
+.link {
+  color: #006d77;
+}
+.dark .link {
+  color: #fff;
+  text-align: center;
+  font-size: 15px;
+  font-weight: 600;
+  padding: 6px;
+}
+.error {
+  background: #fff1ef;
+  border: 1.5px solid #c0392b;
+  color: #7a1f14;
+  border-radius: 12px;
+  padding: 12px 14px;
+  font-size: 14px;
+}
+.segment {
+  display: flex;
+  background: var(--brume);
+  border-radius: 999px;
+  padding: 4px;
+}
+.segment button {
+  flex: 1;
+  background: transparent;
+  color: var(--encre);
+  border: 0;
+  border-radius: 999px;
+  padding: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+}
+.segment button[aria-pressed='true'] {
+  background: var(--encre);
+  color: #fff;
+}
+.counter {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: #fff;
+  border-radius: 14px;
+  padding: 10px 10px 10px 14px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.counterControls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.round {
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  border: 1.5px solid var(--bord);
+  background: var(--creme);
+  font-size: 20px;
+  font-family: inherit;
+  color: var(--encre);
+  cursor: pointer;
+}
+.roundDark {
+  composes: round;
+  border: 0;
+  background: var(--encre);
+  color: #fff;
+}
+.count {
+  font-family: Anton, Impact, sans-serif;
+  font-size: 24px;
+  min-width: 44px;
+  text-align: center;
+}
+.previewLabel {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--gris);
+}
+.card {
+  border-radius: 18px;
+  background: var(--turquoise);
+  color: #fff;
+  overflow: hidden;
+}
+.cardHead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+}
+.monogram {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: var(--creme);
+  color: var(--encre);
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.cardName {
+  font-weight: 700;
+  font-size: 15px;
+}
+.cardKind {
+  margin-left: auto;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+}
+.stamps {
+  background: #005f68;
+  padding: 12px 14px;
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 5px;
+}
+.stamp {
+  aspect-ratio: 1;
+  border-radius: 999px;
+  border: 2px dashed rgb(255 255 255 / 55%);
+}
+.stampOn {
+  composes: stamp;
+  background: var(--jaune);
+  border: 2px solid var(--jaune);
+}
+.points {
+  background: #005f68;
+  padding: 12px 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 13px;
+}
+.points strong {
+  font-family: Anton, Impact, sans-serif;
+  font-size: 26px;
+  font-weight: 400;
+  color: var(--jaune);
+}
+.poster {
+  align-self: center;
+  width: 250px;
+  background: var(--turquoise);
+  border-radius: 18px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  transform: rotate(2deg);
+  box-shadow: 0 18px 36px rgb(0 0 0 / 35%);
+  color: #fff;
+}
+.posterTitle {
+  font-family: Anton, Impact, sans-serif;
+  font-size: 22px;
+  line-height: 1.04;
+  text-transform: uppercase;
+  text-align: center;
+}
+.qr {
+  background: #fff;
+  border-radius: 12px;
+  padding: 10px;
+  width: 170px;
+  height: 170px;
+}
+.qr svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.posterLine {
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+}
+.muted {
+  color: rgb(255 255 255 / 85%);
+}
+
+@media print {
+  .screen {
+    background: #fff;
+    max-width: none;
+  }
+  .noPrint {
+    display: none !important;
+  }
+  .poster {
+    transform: none;
+    box-shadow: none;
+    width: 12cm;
+    margin: 2cm auto;
+    padding: 1cm;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  .posterTitle {
+    font-size: 40px;
+  }
+  .qr {
+    width: 9cm;
+    height: 9cm;
+  }
+  .posterLine {
+    font-size: 18px;
+  }
+}

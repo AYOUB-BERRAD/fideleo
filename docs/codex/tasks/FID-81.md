@@ -30,12 +30,15 @@ en 4 écrans (planche « écrans Essaouira » validée le 15 décembre 2026).
 
 ## State
 
-- Étape 1 API : faite. Étape 2 web : en cours.
+- Étape 1 API et étape 2 web : faites (PR unique). Écran 1 vérifié en navigateur (390 px).
 
 ## Validation
 
-- Tests : domaine (12), application (3), base (4), API e2e (3), migrations (21 fichiers mis à jour).
+- Tests : domaine (12), application (3), base (4), API e2e (3, parcours complet jusqu'à la
+  publication sur une base dédiée), web (7 + proxy), migrations (21 fichiers mis à jour).
 
 ## Handoff
 
 - ADR-016 doit être accepté par ayoub avant le merge.
+- WorkOS : activer Google, Apple et le lien magique dans AuthKit ; l'URI de retour `/callback`
+  sert aussi à l'inscription.

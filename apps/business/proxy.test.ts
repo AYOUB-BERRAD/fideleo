@@ -105,6 +105,14 @@ describe('Integrated public site, directory and protected Business boundary', ()
     ['GET', '/caisse/activer/extra'],
     ['GET', '/caisse/api/activation'],
     ['POST', '/caisse/api/sortie'],
+    // FID-81 : l'inscription passe par AuthKit (écran 1 et renvoi WorkOS autorisés sans session).
+    ['GET', '/inscription'],
+    ['GET', '/inscription/compte'],
+    ['GET', '/inscription/commerce'],
+    ['GET', '/inscription/carte'],
+    ['GET', '/inscription/prete'],
+    ['POST', '/inscription/api/commerce'],
+    ['POST', '/inscription/api/carte'],
   ])('%s %s retains the private guard', async (method, path) => {
     const request = new NextRequest(`https://example.test${path}`, { method });
     expect((await proxy(request, event))?.status).toBe(401);

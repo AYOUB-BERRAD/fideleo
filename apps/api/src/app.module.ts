@@ -55,10 +55,7 @@ import {
   CustomerQrTokensController,
   type CustomerQrOperations,
 } from './customer-qr.controller';
-import {
-  MerchantSignupController,
-  MerchantSignupDependencies,
-} from './merchant-signup.controller';
+import { MerchantSignupController, MerchantSignupDependencies } from './merchant-signup.controller';
 import {
   StoreTerminalActivationsController,
   StoreTerminalAwareSessionAuthenticator,
