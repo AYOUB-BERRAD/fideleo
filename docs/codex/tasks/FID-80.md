@@ -11,8 +11,11 @@ le propriétaire crée la caisse, l'appareil l'active avec un lien ou un code, p
   dépôt PostgreSQL, routes `POST|GET /tenants/{id}/stores/{id}/terminals`,
   `POST /tenants/{id}/store-terminals/{id}/revocation`, `POST /terminal-activations` (publique),
   authentification `Bearer fdt_…` devant WorkOS.
-- Étape 2 : pages web `/caisse` (activation sur l'appareil, cookie httpOnly, console de scan) et
-  écran « Caisses » du propriétaire.
+- Étape 2 (même PR) : `apps/business` — `/caisse/activer` (lien `#t=…` ou code), `/caisse/api/activation`
+  (cookie httpOnly `fideleo_terminal`, SameSite=Strict, 400 jours), `/caisse` (console d'opérations
+  existante), `/caisse/api/sortie` ; écran propriétaire `/caisses` (créer, lien + code + WhatsApp,
+  couper). Le proxy Next laisse passer une caisse uniquement vers ses routes de console ; la route
+  `/operations/api/*` utilise l'identifiant de caisse s'il est présent, sinon la session WorkOS.
 - Explicitly out of scope : PIN personnel par employé, plafond de débit de la route publique.
 
 ## Dependencies
@@ -35,12 +38,12 @@ le propriétaire crée la caisse, l'appareil l'active avec un lien ou un code, p
 ## Current state
 
 - Branch : `claude/project-thread-o5yzw8`.
-- Completed : étape 1 complète avec tests domaine, application, PostgreSQL et API.
-- Remaining : étape 2 (pages web).
+- Completed : étapes 1 et 2, avec tests domaine, application, PostgreSQL, API, proxy et routes web.
+- Remaining : essai sur une vraie tablette en préproduction ; plafond de débit de l'activation.
 
 ## Verification
 
-- Tests : domaine 5, application 5, PostgreSQL 7, API 4 ; tests de migration mis à jour.
+- Tests : domaine 5, application 5, PostgreSQL 7, API 4, web 6 + proxy ; tests de migration mis à jour.
 - `pnpm check:contracts`, lint, typecheck, format verts.
 
 ## Risks / deferred work

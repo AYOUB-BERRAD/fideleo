@@ -1,5 +1,7 @@
 import { withAuth } from '@workos-inc/authkit-nextjs';
+import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
+import { isTerminalCredential, TERMINAL_COOKIE } from '../../caisse/_lib/terminal';
 
 const apiBase = process.env.FIDELEO_API_URL ?? 'http://127.0.0.1:3001/v1';
 
@@ -7,7 +9,11 @@ export async function operationApiRequest(
   path: string,
   init: RequestInit = {},
 ): Promise<NextResponse> {
-  const { accessToken } = await withAuth({ ensureSignedIn: true });
+  // FID-80 : un appareil activé comme caisse parle à l'API avec son identifiant `fdt_…`.
+  const terminal = (await cookies()).get(TERMINAL_COOKIE)?.value;
+  const accessToken = isTerminalCredential(terminal)
+    ? terminal
+    : (await withAuth({ ensureSignedIn: true })).accessToken;
   const response = await fetch(`${apiBase}${path}`, {
     ...init,
     headers: { ...init.headers, authorization: `Bearer ${accessToken}` },
