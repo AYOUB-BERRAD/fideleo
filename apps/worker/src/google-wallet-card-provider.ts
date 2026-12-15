@@ -1,0 +1,223 @@
+import { createSign } from 'node:crypto';
+import type {
+  WalletCardCommand,
+  WalletCardContent,
+  WalletCardProvider,
+  WalletCardSaveLinkResult,
+  WalletCardUpsertResult,
+} from '@fideleo/domain';
+
+/**
+ * Adaptateur Google Wallet (ADR-014, proposé), hors ligne.
+ *
+ * - `saveLink` signe localement le JWT « Ajouter à Google Wallet » (RS256, clé du compte de
+ *   service) : aucun appel réseau.
+ * - `upsert` passe par un transport injecté. Aucun transport réel n'est branché dans le worker
+ *   tant que l'activation n'est pas décidée ; le runtime garde DisabledWalletCardProvider.
+ */
+
+export interface GoogleWalletConfig {
+  issuerId: string;
+  serviceAccountEmail: string;
+  privateKeyPem: string;
+  /** Domaines autorisés à afficher le bouton (pages /join). */
+  origins: readonly string[];
+}
+
+export interface GoogleWalletResponse {
+  status: number;
+}
+
+/** Transport authentifié vers walletobjects.googleapis.com (OAuth du compte de service). */
+export interface GoogleWalletTransport {
+  request(
+    method: 'POST' | 'PATCH',
+    path: string,
+    body: Record<string, unknown>,
+  ): Promise<GoogleWalletResponse>;
+}
+
+export const googleWalletSaveUrl = 'https://pay.google.com/gp/v/save/';
+const issuerIdPattern = /^\d{1,32}$/u;
+const resourceSuffixPattern = /^[A-Za-z0-9._-]{1,200}$/u;
+
+function base64Url(value: string | Buffer): string {
+  return Buffer.from(value).toString('base64url');
+}
+
+export class GoogleWalletCardProvider implements WalletCardProvider {
+  readonly kind = 'GOOGLE_WALLET' as const;
+  /**
+   * Dernière révision envoyée par carte dans ce processus. Garde locale seulement : l'ordre entre
+   * workers est garanti par l'état de synchronisation PostgreSQL (FID-78 étape 2), qui sérialise
+   * les envois par carte et ne transmet que la dernière révision.
+   */
+  private readonly revisions = new Map<string, bigint>();
+
+  constructor(
+    private readonly config: GoogleWalletConfig,
+    private readonly transport: GoogleWalletTransport | null = null,
+    private readonly now: () => Date = () => new Date(),
+  ) {
+    if (!issuerIdPattern.test(config.issuerId))
+      throw new Error('Google Wallet issuerId must be numeric.');
+    if (!config.serviceAccountEmail.includes('@'))
+      throw new Error('Google Wallet service account email is invalid.');
+    for (const origin of config.origins)
+      if (!/^https:\/\/[A-Za-z0-9.-]+(?::\d+)?$/u.test(origin))
+        throw new Error('Google Wallet origins must be https origins.');
+  }
+
+  classId(content: WalletCardContent): string {
+    return this.resourceId(`tenant-${content.tenantId}`);
+  }
+
+  objectId(content: WalletCardContent): string {
+    return this.resourceId(content.cardId);
+  }
+
+  private resourceId(suffix: string): string {
+    if (!resourceSuffixPattern.test(suffix)) throw new Error('Unsupported Google Wallet id.');
+    return `${this.config.issuerId}.${suffix}`;
+  }
+
+  loyaltyClass(content: WalletCardContent): Record<string, unknown> {
+    return {
+      id: this.classId(content),
+      issuerName: content.merchantName,
+      programName: content.programName,
+      hexBackgroundColor: content.brandColor,
+      reviewStatus: 'UNDER_REVIEW',
+      countryCode: 'MA',
+      ...(content.logoUrl
+        ? {
+            programLogo: {
+              sourceUri: { uri: content.logoUrl },
+              contentDescription: {
+                defaultValue: { language: 'fr', value: content.merchantName },
+              },
+            },
+          }
+        : {}),
+    };
+  }
+
+  loyaltyObject(content: WalletCardContent): Record<string, unknown> {
+    const textModulesData = [
+      ...(content.stamps
+        ? [
+            {
+              id: 'stamps',
+              header: 'Carte',
+              body: `${'●'.repeat(content.stamps.filled)}${'○'.repeat(
+                content.stamps.total - content.stamps.filled,
+              )}`,
+            },
+          ]
+        : []),
+      ...(content.nextRewardLabel
+        ? [{ id: 'next_reward', header: 'Prochaine récompense', body: content.nextRewardLabel }]
+        : []),
+    ];
+    return {
+      id: this.objectId(content),
+      classId: this.classId(content),
+      state: content.state === 'ACTIVE' ? 'ACTIVE' : 'INACTIVE',
+      ...(content.holderDisplayName ? { accountName: content.holderDisplayName } : {}),
+      loyaltyPoints: {
+        label: content.balanceLabel,
+        balance: { string: content.balanceValue },
+      },
+      barcode: {
+        type: 'QR_CODE',
+        value: content.barcode.value,
+        alternateText: content.barcode.alternateText,
+      },
+      textModulesData,
+    };
+  }
+
+  /** JWT signé RS256, au format « savetowallet ». */
+  signSaveJwt(content: WalletCardContent): string {
+    const header = { alg: 'RS256', typ: 'JWT' };
+    const claims = {
+      iss: this.config.serviceAccountEmail,
+      aud: 'google',
+      typ: 'savetowallet',
+      iat: Math.floor(this.now().getTime() / 1000),
+      origins: [...this.config.origins],
+      payload: {
+        loyaltyClasses: [this.loyaltyClass(content)],
+        loyaltyObjects: [this.loyaltyObject(content)],
+      },
+    };
+    const signingInput = `${base64Url(JSON.stringify(header))}.${base64Url(JSON.stringify(claims))}`;
+    const signature = createSign('RSA-SHA256').update(signingInput).sign(this.config.privateKeyPem);
+    return `${signingInput}.${base64Url(signature)}`;
+  }
+
+  async saveLink(command: WalletCardCommand): Promise<WalletCardSaveLinkResult> {
+    if (command.content.state !== 'ACTIVE')
+      return { outcome: 'REJECTED', code: 'WALLET_CARD_INACTIVE' };
+    try {
+      return {
+        outcome: 'READY',
+        url: `${googleWalletSaveUrl}${this.signSaveJwt(command.content)}`,
+      };
+    } catch {
+      // Ne jamais remonter le détail : il pourrait citer la clé privée.
+      return { outcome: 'REJECTED', code: 'WALLET_SIGNING_FAILED' };
+    }
+  }
+
+  async upsert(command: WalletCardCommand): Promise<WalletCardUpsertResult> {
+    if (!this.transport)
+      return { outcome: 'REJECTED', retryable: false, code: 'WALLET_PROVIDER_NOT_CONFIGURED' };
+    const content = command.content;
+    const objectId = this.objectId(content);
+    const latest = this.revisions.get(objectId);
+    if (latest !== undefined && command.revision < latest)
+      return { outcome: 'REJECTED', retryable: false, code: 'WALLET_CARD_STALE_REVISION' };
+    this.revisions.set(objectId, command.revision);
+    try {
+      const patched = await this.transport.request(
+        'PATCH',
+        `/walletobjects/v1/loyaltyObject/${encodeURIComponent(objectId)}`,
+        this.loyaltyObject(content),
+      );
+      if (patched.status !== 404) return this.outcome(patched.status, objectId);
+
+      // Carte jamais enregistrée par le client : créer la classe (409 = déjà là) puis l'objet.
+      const created = await this.transport.request(
+        'POST',
+        '/walletobjects/v1/loyaltyClass',
+        this.loyaltyClass(content),
+      );
+      if (created.status !== 409 && (created.status < 200 || created.status >= 300))
+        return this.outcome(created.status, objectId);
+      const inserted = await this.transport.request(
+        'POST',
+        '/walletobjects/v1/loyaltyObject',
+        this.loyaltyObject(content),
+      );
+      if (inserted.status !== 409) return this.outcome(inserted.status, objectId);
+
+      // Objet créé entre-temps par un autre envoi : appliquer quand même ce contenu.
+      const repatched = await this.transport.request(
+        'PATCH',
+        `/walletobjects/v1/loyaltyObject/${encodeURIComponent(objectId)}`,
+        this.loyaltyObject(content),
+      );
+      return this.outcome(repatched.status, objectId);
+    } catch {
+      return { outcome: 'UNKNOWN', code: 'WALLET_TRANSPORT_FAILED' };
+    }
+  }
+
+  private outcome(status: number, objectId: string): WalletCardUpsertResult {
+    if (status >= 200 && status < 300) return { outcome: 'APPLIED', providerReference: objectId };
+    if (status === 429 || status >= 500)
+      return { outcome: 'REJECTED', retryable: true, code: `GOOGLE_WALLET_HTTP_${status}` };
+    return { outcome: 'REJECTED', retryable: false, code: `GOOGLE_WALLET_HTTP_${status}` };
+  }
+}

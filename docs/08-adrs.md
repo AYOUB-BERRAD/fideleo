@@ -17,5 +17,6 @@ Chaque ADR a un statut explicite. Les ADR acceptés reflètent la demande utilis
 | ADR-011 | Authentification et fournisseurs externes | Accepté — WorkOS AuthKit, décision Mahir du 14 septembre 2026 |
 | ADR-012 | Hébergement, versions et exploitation | Proposé — décision bloquante avant production |
 | ADR-013 | Gouvernance dédiée Fideleo | Proposé — espace Confluence créé sur demande |
+| ADR-014 | Carte de fidélité Wallet (Google, Apple) | Proposé — validation Mahir |
 
 Source Confluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3473409

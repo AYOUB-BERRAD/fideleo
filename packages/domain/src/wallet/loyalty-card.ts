@@ -1,0 +1,261 @@
+import type { MembershipStatus } from '../memberships/membership';
+import type { ProgramMode } from '../loyalty/program';
+
+/**
+ * Carte de fidélité Wallet (ADR-014, proposé).
+ *
+ * Ce module est pur : il décrit le contenu neutre d'une carte et le port des fournisseurs
+ * (Google Wallet, Apple Wallet via un intermédiaire). Aucun SDK, aucune clé, aucun appel réseau.
+ * La carte n'a aucune valeur monétaire (ADR-003) : elle affiche des points ou des tampons.
+ */
+
+export const walletCardProviderKinds = ['GOOGLE_WALLET', 'APPLE_WALLET'] as const;
+export type WalletCardProviderKind = (typeof walletCardProviderKinds)[number];
+
+export const walletCardStates = ['ACTIVE', 'INACTIVE'] as const;
+export type WalletCardState = (typeof walletCardStates)[number];
+
+export type WalletCardErrorCode = 'WALLET_CARD_INVALID';
+
+export class WalletCardError extends Error {
+  constructor(
+    readonly code: WalletCardErrorCode,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'WalletCardError';
+  }
+}
+
+/** Nombre maximal de cases affichées en mode tampons. Au-delà, la carte affiche un compteur. */
+export const maximumStampSlots = 20;
+/** Préfixe versionné des codes de carte, pour pouvoir changer de format sans ambiguïté. */
+export const walletCardCodePrefix = 'FDC1';
+const walletCardCodePattern = /^FDC1-[A-Z2-7]{26}$/u;
+const hexColorPattern = /^#[0-9A-F]{6}$/u;
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
+
+/** Données lues dans PostgreSQL pour composer une carte. Aucune donnée de contact du Customer. */
+export interface WalletCardSource {
+  tenantId: string;
+  membershipId: string;
+  membershipStatus: MembershipStatus;
+  merchantName: string;
+  programName: string;
+  mode: ProgramMode;
+  /** Solde disponible, en unités du programme (jamais négatif sur la carte). */
+  availableUnits: bigint;
+  /** Coût de la prochaine récompense active accessible, ou null s'il n'y en a pas. */
+  nextReward: { name: string; costUnits: bigint } | null;
+  /** Prénom affiché, facultatif et choisi par le client. */
+  holderDisplayName: string | null;
+  brandColor: string;
+  logoUrl: string | null;
+  /** Code opaque imprimé dans le QR de la carte (voir ADR-014). */
+  cardCode: string;
+}
+
+export interface WalletCardStamps {
+  filled: number;
+  total: number;
+}
+
+/** Contenu neutre, traduit ensuite par chaque adaptateur dans le format du fournisseur. */
+export interface WalletCardContent {
+  /** Identifiant stable côté fournisseur, dérivé de la Membership et jamais du Customer. */
+  cardId: string;
+  tenantId: string;
+  state: WalletCardState;
+  merchantName: string;
+  programName: string;
+  mode: ProgramMode;
+  balanceLabel: string;
+  balanceValue: string;
+  stamps: WalletCardStamps | null;
+  nextRewardLabel: string | null;
+  holderDisplayName: string | null;
+  brandColor: string;
+  logoUrl: string | null;
+  barcode: { format: 'QR_CODE'; value: string; alternateText: string };
+}
+
+function invalid(message: string): never {
+  throw new WalletCardError('WALLET_CARD_INVALID', message);
+}
+
+function text(value: string, field: string, max: number): string {
+  const trimmed = value.trim();
+  if (trimmed.length === 0 || trimmed.length > max || /\p{Cc}/u.test(trimmed))
+    invalid(`${field} must be 1 to ${max} printable characters.`);
+  return trimmed;
+}
+
+export function isWalletCardCode(value: string): boolean {
+  return walletCardCodePattern.test(value);
+}
+
+/**
+ * Encode 16 octets aléatoires (fournis par l'appelant) en code de carte lisible en caisse.
+ * Base32 RFC 4648 sans remplissage : 26 caractères, sans 0/1/8/9 ambigus.
+ */
+export function encodeWalletCardCode(randomBytes: Uint8Array): string {
+  if (randomBytes.length !== 16) invalid('A card code needs exactly 16 random bytes.');
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  let bits = 0;
+  let value = 0;
+  let output = '';
+  for (const byte of randomBytes) {
+    value = (value << 8) | byte;
+    bits += 8;
+    while (bits >= 5) {
+      output += alphabet[(value >>> (bits - 5)) & 31];
+      bits -= 5;
+    }
+    value &= (1 << bits) - 1;
+  }
+  if (bits > 0) output += alphabet[(value << (5 - bits)) & 31];
+  return `${walletCardCodePrefix}-${output}`;
+}
+
+/** Identifiant fournisseur stable : un objet Wallet par Membership. */
+export function walletCardId(membershipId: string): string {
+  if (!uuidPattern.test(membershipId)) invalid('membershipId must be a UUID.');
+  return `membership-${membershipId.toLowerCase()}`;
+}
+
+function formatUnits(value: bigint): string {
+  return value.toString().replace(/\B(?=(\d{3})+(?!\d))/gu, ' ');
+}
+
+export function buildWalletCardContent(source: WalletCardSource): WalletCardContent {
+  if (!uuidPattern.test(source.tenantId)) invalid('tenantId must be a UUID.');
+  if (!hexColorPattern.test(source.brandColor.toUpperCase()))
+    invalid('brandColor must be a #RRGGBB color.');
+  if (!isWalletCardCode(source.cardCode)) invalid('cardCode has an unsupported format.');
+  if (source.logoUrl !== null && !/^https:\/\/[^\s]+$/u.test(source.logoUrl))
+    invalid('logoUrl must be an https URL.');
+  if (source.nextReward !== null && source.nextReward.costUnits <= 0n)
+    invalid('nextReward cost must be positive.');
+
+  const available = source.availableUnits > 0n ? source.availableUnits : 0n;
+  const reward = source.nextReward;
+  const stamps =
+    source.mode === 'VISITS' && reward !== null && reward.costUnits <= BigInt(maximumStampSlots)
+      ? {
+          total: Number(reward.costUnits),
+          filled: Number(available < reward.costUnits ? available : reward.costUnits),
+        }
+      : null;
+
+  let nextRewardLabel: string | null = null;
+  if (reward !== null) {
+    const rewardName = text(reward.name, 'nextReward.name', 80);
+    const missing = reward.costUnits - available;
+    nextRewardLabel =
+      missing <= 0n
+        ? `${rewardName} : disponible`
+        : `${rewardName} : encore ${formatUnits(missing)} ${
+            source.mode === 'VISITS'
+              ? missing === 1n
+                ? 'tampon'
+                : 'tampons'
+              : missing === 1n
+                ? 'point'
+                : 'points'
+          }`;
+  }
+
+  return {
+    cardId: walletCardId(source.membershipId),
+    tenantId: source.tenantId.toLowerCase(),
+    state: source.membershipStatus === 'ACTIVE' ? 'ACTIVE' : 'INACTIVE',
+    merchantName: text(source.merchantName, 'merchantName', 80),
+    programName: text(source.programName, 'programName', 80),
+    mode: source.mode,
+    balanceLabel: source.mode === 'VISITS' ? 'Tampons' : 'Points',
+    balanceValue: formatUnits(available),
+    stamps,
+    nextRewardLabel,
+    holderDisplayName:
+      source.holderDisplayName === null
+        ? null
+        : text(source.holderDisplayName, 'holderDisplayName', 40),
+    brandColor: source.brandColor.toUpperCase(),
+    logoUrl: source.logoUrl,
+    barcode: {
+      format: 'QR_CODE',
+      value: source.cardCode,
+      // Texte sous le QR : seulement la fin du code, pour une saisie de secours en caisse.
+      alternateText: source.cardCode.slice(-6),
+    },
+  };
+}
+
+/** Commande vers un fournisseur : contenu de carte uniquement, jamais d'e-mail ni de téléphone. */
+export interface WalletCardCommand {
+  content: WalletCardContent;
+  /**
+   * Révision monotone de la carte. Un fournisseur refuse une révision plus ancienne que la
+   * dernière qu'il a vue ; l'ordre entre processus est garanti par PostgreSQL (ADR-014 §6).
+   */
+  revision: bigint;
+}
+
+export type WalletCardUpsertResult =
+  | { outcome: 'APPLIED'; providerReference: string }
+  | { outcome: 'REJECTED'; retryable: boolean; code: string }
+  | { outcome: 'UNKNOWN'; code: string };
+
+export type WalletCardSaveLinkResult =
+  | { outcome: 'READY'; url: string }
+  | { outcome: 'REJECTED'; code: string };
+
+/** Port d'un fournisseur de cartes Wallet. */
+export interface WalletCardProvider {
+  readonly kind: WalletCardProviderKind;
+  /** Lien « Ajouter à Wallet » donné au client après son adhésion. */
+  saveLink(command: WalletCardCommand): Promise<WalletCardSaveLinkResult>;
+  /** Crée ou met à jour la carte déjà enregistrée (solde, tampons, état). */
+  upsert(command: WalletCardCommand): Promise<WalletCardUpsertResult>;
+}
+
+/** Valeur par défaut à l'exécution : refuse tout tant qu'aucun fournisseur n'est activé. */
+export class DisabledWalletCardProvider implements WalletCardProvider {
+  constructor(readonly kind: WalletCardProviderKind) {}
+
+  async saveLink(_command: WalletCardCommand): Promise<WalletCardSaveLinkResult> {
+    void _command;
+    return { outcome: 'REJECTED', code: 'WALLET_PROVIDER_NOT_CONFIGURED' };
+  }
+
+  async upsert(_command: WalletCardCommand): Promise<WalletCardUpsertResult> {
+    void _command;
+    return { outcome: 'REJECTED', retryable: false, code: 'WALLET_PROVIDER_NOT_CONFIGURED' };
+  }
+}
+
+/** Fournisseur déterministe, en mémoire et sans réseau, réservé aux tests. */
+export class WalletCardProviderSimulator implements WalletCardProvider {
+  private readonly cards = new Map<string, { revision: bigint; content: WalletCardContent }>();
+
+  constructor(readonly kind: WalletCardProviderKind = 'GOOGLE_WALLET') {}
+
+  async saveLink(command: WalletCardCommand): Promise<WalletCardSaveLinkResult> {
+    await this.upsert(command);
+    return { outcome: 'READY', url: `https://wallet.invalid/save/${command.content.cardId}` };
+  }
+
+  async upsert(command: WalletCardCommand): Promise<WalletCardUpsertResult> {
+    const current = this.cards.get(command.content.cardId);
+    if (!current || current.revision < command.revision)
+      this.cards.set(command.content.cardId, {
+        revision: command.revision,
+        content: command.content,
+      });
+    return { outcome: 'APPLIED', providerReference: `sim:${command.content.cardId}` };
+  }
+
+  card(cardId: string): WalletCardContent | undefined {
+    return this.cards.get(cardId)?.content;
+  }
+}
