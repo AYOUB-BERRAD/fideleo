@@ -13,8 +13,9 @@ import {
 const code = encodeWalletCardCode(new Uint8Array(16).fill(0xab));
 const source: WalletCardSource = {
   tenantId: '3f1d8c2a-5b6e-4f70-8a91-b2c3d4e5f607',
-  membershipId: 'A1B2C3D4-E5F6-4a7b-8c9d-0e1f2a3b4c5d',
+  walletCardId: 'A1B2C3D4-E5F6-4a7b-8c9d-0e1f2a3b4c5d',
   membershipStatus: 'ACTIVE',
+  cardRevoked: false,
   merchantName: 'Café Atlas',
   programName: 'Carte café',
   mode: 'VISITS',
@@ -47,14 +48,14 @@ describe('buildWalletCardContent', () => {
   it('shows stamps for a visits program and the distance to the next reward', () => {
     const content = buildWalletCardContent(source);
     expect(content).toMatchObject({
-      cardId: 'membership-a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d',
+      cardId: 'card-a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d',
       state: 'ACTIVE',
       balanceLabel: 'Tampons',
       balanceValue: '7',
       stamps: { filled: 7, total: 10 },
       nextRewardLabel: 'Café offert : encore 3 tampons',
       brandColor: '#6D2C15',
-      barcode: { format: 'QR_CODE', value: code, alternateText: code.slice(-6) },
+      barcode: { format: 'QR_CODE', value: code, alternateText: code },
     });
   });
 
@@ -89,6 +90,14 @@ describe('buildWalletCardContent', () => {
     expect(buildWalletCardContent({ ...source, nextReward: null }).nextRewardLabel).toBeNull();
   });
 
+  it('omits the QR on updates, where the raw code is no longer known', () => {
+    expect(buildWalletCardContent({ ...source, cardCode: null }).barcode).toBeNull();
+  });
+
+  it('deactivates a revoked or replaced card', () => {
+    expect(buildWalletCardContent({ ...source, cardRevoked: true }).state).toBe('INACTIVE');
+  });
+
   it('deactivates the card of a suspended or closed Membership', () => {
     expect(buildWalletCardContent({ ...source, membershipStatus: 'SUSPENDED' }).state).toBe(
       'INACTIVE',
@@ -110,8 +119,22 @@ describe('buildWalletCardContent', () => {
     expect(() => buildWalletCardContent({ ...source, ...override })).toThrow(WalletCardError),
   );
 
-  it('derives the provider id from the Membership only', () => {
-    expect(walletCardId(source.membershipId)).not.toContain(source.tenantId);
+  it('accepts the 120-character names allowed for tenants, programs and rewards', () => {
+    const name = 'N'.repeat(120);
+    const content = buildWalletCardContent({
+      ...source,
+      merchantName: name,
+      programName: name,
+      nextReward: { name, costUnits: 1n },
+    });
+    expect([content.merchantName, content.programName]).toEqual([name, name]);
+    expect(() => buildWalletCardContent({ ...source, merchantName: 'N'.repeat(121) })).toThrow(
+      WalletCardError,
+    );
+  });
+
+  it('derives the provider id from the card only', () => {
+    expect(walletCardId(source.walletCardId)).not.toContain(source.tenantId);
     expect(() => walletCardId('customer@example.test')).toThrow(WalletCardError);
   });
 });

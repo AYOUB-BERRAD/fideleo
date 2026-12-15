@@ -51,8 +51,8 @@ describe('FID-49 additive migration', () => {
             );
           }
           const result = await runMigrations(owner, directory);
-          expect(result.applied).toHaveLength(upgrade ? 6 : 50);
-          expect(result.applied.at(-1)).toBe('0050_fid_78_wallet_cards.sql');
+          expect(result.applied).toHaveLength(upgrade ? 7 : 51);
+          expect(result.applied.at(-1)).toBe('0051_fid_78_wallet_card_sync.sql');
           expect(await runMigrations(owner, directory)).toEqual({ applied: [], pending: [] });
           expect(await runMigrations(owner, directory, false)).toEqual({
             applied: [],

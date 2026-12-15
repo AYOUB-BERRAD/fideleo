@@ -93,6 +93,7 @@ describe('FID-37 migration upgrade from 0020', () => {
         '0048_fid_50_delivery_claim_conflict.sql',
         '0049_fid_50_resend_offline_adapter.sql',
         '0050_fid_78_wallet_cards.sql',
+        '0051_fid_78_wallet_card_sync.sql',
       ],
       pending: [],
     });
