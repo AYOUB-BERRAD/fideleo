@@ -18,6 +18,14 @@ export async function BusinessAppShell({
 
   return (
     <AuthKitProvider>
+      {/* Polices du kit Essaouira (FID-82) : Anton (titres), Inter (texte), Caveat (étiquettes). */}
+      <link rel="preconnect" href="https://fonts.googleapis.com" />
+      <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
+      <link
+        rel="stylesheet"
+        precedence="default"
+        href="https://fonts.googleapis.com/css2?family=Anton&family=Caveat:wght@700&family=Inter:wght@400;500;600;700&display=swap"
+      />
       <BusinessAppShellClient
         user={{
           firstName: user.firstName ?? null,
