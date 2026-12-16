@@ -770,6 +770,352 @@
         }
       }
     },
+    "/platform/me": {
+      "get": {
+        "operationId": "getPlatformOperator",
+        "summary": "Identifie le superadmin connecté",
+        "description": "FID-83, ADR-017 proposé. Réservé aux sessions Staff WorkOS listées dans FIDELEO_PLATFORM_OPERATORS. Aucune donnée personnelle de client.",
+        "security": [{ "workOsBearer": [] }],
+        "responses": {
+          "200": {
+            "description": "Superadmin",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/PlatformOperator" } }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "403": {
+            "description": "Session hors liste blanche superadmin",
+            "x-fideleo-error-codes": ["PLATFORM_ACCESS_DENIED"],
+            "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+          }
+        }
+      }
+    },
+    "/platform/overview": {
+      "get": {
+        "operationId": "getPlatformOverview",
+        "summary": "Vue d'ensemble du réseau (agrégats)",
+        "description": "FID-83, ADR-017 proposé. Réservé aux sessions Staff WorkOS listées dans FIDELEO_PLATFORM_OPERATORS. Aucune donnée personnelle de client.",
+        "security": [{ "workOsBearer": [] }],
+        "responses": {
+          "200": {
+            "description": "Vue d'ensemble",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/PlatformOverview" } }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "403": {
+            "description": "Session hors liste blanche superadmin",
+            "x-fideleo-error-codes": ["PLATFORM_ACCESS_DENIED"],
+            "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+          }
+        }
+      }
+    },
+    "/platform/merchants": {
+      "get": {
+        "operationId": "listPlatformMerchants",
+        "summary": "Liste les commerces et leur abonnement",
+        "description": "FID-83, ADR-017 proposé. Réservé aux sessions Staff WorkOS listées dans FIDELEO_PLATFORM_OPERATORS. Aucune donnée personnelle de client.",
+        "security": [{ "workOsBearer": [] }],
+        "responses": {
+          "200": {
+            "description": "Commerces",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/PlatformMerchants" } }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "403": {
+            "description": "Session hors liste blanche superadmin",
+            "x-fideleo-error-codes": ["PLATFORM_ACCESS_DENIED"],
+            "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+          }
+        }
+      }
+    },
+    "/platform/merchants/{tenantId}/subscription": {
+      "get": {
+        "operationId": "getMerchantSubscription",
+        "summary": "Abonnement et règlements d'un commerce",
+        "description": "FID-83, ADR-017 proposé. Réservé aux sessions Staff WorkOS listées dans FIDELEO_PLATFORM_OPERATORS. Aucune donnée personnelle de client.",
+        "security": [{ "workOsBearer": [] }],
+        "parameters": [
+          { "name": "tenantId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Abonnement",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/MerchantSubscription" } }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "403": {
+            "description": "Session hors liste blanche superadmin",
+            "x-fideleo-error-codes": ["PLATFORM_ACCESS_DENIED"],
+            "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+          },
+          "404": {
+            "description": "Commerce, offre ou règlement introuvable",
+            "x-fideleo-error-codes": ["PLATFORM_NOT_FOUND"],
+            "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+          }
+        }
+      },
+      "put": {
+        "operationId": "assignMerchantSubscription",
+        "summary": "Pose ou change l'abonnement d'un commerce",
+        "description": "FID-83, ADR-017 proposé. Réservé aux sessions Staff WorkOS listées dans FIDELEO_PLATFORM_OPERATORS. Aucune donnée personnelle de client.",
+        "security": [{ "workOsBearer": [] }],
+        "parameters": [
+          { "name": "tenantId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AssignSubscriptionRequest" } } }
+        },
+        "responses": {
+          "200": {
+            "description": "Abonnement",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/MerchantSubscription" } }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "403": {
+            "description": "Session hors liste blanche superadmin",
+            "x-fideleo-error-codes": ["PLATFORM_ACCESS_DENIED"],
+            "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+          },
+          "404": {
+            "description": "Commerce, offre ou règlement introuvable",
+            "x-fideleo-error-codes": ["PLATFORM_NOT_FOUND"],
+            "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+          },
+          "409": {
+            "description": "Version périmée ou règlement déjà annulé",
+            "x-fideleo-error-codes": ["PLATFORM_VERSION_CONFLICT"],
+            "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+          },
+          "422": {
+            "description": "Payload invalide",
+            "x-fideleo-error-codes": ["VALIDATION_FAILED"],
+            "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+          }
+        }
+      }
+    },
+    "/platform/merchants/{tenantId}/payments": {
+      "post": {
+        "operationId": "recordSubscriptionPayment",
+        "summary": "Enregistre un règlement reçu hors Fideleo (virement, espèces)",
+        "description": "FID-83, ADR-017 proposé. Réservé aux sessions Staff WorkOS listées dans FIDELEO_PLATFORM_OPERATORS. Aucune donnée personnelle de client.",
+        "security": [{ "workOsBearer": [] }],
+        "parameters": [
+          { "name": "tenantId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RecordSubscriptionPaymentRequest" } } }
+        },
+        "responses": {
+          "201": {
+            "description": "Règlement enregistré",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/MerchantSubscription" } }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "403": {
+            "description": "Session hors liste blanche superadmin",
+            "x-fideleo-error-codes": ["PLATFORM_ACCESS_DENIED"],
+            "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+          },
+          "404": {
+            "description": "Commerce, offre ou règlement introuvable",
+            "x-fideleo-error-codes": ["PLATFORM_NOT_FOUND"],
+            "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+          },
+          "422": {
+            "description": "Payload invalide",
+            "x-fideleo-error-codes": ["VALIDATION_FAILED"],
+            "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+          }
+        }
+      }
+    },
+    "/platform/merchants/{tenantId}/payments/{paymentId}/cancel": {
+      "post": {
+        "operationId": "cancelSubscriptionPayment",
+        "summary": "Annule un règlement saisi par erreur",
+        "description": "FID-83, ADR-017 proposé. Réservé aux sessions Staff WorkOS listées dans FIDELEO_PLATFORM_OPERATORS. Aucune donnée personnelle de client.",
+        "security": [{ "workOsBearer": [] }],
+        "parameters": [
+          { "name": "tenantId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+          { "name": "paymentId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Règlement annulé",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/MerchantSubscription" } }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "403": {
+            "description": "Session hors liste blanche superadmin",
+            "x-fideleo-error-codes": ["PLATFORM_ACCESS_DENIED"],
+            "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+          },
+          "404": {
+            "description": "Commerce, offre ou règlement introuvable",
+            "x-fideleo-error-codes": ["PLATFORM_NOT_FOUND"],
+            "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+          },
+          "409": {
+            "description": "Version périmée ou règlement déjà annulé",
+            "x-fideleo-error-codes": ["PLATFORM_VERSION_CONFLICT"],
+            "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+          }
+        }
+      }
+    },
+    "/platform/catalog": {
+      "get": {
+        "operationId": "getPlatformCatalog",
+        "summary": "Offres et réglages d'abonnement",
+        "description": "FID-83, ADR-017 proposé. Réservé aux sessions Staff WorkOS listées dans FIDELEO_PLATFORM_OPERATORS. Aucune donnée personnelle de client.",
+        "security": [{ "workOsBearer": [] }],
+        "responses": {
+          "200": {
+            "description": "Catalogue",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/PlatformCatalog" } }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "403": {
+            "description": "Session hors liste blanche superadmin",
+            "x-fideleo-error-codes": ["PLATFORM_ACCESS_DENIED"],
+            "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+          }
+        }
+      }
+    },
+    "/platform/plans": {
+      "post": {
+        "operationId": "createSubscriptionPlan",
+        "summary": "Crée une offre",
+        "description": "FID-83, ADR-017 proposé. Réservé aux sessions Staff WorkOS listées dans FIDELEO_PLATFORM_OPERATORS. Aucune donnée personnelle de client.",
+        "security": [{ "workOsBearer": [] }],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateSubscriptionPlanRequest" } } }
+        },
+        "responses": {
+          "201": {
+            "description": "Offre créée",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/SubscriptionPlan" } }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "403": {
+            "description": "Session hors liste blanche superadmin",
+            "x-fideleo-error-codes": ["PLATFORM_ACCESS_DENIED"],
+            "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+          },
+          "422": {
+            "description": "Payload invalide",
+            "x-fideleo-error-codes": ["VALIDATION_FAILED"],
+            "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+          }
+        }
+      }
+    },
+    "/platform/plans/{planId}": {
+      "put": {
+        "operationId": "updateSubscriptionPlan",
+        "summary": "Modifie une offre (prix, statut)",
+        "description": "FID-83, ADR-017 proposé. Réservé aux sessions Staff WorkOS listées dans FIDELEO_PLATFORM_OPERATORS. Aucune donnée personnelle de client.",
+        "security": [{ "workOsBearer": [] }],
+        "parameters": [
+          { "name": "planId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UpdateSubscriptionPlanRequest" } } }
+        },
+        "responses": {
+          "200": {
+            "description": "Offre modifiée",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/SubscriptionPlan" } }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "403": {
+            "description": "Session hors liste blanche superadmin",
+            "x-fideleo-error-codes": ["PLATFORM_ACCESS_DENIED"],
+            "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+          },
+          "404": {
+            "description": "Commerce, offre ou règlement introuvable",
+            "x-fideleo-error-codes": ["PLATFORM_NOT_FOUND"],
+            "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+          },
+          "409": {
+            "description": "Version périmée ou règlement déjà annulé",
+            "x-fideleo-error-codes": ["PLATFORM_VERSION_CONFLICT"],
+            "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+          },
+          "422": {
+            "description": "Payload invalide",
+            "x-fideleo-error-codes": ["VALIDATION_FAILED"],
+            "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+          }
+        }
+      }
+    },
+    "/platform/settings": {
+      "put": {
+        "operationId": "updateSubscriptionSettings",
+        "summary": "Modifie l'essai et les remises par durée",
+        "description": "FID-83, ADR-017 proposé. Réservé aux sessions Staff WorkOS listées dans FIDELEO_PLATFORM_OPERATORS. Aucune donnée personnelle de client.",
+        "security": [{ "workOsBearer": [] }],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UpdateSubscriptionSettingsRequest" } } }
+        },
+        "responses": {
+          "200": {
+            "description": "Réglages modifiés",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/SubscriptionSettings" } }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "403": {
+            "description": "Session hors liste blanche superadmin",
+            "x-fideleo-error-codes": ["PLATFORM_ACCESS_DENIED"],
+            "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+          },
+          "409": {
+            "description": "Version périmée ou règlement déjà annulé",
+            "x-fideleo-error-codes": ["PLATFORM_VERSION_CONFLICT"],
+            "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+          },
+          "422": {
+            "description": "Payload invalide",
+            "x-fideleo-error-codes": ["VALIDATION_FAILED"],
+            "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+          }
+        }
+      }
+    },
     "/tenants": {
       "post": {
         "operationId": "createTenant",
@@ -7999,6 +8345,213 @@
     }
   ]
 },
+"PlatformOperator": {
+  "type": "object",
+  "required": ["displayName"],
+  "properties": {
+    "displayName": { "type": "string", "minLength": 1, "maxLength": 200 }
+  },
+  "additionalProperties": false
+},
+"PlatformOverview": {
+  "type": "object",
+  "required": ["merchants", "newMerchantsLast30Days", "byStatus", "monthlyRecurringMad", "activeMembers", "acceptedActivitiesLast30Days", "rewardGrantsLast30Days"],
+  "properties": {
+    "merchants": { "type": "integer", "minimum": 0 },
+    "newMerchantsLast30Days": { "type": "integer", "minimum": 0 },
+    "byStatus": {
+      "type": "object",
+      "required": ["TRIAL", "ACTIVE", "PAST_DUE", "SUSPENDED", "CANCELLED"],
+      "properties": {
+        "TRIAL": { "type": "integer", "minimum": 0 },
+        "ACTIVE": { "type": "integer", "minimum": 0 },
+        "PAST_DUE": { "type": "integer", "minimum": 0 },
+        "SUSPENDED": { "type": "integer", "minimum": 0 },
+        "CANCELLED": { "type": "integer", "minimum": 0 }
+      },
+      "additionalProperties": false
+    },
+    "monthlyRecurringMad": { "type": "integer", "minimum": 0 },
+    "activeMembers": { "type": "integer", "minimum": 0 },
+    "acceptedActivitiesLast30Days": { "type": "integer", "minimum": 0 },
+    "rewardGrantsLast30Days": { "type": "integer", "minimum": 0 }
+  },
+  "additionalProperties": false
+},
+"PlatformMerchant": {
+  "type": "object",
+  "required": ["tenantId", "tenantName", "tenantStatus", "createdAt", "activity", "city", "planCode", "planName", "billingPeriod", "priceMad", "status", "trialEndsAt", "paidUntil", "activeMembers", "lastActivityAt"],
+  "properties": {
+    "tenantId": { "type": "string", "format": "uuid" },
+    "tenantName": { "type": "string", "minLength": 1, "maxLength": 120 },
+    "tenantStatus": { "type": "string", "minLength": 1, "maxLength": 40 },
+    "createdAt": { "type": "string", "format": "date-time" },
+    "activity": { "type": ["string", "null"], "minLength": 1, "maxLength": 40 },
+    "city": { "type": ["string", "null"], "minLength": 1, "maxLength": 80 },
+    "planCode": { "type": ["string", "null"], "minLength": 2, "maxLength": 32 },
+    "planName": { "type": ["string", "null"], "minLength": 1, "maxLength": 40 },
+    "billingPeriod": { "type": ["string", "null"], "enum": ["MONTHLY", "SEMIANNUAL", "ANNUAL", null] },
+    "priceMad": { "type": ["integer", "null"], "minimum": 0, "maximum": 1000000 },
+    "status": { "type": "string", "enum": ["TRIAL", "ACTIVE", "PAST_DUE", "SUSPENDED", "CANCELLED"] },
+    "trialEndsAt": { "type": ["string", "null"], "format": "date-time" },
+    "paidUntil": { "type": ["string", "null"], "format": "date-time" },
+    "activeMembers": { "type": "integer", "minimum": 0 },
+    "lastActivityAt": { "type": ["string", "null"], "format": "date-time" }
+  },
+  "additionalProperties": false
+},
+"PlatformMerchants": {
+  "type": "object",
+  "required": ["items"],
+  "properties": {
+    "items": { "type": "array", "items": { "$ref": "#/components/schemas/PlatformMerchant" } }
+  },
+  "additionalProperties": false
+},
+"SubscriptionPlan": {
+  "type": "object",
+  "required": ["id", "code", "name", "monthlyPriceMad", "maxCustomers", "maxStores", "features", "status", "version", "updatedAt"],
+  "properties": {
+    "id": { "type": "string", "format": "uuid" },
+    "code": { "type": "string", "minLength": 2, "maxLength": 32 },
+    "name": { "type": "string", "minLength": 1, "maxLength": 40 },
+    "monthlyPriceMad": { "type": ["integer", "null"], "minimum": 0, "maximum": 1000000 },
+    "maxCustomers": { "type": ["integer", "null"], "minimum": 1 },
+    "maxStores": { "type": ["integer", "null"], "minimum": 1 },
+    "features": { "type": "array", "maxItems": 8, "items": { "type": "string", "minLength": 1, "maxLength": 80 } },
+    "status": { "type": "string", "enum": ["DRAFT", "PUBLISHED", "ARCHIVED"] },
+    "version": { "type": "integer", "minimum": 1 },
+    "updatedAt": { "type": "string", "format": "date-time" }
+  },
+  "additionalProperties": false
+},
+"SubscriptionSettings": {
+  "type": "object",
+  "required": ["trialDays", "semiannualDiscountPercent", "annualDiscountPercent", "postTrialPlanId", "version", "updatedAt"],
+  "properties": {
+    "trialDays": { "type": ["integer", "null"], "minimum": 0, "maximum": 365 },
+    "semiannualDiscountPercent": { "type": ["integer", "null"], "minimum": 0, "maximum": 90 },
+    "annualDiscountPercent": { "type": ["integer", "null"], "minimum": 0, "maximum": 90 },
+    "postTrialPlanId": { "type": ["string", "null"], "format": "uuid" },
+    "version": { "type": "integer", "minimum": 1 },
+    "updatedAt": { "type": "string", "format": "date-time" }
+  },
+  "additionalProperties": false
+},
+"PlatformCatalog": {
+  "type": "object",
+  "required": ["plans", "settings"],
+  "properties": {
+    "plans": { "type": "array", "items": { "$ref": "#/components/schemas/SubscriptionPlan" } },
+    "settings": { "$ref": "#/components/schemas/SubscriptionSettings" }
+  },
+  "additionalProperties": false
+},
+"CreateSubscriptionPlanRequest": {
+  "type": "object",
+  "required": ["code", "name", "monthlyPriceMad", "maxCustomers", "maxStores", "features", "status"],
+  "properties": {
+    "code": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{1,31}$" },
+    "name": { "type": "string", "minLength": 1, "maxLength": 40 },
+    "monthlyPriceMad": { "type": ["integer", "null"], "minimum": 0, "maximum": 1000000 },
+    "maxCustomers": { "type": ["integer", "null"], "minimum": 1, "maximum": 10000000 },
+    "maxStores": { "type": ["integer", "null"], "minimum": 1, "maximum": 10000 },
+    "features": { "type": "array", "maxItems": 8, "items": { "type": "string", "minLength": 1, "maxLength": 80 } },
+    "status": { "type": "string", "enum": ["DRAFT", "PUBLISHED", "ARCHIVED"] }
+  },
+  "additionalProperties": false
+},
+"UpdateSubscriptionPlanRequest": {
+  "type": "object",
+  "required": ["name", "monthlyPriceMad", "maxCustomers", "maxStores", "features", "status", "expectedVersion"],
+  "properties": {
+    "name": { "type": "string", "minLength": 1, "maxLength": 40 },
+    "monthlyPriceMad": { "type": ["integer", "null"], "minimum": 0, "maximum": 1000000 },
+    "maxCustomers": { "type": ["integer", "null"], "minimum": 1, "maximum": 10000000 },
+    "maxStores": { "type": ["integer", "null"], "minimum": 1, "maximum": 10000 },
+    "features": { "type": "array", "maxItems": 8, "items": { "type": "string", "minLength": 1, "maxLength": 80 } },
+    "status": { "type": "string", "enum": ["DRAFT", "PUBLISHED", "ARCHIVED"] },
+    "expectedVersion": { "type": "integer", "minimum": 1 }
+  },
+  "additionalProperties": false
+},
+"UpdateSubscriptionSettingsRequest": {
+  "type": "object",
+  "required": ["trialDays", "semiannualDiscountPercent", "annualDiscountPercent", "postTrialPlanId", "expectedVersion"],
+  "properties": {
+    "trialDays": { "type": ["integer", "null"], "minimum": 0, "maximum": 365 },
+    "semiannualDiscountPercent": { "type": ["integer", "null"], "minimum": 0, "maximum": 90 },
+    "annualDiscountPercent": { "type": ["integer", "null"], "minimum": 0, "maximum": 90 },
+    "postTrialPlanId": { "type": ["string", "null"], "format": "uuid" },
+    "expectedVersion": { "type": "integer", "minimum": 1 }
+  },
+  "additionalProperties": false
+},
+"AssignSubscriptionRequest": {
+  "type": "object",
+  "required": ["planId", "billingPeriod", "status", "expectedVersion"],
+  "properties": {
+    "planId": { "type": "string", "format": "uuid" },
+    "billingPeriod": { "type": "string", "enum": ["MONTHLY", "SEMIANNUAL", "ANNUAL"] },
+    "status": { "type": "string", "enum": ["TRIAL", "ACTIVE", "SUSPENDED", "CANCELLED"] },
+    "trialEndsAt": { "type": ["string", "null"], "format": "date-time" },
+    "expectedVersion": { "type": ["integer", "null"], "minimum": 1 }
+  },
+  "additionalProperties": false
+},
+"RecordSubscriptionPaymentRequest": {
+  "type": "object",
+  "required": ["amountMad", "method", "receivedAt"],
+  "properties": {
+    "amountMad": { "type": "integer", "minimum": 1, "maximum": 10000000 },
+    "method": { "type": "string", "enum": ["VIREMENT", "ESPECES", "AUTRE"] },
+    "reference": { "type": ["string", "null"], "maxLength": 80 },
+    "receivedAt": { "type": "string", "format": "date-time" }
+  },
+  "additionalProperties": false
+},
+"MerchantSubscription": {
+  "type": "object",
+  "required": ["tenantId", "subscription", "status", "trialEndsAt", "payments"],
+  "properties": {
+    "tenantId": { "type": "string", "format": "uuid" },
+    "subscription": {
+      "type": ["object", "null"],
+      "required": ["planId", "billingPeriod", "priceMad", "status", "trialEndsAt", "paidUntil", "version"],
+      "properties": {
+        "planId": { "type": "string", "format": "uuid" },
+        "billingPeriod": { "type": "string", "enum": ["MONTHLY", "SEMIANNUAL", "ANNUAL"] },
+        "priceMad": { "type": ["integer", "null"], "minimum": 0, "maximum": 1000000 },
+        "status": { "type": "string", "enum": ["TRIAL", "ACTIVE", "SUSPENDED", "CANCELLED"] },
+        "trialEndsAt": { "type": ["string", "null"], "format": "date-time" },
+        "paidUntil": { "type": ["string", "null"], "format": "date-time" },
+        "version": { "type": "integer", "minimum": 1 }
+      },
+      "additionalProperties": false
+    },
+    "status": { "type": "string", "enum": ["TRIAL", "ACTIVE", "PAST_DUE", "SUSPENDED", "CANCELLED"] },
+    "trialEndsAt": { "type": ["string", "null"], "format": "date-time" },
+    "payments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "amountMad", "method", "reference", "receivedAt", "coveredUntil", "recordedAt", "cancelledAt"],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "amountMad": { "type": "integer", "minimum": 1, "maximum": 10000000 },
+          "method": { "type": "string", "enum": ["VIREMENT", "ESPECES", "AUTRE"] },
+          "reference": { "type": ["string", "null"], "minLength": 1, "maxLength": 80 },
+          "receivedAt": { "type": "string", "format": "date-time" },
+          "coveredUntil": { "type": "string", "format": "date-time" },
+          "recordedAt": { "type": "string", "format": "date-time" },
+          "cancelledAt": { "type": ["string", "null"], "format": "date-time" }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+},
 "BusinessActivity": {
   "type": "string",
   "enum": ["CAFE", "BARBER", "BEAUTY_INSTITUTE", "DRY_CLEANING", "BAKERY", "CAR_WASH", "GYM", "OTHER"]
@@ -11020,6 +11573,9 @@
           "ONBOARDING_RESOURCE_CONFLICT",
           "ONBOARDING_VERSION_CONFLICT",
           "ONBOARDING_VERSION_REQUIRED",
+          "PLATFORM_ACCESS_DENIED",
+          "PLATFORM_NOT_FOUND",
+          "PLATFORM_VERSION_CONFLICT",
           "PROGRAM_ALREADY_EXISTS",
           "PROGRAM_EXPIRATION_POLICY_INVALID",
           "PROGRAM_DRAFT_INCOMPLETE",
@@ -11188,6 +11744,9 @@
           "ONBOARDING_RESOURCE_CONFLICT": [409],
           "ONBOARDING_VERSION_CONFLICT": [412],
           "ONBOARDING_VERSION_REQUIRED": [428],
+          "PLATFORM_ACCESS_DENIED": [403],
+          "PLATFORM_NOT_FOUND": [404],
+          "PLATFORM_VERSION_CONFLICT": [409],
           "PROGRAM_ALREADY_EXISTS": [409],
           "PROGRAM_EXPIRATION_POLICY_INVALID": [422],
           "PROGRAM_DRAFT_INCOMPLETE": [422],

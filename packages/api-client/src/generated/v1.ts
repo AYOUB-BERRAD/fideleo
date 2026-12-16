@@ -1332,6 +1332,210 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/platform/catalog': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Offres et réglages d'abonnement
+     * @description FID-83, ADR-017 proposé. Réservé aux sessions Staff WorkOS listées dans FIDELEO_PLATFORM_OPERATORS. Aucune donnée personnelle de client.
+     */
+    get: operations['getPlatformCatalog'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/platform/me': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Identifie le superadmin connecté
+     * @description FID-83, ADR-017 proposé. Réservé aux sessions Staff WorkOS listées dans FIDELEO_PLATFORM_OPERATORS. Aucune donnée personnelle de client.
+     */
+    get: operations['getPlatformOperator'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/platform/merchants': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Liste les commerces et leur abonnement
+     * @description FID-83, ADR-017 proposé. Réservé aux sessions Staff WorkOS listées dans FIDELEO_PLATFORM_OPERATORS. Aucune donnée personnelle de client.
+     */
+    get: operations['listPlatformMerchants'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/platform/merchants/{tenantId}/payments': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Enregistre un règlement reçu hors Fideleo (virement, espèces)
+     * @description FID-83, ADR-017 proposé. Réservé aux sessions Staff WorkOS listées dans FIDELEO_PLATFORM_OPERATORS. Aucune donnée personnelle de client.
+     */
+    post: operations['recordSubscriptionPayment'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/platform/merchants/{tenantId}/payments/{paymentId}/cancel': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Annule un règlement saisi par erreur
+     * @description FID-83, ADR-017 proposé. Réservé aux sessions Staff WorkOS listées dans FIDELEO_PLATFORM_OPERATORS. Aucune donnée personnelle de client.
+     */
+    post: operations['cancelSubscriptionPayment'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/platform/merchants/{tenantId}/subscription': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Abonnement et règlements d'un commerce
+     * @description FID-83, ADR-017 proposé. Réservé aux sessions Staff WorkOS listées dans FIDELEO_PLATFORM_OPERATORS. Aucune donnée personnelle de client.
+     */
+    get: operations['getMerchantSubscription'];
+    /**
+     * Pose ou change l'abonnement d'un commerce
+     * @description FID-83, ADR-017 proposé. Réservé aux sessions Staff WorkOS listées dans FIDELEO_PLATFORM_OPERATORS. Aucune donnée personnelle de client.
+     */
+    put: operations['assignMerchantSubscription'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/platform/overview': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Vue d'ensemble du réseau (agrégats)
+     * @description FID-83, ADR-017 proposé. Réservé aux sessions Staff WorkOS listées dans FIDELEO_PLATFORM_OPERATORS. Aucune donnée personnelle de client.
+     */
+    get: operations['getPlatformOverview'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/platform/plans': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Crée une offre
+     * @description FID-83, ADR-017 proposé. Réservé aux sessions Staff WorkOS listées dans FIDELEO_PLATFORM_OPERATORS. Aucune donnée personnelle de client.
+     */
+    post: operations['createSubscriptionPlan'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/platform/plans/{planId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Modifie une offre (prix, statut)
+     * @description FID-83, ADR-017 proposé. Réservé aux sessions Staff WorkOS listées dans FIDELEO_PLATFORM_OPERATORS. Aucune donnée personnelle de client.
+     */
+    put: operations['updateSubscriptionPlan'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/platform/settings': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Modifie l'essai et les remises par durée
+     * @description FID-83, ADR-017 proposé. Réservé aux sessions Staff WorkOS listées dans FIDELEO_PLATFORM_OPERATORS. Aucune donnée personnelle de client.
+     */
+    put: operations['updateSubscriptionSettings'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/public/directory/search': {
     parameters: {
       query?: never;
@@ -2177,6 +2381,9 @@ export interface components {
       | 'ONBOARDING_RESOURCE_CONFLICT'
       | 'ONBOARDING_VERSION_CONFLICT'
       | 'ONBOARDING_VERSION_REQUIRED'
+      | 'PLATFORM_ACCESS_DENIED'
+      | 'PLATFORM_NOT_FOUND'
+      | 'PLATFORM_VERSION_CONFLICT'
       | 'PROGRAM_ALREADY_EXISTS'
       | 'PROGRAM_EXPIRATION_POLICY_INVALID'
       | 'PROGRAM_DRAFT_INCOMPLETE'
@@ -2270,6 +2477,17 @@ export interface components {
       | 'WALLET_CARD_CODE_INVALID'
       | 'WALLET_CARD_MEMBERSHIP_INACTIVE'
       | 'WALLET_CARD_SCOPE_INVALID';
+    AssignSubscriptionRequest: {
+      /** @enum {string} */
+      billingPeriod: 'MONTHLY' | 'SEMIANNUAL' | 'ANNUAL';
+      expectedVersion: number | null;
+      /** Format: uuid */
+      planId: string;
+      /** @enum {string} */
+      status: 'TRIAL' | 'ACTIVE' | 'SUSPENDED' | 'CANCELLED';
+      /** Format: date-time */
+      trialEndsAt?: string | null;
+    };
     BrandConfiguration: {
       /** Format: uri */
       logoUrl?: string;
@@ -2649,6 +2867,16 @@ export interface components {
     };
     CreateStoreTerminalRequest: {
       label: string;
+    };
+    CreateSubscriptionPlanRequest: {
+      code: string;
+      features: string[];
+      maxCustomers: number | null;
+      maxStores: number | null;
+      monthlyPriceMad: number | null;
+      name: string;
+      /** @enum {string} */
+      status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
     };
     CreateTenantRequest: {
       brandConfiguration: components['schemas']['BrandConfiguration'];
@@ -3624,6 +3852,44 @@ export interface components {
       /** @description Numéro marocain du commerce, normalisé en +212XXXXXXXXX. */
       whatsappPhone: string;
     };
+    MerchantSubscription: {
+      payments: {
+        amountMad: number;
+        /** Format: date-time */
+        cancelledAt: string | null;
+        /** Format: date-time */
+        coveredUntil: string;
+        /** Format: uuid */
+        id: string;
+        /** @enum {string} */
+        method: 'VIREMENT' | 'ESPECES' | 'AUTRE';
+        /** Format: date-time */
+        receivedAt: string;
+        /** Format: date-time */
+        recordedAt: string;
+        reference: string | null;
+      }[];
+      /** @enum {string} */
+      status: 'TRIAL' | 'ACTIVE' | 'PAST_DUE' | 'SUSPENDED' | 'CANCELLED';
+      subscription: {
+        /** @enum {string} */
+        billingPeriod: 'MONTHLY' | 'SEMIANNUAL' | 'ANNUAL';
+        /** Format: date-time */
+        paidUntil: string | null;
+        /** Format: uuid */
+        planId: string;
+        priceMad: number | null;
+        /** @enum {string} */
+        status: 'TRIAL' | 'ACTIVE' | 'SUSPENDED' | 'CANCELLED';
+        /** Format: date-time */
+        trialEndsAt: string | null;
+        version: number;
+      } | null;
+      /** Format: uuid */
+      tenantId: string;
+      /** Format: date-time */
+      trialEndsAt: string | null;
+    };
     OnboardingReadiness: {
       checks: {
         /** @enum {string} */
@@ -3655,6 +3921,55 @@ export interface components {
         tenantId: string;
         tenantName: string;
       }[];
+    };
+    PlatformCatalog: {
+      plans: components['schemas']['SubscriptionPlan'][];
+      settings: components['schemas']['SubscriptionSettings'];
+    };
+    PlatformMerchant: {
+      activeMembers: number;
+      activity: string | null;
+      /** @enum {string|null} */
+      billingPeriod: 'MONTHLY' | 'SEMIANNUAL' | 'ANNUAL' | null;
+      city: string | null;
+      /** Format: date-time */
+      createdAt: string;
+      /** Format: date-time */
+      lastActivityAt: string | null;
+      /** Format: date-time */
+      paidUntil: string | null;
+      planCode: string | null;
+      planName: string | null;
+      priceMad: number | null;
+      /** @enum {string} */
+      status: 'TRIAL' | 'ACTIVE' | 'PAST_DUE' | 'SUSPENDED' | 'CANCELLED';
+      /** Format: uuid */
+      tenantId: string;
+      tenantName: string;
+      tenantStatus: string;
+      /** Format: date-time */
+      trialEndsAt: string | null;
+    };
+    PlatformMerchants: {
+      items: components['schemas']['PlatformMerchant'][];
+    };
+    PlatformOperator: {
+      displayName: string;
+    };
+    PlatformOverview: {
+      acceptedActivitiesLast30Days: number;
+      activeMembers: number;
+      byStatus: {
+        ACTIVE: number;
+        CANCELLED: number;
+        PAST_DUE: number;
+        SUSPENDED: number;
+        TRIAL: number;
+      };
+      merchants: number;
+      monthlyRecurringMad: number;
+      newMerchantsLast30Days: number;
+      rewardGrantsLast30Days: number;
     };
     /**
      * @description Code ISO-4217 canonique en majuscules
@@ -4037,6 +4352,14 @@ export interface components {
       decision: components['schemas']['ConsentDecision'];
       policyVersion: string;
     };
+    RecordSubscriptionPaymentRequest: {
+      amountMad: number;
+      /** @enum {string} */
+      method: 'VIREMENT' | 'ESPECES' | 'AUTRE';
+      /** Format: date-time */
+      receivedAt: string;
+      reference?: string | null;
+    };
     ReplaceChallengeDefinitionsRequest: {
       challenges: components['schemas']['ChallengeDefinitionInput'][];
     };
@@ -4374,6 +4697,31 @@ export interface components {
       targetReachedOn: string | null;
       wouldGrantBonus: boolean;
     };
+    SubscriptionPlan: {
+      code: string;
+      features: string[];
+      /** Format: uuid */
+      id: string;
+      maxCustomers: number | null;
+      maxStores: number | null;
+      monthlyPriceMad: number | null;
+      name: string;
+      /** @enum {string} */
+      status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
+      /** Format: date-time */
+      updatedAt: string;
+      version: number;
+    };
+    SubscriptionSettings: {
+      annualDiscountPercent: number | null;
+      /** Format: uuid */
+      postTrialPlanId: string | null;
+      semiannualDiscountPercent: number | null;
+      trialDays: number | null;
+      /** Format: date-time */
+      updatedAt: string;
+      version: number;
+    };
     Tenant: {
       brandConfiguration: components['schemas']['BrandConfiguration'];
       /** Format: date-time */
@@ -4479,6 +4827,24 @@ export interface components {
       /** @enum {unknown} */
       status?: 'ACTIVE' | 'SUSPENDED';
       timezone?: string;
+    };
+    UpdateSubscriptionPlanRequest: {
+      expectedVersion: number;
+      features: string[];
+      maxCustomers: number | null;
+      maxStores: number | null;
+      monthlyPriceMad: number | null;
+      name: string;
+      /** @enum {string} */
+      status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
+    };
+    UpdateSubscriptionSettingsRequest: {
+      annualDiscountPercent: number | null;
+      expectedVersion: number;
+      /** Format: uuid */
+      postTrialPlanId: string | null;
+      semiannualDiscountPercent: number | null;
+      trialDays: number | null;
     };
     UpsertPosMemberMappingRequest: {
       /** Format: uuid */
@@ -8037,6 +8403,493 @@ export interface operations {
         };
       };
       503: components['responses']['IdentityProviderProblem'];
+    };
+  };
+  getPlatformCatalog: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Catalogue */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PlatformCatalog'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      /** @description Session hors liste blanche superadmin */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  getPlatformOperator: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Superadmin */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PlatformOperator'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      /** @description Session hors liste blanche superadmin */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  listPlatformMerchants: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Commerces */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PlatformMerchants'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      /** @description Session hors liste blanche superadmin */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  recordSubscriptionPayment: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tenantId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RecordSubscriptionPaymentRequest'];
+      };
+    };
+    responses: {
+      /** @description Règlement enregistré */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['MerchantSubscription'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      /** @description Session hors liste blanche superadmin */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Commerce, offre ou règlement introuvable */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Payload invalide */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  cancelSubscriptionPayment: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        paymentId: string;
+        tenantId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Règlement annulé */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['MerchantSubscription'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      /** @description Session hors liste blanche superadmin */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Commerce, offre ou règlement introuvable */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Version périmée ou règlement déjà annulé */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  getMerchantSubscription: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tenantId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Abonnement */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['MerchantSubscription'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      /** @description Session hors liste blanche superadmin */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Commerce, offre ou règlement introuvable */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  assignMerchantSubscription: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tenantId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['AssignSubscriptionRequest'];
+      };
+    };
+    responses: {
+      /** @description Abonnement */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['MerchantSubscription'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      /** @description Session hors liste blanche superadmin */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Commerce, offre ou règlement introuvable */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Version périmée ou règlement déjà annulé */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Payload invalide */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  getPlatformOverview: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Vue d'ensemble */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PlatformOverview'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      /** @description Session hors liste blanche superadmin */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  createSubscriptionPlan: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CreateSubscriptionPlanRequest'];
+      };
+    };
+    responses: {
+      /** @description Offre créée */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SubscriptionPlan'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      /** @description Session hors liste blanche superadmin */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Payload invalide */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  updateSubscriptionPlan: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        planId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UpdateSubscriptionPlanRequest'];
+      };
+    };
+    responses: {
+      /** @description Offre modifiée */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SubscriptionPlan'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      /** @description Session hors liste blanche superadmin */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Commerce, offre ou règlement introuvable */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Version périmée ou règlement déjà annulé */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Payload invalide */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
+  updateSubscriptionSettings: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UpdateSubscriptionSettingsRequest'];
+      };
+    };
+    responses: {
+      /** @description Réglages modifiés */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SubscriptionSettings'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      /** @description Session hors liste blanche superadmin */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Version périmée ou règlement déjà annulé */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Payload invalide */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
     };
   };
   searchPublicDirectory: {

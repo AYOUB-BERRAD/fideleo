@@ -339,3 +339,18 @@ invalide, 409 `TENANT_SLUG_CONFLICT` (rare : réessayer), 403 pour une identité
 `GET /business/signup` liste les enseignes dont l'appelant est Owner, créées par l'inscription et
 encore sans magasin actif, pour reprendre le parcours. Magasin, programme, récompense et
 publication passent ensuite par `/business/onboarding`.
+
+## FID-83 — console superadmin, offres et abonnements (ADR-017, proposé)
+
+Routes `/platform/*`, session Staff WorkOS dont l'identifiant figure dans
+`FIDELEO_PLATFORM_OPERATORS` (sinon 403 `PLATFORM_ACCESS_DENIED`, caisse comprise). Sans
+`X-Tenant-Id`. `GET /platform/me`, `GET /platform/overview` (agrégats du réseau, revenu mensuel
+équivalent), `GET /platform/merchants` (nom, métier, ville, offre, statut lu, clients actifs, dernier
+passage ; aucune donnée de client). `GET /platform/catalog`, `POST /platform/plans`,
+`PUT /platform/plans/{planId}`, `PUT /platform/settings` : écritures avec `expectedVersion`
+(409 `PLATFORM_VERSION_CONFLICT` si périmée) ; une offre publiée a un prix. Abonnement :
+`GET|PUT /platform/merchants/{tenantId}/subscription` (prix figé quand l'offre ou la durée change).
+Règlements reçus hors Fideleo : `POST /platform/merchants/{tenantId}/payments` (montant en dirhams,
+`VIREMENT | ESPECES | AUTRE`, référence, date de réception ; prolonge la période payée d'une durée)
+et `POST …/payments/{paymentId}/cancel` (annulation tracée, jamais de suppression). Chaque écriture
+ajoute un `platform_audit_event`.
