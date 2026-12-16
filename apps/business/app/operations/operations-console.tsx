@@ -34,6 +34,8 @@ export interface QrResolution {
   membershipId?: string;
   membershipStatus?: 'ACTIVE' | 'SUSPENDED' | 'CLOSED';
   expiresAt: string;
+  /** Carte Wallet lue en caisse (FID-85) plutôt que QR à usage unique de l'application. */
+  source?: 'WALLET_CARD';
 }
 
 export interface ActivityResult {
