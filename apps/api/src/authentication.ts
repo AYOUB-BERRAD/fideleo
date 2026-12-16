@@ -60,9 +60,18 @@ interface WorkOsSessionClient {
   getJwksUrl(clientId: string): string;
 }
 
-function issuerCandidates(issuer: string): string[] {
+/**
+ * Émetteurs acceptés pour un jeton AuthKit. WorkOS signe par défaut au nom de
+ * `<base>/user_management/<clientId>` : avec une base nue (`https://api.workos.com`), cette forme
+ * propre à chaque application est acceptée aussi, pour l'application commerçants comme clients.
+ */
+export function issuerCandidates(issuer: string, clientId: string): string[] {
   const normalized = issuer.replace(/\/+$/u, '');
-  return [normalized, `${normalized}/`];
+  const candidates = [normalized, `${normalized}/`];
+  if (!normalized.includes('/user_management/')) {
+    candidates.push(`${normalized}/user_management/${clientId}`);
+  }
+  return candidates;
 }
 
 function verifiesClient(payload: JWTPayload, clientId: string): boolean {
@@ -107,7 +116,7 @@ export class WorkOsSessionAuthenticator implements SessionAuthenticator {
         }
         return (
           await jwtVerify(token, jwks, {
-            issuer: issuerCandidates(environment.WORKOS_AUTHKIT_ISSUER),
+            issuer: issuerCandidates(environment.WORKOS_AUTHKIT_ISSUER, clientId),
             algorithms: ['RS256'],
           })
         ).payload;
