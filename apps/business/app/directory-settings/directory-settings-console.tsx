@@ -276,6 +276,11 @@ export function DirectorySettingsConsole({ tenantId }: { tenantId: string }) {
                   Sans coordonnées, le magasin reste trouvable dans la liste, sans recherche de
                   proximité ni position sur la carte.
                 </p>
+                <p>
+                  Avec coordonnées, la carte Google Wallet de vos clients leur envoie une
+                  notification quand ils passent près de ce magasin, même s&apos;il n&apos;est pas
+                  publié dans l&apos;annuaire.
+                </p>
                 <label>
                   Visibilité hors horaires
                   <select

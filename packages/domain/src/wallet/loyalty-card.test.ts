@@ -6,6 +6,7 @@ import {
   buildWalletCardContent,
   encodeWalletCardCode,
   isWalletCardCode,
+  maximumWalletCardLocations,
   walletCardId,
   type WalletCardSource,
 } from './loyalty-card';
@@ -115,6 +116,8 @@ describe('buildWalletCardContent', () => {
     { holderDisplayName: 'Salma\u0007' },
     { nextReward: { name: 'Gratuit', costUnits: 0n } },
     { tenantId: 'tenant' },
+    { storeLocations: [{ latitude: 91, longitude: -9.77 }] },
+    { storeLocations: [{ latitude: 31.51, longitude: Number.NaN }] },
   ])('rejects invalid source %#', (override) =>
     expect(() => buildWalletCardContent({ ...source, ...override })).toThrow(WalletCardError),
   );
@@ -131,6 +134,32 @@ describe('buildWalletCardContent', () => {
     expect(() => buildWalletCardContent({ ...source, merchantName: 'N'.repeat(121) })).toThrow(
       WalletCardError,
     );
+  });
+
+  it('carries rounded, distinct store locations for proximity notifications', () => {
+    expect(buildWalletCardContent(source).storeLocations).toEqual([]);
+    const content = buildWalletCardContent({
+      ...source,
+      storeLocations: [
+        { latitude: 31.5084926123, longitude: -9.7595041987 },
+        { latitude: 31.50849261, longitude: -9.75950419 },
+        { latitude: 33.5731, longitude: -7.5898 },
+      ],
+    });
+    expect(content.storeLocations).toEqual([
+      { latitude: 31.508493, longitude: -9.759504 },
+      { latitude: 33.5731, longitude: -7.5898 },
+    ]);
+  });
+
+  it('keeps at most ten store locations, the provider limit', () => {
+    const storeLocations = Array.from({ length: 12 }, (_, index) => ({
+      latitude: 30 + index / 100,
+      longitude: -9,
+    }));
+    const content = buildWalletCardContent({ ...source, storeLocations });
+    expect(content.storeLocations).toHaveLength(maximumWalletCardLocations);
+    expect(content.storeLocations[9]).toEqual({ latitude: 30.09, longitude: -9 });
   });
 
   it('derives the provider id from the card only', () => {

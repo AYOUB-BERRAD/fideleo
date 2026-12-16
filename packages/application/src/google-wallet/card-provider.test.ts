@@ -92,6 +92,38 @@ describe('GoogleWalletCardProvider', () => {
       ],
     });
     expect(JSON.stringify(decoded)).not.toContain('accountName');
+    expect(payload.loyaltyObjects[0]?.merchantLocations).toEqual([]);
+  });
+
+  it('puts store locations on the object for nearby notifications', async () => {
+    const located = buildWalletCardContent({
+      tenantId: content.tenantId,
+      walletCardId: 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d',
+      membershipStatus: 'ACTIVE',
+      cardRevoked: false,
+      merchantName: 'Café Atlas',
+      programName: 'Carte café',
+      mode: 'VISITS',
+      availableUnits: 3n,
+      nextReward: null,
+      holderDisplayName: null,
+      brandColor: '#00838F',
+      logoUrl: null,
+      cardCode: null,
+      storeLocations: [{ latitude: 31.5085, longitude: -9.7595 }],
+    });
+    const transport = new RecordingTransport([200]);
+    await new GoogleWalletCardProvider(config, transport).upsert({
+      content: located,
+      revision: 3n,
+    });
+    expect(transport.calls[0]?.body.merchantLocations).toEqual([
+      { latitude: 31.5085, longitude: -9.7595 },
+    ]);
+    // Jamais de position sur la classe : elle n'est pas renvoyée aux mises à jour.
+    expect(new GoogleWalletCardProvider(config).loyaltyClass(located)).not.toHaveProperty(
+      'merchantLocations',
+    );
   });
 
   it('refuses a save link for an inactive card or a broken key without leaking it', async () => {
