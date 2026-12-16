@@ -340,7 +340,7 @@ invalide, 409 `TENANT_SLUG_CONFLICT` (rare : réessayer), 403 pour une identité
 encore sans magasin actif, pour reprendre le parcours. Magasin, programme, récompense et
 publication passent ensuite par `/business/onboarding`.
 
-## FID-83 — console superadmin, offres et abonnements (ADR-017, proposé)
+## FID-83 — console superadmin, offres et abonnements (ADR-017, accepté)
 
 Routes `/platform/*`, session Staff WorkOS dont l'identifiant figure dans
 `FIDELEO_PLATFORM_OPERATORS` (sinon 403 `PLATFORM_ACCESS_DENIED`, caisse comprise). Sans

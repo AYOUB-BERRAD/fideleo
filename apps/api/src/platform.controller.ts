@@ -124,7 +124,7 @@ function subscriptionResponse(view: MerchantSubscriptionView): MerchantSubscript
 }
 
 /**
- * FID-83 (ADR-017, proposé) : console superadmin. Réservée aux sessions Staff WorkOS de la liste
+ * FID-83 (ADR-017, accepté) : console superadmin. Réservée aux sessions Staff WorkOS de la liste
  * blanche `FIDELEO_PLATFORM_OPERATORS`. Fideleo n'encaisse rien : les règlements sont saisis à la
  * main après un virement ou des espèces reçus hors Fideleo.
  */

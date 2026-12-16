@@ -16,7 +16,7 @@ Superadmin, validée par ayoub le 15 décembre 2026).
 
 ## Dependencies
 
-- Jira : FID-83. ADR : ADR-017 (proposé — validation ayoub).
+- Jira : FID-83. ADR : ADR-017 (accepté par ayoub le 16 décembre 2026).
 - Décision ayoub du 16 décembre 2026 (carte) : règlements suivis à la main d'abord.
 
 ## Durable decisions
