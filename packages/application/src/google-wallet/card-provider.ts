@@ -139,6 +139,12 @@ export class GoogleWalletCardProvider implements WalletCardProvider {
           }
         : {}),
       textModulesData,
+      // Notification « à proximité » (FID-84) : portée par l'objet, seul renvoyé à chaque mise à
+      // jour. Toujours envoyée, même vide, pour effacer un magasin retiré ou suspendu.
+      merchantLocations: content.storeLocations.map(({ latitude, longitude }) => ({
+        latitude,
+        longitude,
+      })),
     };
   }
 

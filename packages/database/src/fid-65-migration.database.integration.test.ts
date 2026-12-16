@@ -68,8 +68,8 @@ describe('FID-65 additive worker observability migration', () => {
           }
 
           const applied = await runMigrations(owner, path.resolve('packages/database/migrations'));
-          expect(applied.applied).toHaveLength(upgrade ? 9 : 54);
-          expect(applied.applied.at(-1)).toBe('0054_fid_83_platform_subscriptions.sql');
+          expect(applied.applied).toHaveLength(upgrade ? 10 : 55);
+          expect(applied.applied.at(-1)).toBe('0055_fid_84_wallet_store_locations.sql');
           await expect(
             runMigrations(owner, path.resolve('packages/database/migrations')),
           ).resolves.toEqual({ applied: [], pending: [] });

@@ -248,6 +248,7 @@ describe('PostgreSQL Wallet card sync (FID-78)', () => {
       brandColor: '#00838F',
       logoUrl: null,
       cardCode: null,
+      storeLocations: [],
     });
     await sync.complete({
       claim,
@@ -315,6 +316,88 @@ describe('PostgreSQL Wallet card sync (FID-78)', () => {
       now: now(),
       completion: { outcome: 'SYNCED', stateHash: stateHash('after-credit') },
     });
+  });
+
+  it('carries the active stores located in the directory and resyncs when they change (FID-84)', async () => {
+    const card = await issue(customerX, membershipX);
+    await register(customerX, card);
+    const first = await claimFor(card);
+    if (!first) throw new Error('expected claim');
+    await sync.complete({
+      claim: first,
+      owner,
+      now: now(),
+      completion: { outcome: 'SYNCED', stateHash: stateHash('no-location') },
+    });
+    const hours = {
+      monday: [],
+      tuesday: [],
+      wednesday: [],
+      thursday: [],
+      friday: [],
+      saturday: [],
+      sunday: [],
+    };
+    const located = randomUUID();
+    const unlocated = randomUUID();
+    for (const [id, code] of [
+      [located, 'sync-located'],
+      [unlocated, 'sync-unlocated'],
+    ] as const)
+      await ownerPool.query(
+        `INSERT INTO store (id, tenant_id, name, code, timezone, status, hours, created_at, updated_at)
+         VALUES ($1, $2, $3, $4, 'Africa/Casablanca', 'ACTIVE', $5, $6, $6)`,
+        [id, tenantId, `Sync ${code}`, code, hours, setupTime],
+      );
+    for (const [id, latitude, longitude] of [
+      [located, 31.5085, -9.7595],
+      [unlocated, null, null],
+    ] as const)
+      await ownerPool.query(
+        `INSERT INTO directory_store_publication (store_id, tenant_id, published, version, category,
+           city, address, benefits, latitude, longitude, visibility, updated_at)
+         VALUES ($1, $2, false, 1, 'FOOD', 'Essaouira', 'Médina', 'Café offert', $3, $4, 'ALWAYS', $5)`,
+        [id, tenantId, latitude, longitude, setupTime],
+      );
+    expect(await syncRow(card)).toMatchObject({ dirty_version: '2', due: true });
+    const located1 = await claimFor(card);
+    if (!located1) throw new Error('expected located claim');
+    await expect(sync.loadSource(located1, now())).resolves.toMatchObject({
+      storeLocations: [{ latitude: 31.5085, longitude: -9.7595 }],
+    });
+    await sync.complete({
+      claim: located1,
+      owner,
+      now: now(),
+      completion: { outcome: 'SYNCED', stateHash: stateHash('located') },
+    });
+
+    // Un magasin suspendu disparaît de la carte, qui repart en synchronisation.
+    await ownerPool.query(
+      `UPDATE store SET status = 'SUSPENDED', suspended_at = $2 WHERE id = $1`,
+      [located, new Date()],
+    );
+    expect(await syncRow(card)).toMatchObject({ dirty_version: '3', due: true });
+    const suspended = await claimFor(card);
+    if (!suspended) throw new Error('expected suspended claim');
+    await expect(sync.loadSource(suspended, now())).resolves.toMatchObject({ storeLocations: [] });
+    await sync.complete({
+      claim: suspended,
+      owner,
+      now: now(),
+      completion: { outcome: 'SYNCED', stateHash: stateHash('suspended') },
+    });
+
+    // Lecture limitée au Tenant courant ; le worker n'y a pas accès.
+    await withTenantTransaction(runtimePool, randomUUID(), async (client) => {
+      const other = await client.query('SELECT * FROM fideleo_wallet_card_store_locations($1)', [
+        tenantId,
+      ]);
+      expect(other.rows).toEqual([]);
+    });
+    await expect(
+      workerPool.query('SELECT * FROM fideleo_wallet_card_store_locations($1)', [tenantId]),
+    ).rejects.toMatchObject({ code: '42501' });
   });
 
   it('backs off on retry, stops on failure and restarts on the next change', async () => {

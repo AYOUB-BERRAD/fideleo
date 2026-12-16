@@ -29,6 +29,11 @@ export class WalletCardError extends Error {
 
 /** Nombre maximal de cases affichées en mode tampons. Au-delà, la carte affiche un compteur. */
 export const maximumStampSlots = 20;
+/**
+ * Nombre maximal de magasins portés par une carte pour la notification de proximité : limite de
+ * Google Wallet (`merchantLocations`) et d'Apple Wallet (`locations`).
+ */
+export const maximumWalletCardLocations = 10;
 /** Préfixe versionné des codes de carte, pour pouvoir changer de format sans ambiguïté. */
 export const walletCardCodePrefix = 'FDC1';
 const walletCardCodePattern = /^FDC1-[A-Z2-7]{26}$/u;
@@ -36,6 +41,12 @@ const hexColorPattern = /^#[0-9A-F]{6}$/u;
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 
 /** Données lues dans PostgreSQL pour composer une carte. Aucune donnée de contact du Customer. */
+/** Position d'un magasin (degrés décimaux WGS 84), pour la notification de proximité. */
+export interface WalletCardLocation {
+  latitude: number;
+  longitude: number;
+}
+
 export interface WalletCardSource {
   tenantId: string;
   /** Identifiant de la carte (`wallet_card.id`) : une rotation de code crée une nouvelle carte. */
@@ -59,6 +70,11 @@ export interface WalletCardSource {
    * null pour une mise à jour, qui ne touche alors pas au QR déjà enregistré chez le fournisseur.
    */
   cardCode: string | null;
+  /**
+   * Magasins actifs du commerce dont la position est connue (FID-84). Le fournisseur affiche une
+   * notification quand le client passe à proximité ; Fideleo ne lit jamais la position du client.
+   */
+  storeLocations?: readonly WalletCardLocation[];
 }
 
 export interface WalletCardStamps {
@@ -83,6 +99,8 @@ export interface WalletCardContent {
   brandColor: string;
   logoUrl: string | null;
   barcode: { format: 'QR_CODE'; value: string; alternateText: string } | null;
+  /** Au plus `maximumWalletCardLocations` positions distinctes, arrondies à 6 décimales. */
+  storeLocations: WalletCardLocation[];
 }
 
 function invalid(message: string): never {
@@ -127,6 +145,37 @@ export function encodeWalletCardCode(randomBytes: Uint8Array): string {
 export function walletCardId(cardId: string): string {
   if (!uuidPattern.test(cardId)) invalid('walletCardId must be a UUID.');
   return `card-${cardId.toLowerCase()}`;
+}
+
+function roundCoordinate(value: number): number {
+  return Math.round(value * 1e6) / 1e6;
+}
+
+/** Positions valides, arrondies (~10 cm), sans doublon, dans la limite des fournisseurs. */
+export function normalizeWalletCardLocations(
+  locations: readonly WalletCardLocation[],
+): WalletCardLocation[] {
+  const result: WalletCardLocation[] = [];
+  const seen = new Set<string>();
+  for (const location of locations) {
+    const { latitude, longitude } = location;
+    if (
+      !Number.isFinite(latitude) ||
+      !Number.isFinite(longitude) ||
+      latitude < -90 ||
+      latitude > 90 ||
+      longitude < -180 ||
+      longitude > 180
+    )
+      invalid('storeLocations must hold valid WGS 84 coordinates.');
+    const rounded = { latitude: roundCoordinate(latitude), longitude: roundCoordinate(longitude) };
+    const key = `${rounded.latitude},${rounded.longitude}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push(rounded);
+    if (result.length === maximumWalletCardLocations) break;
+  }
+  return result;
 }
 
 function formatUnits(value: bigint): string {
@@ -198,6 +247,7 @@ export function buildWalletCardContent(source: WalletCardSource): WalletCardCont
             // Texte sous le QR : le code complet, pour une saisie de secours en caisse.
             alternateText: source.cardCode,
           },
+    storeLocations: normalizeWalletCardLocations(source.storeLocations ?? []),
   };
 }
 

@@ -178,6 +178,12 @@ export async function loadWalletCardSource(
   );
   const next = reward.rows[0];
 
+  // Magasins actifs dont la position est connue (FID-84), pour la notification de proximité.
+  const locations = await client.query<{ latitude: number; longitude: number }>(
+    'SELECT latitude, longitude FROM fideleo_wallet_card_store_locations($1)',
+    [tenantId],
+  );
+
   return {
     tenantId,
     walletCardId,
@@ -192,5 +198,9 @@ export async function loadWalletCardSource(
     brandColor: row.brand_color,
     logoUrl: row.logo_url,
     cardCode: null,
+    storeLocations: locations.rows.map((location) => ({
+      latitude: Number(location.latitude),
+      longitude: Number(location.longitude),
+    })),
   };
 }
