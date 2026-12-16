@@ -7,6 +7,8 @@ import type {
 import {
   RedemptionError,
   type CancelRedemptionCommand,
+  type CounterRedemptionCommand,
+  type CounterRedemptionGateway,
   type CustomerRedemption,
   type FulfillRedemptionCommand,
   type RedemptionErrorCode,
@@ -23,6 +25,7 @@ import {
   withCustomerTransaction,
   withTenantTransaction,
 } from './tenant-context';
+import { loadCardPosition } from './wallet-card-sync';
 
 interface RedemptionRow {
   redemption_id: string;
@@ -112,6 +115,15 @@ function mapError(error: unknown): never {
     P3507: ['REDEMPTION_GRANT_INVALID', 'Reward grant is not usable.'],
     P3303: ['REDEMPTION_INSUFFICIENT_UNITS', 'Loyalty units are insufficient.'],
     P3304: ['REDEMPTION_DEBT_OUTSTANDING', 'Loyalty debt is outstanding.'],
+    P3801: ['REDEMPTION_INVALID', 'Counter redemption input is invalid.'],
+    P3802: [
+      'REDEMPTION_COUNTER_READING_INVALID',
+      'The wallet card reading is expired, already used or out of scope.',
+    ],
+    P3803: [
+      'REDEMPTION_COUNTER_CODE_LOCKED',
+      'Too many wrong withdrawal codes. Retry in 15 minutes.',
+    ],
   };
   const mapped = mappings[postgresCode(error) ?? ''];
   if (mapped) throw new RedemptionError(mapped[0], mapped[1]);
@@ -165,7 +177,16 @@ export type RedemptionFailurePoint =
   | 'after-fulfillment'
   | 'after-fulfillment-outbox';
 
-export class PostgresRedemptionGateway implements RedemptionGateway {
+/** Code de retrait faux : la transaction est annulée, l'échec est compté à part. */
+class WithdrawalCodeRejected extends Error {}
+
+interface PreparedCounterRow {
+  outcome: 'OK' | 'CODE_INVALID';
+  membership_id: string;
+  customer_id: string;
+}
+
+export class PostgresRedemptionGateway implements RedemptionGateway, CounterRedemptionGateway {
   private readonly executor: PostgresAsyncCommandExecutor;
   constructor(
     private readonly pool: Pool,
@@ -503,6 +524,216 @@ export class PostgresRedemptionGateway implements RedemptionGateway {
         this.snapshot(client, command.tenantId, execution.result.redemptionId),
       ),
     };
+  }
+
+  /**
+   * Retrait en caisse avec carte Wallet + code de retrait (FID-85, ADR-018 proposé). Réservation et
+   * remise de la récompense affichée sur la carte, dans une seule commande idempotente.
+   */
+  async redeemAtCounter(command: CounterRedemptionCommand) {
+    let execution;
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      try {
+        execution = await this.executor.execute<RedemptionJson>({
+          tenantId: command.tenantId,
+          commandName: 'redemption.counter.v1',
+          idempotencyKey: `${command.staffMembershipId}:${command.storeId}:${command.idempotencyKey}`,
+          // Le code de retrait n'est pas conservé dans l'empreinte de la commande.
+          validatedRequest: { storeId: command.storeId, resolutionId: command.resolutionId },
+          execute: (context) => this.counterRedemption(context, command),
+        });
+        break;
+      } catch (error) {
+        if (error instanceof WithdrawalCodeRejected) return this.rejectWithdrawalCode(command);
+        if (postgresCode(error) === 'P3612' && attempt < 2) {
+          await this.settleCounterStock(command);
+          continue;
+        }
+        return mapError(error);
+      }
+    }
+    if (!execution) throw new Error('Counter redemption did not execute.');
+    return {
+      replayed: execution.replayed,
+      result: await withTenantTransaction(this.pool, command.tenantId, (client) =>
+        this.snapshot(client, command.tenantId, execution.result.redemptionId),
+      ),
+    };
+  }
+
+  private async counterRedemption(
+    context: Parameters<Parameters<PostgresAsyncCommandExecutor['execute']>[0]['execute']>[0],
+    command: CounterRedemptionCommand,
+  ): Promise<RedemptionJson> {
+    const now = new Date();
+    const prepared = await context.client.query<PreparedCounterRow>(
+      'SELECT * FROM fideleo_withdrawal_prepare_redemption($1,$2,$3,$4,$5,$6)',
+      [
+        command.tenantId,
+        command.storeId,
+        command.staffMembershipId,
+        command.resolutionId,
+        command.withdrawalCode,
+        now,
+      ],
+    );
+    const target = prepared.rows[0]!;
+    if (target.outcome !== 'OK') throw new WithdrawalCodeRejected();
+    const position = await loadCardPosition(
+      context.client,
+      command.tenantId,
+      target.membership_id,
+      now,
+    );
+    const reward = position?.next;
+    if (!position || !reward || reward.costUnits > position.available)
+      throw new RedemptionError(
+        'REDEMPTION_COUNTER_NO_REWARD',
+        'No reward is available on this card.',
+      );
+
+    const id = this.uuid();
+    const inserted = await context.client.query<{ reserved_at: Date; expires_at: Date }>(
+      'SELECT reserved_at,expires_at FROM fideleo_insert_redemption($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)',
+      [
+        id,
+        command.tenantId,
+        target.customer_id,
+        target.membership_id,
+        reward.versionId,
+        command.storeId,
+        null,
+        this.uuid(),
+        this.uuid(),
+        command.actorRef,
+        command.requestId,
+      ],
+    );
+    const created = inserted.rows[0]!;
+    const reserved = await this.snapshot(context.client, command.tenantId, id);
+    const base = {
+      redemptionId: id,
+      membershipId: target.membership_id,
+      rewardVersionId: reserved.rewardVersionId,
+      storeId: command.storeId,
+      grantId: null,
+      unit: reserved.unit,
+      costUnits: reserved.costUnits.toString(),
+      reservedAt: created.reserved_at.toISOString(),
+      expiresAt: created.expires_at.toISOString(),
+    };
+    const reservedEvent: RedemptionReservedEventV1 = {
+      eventId: this.uuid(),
+      type: 'redemption.reserved',
+      schemaVersion: 1,
+      tenantId: command.tenantId,
+      aggregateType: 'redemption',
+      aggregateId: id,
+      aggregateVersion: '1',
+      occurredAt: created.reserved_at.toISOString(),
+      recordedAt: created.reserved_at.toISOString(),
+      correlationId: command.requestId,
+      causationId: null,
+      actorRef: command.actorRef,
+      payload: { ...base, status: 'RESERVED' },
+    };
+    await context.publish(reservedEvent, []);
+
+    const changed = await context.client.query<FulfillmentRow>(
+      'SELECT * FROM fideleo_fulfill_redemption($1,$2,$3,$4,$5,$6,$7)',
+      [
+        command.tenantId,
+        command.storeId,
+        command.staffMembershipId,
+        reserved.fulfillmentNonce,
+        command.actorRef,
+        command.requestId,
+        this.uuid(),
+      ],
+    );
+    if (changed.rows[0]?.redemption_status !== 'FULFILLED')
+      throw new RedemptionError('REDEMPTION_INVALID', 'The counter redemption did not complete.');
+    const fulfilled = await this.snapshot(context.client, command.tenantId, id);
+    const fulfilledEvent: RedemptionFulfilledEventV1 = {
+      eventId: this.uuid(),
+      type: 'redemption.fulfilled',
+      schemaVersion: 1,
+      tenantId: command.tenantId,
+      aggregateType: 'redemption',
+      aggregateId: id,
+      aggregateVersion: '2',
+      occurredAt: fulfilled.fulfilledAt!.toISOString(),
+      recordedAt: fulfilled.fulfilledAt!.toISOString(),
+      correlationId: command.requestId,
+      causationId: null,
+      actorRef: command.actorRef,
+      payload: {
+        ...base,
+        fulfilledAt: fulfilled.fulfilledAt!.toISOString(),
+        status: 'FULFILLED',
+      },
+    };
+    await context.publish(fulfilledEvent, []);
+    return { redemptionId: id };
+  }
+
+  /** Compte le code faux hors de la transaction annulée ; le 5e échec bloque 15 minutes. */
+  private async rejectWithdrawalCode(command: CounterRedemptionCommand): Promise<never> {
+    let locked: boolean;
+    try {
+      const result = await withTenantTransaction(this.pool, command.tenantId, (client) =>
+        client.query<{ locked_until: Date | null }>(
+          'SELECT * FROM fideleo_record_withdrawal_code_failure($1,$2,$3,$4,$5)',
+          [
+            command.tenantId,
+            command.storeId,
+            command.staffMembershipId,
+            command.resolutionId,
+            new Date(),
+          ],
+        ),
+      );
+      const lockedUntil = result.rows[0]?.locked_until;
+      locked = lockedUntil !== null && lockedUntil !== undefined && lockedUntil > new Date();
+    } catch (error) {
+      return mapError(error);
+    }
+    if (locked)
+      throw new RedemptionError(
+        'REDEMPTION_COUNTER_CODE_LOCKED',
+        'Too many wrong withdrawal codes. Retry in 15 minutes.',
+      );
+    throw new RedemptionError('REDEMPTION_COUNTER_CODE_INVALID', 'The withdrawal code is wrong.');
+  }
+
+  private async settleCounterStock(command: CounterRedemptionCommand): Promise<void> {
+    const target = await withTenantTransaction(this.pool, command.tenantId, async (client) => {
+      const found = await client.query<{ membership_id: string; customer_id: string }>(
+        `SELECT resolution.membership_id, membership.customer_id
+         FROM wallet_card_resolution resolution
+         JOIN membership ON membership.tenant_id = resolution.tenant_id
+           AND membership.id = resolution.membership_id
+         WHERE resolution.tenant_id = $1 AND resolution.id = $2`,
+        [command.tenantId, command.resolutionId],
+      );
+      const row = found.rows[0];
+      if (!row) return null;
+      const position = await loadCardPosition(
+        client,
+        command.tenantId,
+        row.membership_id,
+        new Date(),
+      );
+      return position?.next
+        ? {
+            customerId: row.customer_id,
+            membershipId: row.membership_id,
+            rewardVersionId: position.next.versionId,
+          }
+        : null;
+    });
+    if (target)
+      await this.settleDueStock(command.tenantId, { ...target, storeId: command.storeId });
   }
 
   async getCustomer(customerId: string, membershipId: string, redemptionId: string) {

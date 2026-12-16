@@ -240,3 +240,43 @@ export function InvalidQrStory() {
     />
   );
 }
+
+declare global {
+  interface Window {
+    counterInputs?: Array<{ resolutionId: string; withdrawalCode: string; operationKey: string }>;
+  }
+}
+
+/** Carte Wallet lue en caisse, puis retrait avec le code de retrait (FID-85). */
+export function WalletCounterStory() {
+  window.counterInputs = [];
+  return (
+    <OperationsConsole
+      transport={transport({
+        resolveQr: async () => ({
+          resolutionId: '50000000-0000-4000-8000-000000000009',
+          status: 'MEMBERSHIP_FOUND',
+          membershipId,
+          membershipStatus: 'ACTIVE',
+          expiresAt: futureQrExpiry(),
+          source: 'WALLET_CARD',
+        }),
+        redeemAtCounter: async (input) => {
+          window.counterInputs!.push({
+            resolutionId: input.resolutionId,
+            withdrawalCode: input.withdrawalCode,
+            operationKey: input.operationKey,
+          });
+          if (input.withdrawalCode !== '0427')
+            throw new OperationApiError(409, 'REDEMPTION_COUNTER_CODE_INVALID', 'hidden');
+          return {
+            redemptionId: '70000000-0000-4000-8000-000000000009',
+            rewardName: 'Café offert',
+            redemptionState: 'FULFILLED',
+          };
+        },
+      })}
+      revalidationMs={0}
+    />
+  );
+}

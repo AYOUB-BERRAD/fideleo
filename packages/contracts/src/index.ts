@@ -1472,6 +1472,19 @@ export const fulfillRedemptionRequestSchema = z
   .strict();
 export type FulfillRedemptionRequest = z.infer<typeof fulfillRedemptionRequestSchema>;
 
+/** Retrait en caisse avec la carte Wallet et le code de retrait (FID-85, ADR-018 proposé). */
+export const counterRedemptionRequestSchema = z
+  .object({
+    resolutionId: z.guid(),
+    withdrawalCode: z.string().regex(/^[0-9]{4}$/u),
+  })
+  .strict();
+export type CounterRedemptionRequest = z.infer<typeof counterRedemptionRequestSchema>;
+
+export function parseCounterRedemptionRequest(value: unknown): CounterRedemptionRequest {
+  return counterRedemptionRequestSchema.parse(value);
+}
+
 export const redemptionStatusSchema = z.enum(['RESERVED', 'CANCELLED', 'EXPIRED', 'FULFILLED']);
 export const legacyRedemptionStatusSchema = z.enum(['RESERVED', 'CANCELLED', 'EXPIRED']);
 export const customerRedemptionResponseSchema = z
@@ -1806,6 +1819,10 @@ export const apiErrorCodeValues = [
   'REDEMPTION_FULFILLMENT_NOT_FOUND',
   'REDEMPTION_FULFILLMENT_NOT_RESERVED',
   'REDEMPTION_VERSION_UNAVAILABLE',
+  'REDEMPTION_COUNTER_READING_INVALID',
+  'REDEMPTION_COUNTER_CODE_INVALID',
+  'REDEMPTION_COUNTER_CODE_LOCKED',
+  'REDEMPTION_COUNTER_NO_REWARD',
   'RETURN_QUANTITY_EXCEEDS_SOURCE',
   'SESSION_INVALID',
   'SESSION_REVOKED',
@@ -1982,6 +1999,10 @@ export const apiErrorStatuses = {
   REDEMPTION_FULFILLMENT_NOT_FOUND: [404],
   REDEMPTION_FULFILLMENT_NOT_RESERVED: [409],
   REDEMPTION_VERSION_UNAVAILABLE: [409],
+  REDEMPTION_COUNTER_READING_INVALID: [409],
+  REDEMPTION_COUNTER_CODE_INVALID: [409],
+  REDEMPTION_COUNTER_CODE_LOCKED: [429],
+  REDEMPTION_COUNTER_NO_REWARD: [409],
   RETURN_QUANTITY_EXCEEDS_SOURCE: [409],
   SESSION_INVALID: [401],
   SESSION_REVOKED: [401],

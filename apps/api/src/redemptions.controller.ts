@@ -4,10 +4,12 @@ import {
   FulfillRedemption,
   GetCustomerRedemption,
   ListCustomerRedemptions,
+  RedeemAtCounter,
   ReserveReward,
 } from '@fideleo/application';
 import { parseApiEnvironment } from '@fideleo/config';
 import {
+  parseCounterRedemptionRequest,
   parseCreateRedemptionRequest,
   parseFulfillRedemptionRequest,
   parseRedemptionListQuery,
@@ -44,6 +46,7 @@ export interface RedemptionOperations {
   reserve: ReserveReward['execute'];
   cancel: CancelRedemption['execute'];
   fulfill: FulfillRedemption['execute'];
+  redeemAtCounter: RedeemAtCounter['execute'];
   get: GetCustomerRedemption['execute'];
   list: ListCustomerRedemptions['execute'];
 }
@@ -57,11 +60,14 @@ export class RedemptionDependencies implements RedemptionOperations, OnModuleDes
   private readonly reserveOperation = new ReserveReward(this.gateway);
   private readonly cancelOperation = new CancelRedemption(this.gateway);
   private readonly fulfillOperation = new FulfillRedemption(this.gateway);
+  private readonly counterOperation = new RedeemAtCounter(this.gateway);
   private readonly getOperation = new GetCustomerRedemption(this.gateway);
   private readonly listOperation = new ListCustomerRedemptions(this.gateway);
   reserve: RedemptionOperations['reserve'] = (command) => this.reserveOperation.execute(command);
   cancel: RedemptionOperations['cancel'] = (command) => this.cancelOperation.execute(command);
   fulfill: RedemptionOperations['fulfill'] = (command) => this.fulfillOperation.execute(command);
+  redeemAtCounter: RedemptionOperations['redeemAtCounter'] = (command) =>
+    this.counterOperation.execute(command);
   get: RedemptionOperations['get'] = (customerId, membershipId, id) =>
     this.getOperation.execute(customerId, membershipId, id);
   list: RedemptionOperations['list'] = (customerId, membershipId, page) =>
@@ -115,7 +121,9 @@ function mapRedemptionError(error: unknown, currentRequestId: string): never {
         ? 404
         : error.code === 'REDEMPTION_INVALID'
           ? 422
-          : 409;
+          : error.code === 'REDEMPTION_COUNTER_CODE_LOCKED'
+            ? 429
+            : 409;
     throw problem(status, error.code, 'Redemption rejected', error.message, currentRequestId);
   }
   return mapAccessError(error, currentRequestId);
@@ -335,6 +343,70 @@ export class StaffRedemptionsController {
             storeId,
             staffMembershipId: staff.access.membership.id,
             nonce: payload.nonce,
+            idempotencyKey,
+            actorRef: staff.actorRef,
+            requestId: currentRequestId,
+          })
+        ).result,
+      );
+    } catch (error) {
+      return mapRedemptionError(error, currentRequestId);
+    }
+  }
+}
+
+/**
+ * Retrait en caisse avec la carte Wallet (FID-85, ADR-018 proposé) : lecture de carte récente du
+ * même poste + code de retrait à 4 chiffres dit par le client.
+ */
+@Controller('tenants/:tenantId/stores/:storeId/redemptions/counter')
+@RequireSessionAudience('staff')
+export class StaffCounterRedemptionsController {
+  constructor(
+    @Inject(RedemptionDependencies) private readonly redemptions: RedemptionOperations,
+    @Inject(StaffAuthorization) private readonly authorization: StaffAuthorization,
+  ) {}
+
+  @Post()
+  @HttpCode(200)
+  async redeem(
+    @Param('tenantId') tenantValue: string,
+    @Param('storeId') storeValue: string,
+    @Body() body: unknown,
+    @Headers('idempotency-key') keyHeader: string | undefined,
+    @CurrentIdentity() identity: AuthenticatedIdentity,
+    @Headers('x-request-id') requestHeader?: string,
+  ): Promise<CustomerRedemptionResponse> {
+    const currentRequestId = requestId(requestHeader);
+    const tenantId = uuid(tenantValue, 'tenantId', currentRequestId);
+    const storeId = uuid(storeValue, 'storeId', currentRequestId);
+    const idempotencyKey = key(keyHeader, currentRequestId);
+    let payload;
+    try {
+      payload = parseCounterRedemptionRequest(body);
+    } catch (error) {
+      throw problem(
+        422,
+        'VALIDATION_FAILED',
+        'Request validation failed',
+        'Counter redemption payload is invalid.',
+        currentRequestId,
+        asValidationErrors(error),
+      );
+    }
+    try {
+      const staff = await this.authorization.authorize(identity, tenantId, 'rewards.fulfill', {
+        storeId,
+        sensitive: true,
+      });
+      return response(
+        (
+          await this.redemptions.redeemAtCounter({
+            tenantId,
+            storeId,
+            staffMembershipId: staff.access.membership.id,
+            resolutionId: payload.resolutionId,
+            withdrawalCode: payload.withdrawalCode,
             idempotencyKey,
             actorRef: staff.actorRef,
             requestId: currentRequestId,

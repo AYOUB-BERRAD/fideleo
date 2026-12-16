@@ -354,3 +354,14 @@ Règlements reçus hors Fideleo : `POST /platform/merchants/{tenantId}/payments`
 `VIREMENT | ESPECES | AUTRE`, référence, date de réception ; prolonge la période payée d'une durée)
 et `POST …/payments/{paymentId}/cancel` (annulation tracée, jamais de suppression). Chaque écriture
 ajoute un `platform_audit_event`.
+
+## FID-85 — retrait en caisse avec la carte Wallet (ADR-018, proposé)
+
+La console de caisse envoie un code de carte `FDC1-…` à `POST /business/wallet-card-resolutions`.
+`POST /tenants/{tenantId}/stores/{storeId}/redemptions/counter` (Staff, `rewards.fulfill`,
+`Idempotency-Key`) prend `{ resolutionId, withdrawalCode }` : la lecture de carte faite par le même
+poste dans les 3 minutes et le code à 4 chiffres affiché sur la carte Wallet. Il réserve et remet la
+récompense affichée sur la carte et renvoie la Redemption `FULFILLED`. Refus : 409
+`REDEMPTION_COUNTER_READING_INVALID` (lecture expirée, déjà utilisée ou d'un autre poste),
+`REDEMPTION_COUNTER_CODE_INVALID`, `REDEMPTION_COUNTER_NO_REWARD`, erreurs de stock ou de solde
+habituelles ; 429 `REDEMPTION_COUNTER_CODE_LOCKED` après 5 codes faux (15 minutes).

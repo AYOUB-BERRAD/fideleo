@@ -3629,6 +3629,72 @@
         }
       }
     },
+    "/tenants/{tenantId}/stores/{storeId}/redemptions/counter": {
+      "post": {
+        "operationId": "redeemAtCounterWithWalletCard",
+        "summary": "Retire en caisse la récompense affichée sur la carte Wallet, avec le code de retrait du client (FID-85)",
+        "security": [{ "workOsBearer": [] }],
+        "x-fideleo-audience": "staff",
+        "x-fideleo-permission": "rewards.fulfill",
+        "parameters": [
+          { "$ref": "#/components/parameters/TenantId" },
+          { "$ref": "#/components/parameters/StoreId" },
+          { "$ref": "#/components/parameters/IdempotencyKey" }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CounterRedemptionRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Récompense réservée et remise une fois, ou replay du même résultat",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CustomerRedemption" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "403": { "$ref": "#/components/responses/AuthorizationProblem" },
+          "409": {
+            "description": "Lecture de carte inutilisable, code faux, aucune récompense disponible ou conflit",
+            "x-fideleo-error-codes": [
+              "IDEMPOTENCY_KEY_REUSED",
+              "IDEMPOTENCY_NOT_REPLAYABLE",
+              "REDEMPTION_COUNTER_READING_INVALID",
+              "REDEMPTION_COUNTER_CODE_INVALID",
+              "REDEMPTION_COUNTER_NO_REWARD",
+              "REDEMPTION_DEBT_OUTSTANDING",
+              "REDEMPTION_INSUFFICIENT_STOCK",
+              "REDEMPTION_INSUFFICIENT_UNITS",
+              "REDEMPTION_VERSION_UNAVAILABLE"
+            ],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "422": {
+            "description": "Entrée invalide",
+            "x-fideleo-error-codes": ["REDEMPTION_INVALID", "VALIDATION_FAILED"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "429": {
+            "description": "Cinq codes faux : retraits bloqués 15 minutes pour cette carte",
+            "x-fideleo-error-codes": ["REDEMPTION_COUNTER_CODE_LOCKED"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "503": { "$ref": "#/components/responses/IdentityProviderProblem" }
+        }
+      }
+    },
     "/business/pos/connections": {
       "get": {
         "operationId": "listBusinessPosConnections",
@@ -10964,6 +11030,15 @@
         },
         "additionalProperties": false
       },
+      "CounterRedemptionRequest": {
+        "type": "object",
+        "required": ["resolutionId", "withdrawalCode"],
+        "properties": {
+          "resolutionId": { "type": "string", "format": "uuid" },
+          "withdrawalCode": { "type": "string", "pattern": "^[0-9]{4}$" }
+        },
+        "additionalProperties": false
+      },
       "PostgresPositiveBigint": {
         "type": "string",
         "pattern": "^(?:[1-9][0-9]{0,17}|[1-8][0-9]{18}|9[0-1][0-9]{17}|92[0-1][0-9]{16}|922[0-2][0-9]{15}|9223[0-2][0-9]{14}|92233[0-6][0-9]{13}|922337[0-1][0-9]{12}|92233720[0-2][0-9]{10}|922337203[0-5][0-9]{9}|9223372036[0-7][0-9]{8}|92233720368[0-4][0-9]{7}|922337203685[0-3][0-9]{6}|9223372036854[0-6][0-9]{5}|92233720368547[0-6][0-9]{4}|922337203685477[0-4][0-9]{3}|9223372036854775[0-7][0-9]{2}|922337203685477580[0-6]|9223372036854775807)$"
@@ -11633,6 +11708,10 @@
           "REDEMPTION_FULFILLMENT_NOT_FOUND",
           "REDEMPTION_FULFILLMENT_NOT_RESERVED",
           "REDEMPTION_VERSION_UNAVAILABLE",
+          "REDEMPTION_COUNTER_READING_INVALID",
+          "REDEMPTION_COUNTER_CODE_INVALID",
+          "REDEMPTION_COUNTER_CODE_LOCKED",
+          "REDEMPTION_COUNTER_NO_REWARD",
           "RETURN_QUANTITY_EXCEEDS_SOURCE",
           "SESSION_INVALID",
           "SESSION_REVOKED",
@@ -11804,6 +11883,10 @@
           "REDEMPTION_FULFILLMENT_NOT_FOUND": [404],
           "REDEMPTION_FULFILLMENT_NOT_RESERVED": [409],
           "REDEMPTION_VERSION_UNAVAILABLE": [409],
+          "REDEMPTION_COUNTER_READING_INVALID": [409],
+          "REDEMPTION_COUNTER_CODE_INVALID": [409],
+          "REDEMPTION_COUNTER_CODE_LOCKED": [429],
+          "REDEMPTION_COUNTER_NO_REWARD": [409],
           "RETURN_QUANTITY_EXCEEDS_SOURCE": [409],
           "SESSION_INVALID": [401],
           "SESSION_REVOKED": [401],

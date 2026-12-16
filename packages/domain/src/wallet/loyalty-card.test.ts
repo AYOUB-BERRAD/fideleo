@@ -152,6 +152,25 @@ describe('buildWalletCardContent', () => {
     ]);
   });
 
+  it('shows the withdrawal code only while a reward is available (FID-85)', () => {
+    expect(buildWalletCardContent({ ...source, withdrawalCode: '0427' }).withdrawalCode).toBeNull();
+    expect(
+      buildWalletCardContent({ ...source, availableUnits: 10n, withdrawalCode: '0427' })
+        .withdrawalCode,
+    ).toBe('0427');
+    expect(
+      buildWalletCardContent({
+        ...source,
+        availableUnits: 10n,
+        withdrawalCode: '0427',
+        membershipStatus: 'SUSPENDED',
+      }).withdrawalCode,
+    ).toBeNull();
+    expect(() => buildWalletCardContent({ ...source, withdrawalCode: '12a4' })).toThrow(
+      WalletCardError,
+    );
+  });
+
   it('keeps at most ten store locations, the provider limit', () => {
     const storeLocations = Array.from({ length: 12 }, (_, index) => ({
       latitude: 30 + index / 100,

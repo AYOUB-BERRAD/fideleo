@@ -1,8 +1,12 @@
-import type {
-  CancelRedemptionCommand,
-  FulfillRedemptionCommand,
-  RedemptionGateway,
-  ReserveRewardCommand,
+import {
+  isWithdrawalCode,
+  RedemptionError,
+  type CancelRedemptionCommand,
+  type CounterRedemptionCommand,
+  type CounterRedemptionGateway,
+  type FulfillRedemptionCommand,
+  type RedemptionGateway,
+  type ReserveRewardCommand,
 } from '@fideleo/domain';
 
 export class ReserveReward {
@@ -23,6 +27,16 @@ export class FulfillRedemption {
   constructor(private readonly gateway: RedemptionGateway) {}
   execute(command: FulfillRedemptionCommand) {
     return this.gateway.fulfill(command);
+  }
+}
+
+/** Retrait en caisse avec la carte Wallet et le code de retrait (FID-85, ADR-018 proposé). */
+export class RedeemAtCounter {
+  constructor(private readonly gateway: CounterRedemptionGateway) {}
+  execute(command: CounterRedemptionCommand) {
+    if (!isWithdrawalCode(command.withdrawalCode))
+      throw new RedemptionError('REDEMPTION_INVALID', 'The withdrawal code must be 4 digits.');
+    return this.gateway.redeemAtCounter(command);
   }
 }
 
