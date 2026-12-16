@@ -11,10 +11,26 @@ export interface ShellUser {
   email: string;
 }
 
-const navigation: Array<{
+export type ShellVariant = 'business' | 'console';
+
+type Navigation = Array<{
   label: string;
   items: Array<{ href: string; label: string; icon: IconName }>;
-}> = [
+}>;
+
+/** Console superadmin (FID-83) : réservée à l'équipe Fideleo, séparée de l'espace commerçant. */
+const consoleNavigation: Navigation = [
+  {
+    label: 'Console Fideleo',
+    items: [
+      { href: '/admin', label: "Vue d'ensemble", icon: 'home' },
+      { href: '/admin/commerces', label: 'Commerces', icon: 'customers' },
+      { href: '/admin/offres', label: 'Offres et prix', icon: 'rewards' },
+    ],
+  },
+];
+
+const navigation: Navigation = [
   {
     label: 'Principal',
     items: [
@@ -80,14 +96,16 @@ export function BusinessAppShellClient({
   children,
   user,
   logout,
+  variant = 'business',
 }: {
   children: ReactNode;
   user: ShellUser;
   logout: () => void;
+  variant?: ShellVariant;
 }) {
   const pathname = usePathname();
   return (
-    <BusinessAppShellView user={user} logout={logout} pathname={pathname}>
+    <BusinessAppShellView user={user} logout={logout} pathname={pathname} variant={variant}>
       {children}
     </BusinessAppShellView>
   );
@@ -98,17 +116,22 @@ export function BusinessAppShellView({
   user,
   logout,
   pathname,
+  variant = 'business',
 }: {
   children: ReactNode;
   user: ShellUser;
   logout: () => void;
   pathname: string;
+  variant?: ShellVariant;
 }) {
+  const isConsole = variant === 'console';
+  const groups = isConsole ? consoleNavigation : navigation;
+  const home = isConsole ? '/admin' : '/';
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const sidebarRef = useRef<HTMLElement>(null);
-  const current = navigation.flatMap((group) => group.items).find((item) => item.href === pathname);
+  const current = groups.flatMap((group) => group.items).find((item) => item.href === pathname);
 
   useEffect(() => setOpen(false), [pathname]);
   useEffect(() => {
@@ -177,16 +200,20 @@ export function BusinessAppShellView({
         >
           <Icon name="close" width="22" height="22" />
         </button>
-        <Link className="app-shell__brand" href="/" aria-label="Fideleo Business — Accueil">
+        <Link
+          className="app-shell__brand"
+          href={home}
+          aria-label={isConsole ? 'Console Fideleo — Accueil' : 'Fideleo Business — Accueil'}
+        >
           <span className="app-shell__brand-name" aria-hidden="true">
             fideleo<span className="app-shell__brand-dot">•</span>
           </span>
           <span className="app-shell__brand-product" aria-hidden="true">
-            Business
+            {isConsole ? 'Console' : 'Business'}
           </span>
         </Link>
         <nav aria-label="Navigation principale">
-          {navigation.map((group) => (
+          {groups.map((group) => (
             <div className="app-shell__nav-group" key={group.label}>
               <p className="app-shell__nav-label">{group.label}</p>
               <ul className="app-shell__nav-list">
@@ -225,7 +252,9 @@ export function BusinessAppShellView({
               <Icon name="menu" width="22" height="22" />
             </button>
             <div>
-              <p className="app-shell__context-kicker">Espace Business</p>
+              <p className="app-shell__context-kicker">
+                {isConsole ? 'Console Fideleo' : 'Espace Business'}
+              </p>
               <p className="app-shell__context-title">{current?.label ?? 'Fideleo'}</p>
             </div>
           </div>

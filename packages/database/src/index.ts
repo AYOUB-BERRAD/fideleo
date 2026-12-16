@@ -22,6 +22,7 @@ export {
 export { PostgresCustomerQrRepository } from './customer-qr';
 export { PostgresStoreTerminalRepository } from './store-terminals';
 export { PostgresMerchantSignupRepository } from './merchant-signup';
+export { PostgresPlatformRepository } from './platform-subscriptions';
 export { PostgresWalletCardRepository } from './wallet-cards';
 export { PostgresWalletCardSyncRepository } from './wallet-card-sync';
 export { PostgresMembershipRepository } from './memberships';

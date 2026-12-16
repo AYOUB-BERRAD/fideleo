@@ -44,6 +44,21 @@ const apiEnvironmentSchema = commonEnvironmentSchema.extend({
   CRM_EXPORT_MAX_ROWS: z.coerce.number().int().min(1).max(10000).default(1000),
   CRM_RETENTION_POLICY_JSON: z.string().max(1024).optional(),
   POS_WEBHOOK_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).max(10_000).default(120),
+  /**
+   * FID-83 (ADR-017) : identifiants WorkOS (user_…) des superadmins, séparés par des virgules.
+   * Vide ou absent : la console superadmin est fermée à tous.
+   */
+  FIDELEO_PLATFORM_OPERATORS: z
+    .string()
+    .max(2_000)
+    .default('')
+    .transform((value) =>
+      value
+        .split(',')
+        .map((subject) => subject.trim())
+        .filter((subject) => subject.length > 0),
+    )
+    .pipe(z.array(z.string().regex(/^user_[A-Za-z0-9]{10,64}$/u)).max(20)),
 });
 
 const migrationEnvironmentSchema = z.object({

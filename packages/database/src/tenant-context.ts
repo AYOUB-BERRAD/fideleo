@@ -74,3 +74,14 @@ export function withTenantSnapshotTransaction<T>(
 ): Promise<T> {
   return withPrincipalTransaction(pool, { tenantId }, operation, true);
 }
+
+/**
+ * FID-83 : console superadmin. Transaction sans enseigne ni client : seules les tables plateforme
+ * (offres, réglages, audit plateforme) y sont lisibles ; les tables d'enseigne n'y montrent rien.
+ */
+export function withPlatformTransaction<T>(
+  pool: Pool,
+  operation: TenantDatabaseOperation<T>,
+): Promise<T> {
+  return withPrincipalTransaction(pool, {}, operation);
+}

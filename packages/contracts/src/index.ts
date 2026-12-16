@@ -20,6 +20,7 @@ export {
 export * from './pos';
 export * from './store-terminals';
 export * from './merchant-signup';
+export * from './platform';
 export * from './wallet-cards';
 const hexColorSchema = z
   .string()
@@ -1745,6 +1746,9 @@ export const apiErrorCodeValues = [
   'ONBOARDING_RESOURCE_CONFLICT',
   'ONBOARDING_VERSION_CONFLICT',
   'ONBOARDING_VERSION_REQUIRED',
+  'PLATFORM_ACCESS_DENIED',
+  'PLATFORM_NOT_FOUND',
+  'PLATFORM_VERSION_CONFLICT',
   'PROGRAM_ALREADY_EXISTS',
   'PROGRAM_EXPIRATION_POLICY_INVALID',
   'PROGRAM_DRAFT_INCOMPLETE',
@@ -1918,6 +1922,9 @@ export const apiErrorStatuses = {
   ONBOARDING_RESOURCE_CONFLICT: [409],
   ONBOARDING_VERSION_CONFLICT: [412],
   ONBOARDING_VERSION_REQUIRED: [428],
+  PLATFORM_ACCESS_DENIED: [403],
+  PLATFORM_NOT_FOUND: [404],
+  PLATFORM_VERSION_CONFLICT: [409],
   PROGRAM_ALREADY_EXISTS: [409],
   PROGRAM_EXPIRATION_POLICY_INVALID: [422],
   PROGRAM_DRAFT_INCOMPLETE: [422],

@@ -12,6 +12,19 @@ const validEnvironment = {
 };
 
 describe('parseApiEnvironment', () => {
+  it('FID-83 : lit la liste blanche superadmin, fermée par défaut', () => {
+    expect(parseApiEnvironment(validEnvironment).FIDELEO_PLATFORM_OPERATORS).toEqual([]);
+    expect(
+      parseApiEnvironment({
+        ...validEnvironment,
+        FIDELEO_PLATFORM_OPERATORS: ' user_01ABCDEFGHJK , user_01ZYXWVUTSRQ,',
+      }).FIDELEO_PLATFORM_OPERATORS,
+    ).toEqual(['user_01ABCDEFGHJK', 'user_01ZYXWVUTSRQ']);
+    expect(() =>
+      parseApiEnvironment({ ...validEnvironment, FIDELEO_PLATFORM_OPERATORS: 'ayoub@example.com' }),
+    ).toThrow();
+  });
+
   it('coerces bounded numeric values', () => {
     expect(
       parseApiEnvironment({
