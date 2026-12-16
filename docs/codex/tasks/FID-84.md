@@ -15,7 +15,7 @@ près d'un magasin du commerce.
 ## Dependencies
 
 - Jira : FID-84.
-- ADRs : ADR-014 (accepté) + avenant §7 proposé — validation ayoub.
+- ADRs : ADR-014 (accepté) + avenant §7 accepté par ayoub le 16/12.
 - Existing modules : `packages/domain/src/wallet/loyalty-card.ts`,
   `packages/application/src/google-wallet/card-provider.ts`, `packages/database/src/wallet-card-sync.ts`.
 
