@@ -136,7 +136,7 @@ export const browserOnboardingTransport: OnboardingTransport = {
 function defaultDraft(value?: MerchantOnboardingDraft): MerchantOnboardingDraft {
   return {
     ...value,
-    brand: value?.brand ?? { primaryColor: '#5B4BDB' },
+    brand: value?.brand ?? { primaryColor: '#00838F' },
     store:
       value?.store ??
       ({ name: '', code: '', timezone: 'Africa/Nouakchott', hours: closedHours } as const),

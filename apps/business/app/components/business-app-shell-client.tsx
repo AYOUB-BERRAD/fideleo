@@ -178,12 +178,11 @@ export function BusinessAppShellView({
           <Icon name="close" width="22" height="22" />
         </button>
         <Link className="app-shell__brand" href="/" aria-label="Fideleo Business — Accueil">
-          <span className="app-shell__brand-mark" aria-hidden="true">
-            F
+          <span className="app-shell__brand-name" aria-hidden="true">
+            fideleo<span className="app-shell__brand-dot">•</span>
           </span>
-          <span>
-            <span className="app-shell__brand-name">FIDELEO</span>
-            <span className="app-shell__brand-product">Business</span>
+          <span className="app-shell__brand-product" aria-hidden="true">
+            Business
           </span>
         </Link>
         <nav aria-label="Navigation principale">
