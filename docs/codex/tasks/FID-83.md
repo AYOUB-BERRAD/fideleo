@@ -29,7 +29,9 @@ Superadmin, validée par ayoub le 15 décembre 2026).
 ## Current state
 
 - Étape 1 (API) faite avec tests domaine, application, base et e2e.
-- Étape 2 (écrans `/admin`) en cours.
+- Étape 2 faite : `/admin` (vue d'ensemble), `/admin/commerces` (liste, offre, règlements),
+  `/admin/offres` (prix, essai, remises) dans le shell Business en variante « Console », relais
+  `/admin/api/*` vers `/platform/*` ; tests navigateur avec API simulée.
 
 ## Risks and handoff
 
