@@ -1,6 +1,10 @@
 import type { WorkOsEnvironment } from '@fideleo/config';
 import { describe, expect, it, vi } from 'vitest';
-import { AuthenticationError, WorkOsSessionAuthenticator } from './authentication';
+import {
+  AuthenticationError,
+  issuerCandidates,
+  WorkOsSessionAuthenticator,
+} from './authentication';
 
 const environment: WorkOsEnvironment = {
   WORKOS_API_KEY: 'sk_test',
@@ -157,5 +161,24 @@ describe('WorkOS AuthKit session adapter', () => {
     const identity = await authenticator.authenticate('Bearer token');
     await authenticator.revoke(identity);
     expect(client.revokeSession).toHaveBeenCalledWith({ sessionId: 'session-1' });
+  });
+});
+
+describe('AuthKit issuer candidates', () => {
+  it('accepts the per-application issuer WorkOS uses by default', () => {
+    expect(issuerCandidates('https://api.workos.com', 'client_staff')).toEqual([
+      'https://api.workos.com',
+      'https://api.workos.com/',
+      'https://api.workos.com/user_management/client_staff',
+    ]);
+  });
+
+  it('keeps an explicit per-application issuer as configured', () => {
+    expect(
+      issuerCandidates('https://api.workos.com/user_management/client_staff/', 'client_customer'),
+    ).toEqual([
+      'https://api.workos.com/user_management/client_staff',
+      'https://api.workos.com/user_management/client_staff/',
+    ]);
   });
 });
