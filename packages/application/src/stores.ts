@@ -32,6 +32,7 @@ export interface UpdateStoreCommand {
   timezone?: string;
   hours?: WeeklyHours;
   brandConfiguration?: BrandConfiguration | null;
+  googleReviewUrl?: string | null;
   status?: StoreStatus;
 }
 
@@ -128,9 +129,14 @@ export class UpdateStore {
       if (current.version !== command.expectedVersion) {
         throw new StoreError('STORE_VERSION_CONFLICT', 'Store version does not match If-Match.');
       }
-      const changedFields = ['name', 'timezone', 'hours', 'brandConfiguration', 'status'].filter(
-        (field) => command[field as keyof UpdateStoreCommand] !== undefined,
-      );
+      const changedFields = [
+        'name',
+        'timezone',
+        'hours',
+        'brandConfiguration',
+        'googleReviewUrl',
+        'status',
+      ].filter((field) => command[field as keyof UpdateStoreCommand] !== undefined);
       const updated = updateStore(
         current,
         {
@@ -138,6 +144,7 @@ export class UpdateStore {
           timezone: command.timezone,
           hours: command.hours,
           brandOverride: command.brandConfiguration,
+          googleReviewUrl: command.googleReviewUrl,
           status: command.status,
         },
         this.dependencies.now(),

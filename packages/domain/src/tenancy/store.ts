@@ -34,6 +34,8 @@ export interface Store {
   status: StoreStatus;
   hours: WeeklyHours;
   brandOverride: BrandConfiguration | null;
+  /** Lien d'avis Google du magasin (FID-86), proposé de façon neutre sur la carte Wallet. */
+  googleReviewUrl: string | null;
   version: bigint;
   createdAt: Date;
   updatedAt: Date;
@@ -117,6 +119,48 @@ export function validateWeeklyHours(hours: WeeklyHours): WeeklyHours {
   return result;
 }
 
+/**
+ * Hôtes Google acceptés pour un lien d'avis (FID-86) : lien « Demander des avis » de la fiche
+ * d'établissement, formulaire d'avis par identifiant de lieu, ou lien court Google Maps.
+ */
+export const googleReviewHosts = [
+  'g.page',
+  'search.google.com',
+  'www.google.com',
+  'google.com',
+  'maps.google.com',
+  'maps.app.goo.gl',
+  'goo.gl',
+] as const;
+export const maximumGoogleReviewUrlLength = 500;
+
+/** Lien d'avis normalisé (https, hôte Google, sans identifiants ni port), ou null s'il est vide. */
+export function normalizeGoogleReviewUrl(value: string | null | undefined): string | null {
+  if (value === null || value === undefined) return null;
+  const trimmed = value.trim();
+  if (trimmed.length === 0) return null;
+  if (trimmed.length > maximumGoogleReviewUrlLength || /[\s\p{Cc}]/u.test(trimmed))
+    return invalid('Google review link must be a single https link of at most 500 characters.');
+  let url: URL;
+  try {
+    url = new URL(trimmed);
+  } catch {
+    return invalid('Google review link must be a valid https link.');
+  }
+  if (
+    url.protocol !== 'https:' ||
+    url.username !== '' ||
+    url.password !== '' ||
+    url.port !== '' ||
+    !(googleReviewHosts as readonly string[]).includes(url.hostname.toLowerCase())
+  )
+    return invalid('Google review link must be an https link to Google.');
+  const normalized = url.href;
+  if (normalized.length > maximumGoogleReviewUrlLength)
+    return invalid('Google review link must be at most 500 characters.');
+  return normalized;
+}
+
 export interface NewStore {
   id: string;
   tenantId: string;
@@ -125,6 +169,7 @@ export interface NewStore {
   timezone: string;
   hours: WeeklyHours;
   brandOverride: BrandConfiguration | null;
+  googleReviewUrl?: string | null;
   now: Date;
 }
 
@@ -141,6 +186,7 @@ export function createStore(input: NewStore): Store {
     status: 'ACTIVE',
     hours: validateWeeklyHours(input.hours),
     brandOverride: input.brandOverride ? validateBrandConfiguration(input.brandOverride) : null,
+    googleReviewUrl: normalizeGoogleReviewUrl(input.googleReviewUrl),
     version: 1n,
     createdAt: new Date(input.now),
     updatedAt: new Date(input.now),
@@ -157,6 +203,7 @@ export function reconstituteStore(store: Store): Store {
     timezone: store.timezone,
     hours: store.hours,
     brandOverride: store.brandOverride,
+    googleReviewUrl: store.googleReviewUrl,
     now: store.createdAt,
   });
   if (
@@ -182,6 +229,8 @@ export interface StoreUpdate {
   timezone?: string;
   hours?: WeeklyHours;
   brandOverride?: BrandConfiguration | null;
+  /** null retire le lien ; absent le conserve. */
+  googleReviewUrl?: string | null;
   status?: StoreStatus;
 }
 
@@ -195,6 +244,8 @@ export function updateStore(store: Store, update: StoreUpdate, now: Date): Store
     timezone: update.timezone ?? store.timezone,
     hours: update.hours ?? store.hours,
     brandOverride: update.brandOverride === undefined ? store.brandOverride : update.brandOverride,
+    googleReviewUrl:
+      update.googleReviewUrl === undefined ? store.googleReviewUrl : update.googleReviewUrl,
     status,
     version: store.version + 1n,
     updatedAt: new Date(now),

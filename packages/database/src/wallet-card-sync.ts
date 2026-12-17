@@ -120,6 +120,19 @@ export async function loadWalletCardSource(
     [tenantId],
   );
 
+  // Demande d'avis neutre (FID-86, RG-13) : lien du magasin de la dernière visite acceptée,
+  // s'il est actif. Aucune visite, aucun lien : la carte ne sollicite pas d'avis.
+  const review = await client.query<{ url: string | null }>(
+    `SELECT CASE WHEN store.status = 'ACTIVE' THEN store.google_review_url END AS url
+     FROM activity
+     JOIN store ON store.tenant_id = activity.tenant_id AND store.id = activity.store_id
+     WHERE activity.tenant_id = $1 AND activity.membership_id = $2
+       AND activity.status = 'ACCEPTED'
+     ORDER BY activity.occurred_at DESC, activity.id DESC
+     LIMIT 1`,
+    [tenantId, row.membership_id],
+  );
+
   return {
     tenantId,
     walletCardId,
@@ -141,6 +154,7 @@ export async function loadWalletCardSource(
       latitude: Number(location.latitude),
       longitude: Number(location.longitude),
     })),
+    googleReviewUrl: review.rows[0]?.url ?? null,
   };
 }
 

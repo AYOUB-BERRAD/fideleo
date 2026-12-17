@@ -8949,6 +8949,11 @@
             "oneOf": [{ "$ref": "#/components/schemas/BrandConfiguration" }, { "type": "null" }],
             "description": "null réactive l'héritage tenant; objet remplace entièrement la marque"
           },
+          "googleReviewUrl": {
+            "type": ["string", "null"],
+            "maxLength": 500,
+            "description": "Lien https vers Google (g.page, search.google.com, google.com, maps.app.goo.gl) ; null ou vide le retire"
+          },
           "status": { "enum": ["ACTIVE", "SUSPENDED"] }
         },
         "additionalProperties": false
@@ -8966,6 +8971,7 @@
           "brandOverride",
           "brandConfiguration",
           "brandSource",
+          "googleReviewUrl",
           "version",
           "createdAt",
           "updatedAt",
@@ -8984,6 +8990,11 @@
           },
           "brandConfiguration": { "$ref": "#/components/schemas/BrandConfiguration" },
           "brandSource": { "enum": ["TENANT", "STORE"] },
+          "googleReviewUrl": {
+            "type": ["string", "null"],
+            "maxLength": 500,
+            "description": "Lien d'avis Google du magasin (FID-86), proposé de façon neutre sur la carte Wallet"
+          },
           "version": { "type": "string", "pattern": "^[1-9][0-9]*$" },
           "createdAt": { "type": "string", "format": "date-time" },
           "updatedAt": { "type": "string", "format": "date-time" },

@@ -71,8 +71,8 @@ describe('FID-48 additive migration', () => {
             );
           }
           const applied = await runMigrations(owner, directory);
-          expect(applied.applied).toHaveLength(upgrade ? 14 : 56);
-          expect(applied.applied.at(-1)).toBe('0056_fid_85_counter_withdrawal_code.sql');
+          expect(applied.applied).toHaveLength(upgrade ? 15 : 57);
+          expect(applied.applied.at(-1)).toBe('0057_fid_86_google_review_link.sql');
           expect(await runMigrations(owner, directory)).toEqual({ applied: [], pending: [] });
           expect(await runMigrations(owner, directory, false)).toEqual({
             applied: [],

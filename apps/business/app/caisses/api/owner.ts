@@ -24,6 +24,7 @@ export async function ownerApiRequest(path: string, init: RequestInit = {}): Pro
     headers: {
       'content-type': response.headers.get('content-type') ?? 'application/json',
       'cache-control': 'no-store',
+      ...(response.headers.get('etag') ? { etag: response.headers.get('etag')! } : {}),
     },
   });
 }

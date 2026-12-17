@@ -91,6 +91,7 @@ describe('FID-44 streak migration upgrade from 0034', () => {
         '0054_fid_83_platform_subscriptions.sql',
         '0055_fid_84_wallet_store_locations.sql',
         '0056_fid_85_counter_withdrawal_code.sql',
+        '0057_fid_86_google_review_link.sql',
       ],
       pending: [],
     });

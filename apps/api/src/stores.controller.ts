@@ -41,6 +41,7 @@ function toResponse(result: StoreResult): StoreResponse {
     brandOverride: store.brandOverride,
     brandConfiguration: result.brandConfiguration,
     brandSource: result.brandSource,
+    googleReviewUrl: store.googleReviewUrl,
     version: store.version.toString(),
     createdAt: store.createdAt.toISOString(),
     updatedAt: store.updatedAt.toISOString(),

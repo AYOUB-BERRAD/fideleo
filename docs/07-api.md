@@ -365,3 +365,11 @@ récompense affichée sur la carte et renvoie la Redemption `FULFILLED`. Refus :
 `REDEMPTION_COUNTER_READING_INVALID` (lecture expirée, déjà utilisée ou d'un autre poste),
 `REDEMPTION_COUNTER_CODE_INVALID`, `REDEMPTION_COUNTER_NO_REWARD`, erreurs de stock ou de solde
 habituelles ; 429 `REDEMPTION_COUNTER_CODE_LOCKED` après 5 codes faux (15 minutes).
+
+## FID-86 — lien d'avis Google par magasin (avenant ADR-014 §8, proposé)
+
+`Store` expose `googleReviewUrl` (chaîne ou `null`). `PATCH /tenants/{tenantId}/stores/{storeId}`
+l'accepte avec `If-Match` ; `null` ou une chaîne vide le retire. Un lien qui n'est pas en https vers
+un hôte Google est refusé en 422 `STORE_INVALID`. La carte Wallet du membre affiche ce lien après
+sa première visite acceptée, pour le magasin de sa dernière visite. Aucun point ni récompense n'est
+lié à un avis (RG-13).

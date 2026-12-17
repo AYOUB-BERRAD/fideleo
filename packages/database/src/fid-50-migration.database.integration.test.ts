@@ -54,8 +54,8 @@ describe('FID-50 additive communications delivery migration', () => {
           }
 
           const applied = await runMigrations(owner, path.resolve('packages/database/migrations'));
-          expect(applied.applied).toHaveLength(upgrade ? 10 : 56);
-          expect(applied.applied.at(-1)).toBe('0056_fid_85_counter_withdrawal_code.sql');
+          expect(applied.applied).toHaveLength(upgrade ? 11 : 57);
+          expect(applied.applied.at(-1)).toBe('0057_fid_86_google_review_link.sql');
           await expect(
             runMigrations(owner, path.resolve('packages/database/migrations')),
           ).resolves.toEqual({ applied: [], pending: [] });

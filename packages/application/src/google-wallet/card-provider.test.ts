@@ -94,6 +94,47 @@ describe('GoogleWalletCardProvider', () => {
     });
     expect(JSON.stringify(decoded)).not.toContain('accountName');
     expect(payload.loyaltyObjects[0]?.merchantLocations).toEqual([]);
+    expect(payload.loyaltyObjects[0]?.linksModuleData).toEqual({ uris: [] });
+  });
+
+  it('puts the neutral Google review link on the object and clears it when gone (FID-86)', async () => {
+    const reviewed = buildWalletCardContent({
+      tenantId: content.tenantId,
+      walletCardId: 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d',
+      membershipStatus: 'ACTIVE',
+      cardRevoked: false,
+      merchantName: 'Café Atlas',
+      programName: 'Carte café',
+      mode: 'VISITS',
+      availableUnits: 1n,
+      nextReward: null,
+      holderDisplayName: null,
+      brandColor: '#00838F',
+      logoUrl: null,
+      cardCode: null,
+      googleReviewUrl: 'https://g.page/r/CabcDEF123/review',
+    });
+    const provider = new GoogleWalletCardProvider(config);
+    expect(provider.loyaltyObject(reviewed).linksModuleData).toEqual({
+      uris: [
+        {
+          id: 'google_review',
+          uri: 'https://g.page/r/CabcDEF123/review',
+          description: 'Donner votre avis sur Google',
+        },
+      ],
+    });
+    // Aucun texte de contrepartie : la demande reste neutre (RG-13).
+    expect(JSON.stringify(provider.loyaltyObject(reviewed).linksModuleData)).not.toMatch(
+      /offert|bonus|points?\b|récompense/iu,
+    );
+    expect(provider.loyaltyClass(reviewed)).not.toHaveProperty('linksModuleData');
+    const transport = new RecordingTransport([200]);
+    await new GoogleWalletCardProvider(config, transport).upsert({
+      content: { ...reviewed, reviewLink: null },
+      revision: 4n,
+    });
+    expect(transport.calls[0]?.body.linksModuleData).toEqual({ uris: [] });
   });
 
   it('puts store locations on the object for nearby notifications', async () => {

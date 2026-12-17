@@ -139,6 +139,8 @@ export const updateStoreRequestSchema = z
     timezone: timezoneSchema.optional(),
     hours: weeklyHoursSchema.optional(),
     brandConfiguration: tenantBrandConfigurationSchema.nullable().optional(),
+    // FID-86 : lien d'avis Google ; null ou chaîne vide le retire, l'hôte est vérifié par le domaine.
+    googleReviewUrl: z.string().trim().max(500).nullable().optional(),
     status: z.enum(['ACTIVE', 'SUSPENDED']).optional(),
   })
   .strict()
@@ -158,6 +160,7 @@ export const storeResponseSchema = z
     brandOverride: tenantBrandConfigurationSchema.nullable(),
     brandConfiguration: tenantBrandConfigurationSchema,
     brandSource: z.enum(['TENANT', 'STORE']),
+    googleReviewUrl: z.string().nullable(),
     version: z.string().regex(/^[1-9]\d*$/u),
     createdAt: isoDateTime(),
     updatedAt: isoDateTime(),

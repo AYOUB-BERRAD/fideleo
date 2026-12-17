@@ -80,6 +80,11 @@ export interface WalletCardSource {
    * caissier pour retirer une récompense. Affiché seulement quand une récompense est disponible.
    */
   withdrawalCode?: string | null;
+  /**
+   * Lien d'avis Google du magasin de la dernière visite (FID-86), lu seulement après une première
+   * visite acceptée. Demande neutre (RG-13) : jamais filtrée par la satisfaction, jamais récompensée.
+   */
+  googleReviewUrl?: string | null;
 }
 
 export interface WalletCardStamps {
@@ -108,7 +113,12 @@ export interface WalletCardContent {
   storeLocations: WalletCardLocation[];
   /** Code de retrait, présent seulement si une récompense est disponible maintenant. */
   withdrawalCode: string | null;
+  /** Lien d'avis Google neutre, présent seulement sur une carte active (FID-86). */
+  reviewLink: { uri: string; label: string } | null;
 }
+
+/** Texte du lien d'avis : une invitation, sans promesse ni contrepartie (RG-13). */
+export const walletCardReviewLabel = 'Donner votre avis sur Google';
 
 function invalid(message: string): never {
   throw new WalletCardError('WALLET_CARD_INVALID', message);
@@ -199,6 +209,9 @@ export function buildWalletCardContent(source: WalletCardSource): WalletCardCont
     invalid('logoUrl must be an https URL.');
   if (source.nextReward !== null && source.nextReward.costUnits <= 0n)
     invalid('nextReward cost must be positive.');
+  const reviewUrl = source.googleReviewUrl ?? null;
+  if (reviewUrl !== null && (!/^https:\/\/[^\s]+$/u.test(reviewUrl) || reviewUrl.length > 500))
+    invalid('googleReviewUrl must be an https URL of at most 500 characters.');
 
   const available = source.availableUnits > 0n ? source.availableUnits : 0n;
   const reward = source.nextReward;
@@ -261,6 +274,10 @@ export function buildWalletCardContent(source: WalletCardSource): WalletCardCont
           },
     storeLocations: normalizeWalletCardLocations(source.storeLocations ?? []),
     withdrawalCode: rewardAvailable && source.membershipStatus === 'ACTIVE' ? withdrawalCode : null,
+    reviewLink:
+      reviewUrl !== null && source.membershipStatus === 'ACTIVE' && !source.cardRevoked
+        ? { uri: reviewUrl, label: walletCardReviewLabel }
+        : null,
   };
 }
 
