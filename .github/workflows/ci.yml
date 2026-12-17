@@ -72,6 +72,10 @@ jobs:
           pnpm --filter @fideleo/database migrate
           pnpm --filter @fideleo/database migrate:status
       - run: pnpm check
+      - name: Check local-calendar suites outside UTC
+        env:
+          TZ: Africa/Casablanca
+        run: pnpm exec vitest run packages/database/src/streaks.database.integration.test.ts packages/application/src/streaks.test.ts
       - name: Test B10 browser journey
         run: pnpm --filter @fideleo/business test:browser
       - run: pnpm build
