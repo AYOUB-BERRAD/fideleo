@@ -89,6 +89,7 @@ describe('GoogleWalletCardProvider', () => {
       textModulesData: [
         { id: 'stamps', body: '●●●○○' },
         { id: 'next_reward', body: 'Café offert : encore 2 tampons' },
+        { id: 'withdrawal_code', body: 'Pas de récompense à retirer' },
       ],
     });
     expect(JSON.stringify(decoded)).not.toContain('accountName');
@@ -120,6 +121,30 @@ describe('GoogleWalletCardProvider', () => {
     expect(transport.calls[0]?.body.merchantLocations).toEqual([
       { latitude: 31.5085, longitude: -9.7595 },
     ]);
+    // Code de retrait affiché seulement quand la récompense est disponible (FID-85).
+    const ready = buildWalletCardContent({
+      tenantId: content.tenantId,
+      walletCardId: 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d',
+      membershipStatus: 'ACTIVE',
+      cardRevoked: false,
+      merchantName: 'Café Atlas',
+      programName: 'Carte café',
+      mode: 'VISITS',
+      availableUnits: 5n,
+      nextReward: { name: 'Café offert', costUnits: 5n },
+      holderDisplayName: null,
+      brandColor: '#00838F',
+      logoUrl: null,
+      cardCode: null,
+      withdrawalCode: '0427',
+    });
+    expect(
+      new GoogleWalletCardProvider(config).loyaltyObject(ready).textModulesData,
+    ).toContainEqual({
+      id: 'withdrawal_code',
+      header: 'Code de retrait',
+      body: '0427',
+    });
     // Jamais de position sur la classe : elle n'est pas renvoyée aux mises à jour.
     expect(new GoogleWalletCardProvider(config).loyaltyClass(located)).not.toHaveProperty(
       'merchantLocations',

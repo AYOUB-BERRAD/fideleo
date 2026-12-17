@@ -248,6 +248,7 @@ describe('PostgreSQL Wallet card sync (FID-78)', () => {
       brandColor: '#00838F',
       logoUrl: null,
       cardCode: null,
+      withdrawalCode: expect.stringMatching(/^[0-9]{4}$/u),
       storeLocations: [],
     });
     await sync.complete({

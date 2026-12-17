@@ -85,6 +85,7 @@ describe('Customer Redemptions API', () => {
         revision: 2n,
       },
     }),
+    redeemAtCounter: vi.fn(),
     get: vi.fn().mockResolvedValue(result),
     list: vi.fn().mockResolvedValue({ items: [result], nextCursor: null }),
   };
@@ -95,6 +96,7 @@ describe('Customer Redemptions API', () => {
     process.env.DATABASE_URL ??= 'postgresql://fideleo_app:local_dev_only@localhost:5432/fideleo';
     process.env.REDIS_URL ??= 'redis://localhost:6379';
     sessions.register('customer-token', customer.subject, 'Customer', 'customer');
+    sessions.register('staff-token', 'fid85-cashier', 'Caisse', 'staff');
     const app = await createApiApplication({
       sessionAuthenticator: sessions,
       customerSessions,
@@ -143,5 +145,32 @@ describe('Customer Redemptions API', () => {
     });
     expect(response.statusCode).toBe(422);
     expect(response.json().code).toBe('VALIDATION_FAILED');
+  });
+
+  it('validates a counter withdrawal before any store authorization (FID-85)', async () => {
+    const tenantId = '10000000-0000-4000-8000-000000000010';
+    const url = `/v1/tenants/${tenantId}/stores/${storeId}/redemptions/counter`;
+    const unauthenticated = await server.inject({
+      method: 'POST',
+      url,
+      headers: { 'idempotency-key': intentKey },
+      payload: { resolutionId: redemptionId, withdrawalCode: '0427' },
+    });
+    expect(unauthenticated.statusCode).toBe(401);
+    for (const payload of [
+      { resolutionId: redemptionId, withdrawalCode: '427' },
+      { resolutionId: redemptionId, withdrawalCode: '04a7' },
+      { resolutionId: redemptionId, withdrawalCode: '0427', rewardVersionId: versionId },
+    ]) {
+      const response = await server.inject({
+        method: 'POST',
+        url,
+        headers: { authorization: 'Bearer staff-token', 'idempotency-key': intentKey },
+        payload,
+      });
+      expect(response.statusCode).toBe(422);
+      expect(response.json().code).toBe('VALIDATION_FAILED');
+    }
+    expect(operations.redeemAtCounter).not.toHaveBeenCalled();
   });
 });

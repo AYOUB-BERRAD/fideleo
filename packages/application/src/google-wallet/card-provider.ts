@@ -118,6 +118,12 @@ export class GoogleWalletCardProvider implements WalletCardProvider {
       ...(content.nextRewardLabel
         ? [{ id: 'next_reward', header: 'Prochaine récompense', body: content.nextRewardLabel }]
         : []),
+      // Toujours présent (vide hors récompense disponible) pour effacer un ancien code au PATCH.
+      {
+        id: 'withdrawal_code',
+        header: 'Code de retrait',
+        body: content.withdrawalCode ?? 'Pas de récompense à retirer',
+      },
     ];
     return {
       id: this.objectId(content),

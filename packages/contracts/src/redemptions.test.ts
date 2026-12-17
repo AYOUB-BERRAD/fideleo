@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  counterRedemptionRequestSchema,
   createRedemptionRequestSchema,
   customerRedemptionResponseSchema,
   fulfillRedemptionRequestSchema,
@@ -25,6 +26,22 @@ describe('redemption contracts', () => {
       fulfillRedemptionRequestSchema.parse({
         nonce: '10000000-0000-4000-8000-000000000001',
         redemptionId: '10000000-0000-4000-8000-000000000001',
+      }),
+    ).toThrow();
+  });
+
+  it('accepts only a card reading and a 4-digit withdrawal code at the counter (FID-85)', () => {
+    const request = {
+      resolutionId: '10000000-0000-4000-8000-000000000001',
+      withdrawalCode: '0427',
+    };
+    expect(counterRedemptionRequestSchema.parse(request)).toEqual(request);
+    for (const withdrawalCode of ['427', '04270', '04a7', ' 0427'])
+      expect(() => counterRedemptionRequestSchema.parse({ ...request, withdrawalCode })).toThrow();
+    expect(() =>
+      counterRedemptionRequestSchema.parse({
+        ...request,
+        rewardVersionId: '10000000-0000-4000-8000-000000000002',
       }),
     ).toThrow();
   });

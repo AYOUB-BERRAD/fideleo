@@ -8,6 +8,7 @@ import {
   InvalidQrStory,
   RevocationStory,
   SelectionStory,
+  WalletCounterStory,
 } from './operations.story';
 
 const tenantB = '10000000-0000-4000-8000-000000000002';
@@ -154,4 +155,33 @@ test('maps an invalid or consumed QR to one generic safe message', async ({ moun
     component.getByText('Ce code n’est plus valide. Demandez au client de le renouveler.'),
   ).toBeVisible();
   await expect(component.getByText('hidden detail')).toHaveCount(0);
+});
+
+test('a Wallet card reading lets the cashier hand over the reward with the 4-digit code', async ({
+  mount,
+  page,
+}) => {
+  const component = await mount(<WalletCounterStory />);
+  await component.getByLabel('Code sécurisé du client').fill('FDC1-AAAAAAAAAAAAAAAAAAAAAAAAAA');
+  await component.getByRole('button', { name: 'Identifier le client' }).click();
+  const code = component.getByLabel('Code de retrait');
+  await code.fill('12a9');
+  await expect(code).toHaveValue('129');
+  await expect(component.getByRole('button', { name: 'Remettre la récompense' })).toBeDisabled();
+  await code.fill('1299');
+  await component.getByRole('button', { name: 'Remettre la récompense' }).click();
+  await expect(component.getByText('Code de retrait incorrect.', { exact: false })).toBeVisible();
+  await code.fill('0427');
+  await component.getByRole('button', { name: 'Remettre la récompense' }).click();
+  await expect(
+    component.getByText('Café offert : récompense remise, carte mise à jour.'),
+  ).toBeVisible();
+  await expect(component.getByLabel('Code de retrait')).toHaveCount(0);
+  const inputs = await page.evaluate(() => window.counterInputs ?? []);
+  expect(inputs.map((input) => input.withdrawalCode)).toEqual(['1299', '0427']);
+  expect(new Set(inputs.map((input) => input.resolutionId))).toEqual(
+    new Set(['50000000-0000-4000-8000-000000000009']),
+  );
+  // Un refus certain ouvre une nouvelle opération idempotente.
+  expect(inputs[0]!.operationKey).not.toBe(inputs[1]!.operationKey);
 });

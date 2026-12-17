@@ -53,7 +53,11 @@ export type RedemptionErrorCode =
   | 'REDEMPTION_NOT_RESERVED'
   | 'REDEMPTION_FULFILLMENT_NOT_FOUND'
   | 'REDEMPTION_FULFILLMENT_NOT_RESERVED'
-  | 'REDEMPTION_VERSION_UNAVAILABLE';
+  | 'REDEMPTION_VERSION_UNAVAILABLE'
+  | 'REDEMPTION_COUNTER_READING_INVALID'
+  | 'REDEMPTION_COUNTER_CODE_INVALID'
+  | 'REDEMPTION_COUNTER_CODE_LOCKED'
+  | 'REDEMPTION_COUNTER_NO_REWARD';
 
 export class RedemptionError extends Error {
   constructor(
@@ -94,6 +98,36 @@ export interface FulfillRedemptionCommand {
   idempotencyKey: string;
   actorRef: string;
   requestId: string;
+}
+
+/** Nombre de codes de retrait faux qui bloquent les retraits d'une Membership (ADR-018). */
+export const maximumWithdrawalCodeAttempts = 5;
+const withdrawalCodePattern = /^[0-9]{4}$/u;
+
+export function isWithdrawalCode(value: string): boolean {
+  return withdrawalCodePattern.test(value);
+}
+
+/**
+ * Retrait en caisse d'un client qui n'a que sa carte Wallet (FID-85, ADR-018 proposé) : la lecture
+ * de carte identifie la Membership, le code de retrait à 4 chiffres prouve la présence du client.
+ * La récompense retirée est celle affichée sur la carte (la plus chère déjà accessible).
+ */
+export interface CounterRedemptionCommand {
+  tenantId: string;
+  storeId: string;
+  staffMembershipId: string;
+  resolutionId: string;
+  withdrawalCode: string;
+  idempotencyKey: string;
+  actorRef: string;
+  requestId: string;
+}
+
+export interface CounterRedemptionGateway {
+  redeemAtCounter(
+    command: CounterRedemptionCommand,
+  ): Promise<{ replayed: boolean; result: CustomerRedemption }>;
 }
 
 export interface RedemptionGateway {

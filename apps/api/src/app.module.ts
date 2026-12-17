@@ -100,6 +100,7 @@ import {
 import {
   CustomerRedemptionsController,
   RedemptionDependencies,
+  StaffCounterRedemptionsController,
   StaffRedemptionsController,
   type RedemptionOperations,
 } from './redemptions.controller';
@@ -254,6 +255,7 @@ export class AppModule {
         CustomerRewardGrantsController,
         CustomerRedemptionsController,
         StaffRedemptionsController,
+        StaffCounterRedemptionsController,
         PosWebhooksController,
         BusinessPosController,
         MerchantOnboardingController,

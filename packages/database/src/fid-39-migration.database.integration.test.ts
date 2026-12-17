@@ -101,6 +101,7 @@ describe('FID-39 Customer loyalty history migration upgrade from 0023', () => {
         '0053_fid_81_merchant_signup.sql',
         '0054_fid_83_platform_subscriptions.sql',
         '0055_fid_84_wallet_store_locations.sql',
+        '0056_fid_85_counter_withdrawal_code.sql',
       ],
       pending: [],
     });

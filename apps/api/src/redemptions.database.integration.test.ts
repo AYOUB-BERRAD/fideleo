@@ -248,6 +248,7 @@ describe('Customer Redemptions API with PostgreSQL', () => {
       reserve: (command) => reserve.execute(command),
       cancel: (command) => cancel.execute(command),
       fulfill: (command) => fulfill.execute(command),
+      redeemAtCounter: (command) => gateway.redeemAtCounter(command),
       get: (currentCustomerId, currentMembershipId, id) =>
         get.execute(currentCustomerId, currentMembershipId, id),
       list: (currentCustomerId, currentMembershipId, page) =>

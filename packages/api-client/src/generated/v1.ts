@@ -2194,6 +2194,23 @@ export interface paths {
     patch: operations['updateStore'];
     trace?: never;
   };
+  '/tenants/{tenantId}/stores/{storeId}/redemptions/counter': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Retire en caisse la récompense affichée sur la carte Wallet, avec le code de retrait du client (FID-85) */
+    post: operations['redeemAtCounterWithWalletCard'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/tenants/{tenantId}/stores/{storeId}/redemptions/fulfillment': {
     parameters: {
       query?: never;
@@ -2441,6 +2458,10 @@ export interface components {
       | 'REDEMPTION_FULFILLMENT_NOT_FOUND'
       | 'REDEMPTION_FULFILLMENT_NOT_RESERVED'
       | 'REDEMPTION_VERSION_UNAVAILABLE'
+      | 'REDEMPTION_COUNTER_READING_INVALID'
+      | 'REDEMPTION_COUNTER_CODE_INVALID'
+      | 'REDEMPTION_COUNTER_CODE_LOCKED'
+      | 'REDEMPTION_COUNTER_NO_REWARD'
       | 'RETURN_QUANTITY_EXCEEDS_SOURCE'
       | 'SESSION_INVALID'
       | 'SESSION_REVOKED'
@@ -2802,6 +2823,11 @@ export interface components {
     };
     ConsentPolicyList: {
       items: components['schemas']['ConsentPolicy'][];
+    };
+    CounterRedemptionRequest: {
+      /** Format: uuid */
+      resolutionId: string;
+      withdrawalCode: string;
     };
     CreateCrmExport:
       | {
@@ -11256,6 +11282,66 @@ export interface operations {
       };
       /** @description En-tête If-Match requis */
       428: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      503: components['responses']['IdentityProviderProblem'];
+    };
+  };
+  redeemAtCounterWithWalletCard: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Clé opaque de retry HTTP; distincte de l'identité durable source/sourceRef */
+        'Idempotency-Key': components['parameters']['IdempotencyKey'];
+      };
+      path: {
+        storeId: components['parameters']['StoreId'];
+        tenantId: components['parameters']['TenantId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CounterRedemptionRequest'];
+      };
+    };
+    responses: {
+      /** @description Récompense réservée et remise une fois, ou replay du même résultat */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CustomerRedemption'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['AuthorizationProblem'];
+      /** @description Lecture de carte inutilisable, code faux, aucune récompense disponible ou conflit */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Entrée invalide */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Cinq codes faux : retraits bloqués 15 minutes pour cette carte */
+      429: {
         headers: {
           [name: string]: unknown;
         };

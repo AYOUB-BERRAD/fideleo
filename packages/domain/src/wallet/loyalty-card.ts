@@ -75,6 +75,11 @@ export interface WalletCardSource {
    * notification quand le client passe à proximité ; Fideleo ne lit jamais la position du client.
    */
   storeLocations?: readonly WalletCardLocation[];
+  /**
+   * Code de retrait à 4 chiffres de la Membership (FID-85, ADR-018 proposé), dit par le client au
+   * caissier pour retirer une récompense. Affiché seulement quand une récompense est disponible.
+   */
+  withdrawalCode?: string | null;
 }
 
 export interface WalletCardStamps {
@@ -101,6 +106,8 @@ export interface WalletCardContent {
   barcode: { format: 'QR_CODE'; value: string; alternateText: string } | null;
   /** Au plus `maximumWalletCardLocations` positions distinctes, arrondies à 6 décimales. */
   storeLocations: WalletCardLocation[];
+  /** Code de retrait, présent seulement si une récompense est disponible maintenant. */
+  withdrawalCode: string | null;
 }
 
 function invalid(message: string): never {
@@ -203,10 +210,15 @@ export function buildWalletCardContent(source: WalletCardSource): WalletCardCont
         }
       : null;
 
+  const withdrawalCode = source.withdrawalCode ?? null;
+  if (withdrawalCode !== null && !/^[0-9]{4}$/u.test(withdrawalCode))
+    invalid('withdrawalCode must be 4 digits.');
+  let rewardAvailable = false;
   let nextRewardLabel: string | null = null;
   if (reward !== null) {
     const rewardName = text(reward.name, 'nextReward.name', 120);
     const missing = reward.costUnits - available;
+    rewardAvailable = missing <= 0n;
     nextRewardLabel =
       missing <= 0n
         ? `${rewardName} : disponible`
@@ -248,6 +260,7 @@ export function buildWalletCardContent(source: WalletCardSource): WalletCardCont
             alternateText: source.cardCode,
           },
     storeLocations: normalizeWalletCardLocations(source.storeLocations ?? []),
+    withdrawalCode: rewardAvailable && source.membershipStatus === 'ACTIVE' ? withdrawalCode : null,
   };
 }
 

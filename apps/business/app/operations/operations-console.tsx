@@ -34,6 +34,8 @@ export interface QrResolution {
   membershipId?: string;
   membershipStatus?: 'ACTIVE' | 'SUSPENDED' | 'CLOSED';
   expiresAt: string;
+  /** Carte Wallet lue en caisse (FID-85) plutôt que QR à usage unique de l'application. */
+  source?: 'WALLET_CARD';
 }
 
 export interface ActivityResult {
@@ -56,6 +58,12 @@ export interface FulfillmentResult {
   status: string;
 }
 
+export interface CounterRedemptionResult {
+  redemptionId: string;
+  rewardName: string;
+  redemptionState?: string;
+}
+
 export interface OperationsTransport {
   contexts(): Promise<{ contexts: OperationContext[] }>;
   resolveQr(input: { tenantId: string; storeId: string; token: string }): Promise<QrResolution>;
@@ -72,6 +80,14 @@ export interface OperationsTransport {
     nonce: string;
     operationKey: string;
   }): Promise<FulfillmentResult>;
+  /** Retrait avec la carte Wallet et le code de retrait du client (FID-85). */
+  redeemAtCounter?(input: {
+    tenantId: string;
+    storeId: string;
+    resolutionId: string;
+    withdrawalCode: string;
+    operationKey: string;
+  }): Promise<CounterRedemptionResult>;
 }
 
 export interface CameraSession {
@@ -133,7 +149,31 @@ export const browserOperationsTransport: OperationsTransport = {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(input),
     }),
+  redeemAtCounter: (input) =>
+    request('/operations/api/counter-redemption', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(input),
+    }),
 };
+
+/** Message au caissier après un retrait refusé (FID-85). */
+export function counterRedemptionMessage(code: string): string {
+  switch (code) {
+    case 'REDEMPTION_COUNTER_CODE_INVALID':
+      return 'Code de retrait incorrect. Demandez au client de relire sa carte.';
+    case 'REDEMPTION_COUNTER_CODE_LOCKED':
+      return 'Trop de codes faux : retraits bloqués 15 minutes pour cette carte.';
+    case 'REDEMPTION_COUNTER_NO_REWARD':
+      return 'Aucune récompense disponible sur cette carte.';
+    case 'REDEMPTION_COUNTER_READING_INVALID':
+      return 'Lecture de carte expirée ou déjà utilisée. Scannez de nouveau la carte.';
+    case 'REDEMPTION_INSUFFICIENT_STOCK':
+      return 'Récompense en rupture dans ce magasin.';
+    default:
+      return 'Retrait incertain. Réessayez avec le même code.';
+  }
+}
 
 export function createBrowserCameraSession(): CameraSession {
   let stream: MediaStream | null = null;
@@ -327,6 +367,12 @@ export function OperationsConsole({
   const requestGeneration = useRef(0);
   const activityIntent = useRef<ActivityIntent | null>(null);
   const fulfillmentKey = useRef(operationId());
+  const [withdrawalCode, setWithdrawalCode] = useState('');
+  const [counterPending, setCounterPending] = useState(false);
+  const [counterMessage, setCounterMessage] = useState('');
+  const [counterDone, setCounterDone] = useState(false);
+  const counterKey = useRef(operationId());
+  const counterInFlight = useRef(false);
   const activityInFlight = useRef(false);
   const fulfillmentInFlight = useRef(false);
   const contextInvalidated = useRef(false);
@@ -515,6 +561,45 @@ export function OperationsConsole({
     }
   };
 
+  const redeemAtCounter = async () => {
+    if (
+      counterInFlight.current ||
+      !transport.redeemAtCounter ||
+      !selection ||
+      !selectedStore?.canFulfill ||
+      qrResolution?.source !== 'WALLET_CARD' ||
+      !/^[0-9]{4}$/u.test(withdrawalCode)
+    )
+      return;
+    counterInFlight.current = true;
+    setCounterPending(true);
+    setCounterMessage('');
+    setCounterDone(false);
+    try {
+      const result = await transport.redeemAtCounter({
+        ...selection,
+        resolutionId: qrResolution.resolutionId,
+        withdrawalCode,
+        operationKey: counterKey.current,
+      });
+      setCounterDone(true);
+      setCounterMessage(`${result.rewardName} : récompense remise, carte mise à jour.`);
+      setWithdrawalCode('');
+      setQrResolution(null);
+      counterKey.current = operationId();
+    } catch (error) {
+      const code = error instanceof OperationApiError ? error.code : 'NETWORK_ERROR';
+      setCounterMessage(counterRedemptionMessage(code));
+      // Un refus certain ouvre une nouvelle opération ; un résultat incertain garde la même clé.
+      if (error instanceof OperationApiError && error.status >= 400 && error.status < 500)
+        counterKey.current = operationId();
+      if (error instanceof OperationApiError && error.status === 403) void loadContexts();
+    } finally {
+      counterInFlight.current = false;
+      setCounterPending(false);
+    }
+  };
+
   const tenantOptions = useMemo(() => contexts ?? [], [contexts]);
   if (!contexts) return <LoadingState title="Vérification de vos accès magasin" />;
   if (contexts.length === 0)
@@ -634,6 +719,38 @@ export function OperationsConsole({
                     Enregistrer une visite
                   </Button>
                 </div>
+              ) : null}
+              {qrResolution?.status === 'MEMBERSHIP_FOUND' &&
+              qrResolution.source === 'WALLET_CARD' &&
+              qrResolution.membershipStatus === 'ACTIVE' &&
+              selectedStore.canFulfill &&
+              transport.redeemAtCounter ? (
+                <div style={{ marginBlockStart: spacing.md }}>
+                  <h3>Retirer la récompense de la carte</h3>
+                  <p>
+                    Demandez au client le code de retrait à 4 chiffres affiché sur sa carte Wallet.
+                  </p>
+                  <TextField
+                    label="Code de retrait"
+                    autoComplete="off"
+                    inputMode="numeric"
+                    maxLength={4}
+                    value={withdrawalCode}
+                    onChange={(event) =>
+                      setWithdrawalCode(event.target.value.replace(/[^0-9]/gu, '').slice(0, 4))
+                    }
+                  />
+                  <Button
+                    loading={counterPending}
+                    disabled={withdrawalCode.length !== 4}
+                    onClick={() => void redeemAtCounter()}
+                  >
+                    Remettre la récompense
+                  </Button>
+                </div>
+              ) : null}
+              {counterMessage ? (
+                <Feedback tone={counterDone ? 'success' : 'warning'}>{counterMessage}</Feedback>
               ) : null}
               {activityMessage ? (
                 <Feedback tone={activityResult ? 'success' : 'warning'}>{activityMessage}</Feedback>

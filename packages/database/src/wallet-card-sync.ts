@@ -107,6 +107,58 @@ export async function loadWalletCardSource(
   const row = card.rows[0];
   if (!row) return null;
 
+  const position = await loadCardPosition(client, tenantId, row.membership_id, now);
+  if (!position) return null;
+  const withdrawal = await client.query<{ code: string | null }>(
+    'SELECT fideleo_wallet_card_withdrawal_code($1, $2) AS code',
+    [tenantId, row.membership_id],
+  );
+
+  // Magasins actifs dont la position est connue (FID-84), pour la notification de proximité.
+  const locations = await client.query<{ latitude: number; longitude: number }>(
+    'SELECT latitude, longitude FROM fideleo_wallet_card_store_locations($1)',
+    [tenantId],
+  );
+
+  return {
+    tenantId,
+    walletCardId,
+    membershipStatus: row.membership_status,
+    cardRevoked: row.revoked,
+    merchantName: row.merchant_name,
+    programName: position.programName,
+    mode: position.mode,
+    availableUnits: position.available,
+    nextReward: position.next
+      ? { name: position.next.name, costUnits: position.next.costUnits }
+      : null,
+    holderDisplayName: null,
+    brandColor: row.brand_color,
+    logoUrl: row.logo_url,
+    cardCode: null,
+    withdrawalCode: withdrawal.rows[0]?.code ?? null,
+    storeLocations: locations.rows.map((location) => ({
+      latitude: Number(location.latitude),
+      longitude: Number(location.longitude),
+    })),
+  };
+}
+
+export interface WalletCardPosition {
+  programName: string;
+  mode: ProgramMode;
+  available: bigint;
+  /** Récompense affichée sur la carte : la plus chère accessible, sinon la moins chère à atteindre. */
+  next: { versionId: string; name: string; costUnits: bigint } | null;
+}
+
+/** Position affichée sur la carte Wallet d'une Membership (même calcul que l'application). */
+export async function loadCardPosition(
+  client: PoolClient,
+  tenantId: string,
+  membershipId: string,
+  now: Date,
+): Promise<WalletCardPosition | null> {
   // Même choix de compte que la position client (FID-39) : programme actif d'abord.
   const account = await client.query<{
     account_id: string | null;
@@ -141,7 +193,7 @@ export async function loadWalletCardSource(
               (selected.account_id IS NOT NULL) DESC,
               program.updated_at DESC, program.id DESC
      LIMIT 1`,
-    [tenantId, row.membership_id],
+    [tenantId, membershipId],
   );
   const program = account.rows[0];
   if (!program) return null;
@@ -157,8 +209,8 @@ export async function loadWalletCardSource(
   if (available < 0n) available = 0n;
 
   // Prochaine récompense : la plus chère déjà accessible, sinon la moins chère à atteindre.
-  const reward = await client.query<{ name: string; cost_units: string }>(
-    `SELECT reward.name, version.cost_units::text AS cost_units
+  const reward = await client.query<{ version_id: string; name: string; cost_units: string }>(
+    `SELECT version.id AS version_id, reward.name, version.cost_units::text AS cost_units
      FROM reward
      JOIN reward_version version
        ON version.tenant_id = reward.tenant_id AND version.reward_id = reward.id
@@ -177,30 +229,12 @@ export async function loadWalletCardSource(
     [tenantId, program.program_id, program.mode, available.toString(), now],
   );
   const next = reward.rows[0];
-
-  // Magasins actifs dont la position est connue (FID-84), pour la notification de proximité.
-  const locations = await client.query<{ latitude: number; longitude: number }>(
-    'SELECT latitude, longitude FROM fideleo_wallet_card_store_locations($1)',
-    [tenantId],
-  );
-
   return {
-    tenantId,
-    walletCardId,
-    membershipStatus: row.membership_status,
-    cardRevoked: row.revoked,
-    merchantName: row.merchant_name,
     programName: program.program_name,
     mode: program.mode,
-    availableUnits: available,
-    nextReward: next ? { name: next.name, costUnits: BigInt(next.cost_units) } : null,
-    holderDisplayName: null,
-    brandColor: row.brand_color,
-    logoUrl: row.logo_url,
-    cardCode: null,
-    storeLocations: locations.rows.map((location) => ({
-      latitude: Number(location.latitude),
-      longitude: Number(location.longitude),
-    })),
+    available,
+    next: next
+      ? { versionId: next.version_id, name: next.name, costUnits: BigInt(next.cost_units) }
+      : null,
   };
 }
