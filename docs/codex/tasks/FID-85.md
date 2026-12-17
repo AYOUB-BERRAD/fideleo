@@ -15,7 +15,7 @@ Un client qui n'a que sa carte Wallet est crédité et retire sa récompense en 
 ## Dependencies
 
 - Jira : FID-85.
-- ADRs : ADR-014 (accepté), ADR-018 (proposé — validation ayoub).
+- ADRs : ADR-014 (accepté), ADR-018 (accepté par ayoub le 17/12).
 - Existing modules : FID-36/37 (réservation et remise), FID-78 (carte et lecture), FID-84.
 
 ## Durable decisions

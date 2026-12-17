@@ -355,7 +355,7 @@ Règlements reçus hors Fideleo : `POST /platform/merchants/{tenantId}/payments`
 et `POST …/payments/{paymentId}/cancel` (annulation tracée, jamais de suppression). Chaque écriture
 ajoute un `platform_audit_event`.
 
-## FID-85 — retrait en caisse avec la carte Wallet (ADR-018, proposé)
+## FID-85 — retrait en caisse avec la carte Wallet (ADR-018, accepté)
 
 La console de caisse envoie un code de carte `FDC1-…` à `POST /business/wallet-card-resolutions`.
 `POST /tenants/{tenantId}/stores/{storeId}/redemptions/counter` (Staff, `rewards.fulfill`,
