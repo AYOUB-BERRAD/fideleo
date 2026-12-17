@@ -160,6 +160,50 @@ describe('store management API', () => {
     expect(audit.rows).toEqual([{ action: 'store.created' }, { action: 'store.updated' }]);
   });
 
+  it('stores a Google review link, refuses non-Google links and removes it (FID-86)', async () => {
+    const tenant = await createTenant('review-link');
+    const creation = await server.inject({
+      method: 'POST',
+      url: `/v1/tenants/${tenant.id}/stores`,
+      headers: authenticationHeaders,
+      payload: storePayload,
+    });
+    expect(creation.json()).toMatchObject({ googleReviewUrl: null });
+    const storeId = creation.json<{ id: string }>().id;
+    const url = `/v1/tenants/${tenant.id}/stores/${storeId}`;
+
+    const saved = await server.inject({
+      method: 'PATCH',
+      url,
+      headers: { ...authenticationHeaders, 'if-match': '"1"' },
+      payload: { googleReviewUrl: ' https://g.page/r/CabcDEF123/review ' },
+    });
+    expect(saved.statusCode).toBe(200);
+    expect(saved.json()).toMatchObject({
+      googleReviewUrl: 'https://g.page/r/CabcDEF123/review',
+      version: '2',
+    });
+
+    const foreign = await server.inject({
+      method: 'PATCH',
+      url,
+      headers: { ...authenticationHeaders, 'if-match': '"2"' },
+      payload: { googleReviewUrl: 'https://avis-faux.example/r/abc' },
+    });
+    expect(foreign.statusCode).toBe(422);
+    expect(foreign.headers['content-type']).toContain('application/problem+json');
+    expect(foreign.json()).toMatchObject({ code: 'STORE_INVALID' });
+
+    const removed = await server.inject({
+      method: 'PATCH',
+      url,
+      headers: { ...authenticationHeaders, 'if-match': '"2"' },
+      payload: { googleReviewUrl: null },
+    });
+    expect(removed.statusCode).toBe(200);
+    expect(removed.json()).toMatchObject({ googleReviewUrl: null, version: '3' });
+  });
+
   it('rejects duplicate codes and cross-tenant references without leaking PostgreSQL details', async () => {
     const [tenantA, tenantB] = await Promise.all([
       createTenant('scope-a'),

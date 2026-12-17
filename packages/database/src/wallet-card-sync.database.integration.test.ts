@@ -7,6 +7,7 @@ import {
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { PostgresActivityCommandGateway } from './activities';
 import { PostgresLoyaltyLedgerRepository } from './loyalty-ledger';
 import { withCustomerTransaction, withTenantTransaction } from './tenant-context';
 import { PostgresWalletCardSyncRepository } from './wallet-card-sync';
@@ -250,6 +251,7 @@ describe('PostgreSQL Wallet card sync (FID-78)', () => {
       cardCode: null,
       withdrawalCode: expect.stringMatching(/^[0-9]{4}$/u),
       storeLocations: [],
+      googleReviewUrl: null,
     });
     await sync.complete({
       claim,
@@ -399,6 +401,119 @@ describe('PostgreSQL Wallet card sync (FID-78)', () => {
     await expect(
       workerPool.query('SELECT * FROM fideleo_wallet_card_store_locations($1)', [tenantId]),
     ).rejects.toMatchObject({ code: '42501' });
+  });
+
+  it('offers the Google review link of the last visited store, after a visit only (FID-86)', async () => {
+    // Membership dédiée : la visite crédite des points que les autres tests n'attendent pas.
+    const customerZ = randomUUID();
+    const membershipZ = randomUUID();
+    await ownerPool.query(
+      `INSERT INTO customer (
+         id, provider, subject, verified_email, email_verified_at,
+         status, created_at, updated_at, closed_at
+       ) VALUES ($1, 'workos', $2, $3, $4, 'ACTIVE', $4, $4, NULL)`,
+      [customerZ, `${testPrefix}-${customerZ}`, `${customerZ}@example.test`, setupTime],
+    );
+    await ownerPool.query(
+      `INSERT INTO membership (
+         id, tenant_id, customer_id, status, created_at, updated_at,
+         suspended_at, closed_at, reactivated_at
+       ) VALUES ($1, $2, $3, 'ACTIVE', $4, $4, NULL, NULL, NULL)`,
+      [membershipZ, tenantId, customerZ, setupTime],
+    );
+    const card = await issue(customerZ, membershipZ);
+    await register(customerZ, card);
+    const reviewStore = randomUUID();
+    const reviewUrl = 'https://g.page/r/CsyncReview/review';
+    await ownerPool.query(
+      `INSERT INTO store (id, tenant_id, name, code, timezone, status, hours, google_review_url,
+         created_at, updated_at)
+       VALUES ($1, $2, 'Sync avis', 'sync-review', 'Africa/Casablanca', 'ACTIVE', $3, $4, $5, $5)`,
+      [
+        reviewStore,
+        tenantId,
+        {
+          monday: [],
+          tuesday: [],
+          wednesday: [],
+          thursday: [],
+          friday: [],
+          saturday: [],
+          sunday: [],
+        },
+        reviewUrl,
+        setupTime,
+      ],
+    );
+    // Aucune visite : la carte ne sollicite pas d'avis.
+    const before = await claimFor(card);
+    if (!before) throw new Error('expected claim before visit');
+    await expect(sync.loadSource(before, now())).resolves.toMatchObject({ googleReviewUrl: null });
+    await sync.complete({
+      claim: before,
+      owner,
+      now: now(),
+      completion: { outcome: 'SYNCED', stateHash: stateHash('review-before') },
+    });
+
+    // Une visite acceptée (même chemin que la caisse) : le lien du magasin visité apparaît.
+    await new PostgresActivityCommandGateway(runtimePool).record({
+      tenantId,
+      idempotencyKey: `${testPrefix}:review-visit`,
+      requestId: randomUUID(),
+      actorRef: `${testPrefix}:staff`,
+      membershipId: membershipZ,
+      storeId: reviewStore,
+      kind: 'VISIT',
+      source: 'STAFF',
+      sourceRef: `${testPrefix}:review-visit`,
+      // Horloge réelle : une Activity ne peut pas être reçue avant d'avoir eu lieu.
+      occurredAt: new Date(Date.now() - 1000),
+      observedMinor: null,
+      currency: null,
+    });
+    const visited = await claimFor(card);
+    if (!visited) throw new Error('expected claim after visit');
+    await expect(sync.loadSource(visited, now())).resolves.toMatchObject({
+      googleReviewUrl: reviewUrl,
+    });
+    await sync.complete({
+      claim: visited,
+      owner,
+      now: now(),
+      completion: { outcome: 'SYNCED', stateHash: stateHash('review-visited') },
+    });
+
+    // Le commerçant retire le lien : les cartes du commerce repartent en synchronisation.
+    const dirty = (await syncRow(card))!.dirty_version;
+    await withTenantTransaction(runtimePool, tenantId, (client) =>
+      client.query('UPDATE store SET google_review_url = NULL WHERE id = $1', [reviewStore]),
+    );
+    expect(await syncRow(card)).toMatchObject({
+      dirty_version: String(BigInt(dirty) + 1n),
+      due: true,
+    });
+    const removed = await claimFor(card);
+    if (!removed) throw new Error('expected claim after removal');
+    await expect(sync.loadSource(removed, now())).resolves.toMatchObject({
+      googleReviewUrl: null,
+    });
+    await sync.complete({
+      claim: removed,
+      owner,
+      now: now(),
+      completion: { outcome: 'SYNCED', stateHash: stateHash('review-removed') },
+    });
+
+    // Seuls les liens https sont stockés.
+    await expect(
+      withTenantTransaction(runtimePool, tenantId, (client) =>
+        client.query('UPDATE store SET google_review_url = $2 WHERE id = $1', [
+          reviewStore,
+          'http://g.page/r/insecure',
+        ]),
+      ),
+    ).rejects.toMatchObject({ code: '23514', constraint: 'store_google_review_url_check' });
   });
 
   it('backs off on retry, stops on failure and restarts on the next change', async () => {

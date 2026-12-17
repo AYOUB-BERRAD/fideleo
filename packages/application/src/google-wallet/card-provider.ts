@@ -151,6 +151,19 @@ export class GoogleWalletCardProvider implements WalletCardProvider {
         latitude,
         longitude,
       })),
+      // Demande d'avis neutre (FID-86, RG-13) : toujours envoyée, même vide, pour retirer un lien
+      // supprimé par le commerçant ou devenu inutile (carte inactive).
+      linksModuleData: {
+        uris: content.reviewLink
+          ? [
+              {
+                id: 'google_review',
+                uri: content.reviewLink.uri,
+                description: content.reviewLink.label,
+              },
+            ]
+          : [],
+      },
     };
   }
 

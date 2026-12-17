@@ -4601,6 +4601,8 @@ export interface components {
       code: string;
       /** Format: date-time */
       createdAt: string;
+      /** @description Lien d'avis Google du magasin (FID-86), proposé de façon neutre sur la carte Wallet */
+      googleReviewUrl: string | null;
       hours: components['schemas']['WeeklyHours'];
       /** Format: uuid */
       id: string;
@@ -4848,6 +4850,8 @@ export interface components {
     UpdateStoreRequest: {
       /** @description null réactive l'héritage tenant; objet remplace entièrement la marque */
       brandConfiguration?: components['schemas']['BrandConfiguration'] | null;
+      /** @description Lien https vers Google (g.page, search.google.com, google.com, maps.app.goo.gl) ; null ou vide le retire */
+      googleReviewUrl?: string | null;
       hours?: components['schemas']['WeeklyHours'];
       name?: string;
       /** @enum {unknown} */

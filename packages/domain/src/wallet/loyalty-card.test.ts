@@ -171,6 +171,26 @@ describe('buildWalletCardContent', () => {
     );
   });
 
+  it('offers a neutral Google review link on active cards only (FID-86)', () => {
+    const reviewUrl = 'https://g.page/r/CabcDEF123/review';
+    expect(buildWalletCardContent(source).reviewLink).toBeNull();
+    expect(buildWalletCardContent({ ...source, googleReviewUrl: reviewUrl }).reviewLink).toEqual({
+      uri: reviewUrl,
+      label: 'Donner votre avis sur Google',
+    });
+    expect(
+      buildWalletCardContent({ ...source, googleReviewUrl: reviewUrl, cardRevoked: true })
+        .reviewLink,
+    ).toBeNull();
+    expect(
+      buildWalletCardContent({ ...source, googleReviewUrl: reviewUrl, membershipStatus: 'CLOSED' })
+        .reviewLink,
+    ).toBeNull();
+    expect(() =>
+      buildWalletCardContent({ ...source, googleReviewUrl: 'http://g.page/r/abc' }),
+    ).toThrow(WalletCardError);
+  });
+
   it('keeps at most ten store locations, the provider limit', () => {
     const storeLocations = Array.from({ length: 12 }, (_, index) => ({
       latitude: 30 + index / 100,

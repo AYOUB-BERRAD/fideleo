@@ -4,9 +4,11 @@ import {
   assertStoreBelongsToTenant,
   assertStoreOperational,
   createStore,
+  normalizeGoogleReviewUrl,
   normalizeStoreCode,
   reconstituteStore,
   resolveStoreBrand,
+  StoreError,
   updateStore,
   validateTimezone,
   validateWeeklyHours,
@@ -38,6 +40,48 @@ function store(brandOverride: { primaryColor: string } | null = null) {
 }
 
 describe('Store', () => {
+  it('accepts only https Google review links and lets the owner remove them (FID-86)', () => {
+    expect(normalizeGoogleReviewUrl(' https://g.page/r/CabcDEF123/review ')).toBe(
+      'https://g.page/r/CabcDEF123/review',
+    );
+    expect(
+      normalizeGoogleReviewUrl('https://search.google.com/local/writereview?placeid=ChIJ123'),
+    ).toBe('https://search.google.com/local/writereview?placeid=ChIJ123');
+    expect(normalizeGoogleReviewUrl('https://maps.app.goo.gl/AbCd')).toBe(
+      'https://maps.app.goo.gl/AbCd',
+    );
+    expect(normalizeGoogleReviewUrl('')).toBeNull();
+    expect(normalizeGoogleReviewUrl(null)).toBeNull();
+    for (const refused of [
+      'http://g.page/r/abc/review',
+      'https://g.page.evil.test/r/abc',
+      'https://evil.test/?u=https://g.page',
+      'https://user:secret@g.page/r/abc',
+      'https://g.page:8443/r/abc',
+      'javascript:alert(1)',
+      'https://g.page/r/a b',
+      `https://g.page/r/${'a'.repeat(500)}`,
+    ])
+      expect(() => normalizeGoogleReviewUrl(refused), refused).toThrow(StoreError);
+
+    const created = store();
+    expect(created.googleReviewUrl).toBeNull();
+    const withLink = updateStore(
+      created,
+      { googleReviewUrl: 'https://g.page/r/CabcDEF123/review' },
+      now,
+    );
+    expect(withLink).toMatchObject({
+      googleReviewUrl: 'https://g.page/r/CabcDEF123/review',
+      version: 2n,
+    });
+    expect(updateStore(withLink, { name: 'Centre' }, now).googleReviewUrl).toBe(
+      'https://g.page/r/CabcDEF123/review',
+    );
+    expect(updateStore(withLink, { googleReviewUrl: null }, now).googleReviewUrl).toBeNull();
+    expect(reconstituteStore(withLink)).toEqual(withLink);
+  });
+
   it('creates an active store and reconstitutes all configuration', () => {
     const created = store();
     expect(created).toMatchObject({ code: 'centre-ville', status: 'ACTIVE', version: 1n });

@@ -102,6 +102,9 @@ describe('Integrated public site, directory and protected Business boundary', ()
     ['GET', `/join/${id}/private`],
     ['GET', `/join/${id}/carte/extra`],
     ['GET', '/caisses'],
+    // FID-86 : le lien d'avis Google se règle avec la session du commerçant.
+    ['GET', '/avis-google'],
+    ['PUT', '/avis-google/api'],
     ['GET', '/caisse/activer/extra'],
     ['GET', '/caisse/api/activation'],
     ['POST', '/caisse/api/sortie'],
@@ -144,6 +147,7 @@ describe('Integrated public site, directory and protected Business boundary', ()
     ['GET', '/settings', terminalCookie],
     ['GET', '/caisses', terminalCookie],
     ['POST', '/caisses/api', terminalCookie],
+    ['PUT', '/avis-google/api', terminalCookie],
     ['GET', '/operations/api/contexts', 'fideleo_terminal=not-a-credential'],
     ['POST', '/operations/api/qr', ''],
     ['PUT', '/operations/api/qr', terminalCookie],

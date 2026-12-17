@@ -22,6 +22,7 @@ interface StoreRow {
   status: StoreStatus;
   hours: WeeklyHours;
   brand_config: BrandConfiguration | null;
+  google_review_url: string | null;
   version: string;
   created_at: Date;
   updated_at: Date;
@@ -38,6 +39,7 @@ function toStore(row: StoreRow): Store {
     status: row.status,
     hours: row.hours,
     brandOverride: row.brand_config,
+    googleReviewUrl: row.google_review_url,
     version: BigInt(row.version),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -79,8 +81,8 @@ class PostgresStoreTransaction implements StoreTransaction {
       await this.client.query(
         `INSERT INTO store (
           id, tenant_id, name, code, timezone, status, hours, brand_config,
-          version, created_at, updated_at, suspended_at
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+          version, created_at, updated_at, suspended_at, google_review_url
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
         [
           store.id,
           store.tenantId,
@@ -94,6 +96,7 @@ class PostgresStoreTransaction implements StoreTransaction {
           store.createdAt,
           store.updatedAt,
           store.suspendedAt,
+          store.googleReviewUrl,
         ],
       );
     } catch (error) {
@@ -110,7 +113,7 @@ class PostgresStoreTransaction implements StoreTransaction {
   async findStoreById(tenantId: string, storeId: string, lock = false): Promise<Store | null> {
     const result = await this.client.query<StoreRow>(
       `SELECT id, tenant_id, name, code, timezone, status, hours, brand_config,
-              version, created_at, updated_at, suspended_at
+              google_review_url, version, created_at, updated_at, suspended_at
        FROM store
        WHERE tenant_id = $1 AND id = $2${lock ? ' FOR UPDATE' : ''}`,
       [tenantId, storeId],
@@ -124,7 +127,7 @@ class PostgresStoreTransaction implements StoreTransaction {
       const result = await this.client.query(
         `UPDATE store
        SET name = $3, timezone = $4, status = $5, hours = $6, brand_config = $7,
-           version = $8, updated_at = $9, suspended_at = $10
+           version = $8, updated_at = $9, suspended_at = $10, google_review_url = $12
        WHERE tenant_id = $1 AND id = $2 AND version = $11`,
         [
           store.tenantId,
@@ -138,6 +141,7 @@ class PostgresStoreTransaction implements StoreTransaction {
           store.updatedAt,
           store.suspendedAt,
           expectedVersion.toString(),
+          store.googleReviewUrl,
         ],
       );
       rowCount = result.rowCount;
