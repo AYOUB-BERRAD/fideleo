@@ -8,6 +8,7 @@ export {
 export type { TenantDatabaseOperation } from './tenant-context';
 export { PostgresTenantRepository } from './tenants';
 export { PostgresStoreRepository } from './stores';
+export { PostgresBusinessResultsReader } from './business-results';
 export {
   PostgresStaffAccessRepository,
   PostgresStaffOperationContextRepository,

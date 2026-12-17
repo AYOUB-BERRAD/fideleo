@@ -373,3 +373,11 @@ l'accepte avec `If-Match` ; `null` ou une chaîne vide le retire. Un lien qui n'
 un hôte Google est refusé en 422 `STORE_INVALID`. La carte Wallet du membre affiche ce lien après
 sa première visite acceptée, pour le magasin de sa dernière visite. Aucun point ni récompense n'est
 lié à un avis (RG-13).
+
+## FID-87 — résultats du commerçant (ADR-019, accepté)
+
+`GET /tenants/{tenantId}/results?from=AAAA-MM-JJ&to=AAAA-MM-JJ[&storeId=…]` (Staff,
+`results.read` : OWNER, MANAGER, ANALYST). Jours locaux inclus, 92 au plus. Renvoie `visits`,
+`activeMembers`, `returningMembers`, `returnRate` (ou `null`), `newMembers`, `rewardsFulfilled`,
+`daily[]` et `asOf`. Sans `storeId`, accès « tous magasins » requis (403 sinon). Refus : 422
+`RESULTS_PERIOD_INVALID` ou `VALIDATION_FAILED`, 404 `RESULTS_STORE_NOT_FOUND`.

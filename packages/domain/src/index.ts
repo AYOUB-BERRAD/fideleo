@@ -34,3 +34,4 @@ export * from './communications/email-delivery';
 export * from './wallet/loyalty-card';
 export * from './wallet/card-sync';
 export * from './platform/subscriptions';
+export * from './insights/results';

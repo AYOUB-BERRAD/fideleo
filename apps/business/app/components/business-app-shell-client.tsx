@@ -42,6 +42,7 @@ const navigation: Navigation = [
     label: 'Fidélité',
     items: [
       { href: '/operations', label: 'Opérations', icon: 'operations' },
+      { href: '/resultats', label: 'Résultats', icon: 'engagement' },
       { href: '/caisses', label: 'Caisses', icon: 'operations' },
       { href: '/avis-google', label: 'Avis Google', icon: 'customers' },
       { href: '/rewards', label: 'Rewards', icon: 'rewards' },

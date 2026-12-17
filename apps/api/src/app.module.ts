@@ -58,6 +58,10 @@ import {
 import { MerchantSignupController, MerchantSignupDependencies } from './merchant-signup.controller';
 import { PlatformController, PlatformDependencies } from './platform.controller';
 import {
+  BusinessResultsController,
+  BusinessResultsDependencies,
+} from './business-results.controller';
+import {
   StoreTerminalActivationsController,
   StoreTerminalAwareSessionAuthenticator,
   StoreTerminalDependencies,
@@ -245,6 +249,7 @@ export class AppModule {
         BusinessOperationContextsController,
         MerchantSignupController,
         PlatformController,
+        BusinessResultsController,
         TenantsController,
         StoresController,
         ProgramsController,
@@ -284,6 +289,7 @@ export class AppModule {
         TenantDependencies,
         MerchantSignupDependencies,
         PlatformDependencies,
+        BusinessResultsDependencies,
         StoreDependencies,
         StaffAuthorization,
         BusinessOperationContextDependencies,

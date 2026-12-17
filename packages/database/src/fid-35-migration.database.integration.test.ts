@@ -159,6 +159,7 @@ describe('FID-35 migration upgrade from FID-34', () => {
         '0055_fid_84_wallet_store_locations.sql',
         '0056_fid_85_counter_withdrawal_code.sql',
         '0057_fid_86_google_review_link.sql',
+        '0058_fid_87_business_results.sql',
       ],
       pending: [],
     });

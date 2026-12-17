@@ -103,6 +103,7 @@ describe('FID-39 Customer loyalty history migration upgrade from 0023', () => {
         '0055_fid_84_wallet_store_locations.sql',
         '0056_fid_85_counter_withdrawal_code.sql',
         '0057_fid_86_google_review_link.sql',
+        '0058_fid_87_business_results.sql',
       ],
       pending: [],
     });
