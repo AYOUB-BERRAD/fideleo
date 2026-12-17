@@ -1488,7 +1488,7 @@ export function parseCounterRedemptionRequest(value: unknown): CounterRedemption
   return counterRedemptionRequestSchema.parse(value);
 }
 
-/** Tableau de bord des résultats (FID-87, ADR-019 proposé). Jours locaux AAAA-MM-JJ inclus. */
+/** Tableau de bord des résultats (FID-87, ADR-019). Jours locaux AAAA-MM-JJ inclus. */
 export const businessResultsQuerySchema = z
   .object({
     from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/u),

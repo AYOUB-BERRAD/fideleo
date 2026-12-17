@@ -6,7 +6,7 @@ import {
   type BusinessResultsReader,
 } from '@fideleo/domain';
 
-/** Tableau de bord des résultats (FID-87, ADR-019 proposé). Lecture seule, aucune écriture. */
+/** Tableau de bord des résultats (FID-87, ADR-019). Lecture seule, aucune écriture. */
 export interface GetBusinessResultsCommand {
   tenantId: string;
   storeId: string | null;

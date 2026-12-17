@@ -24,7 +24,7 @@ import {
 import { asValidationErrors, isUuid, problem, requestId } from './problem';
 import { mapAccessError, StaffAuthorization } from './staff-authorization';
 
-/** Tableau de bord des résultats (FID-87, ADR-019 proposé). Lecture seule et agrégée. */
+/** Tableau de bord des résultats (FID-87, ADR-019). Lecture seule et agrégée. */
 @Injectable()
 export class BusinessResultsDependencies implements OnModuleDestroy {
   private readonly pool: Pool;

@@ -1,5 +1,5 @@
 /**
- * Tableau de bord des résultats du commerçant (FID-87, ADR-019 proposé).
+ * Tableau de bord des résultats du commerçant (FID-87, ADR-019).
  *
  * Domaine pur : période, définitions et calcul des taux à partir de comptes mesurés en base.
  * Aucun gain estimé en dirhams : seuls des faits enregistrés (passages, remises) sont affichés.

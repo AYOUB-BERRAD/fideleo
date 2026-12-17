@@ -22,6 +22,6 @@ Chaque ADR a un statut explicite. Les ADR acceptés reflètent la demande utilis
 | ADR-016 | Inscription commerçant en libre-service | Accepté — décision ayoub du 15 décembre 2026 |
 | ADR-017 | Console superadmin, offres et abonnements suivis à la main | Accepté — décision ayoub du 16 décembre 2026 |
 | ADR-018 | Retrait en caisse avec la carte Wallet et un code de retrait à 4 chiffres | Accepté — décision ayoub du 17 décembre 2026 |
-| ADR-019 | Tableau de bord des résultats du commerçant | Proposé — validation ayoub |
+| ADR-019 | Tableau de bord des résultats du commerçant | Accepté — décision ayoub du 17 décembre 2026 |
 
 Source Confluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3473409

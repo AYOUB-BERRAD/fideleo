@@ -15,7 +15,7 @@ récompenses remises), sans gain inventé, pour rattraper Fidelix et Trohet.
 ## Dependencies
 
 - Jira : FID-87. US-048, écran B02.
-- ADRs : ADR-019 proposé à ayoub.
+- ADRs : ADR-019 accepté par ayoub le 17/12.
 
 ## Durable decisions
 

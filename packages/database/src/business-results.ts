@@ -3,7 +3,7 @@ import type { Pool } from 'pg';
 import { withTenantTransaction } from './tenant-context';
 
 /**
- * Résultats agrégés d'un commerce (FID-87, ADR-019 proposé), lus par le runtime dans le contexte
+ * Résultats agrégés d'un commerce (FID-87, ADR-019), lus par le runtime dans le contexte
  * du Tenant : la sécurité par ligne limite chaque requête au commerce courant. Seuls des comptes
  * sortent d'ici, jamais un identifiant de client.
  */
