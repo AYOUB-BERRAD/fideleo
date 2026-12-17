@@ -2,6 +2,7 @@ import { createSign } from 'node:crypto';
 import type {
   WalletCardCommand,
   WalletCardContent,
+  WalletCardNotifyCommand,
   WalletCardProvider,
   WalletCardSaveLinkResult,
   WalletCardUpsertResult,
@@ -245,6 +246,44 @@ export class GoogleWalletCardProvider implements WalletCardProvider {
       );
       return this.outcome(repatched.status, objectId);
     } catch {
+      return { outcome: 'UNKNOWN', code: 'WALLET_TRANSPORT_FAILED' };
+    }
+  }
+
+  /**
+   * Relance (FID-88) : message au dos de la carte avec notification (TEXT_AND_NOTIFY). Google
+   * limite les notifications à 3 par carte et par 24 h ; Fideleo s'en tient à une.
+   */
+  async notify(command: WalletCardNotifyCommand): Promise<WalletCardUpsertResult> {
+    if (!this.transport)
+      return { outcome: 'REJECTED', retryable: false, code: 'WALLET_PROVIDER_NOT_CONFIGURED' };
+    if (command.content.state !== 'ACTIVE')
+      return { outcome: 'REJECTED', retryable: false, code: 'WALLET_CARD_INACTIVE' };
+    const objectId = this.objectId(command.content);
+    const { message } = command;
+    try {
+      const response = await this.transport.request(
+        'POST',
+        `/walletobjects/v1/loyaltyObject/${encodeURIComponent(objectId)}/addMessage`,
+        {
+          message: {
+            id: message.id,
+            header: message.header,
+            body: message.body,
+            messageType: 'TEXT_AND_NOTIFY',
+            displayInterval: {
+              start: { date: message.displayFrom.toISOString() },
+              end: { date: message.displayUntil.toISOString() },
+            },
+          },
+        },
+      );
+      // Carte pas encore ajoutée par le client : on réessaiera plus tard.
+      if (response.status === 404)
+        return { outcome: 'REJECTED', retryable: true, code: 'WALLET_CARD_NOT_SAVED_YET' };
+      return this.outcome(response.status, objectId);
+    } catch {
+      // Un message renvoyé garde son identifiant : Google ne l'affiche pas deux fois.
       return { outcome: 'UNKNOWN', code: 'WALLET_TRANSPORT_FAILED' };
     }
   }

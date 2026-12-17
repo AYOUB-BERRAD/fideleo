@@ -111,6 +111,7 @@ describe('FID-56 POS webhook inbox migration', () => {
         '0056_fid_85_counter_withdrawal_code.sql',
         '0057_fid_86_google_review_link.sql',
         '0058_fid_87_business_results.sql',
+        '0059_fid_88_wallet_reminders.sql',
       ],
       pending: [],
     });
@@ -167,7 +168,7 @@ describe('FID-56 POS webhook inbox migration', () => {
   it('migrates a fresh database from 0001 through current migrations and reruns cleanly', async () => {
     const result = await runMigrations(freshPool, migrationsDirectory);
     expect(result.applied.at(0)).toBe('0001_l0_baseline.sql');
-    expect(result.applied.at(-1)).toBe('0058_fid_87_business_results.sql');
+    expect(result.applied.at(-1)).toBe('0059_fid_88_wallet_reminders.sql');
     expect(result.pending).toEqual([]);
     expect(await runMigrations(freshPool, migrationsDirectory)).toEqual({
       applied: [],

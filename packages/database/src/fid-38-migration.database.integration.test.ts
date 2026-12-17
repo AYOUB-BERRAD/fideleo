@@ -106,6 +106,7 @@ describe('FID-38 Customer merchant directory migration upgrade from 0022', () =>
         '0056_fid_85_counter_withdrawal_code.sql',
         '0057_fid_86_google_review_link.sql',
         '0058_fid_87_business_results.sql',
+        '0059_fid_88_wallet_reminders.sql',
       ],
       pending: [],
     });

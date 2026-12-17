@@ -1525,6 +1525,41 @@ export const businessResultsResponseSchema = z
   .strict();
 export type BusinessResultsResponse = z.infer<typeof businessResultsResponseSchema>;
 
+/** Relances Wallet automatiques (FID-88, ADR-020). */
+export const walletReminderSettingsSchema = z
+  .object({
+    welcomeEnabled: z.boolean(),
+    rewardReadyEnabled: z.boolean(),
+    winbackEnabled: z.boolean(),
+    winbackDays: z.number().int().min(14).max(180),
+  })
+  .strict();
+export type WalletReminderSettingsRequest = z.infer<typeof walletReminderSettingsSchema>;
+
+export function parseWalletReminderSettingsRequest(value: unknown): WalletReminderSettingsRequest {
+  return walletReminderSettingsSchema.parse(value);
+}
+
+export const walletRemindersResponseSchema = z
+  .object({
+    tenantId: z.guid(),
+    settings: walletReminderSettingsSchema,
+    previews: z.array(
+      z
+        .object({
+          kind: z.enum(['WELCOME', 'REWARD_READY', 'WINBACK']),
+          header: z.string(),
+          body: z.string(),
+        })
+        .strict(),
+    ),
+    sentLast30Days: z
+      .object({ welcome: resultsCount, rewardReady: resultsCount, winback: resultsCount })
+      .strict(),
+  })
+  .strict();
+export type WalletRemindersResponse = z.infer<typeof walletRemindersResponseSchema>;
+
 export const redemptionStatusSchema = z.enum(['RESERVED', 'CANCELLED', 'EXPIRED', 'FULFILLED']);
 export const legacyRedemptionStatusSchema = z.enum(['RESERVED', 'CANCELLED', 'EXPIRED']);
 export const customerRedemptionResponseSchema = z

@@ -13,6 +13,7 @@ import {
   PostgresRedemptionExpirationProcessor,
   PostgresTierReevaluationProcessor,
   PostgresWalletCardSyncRepository,
+  PostgresWalletReminderRepository,
   PostgresWorkerObservabilityRepository,
 } from '@fideleo/database';
 import { Module } from '@nestjs/common';
@@ -38,6 +39,7 @@ import { RedemptionExpirationPoller } from './redemption-expiration-poller';
 import { PosInboxPoller } from './pos-inbox-poller';
 import { TierReevaluationPoller } from './tier-reevaluation-poller';
 import { WalletCardSyncPoller } from './wallet-card-sync-poller';
+import { WalletReminderPoller } from './wallet-reminder-poller';
 import { observeWorkerIteration, workerObservationLog } from './worker-observability';
 
 @Module({})
@@ -96,20 +98,35 @@ async function bootstrap() {
   );
   // FID-78 : Google Wallet seulement si ses secrets sont configurés ; Apple reste désactivé.
   const googleWallet = parseGoogleWalletEnvironment(process.env);
+  const walletProviders = new Map<WalletCardProviderKind, WalletCardProvider>([
+    [
+      'GOOGLE_WALLET',
+      googleWallet
+        ? createGoogleWalletCardProvider(googleWallet, fetch)
+        : new DisabledWalletCardProvider('GOOGLE_WALLET'),
+    ],
+    ['APPLE_WALLET', new DisabledWalletCardProvider('APPLE_WALLET')],
+  ]);
+  const walletReminderRepository = new PostgresWalletReminderRepository(pool, runtimePool);
   const walletCardSync = new WalletCardSyncPoller(
     new PostgresWalletCardSyncRepository(pool, runtimePool),
-    new Map<WalletCardProviderKind, WalletCardProvider>([
-      [
-        'GOOGLE_WALLET',
-        googleWallet
-          ? createGoogleWalletCardProvider(googleWallet, fetch)
-          : new DisabledWalletCardProvider('GOOGLE_WALLET'),
-      ],
-      ['APPLE_WALLET', new DisabledWalletCardProvider('APPLE_WALLET')],
-    ]),
+    walletProviders,
     // Bail > pire durée d'un envoi Google (jeton 10 s, 4 requêtes de 15 s, un renouvellement).
-    { owner: `wallet-worker-${randomUUID()}`, leaseMs: 300_000, batchSize: 25 },
+    {
+      owner: `wallet-worker-${randomUUID()}`,
+      leaseMs: 300_000,
+      batchSize: 25,
+      rewardReminders: walletReminderRepository,
+    },
   );
+  // FID-88 : relances Wallet ; recherche des clients absents au plus toutes les 15 minutes.
+  const walletReminders = new WalletReminderPoller(walletReminderRepository, walletProviders, {
+    owner: `wallet-reminder-worker-${randomUUID()}`,
+    leaseMs: 120_000,
+    batchSize: 25,
+    winbackScanMs: 15 * 60_000,
+    winbackBatchSize: 500,
+  });
   const observations = new PostgresWorkerObservabilityRepository(pool);
   const instanceId = randomUUID();
   let sequence = 0;
@@ -130,7 +147,10 @@ async function bootstrap() {
           const wallet = await walletCardSync.processOnce();
           if (wallet.claimed !== 0)
             console.info(JSON.stringify({ code: 'WALLET_CARD_SYNC_ITERATION', ...wallet }));
-          return dispatched.claimed + wallet.claimed;
+          const reminders = await walletReminders.processOnce();
+          if (reminders.claimed !== 0 || reminders.enqueued !== 0)
+            console.info(JSON.stringify({ code: 'WALLET_REMINDER_ITERATION', ...reminders }));
+          return dispatched.claimed + wallet.claimed + reminders.claimed;
         },
         loyalty_expiration: async () => (await expirationPoller.processOnce()).claimedAccounts,
         redemption_expiration: async () => (await redemptionExpirationPoller.processOnce()).claimed,

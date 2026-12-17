@@ -10,6 +10,7 @@ import {
   type WalletCardSyncCompletion,
   type WalletCardSyncRepository,
   type WalletCardUpsertResult,
+  type WalletReminderRepository,
 } from '@fideleo/domain';
 
 export interface WalletCardSyncPollMetrics {
@@ -32,7 +33,13 @@ export class WalletCardSyncPoller {
   constructor(
     private readonly repository: WalletCardSyncRepository,
     private readonly providers: ReadonlyMap<WalletCardProviderKind, WalletCardProvider>,
-    private readonly options: { owner: string; leaseMs: number; batchSize: number },
+    private readonly options: {
+      owner: string;
+      leaseMs: number;
+      batchSize: number;
+      /** Relance « récompense prête » (FID-88), demandée quand la carte montre une récompense. */
+      rewardReminders?: Pick<WalletReminderRepository, 'enqueueRewardReady'>;
+    },
     private readonly now: () => Date = () => new Date(),
   ) {}
 
@@ -87,6 +94,20 @@ export class WalletCardSyncPoller {
       content = buildWalletCardContent(source);
     } catch {
       return this.retry(claim, 'WALLET_CARD_SOURCE_UNAVAILABLE');
+    }
+
+    if (content.withdrawalCode !== null && this.options.rewardReminders) {
+      try {
+        // Idempotent : une seule relance par cycle de code de retrait, même si la carte est
+        // synchronisée plusieurs fois.
+        await this.options.rewardReminders.enqueueRewardReady({
+          walletCardId: claim.walletCardId,
+          provider: claim.provider,
+          now: this.now(),
+        });
+      } catch {
+        // La relance est un plus : elle ne bloque jamais la mise à jour de la carte.
+      }
     }
 
     const stateHash = walletCardContentHash(content);

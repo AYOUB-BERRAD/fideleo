@@ -310,4 +310,56 @@ describe('GoogleWalletCardProvider', () => {
     ).resolves.toEqual({ outcome: 'REJECTED', retryable: true, code: 'WALLET_CARD_NOT_SAVED_YET' });
     expect(missing.calls).toHaveLength(1);
   });
+
+  it('adds a notifying message to the back of the card (FID-88)', async () => {
+    const transport = new RecordingTransport([200]);
+    const message = {
+      id: 'reminder-0d9c8b7a',
+      header: 'Bienvenue chez Café Atlas',
+      body: 'Votre carte est prête.',
+      displayFrom: new Date('2026-12-17T10:00:00Z'),
+      displayUntil: new Date('2026-12-24T10:00:00Z'),
+    };
+    await expect(
+      new GoogleWalletCardProvider(config, transport).notify({ content, message }),
+    ).resolves.toMatchObject({ outcome: 'APPLIED' });
+    expect(transport.calls).toEqual([
+      {
+        method: 'POST',
+        path: `/walletobjects/v1/loyaltyObject/${config.issuerId}.${content.cardId}/addMessage`,
+        body: {
+          message: {
+            id: 'reminder-0d9c8b7a',
+            header: 'Bienvenue chez Café Atlas',
+            body: 'Votre carte est prête.',
+            messageType: 'TEXT_AND_NOTIFY',
+            displayInterval: {
+              start: { date: '2026-12-17T10:00:00.000Z' },
+              end: { date: '2026-12-24T10:00:00.000Z' },
+            },
+          },
+        },
+      },
+    ]);
+
+    const notSaved = new RecordingTransport([404]);
+    await expect(
+      new GoogleWalletCardProvider(config, notSaved).notify({ content, message }),
+    ).resolves.toEqual({ outcome: 'REJECTED', retryable: true, code: 'WALLET_CARD_NOT_SAVED_YET' });
+    const quota = new RecordingTransport([429]);
+    await expect(
+      new GoogleWalletCardProvider(config, quota).notify({ content, message }),
+    ).resolves.toEqual({ outcome: 'REJECTED', retryable: true, code: 'GOOGLE_WALLET_HTTP_429' });
+    const inactive = new RecordingTransport([200]);
+    await expect(
+      new GoogleWalletCardProvider(config, inactive).notify({
+        content: { ...content, state: 'INACTIVE' },
+        message,
+      }),
+    ).resolves.toEqual({ outcome: 'REJECTED', retryable: false, code: 'WALLET_CARD_INACTIVE' });
+    expect(inactive.calls).toHaveLength(0);
+    await expect(
+      new GoogleWalletCardProvider(config).notify({ content, message }),
+    ).resolves.toMatchObject({ code: 'WALLET_PROVIDER_NOT_CONFIGURED' });
+  });
 });

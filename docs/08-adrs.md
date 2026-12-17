@@ -23,5 +23,6 @@ Chaque ADR a un statut explicite. Les ADR acceptés reflètent la demande utilis
 | ADR-017 | Console superadmin, offres et abonnements suivis à la main | Accepté — décision ayoub du 16 décembre 2026 |
 | ADR-018 | Retrait en caisse avec la carte Wallet et un code de retrait à 4 chiffres | Accepté — décision ayoub du 17 décembre 2026 |
 | ADR-019 | Tableau de bord des résultats du commerçant | Accepté — décision ayoub du 17 décembre 2026 |
+| ADR-020 | Relances Wallet automatiques | Proposé — validation ayoub |
 
 Source Confluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3473409
