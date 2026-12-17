@@ -527,8 +527,9 @@ export class PostgresRedemptionGateway implements RedemptionGateway, CounterRede
   }
 
   /**
-   * Retrait en caisse avec carte Wallet + code de retrait (FID-85, ADR-018 proposé). Réservation et
-   * remise de la récompense affichée sur la carte, dans une seule commande idempotente.
+   * Retrait en caisse avec carte Wallet + code de retrait (FID-85, ADR-018). Réservation de la
+   * récompense affichée sur la carte (code vérifié, lecture consommée), puis remise ; les deux
+   * étapes sont idempotentes sous la même clé d'opération.
    */
   async redeemAtCounter(command: CounterRedemptionCommand) {
     let execution;
@@ -553,12 +554,24 @@ export class PostgresRedemptionGateway implements RedemptionGateway, CounterRede
       }
     }
     if (!execution) throw new Error('Counter redemption did not execute.');
-    return {
-      replayed: execution.replayed,
-      result: await withTenantTransaction(this.pool, command.tenantId, (client) =>
-        this.snapshot(client, command.tenantId, execution.result.redemptionId),
-      ),
-    };
+    const reserved = await withTenantTransaction(this.pool, command.tenantId, (client) =>
+      this.snapshot(client, command.tenantId, execution.result.redemptionId),
+    );
+    // Remise dans une seconde transaction, par le chemin de caisse habituel (FID-37) : les
+    // contrôles différés de la réservation doivent d'abord être validés. Un rejeu rejoue aussi la
+    // remise, avec une clé dérivée de la même opération.
+    if (reserved.status !== 'RESERVED' || !reserved.fulfillmentNonce)
+      return { replayed: execution.replayed, result: reserved };
+    const fulfilled = await this.fulfill({
+      tenantId: command.tenantId,
+      storeId: command.storeId,
+      staffMembershipId: command.staffMembershipId,
+      nonce: reserved.fulfillmentNonce,
+      idempotencyKey: `counter:${command.idempotencyKey}`,
+      actorRef: command.actorRef,
+      requestId: command.requestId,
+    });
+    return { replayed: execution.replayed && fulfilled.replayed, result: fulfilled.result };
   }
 
   private async counterRedemption(
@@ -638,42 +651,6 @@ export class PostgresRedemptionGateway implements RedemptionGateway, CounterRede
       payload: { ...base, status: 'RESERVED' },
     };
     await context.publish(reservedEvent, []);
-
-    const changed = await context.client.query<FulfillmentRow>(
-      'SELECT * FROM fideleo_fulfill_redemption($1,$2,$3,$4,$5,$6,$7)',
-      [
-        command.tenantId,
-        command.storeId,
-        command.staffMembershipId,
-        reserved.fulfillmentNonce,
-        command.actorRef,
-        command.requestId,
-        this.uuid(),
-      ],
-    );
-    if (changed.rows[0]?.redemption_status !== 'FULFILLED')
-      throw new RedemptionError('REDEMPTION_INVALID', 'The counter redemption did not complete.');
-    const fulfilled = await this.snapshot(context.client, command.tenantId, id);
-    const fulfilledEvent: RedemptionFulfilledEventV1 = {
-      eventId: this.uuid(),
-      type: 'redemption.fulfilled',
-      schemaVersion: 1,
-      tenantId: command.tenantId,
-      aggregateType: 'redemption',
-      aggregateId: id,
-      aggregateVersion: '2',
-      occurredAt: fulfilled.fulfilledAt!.toISOString(),
-      recordedAt: fulfilled.fulfilledAt!.toISOString(),
-      correlationId: command.requestId,
-      causationId: null,
-      actorRef: command.actorRef,
-      payload: {
-        ...base,
-        fulfilledAt: fulfilled.fulfilledAt!.toISOString(),
-        status: 'FULFILLED',
-      },
-    };
-    await context.publish(fulfilledEvent, []);
     return { redemptionId: id };
   }
 

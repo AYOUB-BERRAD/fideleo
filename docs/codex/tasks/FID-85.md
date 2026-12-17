@@ -24,6 +24,9 @@ Un client qui n'a que sa carte Wallet est crédité et retire sa récompense en 
   caissier.
 - Code faux : la transaction est annulée puis l'échec est compté dans une transaction séparée
   (`fideleo_record_withdrawal_code_failure`) ; 5 échecs = blocage 15 minutes.
+- Réservation et remise en deux transactions (les contrôles différés de `redemption_integrity`
+  refusent une réservation et sa remise dans la même transaction) ; la remise utilise la clé
+  `counter:<clé d'opération>`.
 - Une lecture de carte (`wallet_card_resolution`) sert à un seul retrait
   (`wallet_counter_redemption`).
 
