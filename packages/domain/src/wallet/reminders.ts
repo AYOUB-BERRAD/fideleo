@@ -1,7 +1,7 @@
 import type { WalletCardContent, WalletCardProviderKind } from './loyalty-card';
 
 /**
- * Relances automatiques sur la carte Wallet (FID-88, lot A2, ADR-020 proposé).
+ * Relances automatiques sur la carte Wallet (FID-88, lot A2, ADR-020).
  *
  * Un message s'affiche au dos de la carte et déclenche une notification sur le téléphone du
  * client. Fideleo n'envoie que trois messages de service, jamais une offre :
@@ -148,7 +148,7 @@ function units(content: WalletCardContent): string {
 }
 
 /**
- * Textes par défaut (en attente de validation par ayoub). Neutres : aucune offre, aucune
+ * Textes par défaut (validés par ayoub le 17/12). Neutres : aucune offre, aucune
  * promesse ; ils ne parlent que de la carte du client.
  */
 export function renderWalletReminder(

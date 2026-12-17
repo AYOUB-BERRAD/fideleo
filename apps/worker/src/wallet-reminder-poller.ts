@@ -27,7 +27,7 @@ const safeCode = (code: string): string =>
   errorCodePattern.test(code) ? code : 'WALLET_PROVIDER_ERROR';
 
 /**
- * Relances Wallet automatiques (FID-88, ADR-020 proposé).
+ * Relances Wallet automatiques (FID-88, ADR-020).
  *
  * À chaque passage : crée les relances « client absent » dues (au plus toutes les
  * `winbackScanMs`), puis envoie les relances dues une à une. La décision d'envoi est reprise sur

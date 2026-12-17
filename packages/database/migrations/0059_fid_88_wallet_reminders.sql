@@ -1,4 +1,4 @@
--- FID-88 (lot A2, ADR-020 proposé) : relances Wallet automatiques.
+-- FID-88 (lot A2, ADR-020) : relances Wallet automatiques.
 --
 -- Trois messages de service au dos de la carte Google Wallet, avec notification :
 -- - WELCOME : 10 minutes après l'inscription de la carte chez Google (une fois par carte) ;

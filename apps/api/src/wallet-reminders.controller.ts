@@ -36,7 +36,7 @@ import {
 import { asValidationErrors, isUuid, problem, requestId } from './problem';
 import { mapAccessError, StaffAuthorization } from './staff-authorization';
 
-/** Relances Wallet automatiques du commerce (FID-88, ADR-020 proposé). */
+/** Relances Wallet automatiques du commerce (FID-88, ADR-020). */
 @Injectable()
 export class WalletRemindersDependencies implements OnModuleDestroy {
   private readonly pool: Pool;

@@ -14,7 +14,7 @@ bienvenue, récompense prête, client absent ; puis l'anniversaire avec consente
 ## Dependencies
 
 - Jira : FID-88. Plan lot A (16/12). ADR-014 (cartes Wallet), ADR-018 (code de retrait).
-- ADR-020 proposé, validation ayoub (textes par défaut, messages de service sans consentement).
+- ADR-020 accepté par ayoub le 17/12 (textes par défaut, messages de service sans consentement).
 
 ## Durable decisions
 
@@ -36,5 +36,5 @@ bienvenue, récompense prête, client absent ; puis l'anniversaire avec consente
 
 ## Risks / deferred work
 
-- Textes à valider par ayoub ; arabe avec le lot A8.
+- Textes validés par ayoub ; arabe avec le lot A8.
 - Anniversaire et consentement Wallet : étape 2.
