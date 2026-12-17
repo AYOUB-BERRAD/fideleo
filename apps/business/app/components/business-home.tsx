@@ -21,6 +21,12 @@ const spaces: Array<{
     icon: 'operations',
   },
   {
+    href: '/resultats',
+    title: 'Résultats',
+    description: 'Suivez vos passages, clients actifs, retours et récompenses remises.',
+    icon: 'engagement',
+  },
+  {
     href: '/rewards',
     title: 'Rewards',
     description: 'Gérez le catalogue, les versions publiées et les stocks par magasin.',

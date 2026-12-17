@@ -3695,6 +3695,64 @@
         }
       }
     },
+    "/tenants/{tenantId}/results": {
+      "get": {
+        "operationId": "getBusinessResults",
+        "summary": "Résultats mesurés du commerce sur une période : passages, clients actifs, retour, nouveaux clients, récompenses remises (FID-87)",
+        "description": "Audience Staff. Requiert results.read. Sans storeId : tous les magasins, réservé à un accès tous magasins. Jours locaux du magasin (ou du plus ancien magasin actif), bornes incluses, 92 jours au plus. Aucun identifiant de client ni gain estimé.",
+        "security": [{ "workOsBearer": [] }],
+        "x-fideleo-audience": "staff",
+        "x-fideleo-permission": "results.read",
+        "parameters": [
+          { "$ref": "#/components/parameters/TenantId" },
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": { "type": "string", "format": "date" }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": { "type": "string", "format": "date" }
+          },
+          {
+            "name": "storeId",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Indicateurs de la période, avec la série par jour",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/BusinessResults" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "403": { "$ref": "#/components/responses/AuthorizationProblem" },
+          "404": {
+            "description": "Magasin absent de ce commerce",
+            "x-fideleo-error-codes": ["RESULTS_STORE_NOT_FOUND"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "422": {
+            "description": "Période ou paramètres invalides",
+            "x-fideleo-error-codes": ["RESULTS_PERIOD_INVALID", "VALIDATION_FAILED"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "503": { "$ref": "#/components/responses/IdentityProviderProblem" }
+        }
+      }
+    },
     "/business/pos/connections": {
       "get": {
         "operationId": "listBusinessPosConnections",
@@ -11041,6 +11099,52 @@
         },
         "additionalProperties": false
       },
+      "BusinessResults": {
+        "type": "object",
+        "required": [
+          "tenantId",
+          "storeId",
+          "from",
+          "to",
+          "timezone",
+          "visits",
+          "activeMembers",
+          "returningMembers",
+          "returnRate",
+          "newMembers",
+          "rewardsFulfilled",
+          "daily",
+          "asOf"
+        ],
+        "properties": {
+          "tenantId": { "type": "string", "format": "uuid" },
+          "storeId": { "type": ["string", "null"], "format": "uuid" },
+          "from": { "type": "string", "format": "date" },
+          "to": { "type": "string", "format": "date" },
+          "timezone": { "type": "string" },
+          "visits": { "type": "integer", "minimum": 0, "description": "Activités acceptées (passages en caisse ou achats POS)" },
+          "activeMembers": { "type": "integer", "minimum": 0, "description": "Membres avec au moins un passage" },
+          "returningMembers": { "type": "integer", "minimum": 0, "description": "Membres venus au moins deux jours différents" },
+          "returnRate": { "type": ["number", "null"], "minimum": 0, "maximum": 1, "description": "returningMembers / activeMembers, null sans membre actif" },
+          "newMembers": { "type": "integer", "minimum": 0, "description": "Membres dont le tout premier passage tombe dans la période" },
+          "rewardsFulfilled": { "type": "integer", "minimum": 0, "description": "Récompenses remises" },
+          "daily": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["day", "visits", "activeMembers"],
+              "properties": {
+                "day": { "type": "string", "format": "date" },
+                "visits": { "type": "integer", "minimum": 0 },
+                "activeMembers": { "type": "integer", "minimum": 0 }
+              },
+              "additionalProperties": false
+            }
+          },
+          "asOf": { "type": "string", "format": "date-time" }
+        },
+        "additionalProperties": false
+      },
       "CounterRedemptionRequest": {
         "type": "object",
         "required": ["resolutionId", "withdrawalCode"],
@@ -11723,6 +11827,8 @@
           "REDEMPTION_COUNTER_CODE_INVALID",
           "REDEMPTION_COUNTER_CODE_LOCKED",
           "REDEMPTION_COUNTER_NO_REWARD",
+          "RESULTS_PERIOD_INVALID",
+          "RESULTS_STORE_NOT_FOUND",
           "RETURN_QUANTITY_EXCEEDS_SOURCE",
           "SESSION_INVALID",
           "SESSION_REVOKED",
@@ -11898,6 +12004,8 @@
           "REDEMPTION_COUNTER_CODE_INVALID": [409],
           "REDEMPTION_COUNTER_CODE_LOCKED": [429],
           "REDEMPTION_COUNTER_NO_REWARD": [409],
+          "RESULTS_PERIOD_INVALID": [422],
+          "RESULTS_STORE_NOT_FOUND": [404],
           "RETURN_QUANTITY_EXCEEDS_SOURCE": [409],
           "SESSION_INVALID": [401],
           "SESSION_REVOKED": [401],

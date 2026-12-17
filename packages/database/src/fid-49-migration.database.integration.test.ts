@@ -51,8 +51,8 @@ describe('FID-49 additive migration', () => {
             );
           }
           const result = await runMigrations(owner, directory);
-          expect(result.applied).toHaveLength(upgrade ? 13 : 57);
-          expect(result.applied.at(-1)).toBe('0057_fid_86_google_review_link.sql');
+          expect(result.applied).toHaveLength(upgrade ? 14 : 58);
+          expect(result.applied.at(-1)).toBe('0058_fid_87_business_results.sql');
           expect(await runMigrations(owner, directory)).toEqual({ applied: [], pending: [] });
           expect(await runMigrations(owner, directory, false)).toEqual({
             applied: [],
@@ -84,7 +84,7 @@ describe('FID-49 additive migration', () => {
             expect(
               (
                 await owner.query(
-                  "SELECT oid::regprocedure::text AS name,md5(pg_get_functiondef(oid)) AS digest FROM pg_proc WHERE pronamespace='public'::regnamespace AND prokind='f' AND proname NOT LIKE 'fideleo%campaign%' AND proname NOT LIKE 'fideleo%email%' AND proname NOT LIKE 'fideleo%wallet_card%' AND proname NOT LIKE 'fideleo%terminal%' AND proname NOT LIKE 'fideleo%merchant_signup%' AND proname NOT LIKE 'fideleo_platform%' AND proname NOT LIKE 'fideleo%withdrawal%' AND proname NOT IN ('fideleo_record_worker_observation','fideleo_worker_operational_health') ORDER BY oid::regprocedure::text",
+                  "SELECT oid::regprocedure::text AS name,md5(pg_get_functiondef(oid)) AS digest FROM pg_proc WHERE pronamespace='public'::regnamespace AND prokind='f' AND proname NOT LIKE 'fideleo%campaign%' AND proname NOT LIKE 'fideleo%email%' AND proname NOT LIKE 'fideleo%wallet_card%' AND proname NOT LIKE 'fideleo%terminal%' AND proname NOT LIKE 'fideleo%merchant_signup%' AND proname NOT LIKE 'fideleo_platform%' AND proname NOT LIKE 'fideleo%withdrawal%' AND proname NOT LIKE 'fideleo_business_results%' AND proname NOT IN ('fideleo_record_worker_observation','fideleo_worker_operational_health') ORDER BY oid::regprocedure::text",
                 )
               ).rows,
             ).toEqual(functions);

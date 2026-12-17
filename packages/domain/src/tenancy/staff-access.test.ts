@@ -4,6 +4,7 @@ import {
   createStaffMembership,
   createStaffUser,
   permissionsForRole,
+  StaffAccessError,
   type StaffAccess,
   type StaffRole,
 } from './staff-access';
@@ -30,12 +31,28 @@ function access(role: StaffRole, allStores: boolean, storeIds: string[] = []): S
 }
 
 describe('staff authorization policy', () => {
+  it('keeps results away from cashiers and marketing, and store-scoped for managers (FID-87)', () => {
+    expect(permissionsForRole('CASHIER').has('results.read')).toBe(false);
+    expect(permissionsForRole('MARKETING').has('results.read')).toBe(false);
+    expect(() =>
+      assertStaffAuthorized(access('MANAGER', false, ['store-a']), 'results.read'),
+    ).toThrow(StaffAccessError);
+    expect(() =>
+      assertStaffAuthorized(access('MANAGER', false, ['store-a']), 'results.read', 'store-b'),
+    ).toThrow(StaffAccessError);
+    expect(() => assertStaffAuthorized(access('OWNER', true, []), 'results.read')).not.toThrow();
+  });
+
   it.each([
     ['OWNER', true, 'stores.manage'],
     ['MANAGER', false, 'loyalty.adjust'],
     ['CASHIER', false, 'loyalty.earn'],
     ['MARKETING', false, 'campaigns.send'],
     ['ANALYST', false, 'stores.read'],
+    // FID-87 : résultats agrégés pour le propriétaire, les managers et les analystes.
+    ['OWNER', true, 'results.read'],
+    ['MANAGER', false, 'results.read'],
+    ['ANALYST', false, 'results.read'],
   ] as const)('applies the %s role permissions', (role, allStores, permission) => {
     expect(permissionsForRole(role).has(permission)).toBe(true);
     expect(() =>

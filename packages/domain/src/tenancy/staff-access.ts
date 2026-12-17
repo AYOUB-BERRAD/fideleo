@@ -26,6 +26,8 @@ export const staffPermissions = [
   'customers.export',
   'staff.manage',
   'qr.resolve',
+  // FID-87 : tableau de bord des résultats agrégés (aucune donnée nominative).
+  'results.read',
 ] as const;
 export type StaffPermission = (typeof staffPermissions)[number];
 
@@ -43,6 +45,7 @@ const permissionsByRole: Record<StaffRole, ReadonlySet<StaffPermission>> = {
     'memberships.read',
     'memberships.manage',
     'qr.resolve',
+    'results.read',
   ]),
   CASHIER: new Set([
     'stores.read',
@@ -53,7 +56,7 @@ const permissionsByRole: Record<StaffRole, ReadonlySet<StaffPermission>> = {
     'qr.resolve',
   ]),
   MARKETING: new Set(['stores.read', 'campaigns.approve', 'campaigns.send', 'customers.read']),
-  ANALYST: new Set(['stores.read']),
+  ANALYST: new Set(['stores.read', 'results.read']),
 };
 
 export class StaffAccessError extends Error {

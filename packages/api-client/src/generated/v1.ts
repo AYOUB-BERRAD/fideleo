@@ -2045,6 +2045,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/tenants/{tenantId}/results': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Résultats mesurés du commerce sur une période : passages, clients actifs, retour, nouveaux clients, récompenses remises (FID-87)
+     * @description Audience Staff. Requiert results.read. Sans storeId : tous les magasins, réservé à un accès tous magasins. Jours locaux du magasin (ou du plus ancien magasin actif), bornes incluses, 92 jours au plus. Aucun identifiant de client ni gain estimé.
+     */
+    get: operations['getBusinessResults'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/tenants/{tenantId}/segments': {
     parameters: {
       query?: never;
@@ -2462,6 +2482,8 @@ export interface components {
       | 'REDEMPTION_COUNTER_CODE_INVALID'
       | 'REDEMPTION_COUNTER_CODE_LOCKED'
       | 'REDEMPTION_COUNTER_NO_REWARD'
+      | 'RESULTS_PERIOD_INVALID'
+      | 'RESULTS_STORE_NOT_FOUND'
       | 'RETURN_QUANTITY_EXCEEDS_SOURCE'
       | 'SESSION_INVALID'
       | 'SESSION_REVOKED'
@@ -2656,6 +2678,37 @@ export interface components {
       tenantId: string;
       /** @description Token opaque scanné; jamais un JSON ni un identifiant métier encodé */
       token: string;
+    };
+    BusinessResults: {
+      /** @description Membres avec au moins un passage */
+      activeMembers: number;
+      /** Format: date-time */
+      asOf: string;
+      daily: {
+        activeMembers: number;
+        /** Format: date */
+        day: string;
+        visits: number;
+      }[];
+      /** Format: date */
+      from: string;
+      /** @description Membres dont le tout premier passage tombe dans la période */
+      newMembers: number;
+      /** @description Membres venus au moins deux jours différents */
+      returningMembers: number;
+      /** @description returningMembers / activeMembers, null sans membre actif */
+      returnRate: number | null;
+      /** @description Récompenses remises */
+      rewardsFulfilled: number;
+      /** Format: uuid */
+      storeId: string | null;
+      /** Format: uuid */
+      tenantId: string;
+      timezone: string;
+      /** Format: date */
+      to: string;
+      /** @description Activités acceptées (passages en caisse ou achats POS) */
+      visits: number;
     };
     BusinessReward: {
       /** Format: date-time */
@@ -10571,6 +10624,53 @@ export interface operations {
           'application/problem+json': components['schemas']['Problem'];
         };
       };
+    };
+  };
+  getBusinessResults: {
+    parameters: {
+      query: {
+        from: string;
+        storeId?: string;
+        to: string;
+      };
+      header?: never;
+      path: {
+        tenantId: components['parameters']['TenantId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Indicateurs de la période, avec la série par jour */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['BusinessResults'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['AuthorizationProblem'];
+      /** @description Magasin absent de ce commerce */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Période ou paramètres invalides */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      503: components['responses']['IdentityProviderProblem'];
     };
   };
   listSegments: {

@@ -1488,6 +1488,43 @@ export function parseCounterRedemptionRequest(value: unknown): CounterRedemption
   return counterRedemptionRequestSchema.parse(value);
 }
 
+/** Tableau de bord des résultats (FID-87, ADR-019 proposé). Jours locaux AAAA-MM-JJ inclus. */
+export const businessResultsQuerySchema = z
+  .object({
+    from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/u),
+    to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/u),
+    storeId: z.guid().optional(),
+  })
+  .strict();
+export type BusinessResultsQuery = z.infer<typeof businessResultsQuerySchema>;
+
+export function parseBusinessResultsQuery(value: unknown): BusinessResultsQuery {
+  return businessResultsQuerySchema.parse(value);
+}
+
+const resultsCount = z.number().int().nonnegative();
+
+export const businessResultsResponseSchema = z
+  .object({
+    tenantId: z.guid(),
+    storeId: z.guid().nullable(),
+    from: z.string(),
+    to: z.string(),
+    timezone: z.string(),
+    visits: resultsCount,
+    activeMembers: resultsCount,
+    returningMembers: resultsCount,
+    returnRate: z.number().min(0).max(1).nullable(),
+    newMembers: resultsCount,
+    rewardsFulfilled: resultsCount,
+    daily: z.array(
+      z.object({ day: z.string(), visits: resultsCount, activeMembers: resultsCount }).strict(),
+    ),
+    asOf: isoDateTime(),
+  })
+  .strict();
+export type BusinessResultsResponse = z.infer<typeof businessResultsResponseSchema>;
+
 export const redemptionStatusSchema = z.enum(['RESERVED', 'CANCELLED', 'EXPIRED', 'FULFILLED']);
 export const legacyRedemptionStatusSchema = z.enum(['RESERVED', 'CANCELLED', 'EXPIRED']);
 export const customerRedemptionResponseSchema = z
@@ -1826,6 +1863,8 @@ export const apiErrorCodeValues = [
   'REDEMPTION_COUNTER_CODE_INVALID',
   'REDEMPTION_COUNTER_CODE_LOCKED',
   'REDEMPTION_COUNTER_NO_REWARD',
+  'RESULTS_PERIOD_INVALID',
+  'RESULTS_STORE_NOT_FOUND',
   'RETURN_QUANTITY_EXCEEDS_SOURCE',
   'SESSION_INVALID',
   'SESSION_REVOKED',
@@ -2006,6 +2045,8 @@ export const apiErrorStatuses = {
   REDEMPTION_COUNTER_CODE_INVALID: [409],
   REDEMPTION_COUNTER_CODE_LOCKED: [429],
   REDEMPTION_COUNTER_NO_REWARD: [409],
+  RESULTS_PERIOD_INVALID: [422],
+  RESULTS_STORE_NOT_FOUND: [404],
   RETURN_QUANTITY_EXCEEDS_SOURCE: [409],
   SESSION_INVALID: [401],
   SESSION_REVOKED: [401],
