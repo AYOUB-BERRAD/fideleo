@@ -366,7 +366,7 @@ récompense affichée sur la carte et renvoie la Redemption `FULFILLED`. Refus :
 `REDEMPTION_COUNTER_CODE_INVALID`, `REDEMPTION_COUNTER_NO_REWARD`, erreurs de stock ou de solde
 habituelles ; 429 `REDEMPTION_COUNTER_CODE_LOCKED` après 5 codes faux (15 minutes).
 
-## FID-86 — lien d'avis Google par magasin (avenant ADR-014 §8, proposé)
+## FID-86 — lien d'avis Google par magasin (avenant ADR-014 §8, accepté)
 
 `Store` expose `googleReviewUrl` (chaîne ou `null`). `PATCH /tenants/{tenantId}/stores/{storeId}`
 l'accepte avec `If-Match` ; `null` ou une chaîne vide le retire. Un lien qui n'est pas en https vers

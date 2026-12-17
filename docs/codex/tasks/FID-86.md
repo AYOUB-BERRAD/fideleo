@@ -17,7 +17,7 @@ visite, sans contrepartie.
 ## Dependencies
 
 - Jira : FID-86. Règle RG-13 (docs/02-scope.md), US-040.
-- ADRs : ADR-014 + avenant §8 proposé à ayoub.
+- ADRs : ADR-014 + avenant §8 accepté par ayoub le 17/12.
 
 ## Durable decisions
 
