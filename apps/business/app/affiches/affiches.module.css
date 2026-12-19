@@ -1,0 +1,182 @@
+/* Affiches QR (FID-92), kit Essaouira : turquoise, encre, crème, jaune. */
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 18px;
+  border: 1px solid #d6e4e0;
+  border-radius: 14px;
+  background: #fff;
+}
+.item strong {
+  display: block;
+}
+.meta,
+.warning {
+  display: block;
+  font-size: 14px;
+  color: #3d5557;
+}
+.warning {
+  margin-top: 6px;
+  color: #7a4b00;
+}
+.alert,
+.note {
+  margin: 0;
+  color: #3d5557;
+}
+.action {
+  flex-shrink: 0;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: #04191b;
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+.action:focus-visible,
+.toolbar a:focus-visible {
+  outline: 3px solid #ffd84d;
+  outline-offset: 2px;
+}
+
+.page {
+  min-height: 100dvh;
+  background: #f2f7f4;
+  color: #04191b;
+  font-family: Inter, system-ui, sans-serif;
+  padding: 24px 16px 40px;
+}
+.toolbar {
+  max-width: 21cm;
+  margin: 0 auto 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.toolbar a {
+  color: #006d77;
+}
+.poster {
+  box-sizing: border-box;
+  width: min(21cm, 100%);
+  min-height: 29.7cm;
+  margin: 0 auto;
+  padding: 1.6cm 1.4cm 1.2cm;
+  background: #00838f;
+  color: #fff;
+  border-radius: 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.6cm;
+}
+.title {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  font-family: Anton, Impact, sans-serif;
+  font-weight: 400;
+  font-size: 64px;
+  line-height: 1.02;
+  text-transform: uppercase;
+}
+.arabic {
+  margin: 0;
+  font-family: Cairo, Tahoma, sans-serif;
+  font-weight: 700;
+  font-size: 30px;
+  line-height: 1.4;
+}
+.qr {
+  width: 10cm;
+  max-width: 80%;
+  aspect-ratio: 1;
+  padding: 0.5cm;
+  background: #fff;
+  border-radius: 18px;
+}
+.qr svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.subtitle {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 22px;
+  font-weight: 600;
+}
+.subtitle span {
+  font-family: Cairo, Tahoma, sans-serif;
+}
+.merchant {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  font-size: 26px;
+  font-weight: 700;
+}
+.merchant span {
+  font-size: 18px;
+  font-weight: 500;
+  opacity: 0.9;
+}
+.benefit {
+  margin: 0;
+  padding: 10px 22px;
+  border-radius: 999px;
+  background: #04191b;
+  color: #ffd84d;
+  font-size: 20px;
+  font-weight: 700;
+}
+.brand {
+  margin: auto 0 0;
+  font-family: Anton, Impact, sans-serif;
+  font-size: 22px;
+}
+.brand span {
+  color: #ffd84d;
+}
+
+@page {
+  size: A4 portrait;
+  margin: 0;
+}
+@media print {
+  .page {
+    padding: 0;
+    background: #fff;
+  }
+  .toolbar {
+    display: none !important;
+  }
+  .poster {
+    width: 21cm;
+    height: 29.7cm;
+    border-radius: 0;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}
