@@ -44,6 +44,7 @@ const navigation: Navigation = [
       { href: '/operations', label: 'Opérations', icon: 'operations' },
       { href: '/resultats', label: 'Résultats', icon: 'engagement' },
       { href: '/caisses', label: 'Caisses', icon: 'operations' },
+      { href: '/affiches', label: 'Affiches QR', icon: 'operations' },
       { href: '/avis-google', label: 'Avis Google', icon: 'customers' },
       { href: '/relances', label: 'Relances', icon: 'engagement' },
       { href: '/messages', label: 'Message aux clients', icon: 'engagement' },

@@ -118,6 +118,9 @@ describe('Integrated public site, directory and protected Business boundary', ()
     ['GET', '/messages'],
     ['GET', '/messages/api'],
     ['POST', '/messages/api'],
+    // FID-92 : affiches QR derrière la session du commerçant.
+    ['GET', '/affiches'],
+    ['GET', '/affiches/11111111-1111-4111-8111-111111111111'],
     ['GET', '/caisse/activer/extra'],
     ['GET', '/caisse/api/activation'],
     ['POST', '/caisse/api/sortie'],
