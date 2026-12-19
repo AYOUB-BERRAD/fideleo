@@ -69,14 +69,20 @@ export default async function JoinedCardPage({ params, searchParams }: Props) {
         </div>
       </div>
       <div className={styles.spacer} />
+      {card.appleWalletSaveUrl ? (
+        <a className={styles.primary} href={card.appleWalletSaveUrl} rel="noreferrer">
+          {t.addApple}
+        </a>
+      ) : null}
       {card.googleWalletSaveUrl ? (
         <a className={styles.primary} href={card.googleWalletSaveUrl} rel="noreferrer">
           {t.addGoogle}
         </a>
-      ) : (
+      ) : null}
+      {!card.appleWalletSaveUrl && !card.googleWalletSaveUrl ? (
         <p className={styles.alert}>{t.walletSoon}</p>
-      )}
-      <p className={styles.muted}>{t.appleSoon}</p>
+      ) : null}
+      {card.appleWalletSaveUrl ? null : <p className={styles.muted}>{t.appleSoon}</p>}
       <div className={styles.brand} dir="ltr">
         fideleo<span>•</span>
       </div>

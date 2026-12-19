@@ -115,6 +115,7 @@ describe('join API calls', () => {
           {
             code: 'FDC1-' + 'A'.repeat(26),
             googleWalletSaveUrl: 'https://pay.google.com/gp/v/save/token',
+            appleWalletSaveUrl: 'https://passinstance.com/d/abc123',
           },
           { status: 201 },
         );
@@ -125,7 +126,32 @@ describe('join API calls', () => {
       `http://api/v1/tenants/${tenantId}/memberships`,
       `http://api/v1/me/memberships/${membershipId}/wallet-card`,
     ]);
-    expect(result.status).toBe('READY');
+    expect(result).toMatchObject({
+      status: 'READY',
+      googleWalletSaveUrl: 'https://pay.google.com/gp/v/save/token',
+      appleWalletSaveUrl: 'https://passinstance.com/d/abc123',
+    });
+    // Un lien Apple hors de Passinstance n'est jamais affiché (FID-91).
+    for (const appleWalletSaveUrl of [
+      'https://evil.example/pass',
+      'https://passinstance.com.evil.example/d/x',
+      'http://passinstance.com/d/x',
+    ]) {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (url: string) =>
+          url.endsWith('/memberships')
+            ? Response.json({ id: membershipId, status: 'ACTIVE' }, { status: 201 })
+            : Response.json(
+                { code: 'FDC1-' + 'A'.repeat(26), googleWalletSaveUrl: null, appleWalletSaveUrl },
+                { status: 201 },
+              ),
+        ),
+      );
+      await expect(joinAndIssueCard('http://api/v1', tenantId, 'access')).resolves.toMatchObject({
+        appleWalletSaveUrl: null,
+      });
+    }
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => new Response(null, { status: 409 })),

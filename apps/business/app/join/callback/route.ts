@@ -63,6 +63,7 @@ export async function GET(request: Request) {
     tenantName: pending.tenantName,
     code: outcome.code,
     googleWalletSaveUrl: outcome.googleWalletSaveUrl,
+    appleWalletSaveUrl: outcome.appleWalletSaveUrl,
     ...(pending.language === 'ar' ? { language: pending.language } : {}),
   };
   const response = redirectTo(`/join/${pending.storeId}/carte`);

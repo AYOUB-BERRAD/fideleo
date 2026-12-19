@@ -12,7 +12,12 @@ export interface JoinStore {
 }
 
 export type JoinOutcome =
-  | { status: 'READY'; code: string; googleWalletSaveUrl: string | null }
+  | {
+      status: 'READY';
+      code: string;
+      googleWalletSaveUrl: string | null;
+      appleWalletSaveUrl: string | null;
+    }
   | { status: 'UNAVAILABLE' };
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
@@ -92,7 +97,11 @@ export async function joinAndIssueCard(
   if (issued.status === 409) return { status: 'UNAVAILABLE' };
   if (issued.status !== 201)
     throw new Error(`Wallet card issuance failed (HTTP ${issued.status}).`);
-  const card = (await issued.json()) as { code?: unknown; googleWalletSaveUrl?: unknown };
+  const card = (await issued.json()) as {
+    code?: unknown;
+    googleWalletSaveUrl?: unknown;
+    appleWalletSaveUrl?: unknown;
+  };
   if (typeof card.code !== 'string' || !/^FDC1-[A-Z2-7]{26}$/u.test(card.code))
     throw new Error('Wallet card issuance returned no code.');
   if (preferences?.walletConsent)
@@ -103,7 +112,23 @@ export async function joinAndIssueCard(
     code: card.code,
     googleWalletSaveUrl:
       typeof url === 'string' && url.startsWith('https://pay.google.com/gp/v/save/') ? url : null,
+    appleWalletSaveUrl: appleSaveUrl(card.appleWalletSaveUrl),
   };
+}
+
+/** Lien Apple Wallet (FID-91) : https chez Passinstance seulement. */
+function appleSaveUrl(value: unknown): string | null {
+  if (typeof value !== 'string' || value.length > 2048) return null;
+  try {
+    const url = new URL(value);
+    const host = url.hostname.toLowerCase();
+    return url.protocol === 'https:' &&
+      (host === 'passinstance.com' || host.endsWith('.passinstance.com'))
+      ? value
+      : null;
+  } catch {
+    return null;
+  }
 }
 
 /**

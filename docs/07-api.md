@@ -418,3 +418,9 @@ Aucun endpoint nouveau. `PUT /me/memberships/{membershipId}/wallet-consent` acce
 version `wallet-marketing-v1-ar` (texte arabe du même consentement WALLET) : la preuve garde le
 texte réellement affiché. Les objets Google Wallet et les messages `addMessage` portent une
 traduction arabe (`localizedHeader`, `localizedBody`, `localizedLabel`, `localizedDescription`).
+
+## FID-91 — carte Apple Wallet via Passinstance (ADR-014 §9, accepté)
+
+`POST /me/memberships/{membershipId}/wallet-card` renvoie en plus `appleWalletSaveUrl` (facultatif,
+null tant qu'Apple Wallet n'est pas configuré) : lien https chez Passinstance pour ajouter la carte
+à Apple Wallet. Aucun autre endpoint ne change.

@@ -21,6 +21,8 @@ export interface WalletCardDependencies {
   randomBytes?: (size: number) => Uint8Array;
   /** Google Wallet, seulement si configuré (sinon aucun lien n'est proposé). */
   googleWallet?: WalletCardProvider | null;
+  /** Apple Wallet via Passinstance (FID-91), seulement si configuré. */
+  appleWallet?: WalletCardProvider | null;
 }
 
 /** Empreinte stable de l'affichage : une carte inchangée n'est pas renvoyée au fournisseur. */
@@ -39,6 +41,8 @@ export interface IssuedWalletCard {
   issuedAt: Date;
   /** Lien « Ajouter à Google Wallet », ou null si Google Wallet n'est pas configuré. */
   googleWalletSaveUrl: string | null;
+  /** Lien « Ajouter à Apple Wallet », ou null si Apple Wallet n'est pas configuré (FID-91). */
+  appleWalletSaveUrl: string | null;
 }
 
 /** Émet (ou renouvelle) le code de carte d'une Membership du Customer connecté. */
@@ -56,35 +60,37 @@ export class IssueWalletCard {
       codeHash: hashWalletCardCode(code),
       issuedAt,
     });
-    const googleWalletSaveUrl = await this.googleWalletLink({
-      customer,
-      walletCardId,
-      tenantId: record.tenantId,
-      code,
-      issuedAt,
-    });
+    const card = { customer, walletCardId, tenantId: record.tenantId, code, issuedAt };
+    const googleWalletSaveUrl = await this.walletLink(this.dependencies.googleWallet, card);
+    // Un fournisseur en panne ne prive pas le client de l'autre lien ni de son code.
+    const appleWalletSaveUrl = await this.walletLink(this.dependencies.appleWallet, card).catch(
+      () => null,
+    );
     return {
       code,
       tenantId: record.tenantId,
       revision: record.revision,
       issuedAt,
       googleWalletSaveUrl,
+      appleWalletSaveUrl,
     };
   }
 
   /**
    * La carte est d'abord inscrite dans la file comme déjà synchronisée, puis son état est lu et mis
    * dans le lien avec le QR. Tout changement postérieur à l'inscription est donc marqué par les
-   * déclencheurs PostgreSQL et envoyé à Google, même s'il survient pendant la lecture.
+   * déclencheurs PostgreSQL et envoyé au fournisseur, même s'il survient pendant la lecture.
    */
-  private async googleWalletLink(input: {
-    customer: Customer;
-    walletCardId: string;
-    tenantId: string;
-    code: string;
-    issuedAt: Date;
-  }): Promise<string | null> {
-    const provider = this.dependencies.googleWallet;
+  private async walletLink(
+    provider: WalletCardProvider | null | undefined,
+    input: {
+      customer: Customer;
+      walletCardId: string;
+      tenantId: string;
+      code: string;
+      issuedAt: Date;
+    },
+  ): Promise<string | null> {
     if (!provider) return null;
     await this.dependencies.repository.registerSync({
       customerId: input.customer.id,

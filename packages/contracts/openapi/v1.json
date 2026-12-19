@@ -9881,6 +9881,13 @@
             "maxLength": 16384,
             "pattern": "^https://pay\\.google\\.com/gp/v/save/",
             "description": "Lien « Ajouter à Google Wallet » (JWT signé), null tant que Google Wallet n'est pas configuré"
+          },
+          "appleWalletSaveUrl": {
+            "type": ["string", "null"],
+            "format": "uri",
+            "maxLength": 2048,
+            "pattern": "^https://(?:[A-Za-z0-9-]+\\.)*passinstance\\.com/",
+            "description": "Lien « Ajouter à Apple Wallet » chez Passinstance (FID-91), null tant qu'Apple Wallet n'est pas configuré"
           }
         },
         "additionalProperties": false

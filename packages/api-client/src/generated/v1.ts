@@ -3640,6 +3640,11 @@ export interface components {
       refreshToken: string;
     };
     CustomerWalletCard: {
+      /**
+       * Format: uri
+       * @description Lien « Ajouter à Apple Wallet » chez Passinstance (FID-91), null tant qu'Apple Wallet n'est pas configuré
+       */
+      appleWalletSaveUrl?: string | null;
       /** @description Code retourné une seule fois : préfixe FDC1 et 128 bits CSPRNG en base32 */
       code: string;
       /**

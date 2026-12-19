@@ -14,6 +14,17 @@ export const customerWalletCardSchema = z
       .startsWith('https://pay.google.com/gp/v/save/')
       .max(16_384)
       .nullable(),
+    /**
+     * Lien « Ajouter à Apple Wallet » chez Passinstance (FID-91), null tant qu'Apple Wallet n'est
+     * pas configuré. Facultatif pour rester compatible avec le contrat v1.
+     */
+    appleWalletSaveUrl: z
+      .string()
+      .url()
+      .regex(/^https:\/\/(?:[A-Za-z0-9-]+\.)*passinstance\.com\//u)
+      .max(2_048)
+      .nullable()
+      .optional(),
   })
   .strict();
 export type CustomerWalletCardResponse = z.infer<typeof customerWalletCardSchema>;

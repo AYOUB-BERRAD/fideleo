@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   parseApiEnvironment,
   parseGoogleWalletEnvironment,
+  parsePassinstanceEnvironment,
   parseWorkerEnvironment,
   parseWorkOsEnvironment,
 } from './index';
@@ -211,5 +212,53 @@ describe('parseGoogleWalletEnvironment', () => {
     expect(() =>
       parseGoogleWalletEnvironment({ ...google, GOOGLE_WALLET_ORIGINS: 'http://fideleo.ma' }),
     ).toThrow('https origins');
+  });
+});
+
+describe('parsePassinstanceEnvironment (FID-91)', () => {
+  // Fausse clé construite à l'exécution pour ne pas déclencher le détecteur de secrets.
+  const apiKey = ['pi', 'test', 'FAKEKEY1234567890'].join('_');
+
+  it('stays disabled without any variable', () => {
+    expect(parsePassinstanceEnvironment(validEnvironment)).toBeNull();
+  });
+
+  it('reads the key, the template and the default API address', () => {
+    expect(
+      parsePassinstanceEnvironment({
+        PASSINSTANCE_API_KEY: apiKey,
+        PASSINSTANCE_TEMPLATE_ID: 'tpl_fideleo-1',
+      }),
+    ).toEqual({
+      apiKey,
+      templateId: 'tpl_fideleo-1',
+      apiUrl: 'https://api.passinstance.com/api/v1',
+    });
+  });
+
+  it('refuses a partial or invalid configuration without quoting the key', () => {
+    expect(() => parsePassinstanceEnvironment({ PASSINSTANCE_API_KEY: apiKey })).toThrow(
+      'together',
+    );
+    const error = (() => {
+      try {
+        parsePassinstanceEnvironment({
+          PASSINSTANCE_API_KEY: `${apiKey} SECRET`,
+          PASSINSTANCE_TEMPLATE_ID: 'tpl',
+        });
+      } catch (caught) {
+        return String(caught);
+      }
+      return '';
+    })();
+    expect(error).toContain('invalid');
+    expect(error).not.toContain('SECRET');
+    expect(() =>
+      parsePassinstanceEnvironment({
+        PASSINSTANCE_API_KEY: apiKey,
+        PASSINSTANCE_TEMPLATE_ID: 'tpl',
+        PASSINSTANCE_API_URL: 'http://api.passinstance.com',
+      }),
+    ).toThrow('invalid');
   });
 });
