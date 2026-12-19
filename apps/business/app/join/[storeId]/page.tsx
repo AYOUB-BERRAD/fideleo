@@ -1,32 +1,14 @@
+import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { fetchJoinStore, isStoreId, type JoinStore } from '../_lib/api';
 import { readJoinConfig } from '../_lib/config';
+import { joinTexts, pickJoinLanguage, withJoinLanguage } from '../_lib/i18n';
 import { monogram } from '../_lib/monogram';
 import styles from '../join.module.css';
 
-const months = [
-  'janvier',
-  'février',
-  'mars',
-  'avril',
-  'mai',
-  'juin',
-  'juillet',
-  'août',
-  'septembre',
-  'octobre',
-  'novembre',
-  'décembre',
-];
 const days = Array.from({ length: 31 }, (_, index) => index + 1);
 
 export const dynamic = 'force-dynamic';
-
-const errors: Record<string, string> = {
-  connexion: 'La connexion a été annulée ou a expiré. Tu peux réessayer.',
-  indisponible: 'Le service est momentanément indisponible. Réessaie dans un instant.',
-  ferme: "Ce commerce n'accepte pas de nouvelles cartes pour le moment.",
-};
 
 interface Props {
   params: Promise<{ storeId: string }>;
@@ -51,12 +33,24 @@ export default async function JoinPage({ params, searchParams }: Props) {
       else throw error;
     }
   }
+  const language = pickJoinLanguage(query.langue, (await headers()).get('accept-language'));
+  const t = joinTexts[language];
   const errorKey = typeof query.erreur === 'string' ? query.erreur : '';
-  const message = unavailable ? errors.indisponible : errors[errorKey];
-  const name = store?.tenantName ?? 'ce commerce';
+  const message = unavailable
+    ? t.errors.indisponible
+    : Object.hasOwn(t.errors, errorKey)
+      ? t.errors[errorKey as keyof typeof t.errors]
+      : undefined;
+  const name = store?.tenantName ?? t.thisMerchant;
+  const other = language === 'ar' ? 'fr' : 'ar';
+  const switchHref = `/join/${storeId}?langue=${other}${errorKey ? `&erreur=${encodeURIComponent(errorKey)}` : ''}`;
+  const title = t.title(store?.tenantName ?? '');
 
   return (
-    <main className={styles.screen}>
+    <main className={styles.screen} lang={language} dir={t.direction}>
+      <a className={styles.language} href={switchHref} lang={other} hrefLang={other}>
+        {t.switchLabel}
+      </a>
       <header className={styles.hero}>
         <div className={styles.merchant}>
           <div className={styles.monogram} aria-hidden="true">
@@ -71,13 +65,13 @@ export default async function JoinPage({ params, searchParams }: Props) {
             ) : null}
           </div>
         </div>
-        <span className={styles.tag}>sans appli, en quelques secondes</span>
+        <span className={styles.tag}>{t.tagline}</span>
         <h1 className={styles.title}>
-          Ta carte
+          {title[0]}
           <br />
-          fidélité
+          {title[1]}
           <br />
-          {store?.tenantName ?? ''}
+          <bdi>{title[2]}</bdi>
         </h1>
         {store?.benefits ? (
           <div className={styles.benefit}>
@@ -92,7 +86,7 @@ export default async function JoinPage({ params, searchParams }: Props) {
       </header>
       <section className={styles.body} aria-labelledby="join-actions">
         <p className={styles.lead} id="join-actions">
-          Connecte-toi pour créer ta carte. Elle se retrouve sur n&apos;importe quel téléphone.
+          {t.lead}
         </p>
         {message ? (
           <p className={styles.alert} role="alert">
@@ -100,57 +94,55 @@ export default async function JoinPage({ params, searchParams }: Props) {
           </p>
         ) : null}
         {unavailable ? null : (
-          <form className={styles.form} method="post" action={`/join/${storeId}/sign-in`}>
+          <form
+            className={styles.form}
+            method="post"
+            action={withJoinLanguage(`/join/${storeId}/sign-in`, language)}
+          >
+            <input type="hidden" name="langue" value={language} />
             <fieldset className={styles.optIn}>
-              <legend className={styles.optInTitle}>Facultatif</legend>
+              <legend className={styles.optInTitle}>{t.optional}</legend>
               <label className={styles.check}>
                 <input type="checkbox" name="wallet" value="oui" />
-                <span>
-                  J’accepte de recevoir sur ma carte Wallet les messages de ce commerçant, dont un
-                  message pour mon anniversaire.
-                </span>
+                <span>{t.walletConsent}</span>
               </label>
               <div className={styles.birthday}>
-                <span>Mon anniversaire</span>
-                <select name="jour" aria-label="Jour de mon anniversaire" defaultValue="">
-                  <option value="">Jour</option>
+                <span>{t.birthday}</span>
+                <select name="jour" aria-label={t.dayLabel} defaultValue="">
+                  <option value="">{t.day}</option>
                   {days.map((day) => (
                     <option key={day} value={day}>
                       {day}
                     </option>
                   ))}
                 </select>
-                <select name="mois" aria-label="Mois de mon anniversaire" defaultValue="">
-                  <option value="">Mois</option>
-                  {months.map((month, index) => (
+                <select name="mois" aria-label={t.monthLabel} defaultValue="">
+                  <option value="">{t.month}</option>
+                  {t.months.map((month, index) => (
                     <option key={month} value={index + 1}>
                       {month}
                     </option>
                   ))}
                 </select>
               </div>
-              <p className={styles.optInNote}>
-                Gardé seulement avec ton accord, jamais montré au commerçant. Tu peux retirer ton
-                accord à tout moment.
-              </p>
+              <p className={styles.optInNote}>{t.optInNote}</p>
             </fieldset>
             <button className={styles.primary} type="submit" name="avec" value="google">
-              Continuer avec Google
+              {t.google}
             </button>
             <button className={styles.primary} type="submit" name="avec" value="apple">
-              Continuer avec Apple
+              {t.apple}
             </button>
             <button className={styles.secondary} type="submit" name="avec" value="email">
-              Recevoir un code par e-mail
+              {t.email}
             </button>
           </form>
         )}
         <div className={styles.spacer} />
         <p className={styles.fine}>
-          {`Tes données restent chez ${name}. Aucune offre sans ton accord.`}{' '}
-          <a href="/fideleo#confidentialite">Confidentialité</a>
+          {t.fine(name)} <a href="/fideleo#confidentialite">{t.privacy}</a>
         </p>
-        <div className={styles.brand}>
+        <div className={styles.brand} dir="ltr">
           fideleo<span>•</span>
         </div>
       </section>

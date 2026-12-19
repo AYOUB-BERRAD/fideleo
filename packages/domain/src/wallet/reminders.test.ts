@@ -55,7 +55,7 @@ function reminder(overrides: Partial<ClaimedWalletReminder> = {}): ClaimedWallet
 describe('Wallet reminder texts (FID-88)', () => {
   it('writes neutral service messages, without offers', () => {
     const content = buildWalletCardContent(source);
-    expect(renderWalletReminder('WELCOME', content)).toEqual({
+    expect(renderWalletReminder('WELCOME', content)).toMatchObject({
       header: 'Bienvenue chez Café Atlas',
       body: 'Votre carte est prête. Montrez-la à chaque passage pour cumuler vos tampons.',
     });
@@ -64,11 +64,11 @@ describe('Wallet reminder texts (FID-88)', () => {
         'REWARD_READY',
         buildWalletCardContent({ ...source, availableUnits: 10n, withdrawalCode: '0427' }),
       ),
-    ).toEqual({
+    ).toMatchObject({
       header: 'Votre récompense est prête',
       body: 'Café offert vous attend chez Café Atlas. Donnez votre code de retrait au comptoir.',
     });
-    expect(renderWalletReminder('WINBACK', content)).toEqual({
+    expect(renderWalletReminder('WINBACK', content)).toMatchObject({
       header: 'Café Atlas pense à vous',
       body: 'Cela fait un moment ! Votre carte vous attend avec 7/10 tampons.',
     });
@@ -81,10 +81,41 @@ describe('Wallet reminder texts (FID-88)', () => {
   });
 
   it('wishes a happy birthday without any offer (FID-88 step 2)', () => {
-    expect(renderWalletReminder('BIRTHDAY', buildWalletCardContent(source))).toEqual({
+    expect(renderWalletReminder('BIRTHDAY', buildWalletCardContent(source))).toMatchObject({
       header: 'Joyeux anniversaire !',
       body: 'Toute l’équipe de Café Atlas vous souhaite un très joyeux anniversaire.',
     });
+  });
+
+  it('adds the Arabic version of every default text (FID-90)', () => {
+    const content = buildWalletCardContent(source);
+    expect(renderWalletReminder('WELCOME', content).arabic).toEqual({
+      header: 'مرحبًا بك في Café Atlas',
+      body: 'بطاقتك جاهزة. أظهرها في كل زيارة لجمع الطوابع.',
+    });
+    expect(
+      renderWalletReminder(
+        'REWARD_READY',
+        buildWalletCardContent({ ...source, availableUnits: 10n, withdrawalCode: '0427' }),
+      ).arabic,
+    ).toEqual({
+      header: 'مكافأتك جاهزة',
+      body: 'Café offert في انتظارك لدى Café Atlas. قدّم رمز الاستلام عند الصندوق.',
+    });
+    expect(renderWalletReminder('WINBACK', content).arabic).toEqual({
+      header: 'Café Atlas في انتظارك',
+      body: 'مرّ وقت على زيارتك الأخيرة! بطاقتك في انتظارك (الطوابع: 7/10).',
+    });
+    expect(renderWalletReminder('BIRTHDAY', content).arabic).toEqual({
+      header: 'عيد ميلاد سعيد!',
+      body: 'يتمنى لك فريق Café Atlas عيد ميلاد سعيدًا.',
+    });
+    expect(
+      renderWalletReminder(
+        'WINBACK',
+        buildWalletCardContent({ ...source, mode: 'POINTS', availableUnits: 120n }),
+      ).arabic?.body,
+    ).toBe('مرّ وقت على زيارتك الأخيرة! بطاقتك في انتظارك (النقاط: 120).');
   });
 
   it('never exceeds the header and body limits', () => {
@@ -93,6 +124,7 @@ describe('Wallet reminder texts (FID-88)', () => {
     expect([...message.header]).toHaveLength(60);
     expect(message.header.endsWith('…')).toBe(true);
     expect([...renderWalletReminder('WELCOME', content).body].length).toBeLessThanOrEqual(200);
+    expect([...(message.arabic?.header ?? '')]).toHaveLength(60);
   });
 });
 

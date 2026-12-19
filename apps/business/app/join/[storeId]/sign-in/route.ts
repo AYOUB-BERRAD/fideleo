@@ -7,24 +7,37 @@ import {
   joinCookieTtlMs,
   newPkce,
   pendingJoinCookie,
+  readJoinLanguage,
   readJoinPreferences,
   type JoinPreferences,
   type PendingJoin,
 } from '../../_lib/oauth';
 import { seal } from '../../_lib/seal';
+import { isJoinLanguage, withJoinLanguage, type JoinLanguage } from '../../_lib/i18n';
 
 interface Context {
   params: Promise<{ storeId: string }>;
 }
 
-function back(storeId: string, reason: string, origin: string) {
-  return NextResponse.redirect(new URL(`/join/${storeId}?erreur=${reason}`, origin), 303);
+function back(storeId: string, reason: string, origin: string, language?: JoinLanguage) {
+  return NextResponse.redirect(
+    new URL(withJoinLanguage(`/join/${storeId}?erreur=${reason}`, language), origin),
+    303,
+  );
 }
 
 /** Démarre la connexion Google, Apple ou code e-mail pour rejoindre le commerce du magasin. */
 export async function GET(request: Request, context: Context) {
   const { storeId } = await context.params;
-  return start(request, storeId, new URL(request.url).searchParams.get('avec'), undefined);
+  const query = new URL(request.url).searchParams;
+  const language = query.get('langue');
+  return start(
+    request,
+    storeId,
+    query.get('avec'),
+    undefined,
+    isJoinLanguage(language) ? language : undefined,
+  );
 }
 
 /**
@@ -48,6 +61,7 @@ export async function POST(request: Request, context: Context) {
     storeId,
     typeof provider === 'string' ? provider : null,
     readJoinPreferences(form),
+    readJoinLanguage(form),
   );
 }
 
@@ -56,18 +70,19 @@ async function start(
   storeId: string,
   provider: string | null,
   preferences: JoinPreferences | undefined,
+  language: JoinLanguage | undefined,
 ) {
   const config = readJoinConfig();
   const origin = config?.publicOrigin ?? new URL(request.url).origin;
   if (!isStoreId(storeId)) return new Response('Not found', { status: 404 });
-  if (!isJoinProvider(provider)) return back(storeId, 'connexion', origin);
-  if (!config) return back(storeId, 'indisponible', origin);
+  if (!isJoinProvider(provider)) return back(storeId, 'connexion', origin, language);
+  if (!config) return back(storeId, 'indisponible', origin, language);
 
   let store;
   try {
     store = await fetchJoinStore(config.apiUrl, storeId);
   } catch {
-    return back(storeId, 'indisponible', origin);
+    return back(storeId, 'indisponible', origin, language);
   }
   if (!store) return new Response('Not found', { status: 404 });
 
@@ -79,6 +94,7 @@ async function start(
     tenantId: store.tenantId,
     tenantName: store.tenantName,
     ...(preferences ? { preferences } : {}),
+    ...(language === 'ar' ? { language } : {}),
   };
   const response = NextResponse.redirect(authorizationUrl(config, provider, pkce), 303);
   response.cookies.set(

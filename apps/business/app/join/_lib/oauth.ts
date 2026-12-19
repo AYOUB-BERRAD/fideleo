@@ -1,6 +1,7 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { WorkOS } from '@workos-inc/node';
 import type { JoinConfig } from './config';
+import { isJoinLanguage, type JoinLanguage } from './i18n';
 
 /**
  * Connexion du client web (FID-79, ADR-011) : application WorkOS Customer en client public PKCE.
@@ -25,6 +26,8 @@ export interface PendingJoin {
   tenantName: string;
   /** Choix du client sur l'écran d'adhésion (FID-88 étape 2) ; absent = aucun consentement. */
   preferences?: JoinPreferences;
+  /** Langue des pages client (FID-90) ; absente = français. */
+  language?: JoinLanguage;
 }
 
 /**
@@ -34,6 +37,8 @@ export interface PendingJoin {
 export interface JoinPreferences {
   walletConsent: boolean;
   birthday: { month: number; day: number } | null;
+  /** Langue du texte de consentement réellement affiché (FID-90) ; absente = français. */
+  language?: JoinLanguage;
 }
 
 const daysInMonth = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
@@ -50,7 +55,12 @@ export function readJoinPreferences(form: FormData): JoinPreferences {
     Number.isInteger(day) &&
     day >= 1 &&
     day <= daysInMonth[month - 1]!;
-  return { walletConsent, birthday: walletConsent && valid ? { month, day } : null };
+  const language = form.get('langue');
+  return {
+    walletConsent,
+    birthday: walletConsent && valid ? { month, day } : null,
+    ...(language === 'ar' ? { language: 'ar' as const } : {}),
+  };
 }
 
 /** Carte émise, gardée 10 minutes pour afficher la page « Ta carte est prête ». */
@@ -59,6 +69,13 @@ export interface JoinedCard {
   tenantName: string;
   code: string;
   googleWalletSaveUrl: string | null;
+  language?: JoinLanguage;
+}
+
+/** Langue choisie sur le formulaire, si elle est connue. */
+export function readJoinLanguage(form: FormData): JoinLanguage | undefined {
+  const value = form.get('langue');
+  return isJoinLanguage(value) ? value : undefined;
 }
 
 export const pendingJoinCookie = 'fideleo_join_pending';

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fetchJoinStore, isStoreId, joinAndIssueCard } from './api';
 import { readJoinConfig } from './config';
+import { joinTexts, pickJoinLanguage, walletConsentVersion, withJoinLanguage } from './i18n';
 import { monogram } from './monogram';
 import { isJoinProvider, joinCallbackUrl, newPkce, readJoinPreferences, sameState } from './oauth';
 import { seal, unseal } from './seal';
@@ -179,5 +180,65 @@ describe('join API calls', () => {
       birthday: null,
     });
     expect(readJoinPreferences(form({ wallet: 'oui', mois: '', jour: '' })).birthday).toBeNull();
+    expect(readJoinPreferences(form({ wallet: 'oui', langue: 'ar' })).language).toBe('ar');
+    expect(readJoinPreferences(form({ wallet: 'oui', langue: 'xx' }))).not.toHaveProperty(
+      'language',
+    );
+  });
+  it('records the Arabic consent text as its own version (FID-90)', async () => {
+    const bodies: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url.endsWith('/wallet-consent')) bodies.push(init?.body as string);
+        if (url.endsWith('/memberships'))
+          return Response.json({ id: membershipId, status: 'ACTIVE' }, { status: 201 });
+        if (url.endsWith('/wallet-card'))
+          return Response.json({ code: 'FDC1-' + 'A'.repeat(26) }, { status: 201 });
+        return Response.json({}, { status: 200 });
+      }),
+    );
+    await joinAndIssueCard('http://api/v1', tenantId, 'access', fetch, {
+      walletConsent: true,
+      birthday: null,
+      language: 'ar',
+    });
+    expect(bodies).toEqual([
+      JSON.stringify({ decision: 'GRANTED', policyVersion: 'wallet-marketing-v1-ar' }),
+    ]);
+  });
+});
+
+describe('client pages language (FID-90)', () => {
+  it('follows the explicit choice, then the browser, then French', () => {
+    expect(pickJoinLanguage('ar', 'fr-FR')).toBe('ar');
+    expect(pickJoinLanguage('fr', 'ar-MA,ar;q=0.9')).toBe('fr');
+    expect(pickJoinLanguage(undefined, 'ar-MA,fr;q=0.8')).toBe('ar');
+    expect(pickJoinLanguage(undefined, 'fr-MA,ar;q=0.8')).toBe('fr');
+    expect(pickJoinLanguage(['ar', 'fr'], null)).toBe('fr');
+    expect(pickJoinLanguage('en', 'arn')).toBe('fr');
+  });
+  it('keeps the language across redirects, French staying implicit', () => {
+    expect(withJoinLanguage('/join/x', 'ar')).toBe('/join/x?langue=ar');
+    expect(withJoinLanguage('/join/x?erreur=ferme', 'ar')).toBe('/join/x?erreur=ferme&langue=ar');
+    expect(withJoinLanguage('/join/x', 'fr')).toBe('/join/x');
+    expect(withJoinLanguage('/join/x', undefined)).toBe('/join/x');
+  });
+  it('shows the consent texts recorded by the API, word for word', () => {
+    expect(walletConsentVersion('ar')).toBe('wallet-marketing-v1-ar');
+    expect(walletConsentVersion(undefined)).toBe('wallet-marketing-v1');
+    // Doit rester identique aux textes de packages/domain/src/consents/consent.ts.
+    expect(joinTexts.fr.walletConsent).toBe(
+      'J’accepte de recevoir sur ma carte Wallet les messages de ce commerçant, dont un message pour mon anniversaire.',
+    );
+    expect(joinTexts.ar.walletConsent).toBe(
+      'أوافق على تلقي رسائل هذا التاجر على بطاقتي في Wallet، ومنها رسالة بمناسبة عيد ميلادي.',
+    );
+  });
+  it('translates every text, with twelve months, right to left in Arabic', () => {
+    expect(Object.keys(joinTexts.ar).sort()).toEqual(Object.keys(joinTexts.fr).sort());
+    expect(joinTexts.ar.months).toHaveLength(12);
+    expect(joinTexts.ar.direction).toBe('rtl');
+    expect(joinTexts.ar.fine('Café Atlas')).toContain('Café Atlas');
   });
 });

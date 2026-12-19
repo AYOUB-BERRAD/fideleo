@@ -155,6 +155,11 @@ export function walletReminderEnabled(
 export interface WalletReminderMessage {
   header: string;
   body: string;
+  /**
+   * Version arabe (FID-90, ADR-022), affichée par un téléphone réglé en arabe. Absente pour le
+   * message du commerçant, envoyé tel qu'il l'a écrit.
+   */
+  arabic?: { header: string; body: string };
 }
 
 const maximumHeaderLength = 60;
@@ -171,6 +176,39 @@ function units(content: WalletCardContent): string {
   return content.mode === 'VISITS'
     ? `${content.balanceValue} tampon${plural}`
     : `${content.balanceValue} point${plural}`;
+}
+
+function unitsArabic(content: WalletCardContent): string {
+  if (content.stamps) return `الطوابع: ${content.stamps.filled}/${content.stamps.total}`;
+  return `${content.arabic.balanceLabel}: ${content.balanceValue}`;
+}
+
+function arabicReminder(
+  kind: WalletReminderKind,
+  content: WalletCardContent,
+): { header: string; body: string } {
+  const merchant = content.merchantName;
+  if (kind === 'WELCOME')
+    return {
+      header: `مرحبًا بك في ${merchant}`,
+      body: `بطاقتك جاهزة. أظهرها في كل زيارة لجمع ${
+        content.mode === 'VISITS' ? 'الطوابع' : 'النقاط'
+      }.`,
+    };
+  if (kind === 'REWARD_READY')
+    return {
+      header: 'مكافأتك جاهزة',
+      body: `${content.arabic.nextRewardName ?? 'مكافأتك'} في انتظارك لدى ${merchant}. قدّم رمز الاستلام عند الصندوق.`,
+    };
+  if (kind === 'BIRTHDAY')
+    return {
+      header: 'عيد ميلاد سعيد!',
+      body: `يتمنى لك فريق ${merchant} عيد ميلاد سعيدًا.`,
+    };
+  return {
+    header: `${merchant} في انتظارك`,
+    body: `مرّ وقت على زيارتك الأخيرة! بطاقتك في انتظارك (${unitsArabic(content)}).`,
+  };
 }
 
 /**
@@ -207,9 +245,14 @@ export function renderWalletReminder(
       body: `Cela fait un moment ! Votre carte vous attend avec ${units(content)}.`,
     };
   }
+  const arabic = arabicReminder(kind, content);
   return {
     header: shorten(message.header, maximumHeaderLength),
     body: shorten(message.body, maximumBodyLength),
+    arabic: {
+      header: shorten(arabic.header, maximumHeaderLength),
+      body: shorten(arabic.body, maximumBodyLength),
+    },
   };
 }
 
