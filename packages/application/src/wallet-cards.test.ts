@@ -89,6 +89,7 @@ describe('wallet card use cases', () => {
     ]);
     expect(JSON.stringify(repository.issued)).not.toContain(issued.code);
     expect(issued.googleWalletSaveUrl).toBeNull();
+    expect(issued.appleWalletSaveUrl).toBeNull();
     expect(repository.registered).toEqual([]);
   });
 
@@ -113,6 +114,34 @@ describe('wallet card use cases', () => {
       },
     ]);
     expect(JSON.stringify(repository.registered)).not.toContain(issued.code);
+  });
+
+  it('adds the Apple Wallet link next to Google, and survives an Apple failure (FID-91)', async () => {
+    const repository = new RecordingRepository();
+    const issued = await new IssueWalletCard({
+      ...dependencies(repository),
+      googleWallet: new WalletCardProviderSimulator('GOOGLE_WALLET'),
+      appleWallet: new WalletCardProviderSimulator('APPLE_WALLET'),
+    }).execute(customer, membershipId);
+    expect(issued.appleWalletSaveUrl).toBe(
+      `https://wallet.invalid/save/card-${source.walletCardId}`,
+    );
+    expect(repository.registered.map((entry) => entry.provider)).toEqual([
+      'GOOGLE_WALLET',
+      'APPLE_WALLET',
+    ]);
+
+    const broken = new WalletCardProviderSimulator('APPLE_WALLET');
+    broken.saveLink = async () => {
+      throw new Error('Passinstance down');
+    };
+    const degraded = await new IssueWalletCard({
+      ...dependencies(new RecordingRepository()),
+      googleWallet: new WalletCardProviderSimulator('GOOGLE_WALLET'),
+      appleWallet: broken,
+    }).execute(customer, membershipId);
+    expect(degraded.googleWalletSaveUrl).not.toBeNull();
+    expect(degraded.appleWalletSaveUrl).toBeNull();
   });
 
   it('still issues the card when no link can be produced', async () => {

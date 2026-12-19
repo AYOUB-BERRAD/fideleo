@@ -118,6 +118,51 @@ export function parseWorkOsEnvironment(
   return workOsEnvironmentSchema.parse(environment);
 }
 
+const passinstanceKeys = ['PASSINSTANCE_API_KEY', 'PASSINSTANCE_TEMPLATE_ID'] as const;
+
+const passinstanceEnvironmentSchema = z.object({
+  PASSINSTANCE_API_KEY: z.string().regex(/^pi_(?:live|test)_[A-Za-z0-9_-]{8,200}$/u),
+  PASSINSTANCE_TEMPLATE_ID: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/u),
+  PASSINSTANCE_API_URL: z
+    .string()
+    .regex(/^https:\/\/[A-Za-z0-9.-]+(?::\d+)?(?:\/[A-Za-z0-9._/-]*)?$/u)
+    .default('https://api.passinstance.com/api/v1'),
+});
+
+export interface PassinstanceEnvironment {
+  apiKey: string;
+  templateId: string;
+  apiUrl: string;
+}
+
+/**
+ * Apple Wallet via Passinstance (FID-91, ADR-014 §9) : facultatif. Sans clé ni modèle, la carte
+ * Apple reste désactivée ; une configuration partielle est refusée. La clé vient du gestionnaire
+ * de secrets, jamais du dépôt, et n'est jamais citée dans une erreur.
+ */
+export function parsePassinstanceEnvironment(
+  environment: Record<string, string | undefined>,
+): PassinstanceEnvironment | null {
+  const present = passinstanceKeys.filter((key) => (environment[key] ?? '') !== '');
+  if (present.length === 0) return null;
+  if (present.length !== passinstanceKeys.length)
+    throw new Error(`Apple Wallet needs ${passinstanceKeys.join(', ')} together.`);
+  const parsed = passinstanceEnvironmentSchema.safeParse({
+    ...environment,
+    PASSINSTANCE_API_URL: environment.PASSINSTANCE_API_URL || undefined,
+  });
+  if (!parsed.success)
+    throw new Error(
+      'Passinstance configuration is invalid (PASSINSTANCE_API_KEY, PASSINSTANCE_TEMPLATE_ID or PASSINSTANCE_API_URL).',
+    );
+  const { PASSINSTANCE_API_KEY: key, PASSINSTANCE_TEMPLATE_ID: templateId } = parsed.data;
+  return {
+    apiKey: key,
+    templateId,
+    apiUrl: parsed.data.PASSINSTANCE_API_URL.replace(/\/+$/u, ''),
+  };
+}
+
 const googleWalletKeys = [
   'GOOGLE_WALLET_ISSUER_ID',
   'GOOGLE_WALLET_SERVICE_ACCOUNT_KEY_BASE64',

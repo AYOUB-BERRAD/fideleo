@@ -56,6 +56,7 @@ export interface JoinTexts {
   readyLead: string;
   cardCode: string;
   addGoogle: string;
+  addApple: string;
   walletSoon: string;
   appleSoon: string;
 }
@@ -108,6 +109,7 @@ export const joinTexts: Record<JoinLanguage, JoinTexts> = {
       'Ajoute-la à ton téléphone. Montre-la en caisse à chaque passage, même sans internet.',
     cardCode: 'CODE CARTE',
     addGoogle: 'Ajouter à Google Wallet',
+    addApple: 'Ajouter à Apple Wallet',
     walletSoon:
       'L’ajout au Wallet arrive bientôt. En attendant, garde ce code : le caissier peut le saisir.',
     appleSoon: 'Apple Wallet : bientôt disponible.',
@@ -158,6 +160,7 @@ export const joinTexts: Record<JoinLanguage, JoinTexts> = {
     readyLead: 'أضفها إلى هاتفك. أظهرها عند الصندوق في كل زيارة، حتى بدون إنترنت.',
     cardCode: 'رمز البطاقة',
     addGoogle: 'إضافة إلى Google Wallet',
+    addApple: 'إضافة إلى Apple Wallet',
     walletSoon:
       'الإضافة إلى Wallet قريبًا. في الأثناء، احتفظ بهذا الرمز: يمكن لأمين الصندوق إدخاله.',
     appleSoon: 'Apple Wallet: قريبًا.',

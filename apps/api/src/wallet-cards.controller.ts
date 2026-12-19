@@ -1,10 +1,15 @@
 import {
   createGoogleWalletCardProvider,
+  createPassinstanceCardProvider,
   IssueWalletCard,
   ResolveWalletCard,
   RevokeWalletCards,
 } from '@fideleo/application';
-import { parseApiEnvironment, parseGoogleWalletEnvironment } from '@fideleo/config';
+import {
+  parseApiEnvironment,
+  parseGoogleWalletEnvironment,
+  parsePassinstanceEnvironment,
+} from '@fideleo/config';
 import {
   parseBusinessWalletCardResolutionRequest,
   type BusinessWalletCardResolutionResponse,
@@ -46,7 +51,12 @@ export interface WalletCardOperations {
   issue(
     customer: Customer,
     membershipId: string,
-  ): Promise<{ code: string; issuedAt: Date; googleWalletSaveUrl: string | null }>;
+  ): Promise<{
+    code: string;
+    issuedAt: Date;
+    googleWalletSaveUrl: string | null;
+    appleWalletSaveUrl: string | null;
+  }>;
   revoke(customer: Customer, membershipId: string): Promise<number>;
   resolve(input: {
     code: string;
@@ -66,11 +76,13 @@ export class WalletCardDependencies implements WalletCardOperations, OnModuleDes
   constructor() {
     this.pool = new Pool({ connectionString: parseApiEnvironment(process.env).DATABASE_URL });
     const googleWallet = parseGoogleWalletEnvironment(process.env);
+    const appleWallet = parsePassinstanceEnvironment(process.env);
     const dependencies = {
       repository: new PostgresWalletCardRepository(this.pool),
       newId: randomUUID,
       now: () => new Date(),
       googleWallet: googleWallet ? createGoogleWalletCardProvider(googleWallet, fetch) : null,
+      appleWallet: appleWallet ? createPassinstanceCardProvider(appleWallet, fetch) : null,
     };
     this.issueCard = new IssueWalletCard(dependencies);
     this.revokeCards = new RevokeWalletCards(dependencies);
@@ -171,6 +183,7 @@ export class CustomerWalletCardController {
         code: issued.code,
         issuedAt: issued.issuedAt.toISOString(),
         googleWalletSaveUrl: issued.googleWalletSaveUrl,
+        appleWalletSaveUrl: issued.appleWalletSaveUrl,
       };
     } catch (error) {
       return mapWalletCardError(error, currentRequestId, 'customer');

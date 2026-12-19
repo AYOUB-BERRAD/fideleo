@@ -69,6 +69,8 @@ export interface JoinedCard {
   tenantName: string;
   code: string;
   googleWalletSaveUrl: string | null;
+  /** Absent sur une carte émise avant FID-91. */
+  appleWalletSaveUrl?: string | null;
   language?: JoinLanguage;
 }
 

@@ -1,7 +1,14 @@
 import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
-import { createGoogleWalletCardProvider } from '@fideleo/application';
-import { parseGoogleWalletEnvironment, parseWorkerEnvironment } from '@fideleo/config';
+import {
+  createGoogleWalletCardProvider,
+  createPassinstanceCardProvider,
+} from '@fideleo/application';
+import {
+  parseGoogleWalletEnvironment,
+  parsePassinstanceEnvironment,
+  parseWorkerEnvironment,
+} from '@fideleo/config';
 import {
   PostgresCrmExportProcessor,
   PostgresCampaignPreparationProcessor,
@@ -96,8 +103,9 @@ async function bootstrap() {
       batchSize: environment.COMMUNICATION_DELIVERY_BATCH_SIZE,
     },
   );
-  // FID-78 : Google Wallet seulement si ses secrets sont configurés ; Apple reste désactivé.
+  // FID-78 / FID-91 : chaque fournisseur seulement si ses secrets sont configurés.
   const googleWallet = parseGoogleWalletEnvironment(process.env);
+  const appleWallet = parsePassinstanceEnvironment(process.env);
   const walletProviders = new Map<WalletCardProviderKind, WalletCardProvider>([
     [
       'GOOGLE_WALLET',
@@ -105,7 +113,12 @@ async function bootstrap() {
         ? createGoogleWalletCardProvider(googleWallet, fetch)
         : new DisabledWalletCardProvider('GOOGLE_WALLET'),
     ],
-    ['APPLE_WALLET', new DisabledWalletCardProvider('APPLE_WALLET')],
+    [
+      'APPLE_WALLET',
+      appleWallet
+        ? createPassinstanceCardProvider(appleWallet, fetch)
+        : new DisabledWalletCardProvider('APPLE_WALLET'),
+    ],
   ]);
   const walletReminderRepository = new PostgresWalletReminderRepository(pool, runtimePool);
   const walletCardSync = new WalletCardSyncPoller(

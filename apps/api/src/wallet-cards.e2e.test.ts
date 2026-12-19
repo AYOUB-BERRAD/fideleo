@@ -235,8 +235,19 @@ describe('Customer Wallet card issuance and Business card resolution API (FID-78
   it('issues a card code once and lets a cashier read it at every visit', async () => {
     const issued = await issue('customer-x', membershipXA);
     expect(issued.statusCode, issued.body).toBe(201);
-    const body = issued.json<{ code: string; issuedAt: string; googleWalletSaveUrl: null }>();
-    expect(Object.keys(body).sort()).toEqual(['code', 'googleWalletSaveUrl', 'issuedAt']);
+    const body = issued.json<{
+      code: string;
+      issuedAt: string;
+      googleWalletSaveUrl: null;
+      appleWalletSaveUrl: null;
+    }>();
+    expect(Object.keys(body).sort()).toEqual([
+      'appleWalletSaveUrl',
+      'code',
+      'googleWalletSaveUrl',
+      'issuedAt',
+    ]);
+    expect(body.appleWalletSaveUrl).toBeNull();
     // Google Wallet n'est pas configuré dans les tests : aucun lien.
     expect(body.googleWalletSaveUrl).toBeNull();
     expect(body.code).toMatch(/^FDC1-[A-Z2-7]{26}$/u);

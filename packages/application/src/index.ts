@@ -27,6 +27,7 @@ export * from './merchant-signup';
 export * from './wallet-cards';
 export * from './google-wallet/card-provider';
 export * from './google-wallet/transport';
+export * from './passinstance/card-provider';
 export * from './platform-console';
 export * from './business-results';
 export * from './wallet-reminders';
