@@ -391,7 +391,7 @@ MARKETING, accès « tous magasins »). Corps du `PUT` (strict) : `welcomeEnable
 tant que rien n'est enregistré (tout activé, 30 jours). Refus : 422 `VALIDATION_FAILED`, 403.
 Les relances partent du worker sur Google Wallet (`addMessage`, `TEXT_AND_NOTIFY`).
 
-Étape 2 (avenant ADR-020 §8, proposé), sans rupture du contrat v1 : `birthdayEnabled` s'ajoute
+Étape 2 (avenant ADR-020 §8, accepté), sans rupture du contrat v1 : `birthdayEnabled` s'ajoute
 aux réglages (facultatif dans le `PUT`, absent = inchangé), `birthdayPreview` à la réponse et
 `birthday` à `sentLast30Days` ; `previews[]` garde ses trois types. Consentement `WALLET`
 (`wallet-marketing-v1`) sur un endpoint dédié `PUT /me/memberships/{membershipId}/wallet-consent`

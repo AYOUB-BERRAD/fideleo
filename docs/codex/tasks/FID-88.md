@@ -43,6 +43,6 @@ bienvenue, récompense prête, client absent ; puis l'anniversaire avec consente
 ## Risks / deferred work
 
 - Textes validés par ayoub ; arabe avec le lot A8.
-- Avenant ADR-020 §8 à valider par ayoub (texte d'anniversaire, texte du consentement WALLET).
+- Avenant ADR-020 §8 accepté par ayoub le 19/12 (texte d'anniversaire, texte du consentement WALLET).
 - Pas encore d'écran web pour que le client retire son consentement WALLET : seule l'API
   (`PUT /me/memberships/{id}/wallet-consent`) le permet aujourd'hui.
