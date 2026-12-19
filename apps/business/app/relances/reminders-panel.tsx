@@ -19,7 +19,8 @@ export interface ReminderSettings {
 export interface WalletReminders {
   tenantId: string;
   settings: ReminderSettings;
-  previews: { kind: ReminderKind; header: string; body: string }[];
+  previews: { kind: Exclude<ReminderKind, 'BIRTHDAY'>; header: string; body: string }[];
+  birthdayPreview: { header: string; body: string };
   sentLast30Days: { welcome: number; rewardReady: number; winback: number; birthday: number };
 }
 
@@ -203,7 +204,10 @@ export function RemindersPanel({
       ) : (
         <form onSubmit={(event) => void save(event)} style={{ display: 'grid', gap: spacing.lg }}>
           {kinds.map(({ kind, field, count, title, when }) => {
-            const preview = reminders.previews.find((item) => item.kind === kind);
+            const preview =
+              kind === 'BIRTHDAY'
+                ? reminders.birthdayPreview
+                : reminders.previews.find((item) => item.kind === kind);
             return (
               <Surface key={kind} elevated>
                 <div style={{ display: 'grid', gap: spacing.sm }}>

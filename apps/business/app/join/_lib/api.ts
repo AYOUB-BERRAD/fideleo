@@ -121,7 +121,7 @@ async function savePreferences(
 ): Promise<void> {
   try {
     const consent = await fetchImplementation(
-      `${apiUrl}/me/memberships/${membershipId}/consents/WALLET`,
+      `${apiUrl}/me/memberships/${membershipId}/wallet-consent`,
       {
         method: 'PUT',
         headers,

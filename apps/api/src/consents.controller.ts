@@ -6,6 +6,7 @@ import {
   type ConsentPolicyListResponse,
   type CurrentConsentListResponse,
   type CurrentConsentResponse,
+  type WalletConsentResponse,
 } from '@fideleo/contracts';
 import { PostgresConsentRepository } from '@fideleo/database';
 import {
@@ -79,7 +80,7 @@ export class ConsentDependencies implements ConsentOperations, OnModuleDestroy {
 
 function consentResponse(value: ConsentDecision): CurrentConsentResponse {
   return {
-    channel: value.channel,
+    channel: 'EMAIL',
     decision: value.decision,
     policyVersion: value.policyVersion,
     recordedAt: value.recordedAt.toISOString(),
@@ -108,7 +109,12 @@ function mapConsentError(error: unknown, currentRequestId: string): never {
 export class CustomerConsentPoliciesController {
   @Get()
   list(): ConsentPolicyListResponse {
-    return { items: currentConsentPolicies() };
+    // Contrat v1 : EMAIL seulement ; le texte WALLET est servi avec son endpoint (FID-88).
+    return {
+      items: currentConsentPolicies().flatMap((policy) =>
+        policy.channel === 'EMAIL' ? [{ ...policy, channel: 'EMAIL' as const }] : [],
+      ),
+    };
   }
 }
 
@@ -144,7 +150,9 @@ export class CustomerConsentsController {
     try {
       const customer = await this.customers.current(identity);
       return {
-        items: (await this.consents.list(customer, membershipId)).map(consentResponse),
+        items: (await this.consents.list(customer, membershipId))
+          .filter((decision) => decision.channel === 'EMAIL')
+          .map(consentResponse),
       };
     } catch (error) {
       try {
@@ -186,6 +194,62 @@ export class CustomerConsentsController {
       return consentResponse(
         await this.consents.record(customer, membershipId, { channel, ...command }),
       );
+    } catch (error) {
+      try {
+        return mapAccessError(error, currentRequestId);
+      } catch (mapped) {
+        return mapConsentError(mapped, currentRequestId);
+      }
+    }
+  }
+}
+
+/**
+ * Consentement WALLET (FID-88, ADR-020 §8) : messages du commerçant sur la carte, dont
+ * l'anniversaire. Endpoint dédié pour garder le contrat v1 des canaux (EMAIL) inchangé.
+ */
+@Controller('me/memberships/:membershipId/wallet-consent')
+@RequireSessionAudience('customer')
+export class CustomerWalletConsentController {
+  constructor(
+    @Inject(CustomerSessionDependencies) private readonly customers: CustomerSessionDependencies,
+    @Inject(ConsentDependencies) private readonly consents: ConsentOperations,
+  ) {}
+
+  @Put()
+  @HttpCode(200)
+  async record(
+    @Param('membershipId') membershipId: string,
+    @Body() body: unknown,
+    @CurrentIdentity() identity: AuthenticatedIdentity,
+    @Headers('x-request-id') requestIdHeader?: string,
+  ): Promise<WalletConsentResponse> {
+    const currentRequestId = requestId(requestIdHeader);
+    let command;
+    try {
+      if (!isUuid(membershipId)) throw new Error('membershipId must be a UUID.');
+      command = parseRecordConsentDecisionRequest(body);
+    } catch (error) {
+      throw problem(
+        422,
+        'VALIDATION_FAILED',
+        'Request validation failed',
+        'The Membership identifier or decision payload is invalid.',
+        currentRequestId,
+        asValidationErrors(error),
+      );
+    }
+    try {
+      const customer = await this.customers.current(identity);
+      const decision = await this.consents.record(customer, membershipId, {
+        channel: 'WALLET',
+        ...command,
+      });
+      return {
+        decision: decision.decision,
+        policyVersion: decision.policyVersion,
+        recordedAt: decision.recordedAt.toISOString(),
+      };
     } catch (error) {
       try {
         return mapAccessError(error, currentRequestId);

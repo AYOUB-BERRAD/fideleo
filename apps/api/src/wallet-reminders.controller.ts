@@ -58,12 +58,16 @@ export class WalletRemindersDependencies implements OnModuleDestroy {
 }
 
 function response(tenantId: string, overview: WalletReminderOverview): WalletRemindersResponse {
+  const previews = walletReminderPreviews(overview.merchantName || 'votre commerce');
+  const birthday = previews.find(({ kind }) => kind === 'BIRTHDAY')!;
   return {
     tenantId,
     settings: overview.settings,
-    previews: walletReminderPreviews(overview.merchantName || 'votre commerce').map(
-      ({ kind, message }) => ({ kind, header: message.header, body: message.body }),
+    // Contrat v1 : les trois relances de l'étape 1 restent dans previews, l'anniversaire à part.
+    previews: previews.flatMap(({ kind, message }) =>
+      kind === 'BIRTHDAY' ? [] : [{ kind, header: message.header, body: message.body }],
     ),
+    birthdayPreview: { header: birthday.message.header, body: birthday.message.body },
     sentLast30Days: overview.sentLast30Days,
   };
 }
@@ -128,10 +132,14 @@ export class WalletRemindersController {
     }
     try {
       const context = await this.authorization.authorize(identity, tenantId, 'reminders.manage');
+      // birthdayEnabled absent (clients de l'étape 1) : le réglage enregistré est conservé.
+      const birthdayEnabled =
+        settings.birthdayEnabled ??
+        (await this.dependencies.getReminders.execute(tenantId)).settings.birthdayEnabled;
       const overview = await this.dependencies.updateReminders.execute({
         tenantId,
         staffMembershipId: context.access.membership.id,
-        settings,
+        settings: { ...settings, birthdayEnabled },
       });
       return response(tenantId, overview);
     } catch (error) {

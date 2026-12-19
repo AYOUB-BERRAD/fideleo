@@ -110,6 +110,20 @@ function mapDataRightsError(error: unknown, currentRequestId: string): never {
   );
 }
 
+function exportDecision(
+  decision: CustomerDataExport['memberships'][number]['consentHistory'][number],
+) {
+  return {
+    decisionId: decision.id,
+    decision: decision.decision,
+    policyVersion: decision.policyVersion,
+    policyText: decision.policyText,
+    source: decision.source,
+    sequence: decision.decisionSequence,
+    recordedAt: decision.recordedAt.toISOString(),
+  };
+}
+
 function membership(value: CustomerDataExport['memberships'][number]) {
   return {
     membershipId: value.membership.id,
@@ -120,16 +134,13 @@ function membership(value: CustomerDataExport['memberships'][number]) {
     suspendedAt: value.membership.suspendedAt?.toISOString() ?? null,
     closedAt: value.membership.closedAt?.toISOString() ?? null,
     reactivatedAt: value.membership.reactivatedAt?.toISOString() ?? null,
-    consentHistory: value.consentHistory.map((decision) => ({
-      decisionId: decision.id,
-      channel: decision.channel,
-      decision: decision.decision,
-      policyVersion: decision.policyVersion,
-      policyText: decision.policyText,
-      source: decision.source,
-      sequence: decision.decisionSequence,
-      recordedAt: decision.recordedAt.toISOString(),
-    })),
+    // Contrat v1 : consentHistory garde le canal EMAIL ; WALLET (FID-88) a son propre historique.
+    consentHistory: value.consentHistory
+      .filter((decision) => decision.channel === 'EMAIL')
+      .map((decision) => ({ ...exportDecision(decision), channel: 'EMAIL' as const })),
+    walletConsentHistory: value.consentHistory
+      .filter((decision) => decision.channel === 'WALLET')
+      .map(exportDecision),
   };
 }
 

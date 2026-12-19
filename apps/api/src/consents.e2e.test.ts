@@ -152,11 +152,6 @@ describe('Customer marketing consent API', () => {
           version: 'email-marketing-v1',
           text: 'J’accepte de recevoir par e-mail les communications marketing de ce commerçant.',
         },
-        {
-          channel: 'WALLET',
-          version: 'wallet-marketing-v1',
-          text: 'J’accepte de recevoir sur ma carte Wallet les messages de ce commerçant, dont un message pour mon anniversaire.',
-        },
       ],
     });
   });
@@ -240,9 +235,31 @@ describe('Customer marketing consent API', () => {
     const granted = await put(
       'customer-x',
       { decision: 'GRANTED', policyVersion: 'wallet-marketing-v1' },
-      `/v1/me/memberships/${membershipB}/consents/WALLET`,
+      `/v1/me/memberships/${membershipB}/wallet-consent`,
     );
     expect(granted.statusCode, granted.body).toBe(200);
+    expect(granted.json()).toMatchObject({
+      decision: 'GRANTED',
+      policyVersion: 'wallet-marketing-v1',
+    });
+    // Contrat v1 : la liste des consentements et la route générique restent sur EMAIL.
+    const listed = await server.inject({
+      method: 'GET',
+      url: `/v1/me/memberships/${membershipB}/consents`,
+      headers: auth('customer-x'),
+    });
+    expect(
+      listed.json<{ items: { channel: string }[] }>().items.map((item) => item.channel),
+    ).toEqual(['EMAIL']);
+    expect(
+      (
+        await put(
+          'customer-x',
+          { decision: 'GRANTED', policyVersion: 'wallet-marketing-v1' },
+          `/v1/me/memberships/${membershipB}/consents/WALLET`,
+        )
+      ).statusCode,
+    ).toBe(422);
 
     const saved = await put('customer-x', { month: 3, day: 14 });
     expect(saved.statusCode, saved.body).toBe(200);
@@ -261,7 +278,7 @@ describe('Customer marketing consent API', () => {
     const withdrawn = await put(
       'customer-x',
       { decision: 'DENIED', policyVersion: 'wallet-marketing-v1' },
-      `/v1/me/memberships/${membershipB}/consents/WALLET`,
+      `/v1/me/memberships/${membershipB}/wallet-consent`,
     );
     expect(withdrawn.statusCode, withdrawn.body).toBe(200);
     const stored = await ownerPool.query(

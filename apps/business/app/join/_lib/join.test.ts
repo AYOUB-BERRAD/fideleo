@@ -154,7 +154,7 @@ describe('join API calls', () => {
     expect(result.status).toBe('READY');
     expect(calls.slice(2)).toEqual([
       [
-        `http://api/v1/me/memberships/${membershipId}/consents/WALLET`,
+        `http://api/v1/me/memberships/${membershipId}/wallet-consent`,
         JSON.stringify({ decision: 'GRANTED', policyVersion: 'wallet-marketing-v1' }),
       ],
       [`http://api/v1/me/memberships/${membershipId}/birthday`, '{"month":3,"day":14}'],

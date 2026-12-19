@@ -80,8 +80,8 @@ describe('Wallet reminders API (FID-88)', () => {
         expect.objectContaining({ kind: 'WELCOME', header: 'Bienvenue chez Café Relances' }),
         expect.objectContaining({ kind: 'REWARD_READY' }),
         expect.objectContaining({ kind: 'WINBACK', header: 'Café Relances pense à vous' }),
-        expect.objectContaining({ kind: 'BIRTHDAY', header: 'Joyeux anniversaire !' }),
       ],
+      birthdayPreview: expect.objectContaining({ header: 'Joyeux anniversaire !' }),
       sentLast30Days: { welcome: 0, rewardReady: 0, winback: 0, birthday: 0 },
     });
 
@@ -97,6 +97,13 @@ describe('Wallet reminders API (FID-88)', () => {
     expect(saved.json()).toMatchObject({ settings });
     const reread = await server.inject({ method: 'GET', url, headers: owner });
     expect(reread.json()).toMatchObject({ settings });
+
+    // Client de l'étape 1 sans birthdayEnabled : le réglage enregistré est conservé.
+    const stepOne: Partial<typeof settings> = { ...settings };
+    delete stepOne.birthdayEnabled;
+    const kept = await server.inject({ method: 'PUT', url, headers: owner, payload: stepOne });
+    expect(kept.statusCode, kept.body).toBe(200);
+    expect(kept.json()).toMatchObject({ settings: { birthdayEnabled: false } });
   });
 
   it('refuses invalid settings and staff of other businesses', async () => {
@@ -109,7 +116,7 @@ describe('Wallet reminders API (FID-88)', () => {
         winbackDays: 7,
         birthdayEnabled: true,
       },
-      { welcomeEnabled: true, rewardReadyEnabled: true, winbackEnabled: true, winbackDays: 30 },
+      { welcomeEnabled: true, rewardReadyEnabled: true, winbackEnabled: true },
       {
         welcomeEnabled: true,
         rewardReadyEnabled: true,

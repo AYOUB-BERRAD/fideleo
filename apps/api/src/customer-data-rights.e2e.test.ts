@@ -82,7 +82,15 @@ const exported: CustomerDataExport = {
   memberships: [
     {
       membership: membershipA,
-      consentHistory: [decision('36e7963c-9609-4487-8ec2-4dedabe7a838', tenantA, membershipA.id)],
+      consentHistory: [
+        decision('36e7963c-9609-4487-8ec2-4dedabe7a838', tenantA, membershipA.id),
+        {
+          ...decision('5b0e2f43-8d7a-4c61-9e2b-3f4a5c6d7e81', tenantA, membershipA.id),
+          channel: 'WALLET',
+          policyVersion: 'wallet-marketing-v1',
+          decisionSequence: '1',
+        },
+      ],
     },
     {
       membership: membershipB,
@@ -202,7 +210,28 @@ describe('Customer data rights API', () => {
         closedAt: null,
       },
       memberships: expect.arrayContaining([
-        expect.objectContaining({ membershipId: membershipA.id, tenantId: tenantA }),
+        expect.objectContaining({
+          membershipId: membershipA.id,
+          tenantId: tenantA,
+          // Contrat v1 : EMAIL dans consentHistory, WALLET (FID-88) dans walletConsentHistory.
+          consentHistory: [
+            expect.objectContaining({
+              decisionId: '36e7963c-9609-4487-8ec2-4dedabe7a838',
+              channel: 'EMAIL',
+            }),
+          ],
+          walletConsentHistory: [
+            {
+              decisionId: '5b0e2f43-8d7a-4c61-9e2b-3f4a5c6d7e81',
+              decision: 'GRANTED',
+              policyVersion: 'wallet-marketing-v1',
+              policyText: 'Texte canonique sans coordonnée personnelle.',
+              source: 'CUSTOMER_APP',
+              sequence: '1',
+              recordedAt: timestamp.toISOString(),
+            },
+          ],
+        }),
         expect.objectContaining({ membershipId: membershipB.id, tenantId: tenantB }),
       ]),
     });

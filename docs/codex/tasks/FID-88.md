@@ -45,4 +45,4 @@ bienvenue, récompense prête, client absent ; puis l'anniversaire avec consente
 - Textes validés par ayoub ; arabe avec le lot A8.
 - Avenant ADR-020 §8 à valider par ayoub (texte d'anniversaire, texte du consentement WALLET).
 - Pas encore d'écran web pour que le client retire son consentement WALLET : seule l'API
-  (`PUT /me/memberships/{id}/consents/WALLET`) le permet aujourd'hui.
+  (`PUT /me/memberships/{id}/wallet-consent`) le permet aujourd'hui.

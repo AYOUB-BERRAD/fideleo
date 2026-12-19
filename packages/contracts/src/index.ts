@@ -742,7 +742,10 @@ export const businessPosConnectionDetailSchema = z
   .strict();
 export type BusinessPosConnectionDetailResponse = z.infer<typeof businessPosConnectionDetailSchema>;
 
-export const consentChannelSchema = z.enum(['EMAIL', 'WALLET']);
+/** Canaux exposés par les endpoints de consentement v1 (contrat figé : EMAIL seulement). */
+export const consentChannelSchema = z.enum(['EMAIL']);
+/** Canaux enregistrés (événements internes) : WALLET passe par son endpoint dédié (FID-88). */
+export const recordedConsentChannelSchema = z.enum(['EMAIL', 'WALLET']);
 export const consentDecisionValueSchema = z.enum(['GRANTED', 'DENIED']);
 
 export const recordConsentDecisionRequestSchema = z
@@ -789,6 +792,16 @@ export const consentPolicyListResponseSchema = z
 
 export type ConsentPolicyListResponse = z.infer<typeof consentPolicyListResponseSchema>;
 
+/** Consentement WALLET du client à un commerce (FID-88, ADR-020 §8), hors canaux v1. */
+export const walletConsentResponseSchema = z
+  .object({
+    decision: consentDecisionValueSchema,
+    policyVersion: z.string().min(1).max(100),
+    recordedAt: isoDateTime(),
+  })
+  .strict();
+export type WalletConsentResponse = z.infer<typeof walletConsentResponseSchema>;
+
 export const customerExportGrantResponseSchema = z
   .object({
     exportId: z.guid(),
@@ -819,7 +832,12 @@ export const customerDataExportResponseSchema = z
     customer: customerResponseSchema.extend({ closedAt: isoDateTime().nullable() }).strict(),
     memberships: z.array(
       membershipResponseSchema
-        .extend({ consentHistory: z.array(customerExportConsentDecisionSchema) })
+        .extend({
+          consentHistory: z.array(customerExportConsentDecisionSchema),
+          walletConsentHistory: z.array(
+            customerExportConsentDecisionSchema.omit({ channel: true }),
+          ),
+        })
         .strict(),
     ),
   })
@@ -1535,11 +1553,17 @@ export const walletReminderSettingsSchema = z
     birthdayEnabled: z.boolean(),
   })
   .strict();
-export type WalletReminderSettingsRequest = z.infer<typeof walletReminderSettingsSchema>;
+/** Corps du PUT : birthdayEnabled facultatif (absent = inchangé), contrat v1 compatible. */
+export const walletReminderSettingsUpdateSchema = walletReminderSettingsSchema.extend({
+  birthdayEnabled: z.boolean().optional(),
+});
+export type WalletReminderSettingsRequest = z.infer<typeof walletReminderSettingsUpdateSchema>;
 
 export function parseWalletReminderSettingsRequest(value: unknown): WalletReminderSettingsRequest {
-  return walletReminderSettingsSchema.parse(value);
+  return walletReminderSettingsUpdateSchema.parse(value);
 }
+
+const walletReminderPreviewSchema = z.object({ header: z.string(), body: z.string() }).strict();
 
 export const walletRemindersResponseSchema = z
   .object({
@@ -1548,12 +1572,13 @@ export const walletRemindersResponseSchema = z
     previews: z.array(
       z
         .object({
-          kind: z.enum(['WELCOME', 'REWARD_READY', 'WINBACK', 'BIRTHDAY']),
+          kind: z.enum(['WELCOME', 'REWARD_READY', 'WINBACK']),
           header: z.string(),
           body: z.string(),
         })
         .strict(),
     ),
+    birthdayPreview: walletReminderPreviewSchema,
     sentLast30Days: z
       .object({
         welcome: resultsCount,
@@ -2209,7 +2234,7 @@ export const membershipJoinedEventV1PayloadSchema = z.object({ customerId: z.gui
 export const consentDecisionRecordedEventV1PayloadSchema = z
   .object({
     membershipId: z.guid(),
-    channel: consentChannelSchema,
+    channel: recordedConsentChannelSchema,
     decision: consentDecisionValueSchema,
     policyVersion: z.string().min(1).max(100),
   })
