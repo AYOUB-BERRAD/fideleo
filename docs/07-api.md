@@ -401,3 +401,13 @@ et l'export ajoute `walletConsentHistory`.
 l'année) ; 200 avec la date, 404 `MEMBERSHIP_NOT_FOUND`, 409 `BIRTHDAY_CONSENT_REQUIRED` sans
 consentement WALLET accordé, 422 `VALIDATION_FAILED` (jour impossible). Aucune lecture : la date
 n'est utilisée que par le worker et disparaît au retrait du consentement ou à la fermeture.
+
+## FID-89 — message du commerçant sur la carte Wallet (ADR-021, accepté)
+
+`GET|POST /tenants/{tenantId}/wallet-messages` (Staff, `reminders.manage`, accès « tous
+magasins »). `GET` : `audience` (cartes Google actives avec consentement WALLET), `nextAllowedAt`
+(null si un message peut partir), `items[]` (10 derniers : titre, texte, date, `recipients`,
+`delivered`). `POST` (corps strict `{ header, body }`, 40 et 200 caractères) : 201 avec le même
+état ; 409 `WALLET_MESSAGE_TOO_SOON` (un message ces 7 derniers jours) ou
+`WALLET_MESSAGE_NO_AUDIENCE` (aucun client consentant, rien n'est enregistré) ; 422
+`VALIDATION_FAILED` ; 403. Envoi par le worker des relances (plafonds RG-12 par carte).

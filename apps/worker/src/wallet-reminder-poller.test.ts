@@ -48,6 +48,7 @@ function reminder(overrides: Partial<ClaimedWalletReminder> = {}): ClaimedWallet
     lastVisitAt: null,
     timezone: 'Africa/Casablanca',
     walletConsent: false,
+    merchantMessage: null,
     ...overrides,
   };
 }
@@ -118,6 +119,28 @@ describe('WalletReminderPoller (FID-88)', () => {
         displayFrom: fixedNow,
         displayUntil: new Date('2026-12-24T10:00:00.000Z'),
       },
+    ]);
+  });
+
+  it('sends the merchant text as written, only with the WALLET consent (FID-89)', async () => {
+    const message = { header: 'Offre du jour', body: 'Un café offert pour deux achetés.' };
+    const repository = new MemoryRepository([
+      reminder({ kind: 'MERCHANT', walletConsent: true, merchantMessage: message }),
+      reminder({
+        id: '00000000-0000-4000-8000-0000000000bb',
+        kind: 'MERCHANT',
+        walletConsent: false,
+        merchantMessage: message,
+      }),
+    ]);
+    const provider = new WalletCardProviderSimulator();
+    await poller(repository, provider).processOnce();
+    expect(repository.completions).toEqual([
+      { outcome: 'SENT' },
+      { outcome: 'SKIPPED', code: 'WALLET_CONSENT_MISSING' },
+    ]);
+    expect(provider.sentMessages(buildWalletCardContent(source).cardId)).toEqual([
+      expect.objectContaining(message),
     ]);
   });
 

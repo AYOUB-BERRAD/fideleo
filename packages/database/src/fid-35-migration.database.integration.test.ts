@@ -162,6 +162,7 @@ describe('FID-35 migration upgrade from FID-34', () => {
         '0058_fid_87_business_results.sql',
         '0059_fid_88_wallet_reminders.sql',
         '0060_fid_88_wallet_birthdays.sql',
+        '0061_fid_89_wallet_merchant_messages.sql',
       ],
       pending: [],
     });

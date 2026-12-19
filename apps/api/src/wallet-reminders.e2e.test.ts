@@ -148,4 +148,45 @@ describe('Wallet reminders API (FID-88)', () => {
       ).statusCode,
     ).toBe(403);
   });
+
+  it('shows the merchant message state and refuses an empty audience or text (FID-89)', async () => {
+    const url = `/v1/tenants/${tenantId}/wallet-messages`;
+    const initial = await server.inject({ method: 'GET', url, headers: owner });
+    expect(initial.statusCode, initial.body).toBe(200);
+    expect(initial.headers['cache-control']).toBe('no-store');
+    expect(initial.json()).toEqual({ tenantId, audience: 0, nextAllowedAt: null, items: [] });
+
+    for (const payload of [
+      { header: '', body: 'Texte' },
+      { header: 'Titre', body: 'x'.repeat(201) },
+      { header: 'Titre', body: 'Texte', audience: 'all' },
+      { header: '   ', body: 'Texte' },
+    ]) {
+      const invalid = await server.inject({ method: 'POST', url, headers: owner, payload });
+      expect(invalid.statusCode, invalid.body).toBe(422);
+      expect(invalid.json()).toMatchObject({ code: 'VALIDATION_FAILED' });
+    }
+    const nobody = await server.inject({
+      method: 'POST',
+      url,
+      headers: owner,
+      payload: { header: 'Offre du jour', body: 'Un café offert pour deux achetés.' },
+    });
+    expect(nobody.statusCode, nobody.body).toBe(409);
+    expect(nobody.json()).toMatchObject({ code: 'WALLET_MESSAGE_NO_AUDIENCE' });
+    expect((await server.inject({ method: 'GET', url, headers: owner })).json()).toMatchObject({
+      items: [],
+    });
+    for (const method of ['GET', 'POST'] as const)
+      expect(
+        (
+          await server.inject({
+            method,
+            url,
+            headers: stranger,
+            payload: method === 'POST' ? { header: 'Titre', body: 'Texte' } : undefined,
+          })
+        ).statusCode,
+      ).toBe(403);
+  });
 });

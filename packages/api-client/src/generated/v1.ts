@@ -2332,6 +2332,30 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/tenants/{tenantId}/wallet-messages': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Messages du commerçant sur la carte Wallet : clients joignables, prochain envoi possible, derniers messages (FID-89)
+     * @description Audience Staff. Requiert reminders.manage avec un accès tous magasins. Aucun identifiant de client.
+     */
+    get: operations['getWalletMerchantMessages'];
+    put?: never;
+    /**
+     * Envoie un message du commerçant sur la carte Wallet des clients consentants (FID-89)
+     * @description Audience Staff. Requiert reminders.manage avec un accès tous magasins. Seulement les cartes Google dont le client a donné le consentement WALLET ; au plus un message tous les 7 jours par commerce ; plafonds RG-12 par carte à l'envoi.
+     */
+    post: operations['sendWalletMerchantMessage'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/tenants/{tenantId}/wallet-reminders': {
     parameters: {
       query?: never;
@@ -2475,6 +2499,8 @@ export interface components {
       | 'SEGMENT_PREVIEW_UNAVAILABLE'
       | 'MEMBERSHIP_NOT_FOUND'
       | 'BIRTHDAY_CONSENT_REQUIRED'
+      | 'WALLET_MESSAGE_TOO_SOON'
+      | 'WALLET_MESSAGE_NO_AUDIENCE'
       | 'ONBOARDING_ALREADY_COMPLETED'
       | 'ONBOARDING_NOT_FOUND'
       | 'ONBOARDING_NOT_READY'
@@ -5034,6 +5060,27 @@ export interface components {
       policyVersion: string;
       /** Format: date-time */
       recordedAt: string;
+    };
+    WalletMerchantMessageRequest: {
+      body: string;
+      header: string;
+    };
+    WalletMerchantMessages: {
+      audience: number;
+      items: {
+        body: string;
+        /** Format: date-time */
+        createdAt: string;
+        delivered: number;
+        header: string;
+        /** Format: uuid */
+        id: string;
+        recipients: number;
+      }[];
+      /** Format: date-time */
+      nextAllowedAt: string | null;
+      /** Format: uuid */
+      tenantId: string;
     };
     WalletReminders: {
       birthdayPreview: {
@@ -11880,6 +11927,87 @@ export interface operations {
         };
       };
       /** @description Identifiant invalide */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      503: components['responses']['IdentityProviderProblem'];
+    };
+  };
+  getWalletMerchantMessages: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tenantId: components['parameters']['TenantId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description État des messages du commerce */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['WalletMerchantMessages'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['AuthorizationProblem'];
+      /** @description Paramètres invalides */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      503: components['responses']['IdentityProviderProblem'];
+    };
+  };
+  sendWalletMerchantMessage: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tenantId: components['parameters']['TenantId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['WalletMerchantMessageRequest'];
+      };
+    };
+    responses: {
+      /** @description Message mis en file ; état mis à jour */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['WalletMerchantMessages'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['AuthorizationProblem'];
+      /** @description Un message a déjà été envoyé ces 7 derniers jours, ou aucun client consentant */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Message invalide */
       422: {
         headers: {
           [name: string]: unknown;

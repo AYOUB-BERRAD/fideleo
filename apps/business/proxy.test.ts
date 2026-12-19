@@ -114,6 +114,10 @@ describe('Integrated public site, directory and protected Business boundary', ()
     ['GET', '/relances'],
     ['GET', '/relances/api'],
     ['PUT', '/relances/api'],
+    // FID-89 : message du commerçant derrière la session du commerçant.
+    ['GET', '/messages'],
+    ['GET', '/messages/api'],
+    ['POST', '/messages/api'],
     ['GET', '/caisse/activer/extra'],
     ['GET', '/caisse/api/activation'],
     ['POST', '/caisse/api/sortie'],
@@ -166,6 +170,7 @@ describe('Integrated public site, directory and protected Business boundary', ()
     ['PUT', '/avis-google/api', terminalCookie],
     ['GET', '/resultats/api', terminalCookie],
     ['PUT', '/relances/api', terminalCookie],
+    ['POST', '/messages/api', terminalCookie],
     ['GET', '/operations/api/contexts', 'fideleo_terminal=not-a-credential'],
     ['POST', '/operations/api/qr', ''],
     ['PUT', '/operations/api/qr', terminalCookie],

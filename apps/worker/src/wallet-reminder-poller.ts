@@ -1,7 +1,7 @@
 import {
   decideWalletReminder,
   maximumWalletReminderAttempts,
-  renderWalletReminder,
+  walletMessageFor,
   walletReminderDisplayMs,
   walletReminderRetryDelayMs,
   type ClaimedWalletReminder,
@@ -116,7 +116,7 @@ export class WalletReminderPoller {
     if (decision.action === 'DEFER')
       return { outcome: 'RETRY', code: decision.code, retryAt: decision.until };
 
-    const message = renderWalletReminder(reminder.kind, content);
+    const message = walletMessageFor(reminder, content);
     let result: WalletCardUpsertResult;
     try {
       result = await provider.notify({

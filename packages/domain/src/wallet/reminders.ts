@@ -19,6 +19,12 @@ import type { WalletCardContent, WalletCardProviderKind } from './loyalty-card';
 export const walletReminderKinds = ['WELCOME', 'REWARD_READY', 'WINBACK', 'BIRTHDAY'] as const;
 export type WalletReminderKind = (typeof walletReminderKinds)[number];
 
+/**
+ * Tout ce que le worker envoie : les relances automatiques et le message écrit par le commerçant
+ * (FID-89, lot A4, ADR-021), qui passe par les mêmes plafonds par carte.
+ */
+export type WalletMessageKind = WalletReminderKind | 'MERCHANT';
+
 export interface WalletReminderSettings {
   welcomeEnabled: boolean;
   rewardReadyEnabled: boolean;
@@ -84,12 +90,18 @@ export const walletReminderLifetimeMs = 7 * 24 * 60 * 60 * 1000;
 /** Un message d'anniversaire part le jour même ou pas du tout. */
 export const walletBirthdayReminderLifetimeMs = 20 * 60 * 60 * 1000;
 
+/** Un message du commerçant (offre du jour, événement) est abandonné après 48 h. */
+export const walletMerchantMessageLifetimeMs = 48 * 60 * 60 * 1000;
+
+/** Au plus un message du commerçant tous les 7 jours (plafond du commerce, ADR-021). */
+export const walletMerchantMessageIntervalMs = 7 * 24 * 60 * 60 * 1000;
+
 /** Durée d'affichage du message au dos de la carte. */
 export const walletReminderDisplayMs = 7 * 24 * 60 * 60 * 1000;
 
 export const maximumWalletReminderAttempts = 8;
 
-export type WalletReminderErrorCode = 'WALLET_REMINDERS_INVALID';
+export type WalletReminderErrorCode = 'WALLET_REMINDERS_INVALID' | 'WALLET_MESSAGE_INVALID';
 
 export class WalletReminderError extends Error {
   constructor(
@@ -207,7 +219,6 @@ export interface ClaimedWalletReminder {
   tenantId: string;
   walletCardId: string;
   provider: WalletCardProviderKind;
-  kind: WalletReminderKind;
   attemptCount: number;
   createdAt: Date;
   settings: WalletReminderSettings;
@@ -219,8 +230,11 @@ export interface ClaimedWalletReminder {
   lastVisitAt: Date | null;
   /** Fuseau du commerce, pour la plage silencieuse. */
   timezone: string;
-  /** Consentement Wallet du client en vigueur (exigé pour l'anniversaire). */
+  kind: WalletMessageKind;
+  /** Consentement Wallet du client en vigueur (anniversaire, message du commerçant). */
   walletConsent: boolean;
+  /** Texte écrit par le commerçant (kind MERCHANT seulement). */
+  merchantMessage: WalletReminderMessage | null;
 }
 
 export type WalletReminderDecision =
@@ -241,7 +255,8 @@ export type WalletReminderDecision =
         | 'WALLET_CARD_INACTIVE'
         | 'WALLET_REWARD_NOT_AVAILABLE'
         | 'WALLET_CUSTOMER_CAME_BACK'
-        | 'WALLET_CONSENT_MISSING';
+        | 'WALLET_CONSENT_MISSING'
+        | 'WALLET_MESSAGE_MISSING';
     };
 
 /** Décision prise juste avant l'envoi, sur l'état relu de la carte. */
@@ -251,14 +266,21 @@ export function decideWalletReminder(input: {
   now: Date;
 }): WalletReminderDecision {
   const { reminder, content, now } = input;
-  if (!walletReminderEnabled(reminder.kind, reminder.settings))
+  // Le message du commerçant est un envoi explicite : aucun réglage de relance ne le coupe.
+  if (reminder.kind !== 'MERCHANT' && !walletReminderEnabled(reminder.kind, reminder.settings))
     return { action: 'SKIP', code: 'WALLET_REMINDER_DISABLED' };
   const lifetime =
-    reminder.kind === 'BIRTHDAY' ? walletBirthdayReminderLifetimeMs : walletReminderLifetimeMs;
+    reminder.kind === 'BIRTHDAY'
+      ? walletBirthdayReminderLifetimeMs
+      : reminder.kind === 'MERCHANT'
+        ? walletMerchantMessageLifetimeMs
+        : walletReminderLifetimeMs;
   if (now.getTime() - reminder.createdAt.getTime() > lifetime)
     return { action: 'SKIP', code: 'WALLET_REMINDER_EXPIRED' };
-  if (reminder.kind === 'BIRTHDAY' && !reminder.walletConsent)
+  if ((reminder.kind === 'BIRTHDAY' || reminder.kind === 'MERCHANT') && !reminder.walletConsent)
     return { action: 'SKIP', code: 'WALLET_CONSENT_MISSING' };
+  if (reminder.kind === 'MERCHANT' && reminder.merchantMessage === null)
+    return { action: 'SKIP', code: 'WALLET_MESSAGE_MISSING' };
   if (content.state !== 'ACTIVE') return { action: 'SKIP', code: 'WALLET_CARD_INACTIVE' };
   if (reminder.kind === 'REWARD_READY' && content.withdrawalCode === null)
     return { action: 'SKIP', code: 'WALLET_REWARD_NOT_AVAILABLE' };
@@ -376,4 +398,92 @@ export function normalizeBirthday(value: Birthday): Birthday {
   )
     throw new WalletReminderError('WALLET_REMINDERS_INVALID', 'Birthday is not a valid day.');
   return { month: value.month, day: value.day };
+}
+
+/** Message écrit par le commerçant (FID-89) : titre et texte courts, sans mise en forme. */
+export const walletMerchantMessageLimits = Object.freeze({ header: 40, body: 200 });
+
+/** Nettoie et vérifie le message du commerçant ; lève WALLET_MESSAGE_INVALID sinon. */
+export function normalizeWalletMerchantMessage(value: {
+  header: string;
+  body: string;
+}): WalletReminderMessage {
+  const clean = (text: string) => text.replace(/\s+/gu, ' ').trim();
+  const header = clean(value.header);
+  const body = clean(value.body);
+  // Les retours à la ligne et tabulations deviennent des espaces ; les autres caractères de
+  // contrôle sont refusés.
+  // eslint-disable-next-line no-control-regex
+  if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/u.test(value.header + value.body))
+    throw new WalletReminderError('WALLET_MESSAGE_INVALID', 'Control characters are not allowed.');
+  const headerLength = [...header].length;
+  const bodyLength = [...body].length;
+  if (headerLength < 1 || headerLength > walletMerchantMessageLimits.header)
+    throw new WalletReminderError(
+      'WALLET_MESSAGE_INVALID',
+      `The title must have 1 to ${walletMerchantMessageLimits.header} characters.`,
+    );
+  if (bodyLength < 1 || bodyLength > walletMerchantMessageLimits.body)
+    throw new WalletReminderError(
+      'WALLET_MESSAGE_INVALID',
+      `The text must have 1 to ${walletMerchantMessageLimits.body} characters.`,
+    );
+  return { header, body };
+}
+
+/** Date à partir de laquelle le commerce peut envoyer son prochain message. */
+export function nextWalletMerchantMessageAt(lastSentAt: Date | null, now: Date): Date | null {
+  if (lastSentAt === null) return null;
+  const next = new Date(lastSentAt.getTime() + walletMerchantMessageIntervalMs);
+  return next > now ? next : null;
+}
+
+export interface WalletMerchantMessageSummary {
+  id: string;
+  header: string;
+  body: string;
+  createdAt: Date;
+  /** Cartes visées au moment de l'envoi. */
+  recipients: number;
+  /** Cartes qui ont effectivement reçu le message. */
+  delivered: number;
+}
+
+export interface WalletMerchantMessagesOverview {
+  merchantName: string;
+  /** Cartes Google actives avec le consentement WALLET, qui recevraient un message maintenant. */
+  audience: number;
+  /** null si un message peut partir maintenant. */
+  nextAllowedAt: Date | null;
+  recent: WalletMerchantMessageSummary[];
+}
+
+export type SendWalletMerchantMessageResult =
+  | { status: 'SENT'; recipients: number }
+  | { status: 'TOO_SOON' }
+  /** Aucun client n'a donné son consentement WALLET : rien n'est envoyé ni compté. */
+  | { status: 'NO_AUDIENCE' };
+
+export interface WalletMerchantMessageRepository {
+  overview(tenantId: string, now: Date): Promise<WalletMerchantMessagesOverview>;
+  send(input: {
+    tenantId: string;
+    id: string;
+    message: WalletReminderMessage;
+    staffMembershipId: string;
+    now: Date;
+  }): Promise<SendWalletMerchantMessageResult>;
+}
+
+/** Texte envoyé pour une relance réservée : celui du commerçant, ou le texte par défaut. */
+export function walletMessageFor(
+  reminder: Pick<ClaimedWalletReminder, 'kind' | 'merchantMessage'>,
+  content: WalletCardContent,
+): WalletReminderMessage {
+  if (reminder.kind === 'MERCHANT') {
+    if (!reminder.merchantMessage)
+      throw new WalletReminderError('WALLET_MESSAGE_INVALID', 'The merchant message is missing.');
+    return reminder.merchantMessage;
+  }
+  return renderWalletReminder(reminder.kind, content);
 }

@@ -1,5 +1,6 @@
 import {
   buildWalletCardContent,
+  normalizeWalletMerchantMessage,
   normalizeWalletReminderSettings,
   renderWalletReminder,
   walletReminderKinds,
@@ -8,6 +9,8 @@ import {
   type WalletReminderOverview,
   type WalletReminderSettings,
   type WalletReminderSettingsRepository,
+  type WalletMerchantMessageRepository,
+  type WalletMerchantMessagesOverview,
 } from '@fideleo/domain';
 
 /**
@@ -77,6 +80,67 @@ export class UpdateWalletReminders {
       staffMembershipId: command.staffMembershipId,
       now,
     });
+    return this.dependencies.repository.overview(command.tenantId, now);
+  }
+}
+
+/** Message du commerçant sur la carte Wallet (FID-89, ADR-021). */
+export class GetWalletMerchantMessages {
+  constructor(
+    private readonly dependencies: {
+      repository: WalletMerchantMessageRepository;
+      now: () => Date;
+    },
+  ) {}
+
+  execute(tenantId: string): Promise<WalletMerchantMessagesOverview> {
+    return this.dependencies.repository.overview(tenantId, this.dependencies.now());
+  }
+}
+
+export type WalletMerchantMessageRefusal = 'WALLET_MESSAGE_TOO_SOON' | 'WALLET_MESSAGE_NO_AUDIENCE';
+
+export class WalletMerchantMessageRefused extends Error {
+  constructor(
+    readonly code: WalletMerchantMessageRefusal,
+    readonly nextAllowedAt: Date | null,
+  ) {
+    super(code);
+    this.name = 'WalletMerchantMessageRefused';
+  }
+}
+
+export class SendWalletMerchantMessage {
+  constructor(
+    private readonly dependencies: {
+      repository: WalletMerchantMessageRepository;
+      now: () => Date;
+      newId: () => string;
+    },
+  ) {}
+
+  /** Envoie le message ; lève WalletReminderError (texte) ou WalletMerchantMessageRefused. */
+  async execute(command: {
+    tenantId: string;
+    staffMembershipId: string;
+    header: string;
+    body: string;
+  }): Promise<WalletMerchantMessagesOverview> {
+    const message = normalizeWalletMerchantMessage(command);
+    const now = this.dependencies.now();
+    const result = await this.dependencies.repository.send({
+      tenantId: command.tenantId,
+      id: this.dependencies.newId(),
+      message,
+      staffMembershipId: command.staffMembershipId,
+      now,
+    });
+    if (result.status === 'TOO_SOON') {
+      const overview = await this.dependencies.repository.overview(command.tenantId, now);
+      throw new WalletMerchantMessageRefused('WALLET_MESSAGE_TOO_SOON', overview.nextAllowedAt);
+    }
+    if (result.status === 'NO_AUDIENCE')
+      throw new WalletMerchantMessageRefused('WALLET_MESSAGE_NO_AUDIENCE', null);
     return this.dependencies.repository.overview(command.tenantId, now);
   }
 }

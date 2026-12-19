@@ -5,8 +5,11 @@ import {
   decideWalletReminder,
   normalizeBirthday,
   defaultWalletReminderSettings,
+  normalizeWalletMerchantMessage,
   normalizeWalletReminderSettings,
+  nextWalletMerchantMessageAt,
   renderWalletReminder,
+  walletMessageFor,
   walletReminderRetryDelayMs,
   type ClaimedWalletReminder,
 } from './reminders';
@@ -44,6 +47,7 @@ function reminder(overrides: Partial<ClaimedWalletReminder> = {}): ClaimedWallet
     lastVisitAt: null,
     timezone: 'Africa/Casablanca',
     walletConsent: false,
+    merchantMessage: null,
     ...overrides,
   };
 }
@@ -266,5 +270,74 @@ describe('Wallet reminder decision', () => {
     expect(walletReminderRetryDelayMs(0)).toBe(300_000);
     expect(walletReminderRetryDelayMs(1)).toBe(600_000);
     expect(walletReminderRetryDelayMs(20)).toBe(6 * 60 * 60 * 1000);
+  });
+});
+
+describe('Merchant message on the Wallet card (FID-89)', () => {
+  const content = buildWalletCardContent(source);
+  const message = {
+    header: 'Offre du jour',
+    body: 'Un café offert pour deux achetés, aujourd’hui.',
+  };
+  const merchant = (overrides: Partial<ClaimedWalletReminder> = {}) =>
+    reminder({ kind: 'MERCHANT', walletConsent: true, merchantMessage: message, ...overrides });
+
+  it('sends the merchant text only with the WALLET consent, whatever the reminder settings', () => {
+    const settings = {
+      ...defaultWalletReminderSettings,
+      welcomeEnabled: false,
+      rewardReadyEnabled: false,
+      winbackEnabled: false,
+      birthdayEnabled: false,
+    };
+    expect(decideWalletReminder({ reminder: merchant({ settings }), content, now })).toEqual({
+      action: 'SEND',
+    });
+    expect(walletMessageFor(merchant(), content)).toEqual(message);
+    expect(
+      decideWalletReminder({ reminder: merchant({ walletConsent: false }), content, now }),
+    ).toEqual({ action: 'SKIP', code: 'WALLET_CONSENT_MISSING' });
+    expect(
+      decideWalletReminder({ reminder: merchant({ merchantMessage: null }), content, now }),
+    ).toEqual({ action: 'SKIP', code: 'WALLET_MESSAGE_MISSING' });
+  });
+
+  it('keeps the per-card caps and drops a message older than 48 hours', () => {
+    expect(
+      decideWalletReminder({
+        reminder: merchant({ lastSentAt: new Date(now.getTime() - 3_600_000) }),
+        content,
+        now,
+      }),
+    ).toMatchObject({ action: 'DEFER', code: 'WALLET_REMINDER_RECENTLY_SENT' });
+    expect(
+      decideWalletReminder({
+        reminder: merchant({ createdAt: new Date(now.getTime() - 49 * 3_600_000) }),
+        content,
+        now,
+      }),
+    ).toEqual({ action: 'SKIP', code: 'WALLET_REMINDER_EXPIRED' });
+  });
+
+  it('cleans the text and refuses empty, too long or control characters', () => {
+    expect(
+      normalizeWalletMerchantMessage({ header: '  Offre\n du jour ', body: 'Café\toffert' }),
+    ).toEqual({ header: 'Offre du jour', body: 'Café offert' });
+    for (const bad of [
+      { header: '', body: 'Texte' },
+      { header: 'Titre', body: ' ' },
+      { header: 'x'.repeat(41), body: 'Texte' },
+      { header: 'Titre', body: 'x'.repeat(201) },
+      { header: 'Titre\u0007', body: 'Texte' },
+    ])
+      expect(() => normalizeWalletMerchantMessage(bad)).toThrow(WalletReminderError);
+  });
+
+  it('allows one merchant message every 7 days', () => {
+    expect(nextWalletMerchantMessageAt(null, now)).toBeNull();
+    expect(nextWalletMerchantMessageAt(new Date(now.getTime() - 2 * day), now)).toEqual(
+      new Date(now.getTime() + 5 * day),
+    );
+    expect(nextWalletMerchantMessageAt(new Date(now.getTime() - 7 * day), now)).toBeNull();
   });
 });
