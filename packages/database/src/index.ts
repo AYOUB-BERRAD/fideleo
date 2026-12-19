@@ -28,6 +28,7 @@ export { PostgresWalletCardRepository } from './wallet-cards';
 export { PostgresWalletCardSyncRepository } from './wallet-card-sync';
 export {
   PostgresMembershipBirthdayRepository,
+  PostgresWalletMerchantMessageRepository,
   PostgresWalletReminderRepository,
   PostgresWalletReminderSettingsRepository,
   type SetBirthdayResult,

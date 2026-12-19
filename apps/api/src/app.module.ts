@@ -68,6 +68,7 @@ import {
   BusinessResultsDependencies,
 } from './business-results.controller';
 import {
+  WalletMerchantMessagesController,
   WalletRemindersController,
   WalletRemindersDependencies,
 } from './wallet-reminders.controller';
@@ -264,6 +265,7 @@ export class AppModule {
         PlatformController,
         BusinessResultsController,
         WalletRemindersController,
+        WalletMerchantMessagesController,
         TenantsController,
         StoresController,
         ProgramsController,

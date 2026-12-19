@@ -9,6 +9,7 @@ import { withCustomerTransaction, withTenantTransaction } from './tenant-context
 import { PostgresWalletCardRepository } from './wallet-cards';
 import {
   PostgresMembershipBirthdayRepository,
+  PostgresWalletMerchantMessageRepository,
   PostgresWalletReminderRepository,
   PostgresWalletReminderSettingsRepository,
 } from './wallet-reminders';
@@ -36,6 +37,7 @@ describe('PostgreSQL Wallet reminders (FID-88)', () => {
   const settings = new PostgresWalletReminderSettingsRepository(runtimePool);
   const birthdays = new PostgresMembershipBirthdayRepository(runtimePool);
   const consents = new PostgresConsentRepository(runtimePool);
+  const merchantMessages = new PostgresWalletMerchantMessageRepository(runtimePool);
   const tenantId = randomUUID();
   const otherTenantId = randomUUID();
   const storeId = randomUUID();
@@ -336,6 +338,123 @@ describe('PostgreSQL Wallet reminders (FID-88)', () => {
     ).rejects.toMatchObject({ code: '42501' });
     await expect(workerPool.query('SELECT * FROM wallet_reminder_setting')).rejects.toMatchObject({
       code: '42501',
+    });
+  });
+
+  it('sends the merchant message to consenting cards, once per 7 days (FID-89)', async () => {
+    const staffUserId = randomUUID();
+    const staffMembershipId = randomUUID();
+    await ownerPool.query(
+      `INSERT INTO staff_user (id, provider, subject, display_name, status, created_at, updated_at)
+       VALUES ($1, 'workos', $2, 'Gérant', 'ACTIVE', $3, $3)`,
+      [staffUserId, `${testPrefix}-staff`, setupTime],
+    );
+    await ownerPool.query(
+      `INSERT INTO staff_membership (id, tenant_id, staff_user_id, role, status, all_stores,
+         created_at, updated_at, revoked_at)
+       VALUES ($1, $2, $3, 'OWNER', 'ACTIVE', true, $4, $4, NULL)`,
+      [staffMembershipId, tenantId, staffUserId, setupTime],
+    );
+    const message = { header: 'Offre du jour', body: 'Un café offert pour deux achetés.' };
+    const sentAt = new Date(Date.now() + 60 * day);
+
+    // Sans consentement WALLET, personne ne reçoit le message : rien n'est gardé.
+    const empty = await merchantMessages.overview(tenantId, sentAt);
+    expect(empty).toMatchObject({ merchantName: 'Café Relance', audience: 0, nextAllowedAt: null });
+    await expect(
+      merchantMessages.send({
+        tenantId,
+        id: randomUUID(),
+        message,
+        staffMembershipId,
+        now: sentAt,
+      }),
+    ).resolves.toEqual({ status: 'NO_AUDIENCE' });
+    expect((await merchantMessages.overview(tenantId, sentAt)).recent).toEqual([]);
+
+    await consents.recordForCustomer({
+      id: randomUUID(),
+      customerId,
+      membershipId,
+      channel: 'WALLET',
+      decision: 'GRANTED',
+      policyVersion: 'wallet-marketing-v1',
+      policyText: 'Texte de test.',
+      source: 'CUSTOMER_APP',
+    });
+    const nextWeek = new Date(sentAt.getTime() + minute);
+    const ready = await merchantMessages.overview(tenantId, nextWeek);
+    expect(ready).toMatchObject({ audience: 1, nextAllowedAt: null });
+    const messageId = randomUUID();
+    await expect(
+      merchantMessages.send({ tenantId, id: messageId, message, staffMembershipId, now: nextWeek }),
+    ).resolves.toEqual({ status: 'SENT', recipients: 1 });
+    const queued = await rows('MERCHANT');
+    expect(queued).toHaveLength(1);
+    expect(queued[0]!.dedupe_key).toBe(`merchant:${messageId}`);
+
+    const claimed = (
+      await reminders.claimDue({
+        owner,
+        now: new Date(nextWeek.getTime() + 1000),
+        leaseMs: 60_000,
+        limit: 100,
+      })
+    ).find((reminder) => reminder.kind === 'MERCHANT' && reminder.walletCardId === card);
+    expect(claimed).toMatchObject({ walletConsent: true, merchantMessage: message });
+    await reminders.complete({
+      reminder: claimed!,
+      owner,
+      now: new Date(nextWeek.getTime() + 2000),
+      completion: { outcome: 'SENT' },
+    });
+    const after = await merchantMessages.overview(tenantId, new Date(nextWeek.getTime() + 3000));
+    expect(after.nextAllowedAt).toEqual(new Date(nextWeek.getTime() + 7 * day));
+    expect(after.recent[0]).toMatchObject({ id: messageId, recipients: 1, delivered: 1 });
+    // Un second message attend 7 jours.
+    await expect(
+      merchantMessages.send({
+        tenantId,
+        id: randomUUID(),
+        message,
+        staffMembershipId,
+        now: new Date(nextWeek.getTime() + 6 * day),
+      }),
+    ).resolves.toEqual({ status: 'TOO_SOON' });
+
+    // Un autre commerce ne voit ni ne compte ces messages, et le client n'y a pas accès.
+    expect(await merchantMessages.overview(otherTenantId, nextWeek)).toMatchObject({
+      audience: 0,
+      recent: [],
+    });
+    await expect(
+      withCustomerTransaction(runtimePool, customerId, (client) =>
+        client.query('SELECT fideleo_send_wallet_merchant_message($1, $2, $3, $4, $5)', [
+          randomUUID(),
+          'x',
+          'y',
+          staffMembershipId,
+          nextWeek,
+        ]),
+      ),
+    ).rejects.toMatchObject({ code: '42501' });
+    // La table reste en lecture seule pour le runtime.
+    await expect(
+      withTenantTransaction(runtimePool, tenantId, (client) =>
+        client.query('DELETE FROM wallet_merchant_message'),
+      ),
+    ).rejects.toMatchObject({ code: '42501' });
+
+    // Retire le consentement pour laisser le test d'anniversaire partir d'un état neutre.
+    await consents.recordForCustomer({
+      id: randomUUID(),
+      customerId,
+      membershipId,
+      channel: 'WALLET',
+      decision: 'DENIED',
+      policyVersion: 'wallet-marketing-v1',
+      policyText: 'Texte de test.',
+      source: 'CUSTOMER_APP',
     });
   });
 

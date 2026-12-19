@@ -3924,6 +3924,81 @@
         }
       }
     },
+    "/tenants/{tenantId}/wallet-messages": {
+      "get": {
+        "operationId": "getWalletMerchantMessages",
+        "summary": "Messages du commerçant sur la carte Wallet : clients joignables, prochain envoi possible, derniers messages (FID-89)",
+        "description": "Audience Staff. Requiert reminders.manage avec un accès tous magasins. Aucun identifiant de client.",
+        "security": [{ "workOsBearer": [] }],
+        "x-fideleo-audience": "staff",
+        "x-fideleo-permission": "reminders.manage",
+        "parameters": [{ "$ref": "#/components/parameters/TenantId" }],
+        "responses": {
+          "200": {
+            "description": "État des messages du commerce",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/WalletMerchantMessages" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "403": { "$ref": "#/components/responses/AuthorizationProblem" },
+          "422": {
+            "description": "Paramètres invalides",
+            "x-fideleo-error-codes": ["VALIDATION_FAILED"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "503": { "$ref": "#/components/responses/IdentityProviderProblem" }
+        }
+      },
+      "post": {
+        "operationId": "sendWalletMerchantMessage",
+        "summary": "Envoie un message du commerçant sur la carte Wallet des clients consentants (FID-89)",
+        "description": "Audience Staff. Requiert reminders.manage avec un accès tous magasins. Seulement les cartes Google dont le client a donné le consentement WALLET ; au plus un message tous les 7 jours par commerce ; plafonds RG-12 par carte à l'envoi.",
+        "security": [{ "workOsBearer": [] }],
+        "x-fideleo-audience": "staff",
+        "x-fideleo-permission": "reminders.manage",
+        "parameters": [{ "$ref": "#/components/parameters/TenantId" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/WalletMerchantMessageRequest" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Message mis en file ; état mis à jour",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/WalletMerchantMessages" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "403": { "$ref": "#/components/responses/AuthorizationProblem" },
+          "409": {
+            "description": "Un message a déjà été envoyé ces 7 derniers jours, ou aucun client consentant",
+            "x-fideleo-error-codes": ["WALLET_MESSAGE_TOO_SOON", "WALLET_MESSAGE_NO_AUDIENCE"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "422": {
+            "description": "Message invalide",
+            "x-fideleo-error-codes": ["VALIDATION_FAILED"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "503": { "$ref": "#/components/responses/IdentityProviderProblem" }
+        }
+      }
+    },
     "/business/pos/connections": {
       "get": {
         "operationId": "listBusinessPosConnections",
@@ -11340,6 +11415,41 @@
         },
         "additionalProperties": false
       },
+      "WalletMerchantMessageRequest": {
+        "type": "object",
+        "required": ["header", "body"],
+        "additionalProperties": false,
+        "properties": {
+          "header": { "type": "string", "minLength": 1, "maxLength": 40 },
+          "body": { "type": "string", "minLength": 1, "maxLength": 200 }
+        }
+      },
+      "WalletMerchantMessages": {
+        "type": "object",
+        "required": ["tenantId", "audience", "nextAllowedAt", "items"],
+        "additionalProperties": false,
+        "properties": {
+          "tenantId": { "type": "string", "format": "uuid" },
+          "audience": { "type": "integer", "minimum": 0 },
+          "nextAllowedAt": { "type": ["string", "null"], "format": "date-time" },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["id", "header", "body", "createdAt", "recipients", "delivered"],
+              "additionalProperties": false,
+              "properties": {
+                "id": { "type": "string", "format": "uuid" },
+                "header": { "type": "string" },
+                "body": { "type": "string" },
+                "createdAt": { "type": "string", "format": "date-time" },
+                "recipients": { "type": "integer", "minimum": 0 },
+                "delivered": { "type": "integer", "minimum": 0 }
+              }
+            }
+          }
+        }
+      },
       "MembershipBirthday": {
         "type": "object",
         "required": ["month", "day"],
@@ -12045,6 +12155,8 @@
           "SEGMENT_PREVIEW_UNAVAILABLE",
           "MEMBERSHIP_NOT_FOUND",
           "BIRTHDAY_CONSENT_REQUIRED",
+          "WALLET_MESSAGE_TOO_SOON",
+          "WALLET_MESSAGE_NO_AUDIENCE",
           "ONBOARDING_ALREADY_COMPLETED",
           "ONBOARDING_NOT_FOUND",
           "ONBOARDING_NOT_READY",
@@ -12223,6 +12335,8 @@
           "SEGMENT_PREVIEW_UNAVAILABLE": [503],
           "MEMBERSHIP_NOT_FOUND": [404],
           "BIRTHDAY_CONSENT_REQUIRED": [409],
+          "WALLET_MESSAGE_TOO_SOON": [409],
+          "WALLET_MESSAGE_NO_AUDIENCE": [409],
           "ONBOARDING_ALREADY_COMPLETED": [409],
           "ONBOARDING_NOT_FOUND": [404],
           "ONBOARDING_NOT_READY": [409],

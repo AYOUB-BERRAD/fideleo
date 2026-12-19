@@ -4,11 +4,16 @@ import {
   type WalletReminderOverview,
   type WalletReminderSettings,
   type WalletReminderSettingsRepository,
+  type SendWalletMerchantMessageResult,
+  type WalletMerchantMessageRepository,
+  type WalletMerchantMessagesOverview,
 } from '@fideleo/domain';
 import { describe, expect, it } from 'vitest';
 import {
   GetWalletReminders,
+  SendWalletMerchantMessage,
   UpdateWalletReminders,
+  WalletMerchantMessageRefused,
   walletReminderPreviews,
 } from './wallet-reminders';
 
@@ -96,5 +101,63 @@ describe('Wallet reminder settings (FID-88)', () => {
         },
       },
     ]);
+  });
+});
+
+describe('Merchant message on the Wallet card (FID-89)', () => {
+  class MemoryMessages implements WalletMerchantMessageRepository {
+    sent: unknown[] = [];
+    result: SendWalletMerchantMessageResult = { status: 'SENT', recipients: 12 };
+    next: Date | null = null;
+    async overview(): Promise<WalletMerchantMessagesOverview> {
+      return { merchantName: 'Café Atlas', audience: 12, nextAllowedAt: this.next, recent: [] };
+    }
+    async send(input: unknown) {
+      this.sent.push(input);
+      return this.result;
+    }
+  }
+  const dependencies = (repository: MemoryMessages) => ({
+    repository,
+    now: () => now,
+    newId: () => 'b2a1c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d',
+  });
+  const command = {
+    tenantId,
+    staffMembershipId: '40000000-0000-4000-8000-000000000001',
+    header: ' Offre du jour ',
+    body: 'Un café offert pour deux achetés.',
+  };
+
+  it('cleans the text and sends it once', async () => {
+    const repository = new MemoryMessages();
+    await new SendWalletMerchantMessage(dependencies(repository)).execute(command);
+    expect(repository.sent).toEqual([
+      {
+        tenantId,
+        id: 'b2a1c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d',
+        message: { header: 'Offre du jour', body: 'Un café offert pour deux achetés.' },
+        staffMembershipId: command.staffMembershipId,
+        now,
+      },
+    ]);
+  });
+
+  it('refuses an invalid text before any write, and reports the weekly cap', async () => {
+    const repository = new MemoryMessages();
+    await expect(
+      new SendWalletMerchantMessage(dependencies(repository)).execute({ ...command, header: '' }),
+    ).rejects.toBeInstanceOf(WalletReminderError);
+    expect(repository.sent).toHaveLength(0);
+
+    repository.result = { status: 'TOO_SOON' };
+    repository.next = new Date('2026-12-20T10:00:00.000Z');
+    await expect(
+      new SendWalletMerchantMessage(dependencies(repository)).execute(command),
+    ).rejects.toMatchObject({ code: 'WALLET_MESSAGE_TOO_SOON', nextAllowedAt: repository.next });
+    repository.result = { status: 'NO_AUDIENCE' };
+    await expect(
+      new SendWalletMerchantMessage(dependencies(repository)).execute(command),
+    ).rejects.toBeInstanceOf(WalletMerchantMessageRefused);
   });
 });

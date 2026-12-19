@@ -1591,6 +1591,40 @@ export const walletRemindersResponseSchema = z
   .strict();
 export type WalletRemindersResponse = z.infer<typeof walletRemindersResponseSchema>;
 
+/** Message du commerçant sur la carte Wallet (FID-89, ADR-021). */
+export const walletMerchantMessageRequestSchema = z
+  .object({
+    header: z.string().min(1).max(40),
+    body: z.string().min(1).max(200),
+  })
+  .strict();
+export type WalletMerchantMessageRequest = z.infer<typeof walletMerchantMessageRequestSchema>;
+
+export function parseWalletMerchantMessageRequest(value: unknown): WalletMerchantMessageRequest {
+  return walletMerchantMessageRequestSchema.parse(value);
+}
+
+export const walletMerchantMessagesResponseSchema = z
+  .object({
+    tenantId: z.guid(),
+    audience: resultsCount,
+    nextAllowedAt: isoDateTime().nullable(),
+    items: z.array(
+      z
+        .object({
+          id: z.guid(),
+          header: z.string(),
+          body: z.string(),
+          createdAt: isoDateTime(),
+          recipients: resultsCount,
+          delivered: resultsCount,
+        })
+        .strict(),
+    ),
+  })
+  .strict();
+export type WalletMerchantMessagesResponse = z.infer<typeof walletMerchantMessagesResponseSchema>;
+
 /** Date d'anniversaire du client pour un commerce (FID-88 étape 2, ADR-020 §8). */
 export const membershipBirthdaySchema = z
   .object({
@@ -1872,6 +1906,8 @@ export const apiErrorCodeValues = [
   'SEGMENT_PREVIEW_UNAVAILABLE',
   'MEMBERSHIP_NOT_FOUND',
   'BIRTHDAY_CONSENT_REQUIRED',
+  'WALLET_MESSAGE_TOO_SOON',
+  'WALLET_MESSAGE_NO_AUDIENCE',
   'ONBOARDING_ALREADY_COMPLETED',
   'ONBOARDING_NOT_FOUND',
   'ONBOARDING_NOT_READY',
@@ -2055,6 +2091,8 @@ export const apiErrorStatuses = {
   SEGMENT_PREVIEW_UNAVAILABLE: [503],
   MEMBERSHIP_NOT_FOUND: [404],
   BIRTHDAY_CONSENT_REQUIRED: [409],
+  WALLET_MESSAGE_TOO_SOON: [409],
+  WALLET_MESSAGE_NO_AUDIENCE: [409],
   ONBOARDING_ALREADY_COMPLETED: [409],
   ONBOARDING_NOT_FOUND: [404],
   ONBOARDING_NOT_READY: [409],
