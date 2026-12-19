@@ -43,6 +43,17 @@ describe('staff authorization policy', () => {
     expect(() => assertStaffAuthorized(access('OWNER', true, []), 'results.read')).not.toThrow();
   });
 
+  it('keeps Wallet reminders tenant-wide and away from cashiers and analysts (FID-88)', () => {
+    expect(permissionsForRole('CASHIER').has('reminders.manage')).toBe(false);
+    expect(permissionsForRole('ANALYST').has('reminders.manage')).toBe(false);
+    expect(() =>
+      assertStaffAuthorized(access('MANAGER', false, ['store-a']), 'reminders.manage'),
+    ).toThrow(StaffAccessError);
+    expect(() =>
+      assertStaffAuthorized(access('MARKETING', true, []), 'reminders.manage'),
+    ).not.toThrow();
+  });
+
   it.each([
     ['OWNER', true, 'stores.manage'],
     ['MANAGER', false, 'loyalty.adjust'],
@@ -53,6 +64,10 @@ describe('staff authorization policy', () => {
     ['OWNER', true, 'results.read'],
     ['MANAGER', false, 'results.read'],
     ['ANALYST', false, 'results.read'],
+    // FID-88 : relances Wallet du commerce.
+    ['OWNER', true, 'reminders.manage'],
+    ['MANAGER', false, 'reminders.manage'],
+    ['MARKETING', false, 'reminders.manage'],
   ] as const)('applies the %s role permissions', (role, allStores, permission) => {
     expect(permissionsForRole(role).has(permission)).toBe(true);
     expect(() =>

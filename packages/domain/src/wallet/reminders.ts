@@ -1,0 +1,329 @@
+import type { WalletCardContent, WalletCardProviderKind } from './loyalty-card';
+
+/**
+ * Relances automatiques sur la carte Wallet (FID-88, lot A2, ADR-020).
+ *
+ * Un message s'affiche au dos de la carte et déclenche une notification sur le téléphone du
+ * client. Fideleo n'envoie que trois messages de service, jamais une offre :
+ *
+ * - WELCOME : la carte vient d'être ajoutée ;
+ * - REWARD_READY : une récompense est disponible (une fois par cycle de retrait) ;
+ * - WINBACK : aucune visite acceptée depuis X jours (une fois par absence).
+ *
+ * PostgreSQL décide ce qui est dû (avec une clé de dédoublonnage) ; ce module décide, au moment
+ * de l'envoi, si le message part encore et compose son texte.
+ */
+
+export const walletReminderKinds = ['WELCOME', 'REWARD_READY', 'WINBACK'] as const;
+export type WalletReminderKind = (typeof walletReminderKinds)[number];
+
+export interface WalletReminderSettings {
+  welcomeEnabled: boolean;
+  rewardReadyEnabled: boolean;
+  winbackEnabled: boolean;
+  /** Jours sans visite acceptée avant la relance « client absent ». */
+  winbackDays: number;
+}
+
+export const minimumWinbackDays = 14;
+export const maximumWinbackDays = 180;
+
+/** Réglages appliqués tant que le commerçant n'a rien changé. */
+export const defaultWalletReminderSettings: Readonly<WalletReminderSettings> = Object.freeze({
+  welcomeEnabled: true,
+  rewardReadyEnabled: true,
+  winbackEnabled: true,
+  winbackDays: 30,
+});
+
+/** Au plus une relance automatique par carte et par 24 h (Google en autorise 3). */
+export const walletReminderMinimumGapMs = 24 * 60 * 60 * 1000;
+
+/** Au plus 3 relances par carte sur 7 jours glissants (RG-12). */
+export const maximumWalletRemindersPerWeek = 3;
+
+/** Plage silencieuse locale (RG-12) : aucune notification de 21 h à 9 h. */
+export const walletReminderQuietHours = Object.freeze({ from: 21, to: 9 });
+
+function localHour(at: Date, timezone: string): number {
+  let zone = timezone;
+  try {
+    new Intl.DateTimeFormat('en-GB', { timeZone: zone });
+  } catch {
+    zone = 'Africa/Casablanca';
+  }
+  const hour = new Intl.DateTimeFormat('en-GB', {
+    timeZone: zone,
+    hour: '2-digit',
+    hourCycle: 'h23',
+  }).format(at);
+  return Number(hour);
+}
+
+function inQuietHours(at: Date, timezone: string): boolean {
+  const hour = localHour(at, timezone);
+  return hour >= walletReminderQuietHours.from || hour < walletReminderQuietHours.to;
+}
+
+/** Premier quart d'heure après la plage silencieuse (au plus 13 h plus tard). */
+function endOfQuietHours(at: Date, timezone: string): Date {
+  const step = 15 * 60 * 1000;
+  let candidate = new Date(Math.floor(at.getTime() / step) * step + step);
+  for (let index = 0; index < 13 * 4 && inQuietHours(candidate, timezone); index++)
+    candidate = new Date(candidate.getTime() + step);
+  return candidate;
+}
+
+/** Une relance qui n'a pas pu partir dans la semaine n'a plus de sens : elle est abandonnée. */
+export const walletReminderLifetimeMs = 7 * 24 * 60 * 60 * 1000;
+
+/** Durée d'affichage du message au dos de la carte. */
+export const walletReminderDisplayMs = 7 * 24 * 60 * 60 * 1000;
+
+export const maximumWalletReminderAttempts = 8;
+
+export type WalletReminderErrorCode = 'WALLET_REMINDERS_INVALID';
+
+export class WalletReminderError extends Error {
+  constructor(
+    readonly code: WalletReminderErrorCode,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'WalletReminderError';
+  }
+}
+
+export function normalizeWalletReminderSettings(
+  value: WalletReminderSettings,
+): WalletReminderSettings {
+  for (const field of ['welcomeEnabled', 'rewardReadyEnabled', 'winbackEnabled'] as const)
+    if (typeof value[field] !== 'boolean')
+      throw new WalletReminderError('WALLET_REMINDERS_INVALID', `${field} must be a boolean.`);
+  if (
+    !Number.isInteger(value.winbackDays) ||
+    value.winbackDays < minimumWinbackDays ||
+    value.winbackDays > maximumWinbackDays
+  )
+    throw new WalletReminderError(
+      'WALLET_REMINDERS_INVALID',
+      `winbackDays must be an integer from ${minimumWinbackDays} to ${maximumWinbackDays}.`,
+    );
+  return {
+    welcomeEnabled: value.welcomeEnabled,
+    rewardReadyEnabled: value.rewardReadyEnabled,
+    winbackEnabled: value.winbackEnabled,
+    winbackDays: value.winbackDays,
+  };
+}
+
+export function walletReminderEnabled(
+  kind: WalletReminderKind,
+  settings: WalletReminderSettings,
+): boolean {
+  if (kind === 'WELCOME') return settings.welcomeEnabled;
+  if (kind === 'REWARD_READY') return settings.rewardReadyEnabled;
+  return settings.winbackEnabled;
+}
+
+export interface WalletReminderMessage {
+  header: string;
+  body: string;
+}
+
+const maximumHeaderLength = 60;
+const maximumBodyLength = 200;
+
+function shorten(value: string, max: number): string {
+  const characters = [...value];
+  return characters.length <= max ? value : `${characters.slice(0, max - 1).join('')}…`;
+}
+
+function units(content: WalletCardContent): string {
+  if (content.stamps) return `${content.stamps.filled}/${content.stamps.total} tampons`;
+  const plural = content.balanceValue === '0' || content.balanceValue === '1' ? '' : 's';
+  return content.mode === 'VISITS'
+    ? `${content.balanceValue} tampon${plural}`
+    : `${content.balanceValue} point${plural}`;
+}
+
+/**
+ * Textes par défaut (validés par ayoub le 17/12). Neutres : aucune offre, aucune
+ * promesse ; ils ne parlent que de la carte du client.
+ */
+export function renderWalletReminder(
+  kind: WalletReminderKind,
+  content: WalletCardContent,
+): WalletReminderMessage {
+  const merchant = content.merchantName;
+  let message: WalletReminderMessage;
+  if (kind === 'WELCOME') {
+    message = {
+      header: `Bienvenue chez ${merchant}`,
+      body: `Votre carte est prête. Montrez-la à chaque passage pour cumuler vos ${
+        content.mode === 'VISITS' ? 'tampons' : 'points'
+      }.`,
+    };
+  } else if (kind === 'REWARD_READY') {
+    const reward = content.nextRewardLabel?.replace(/ : disponible$/u, '') ?? 'Votre récompense';
+    message = {
+      header: 'Votre récompense est prête',
+      body: `${reward} vous attend chez ${merchant}. Donnez votre code de retrait au comptoir.`,
+    };
+  } else {
+    message = {
+      header: `${merchant} pense à vous`,
+      body: `Cela fait un moment ! Votre carte vous attend avec ${units(content)}.`,
+    };
+  }
+  return {
+    header: shorten(message.header, maximumHeaderLength),
+    body: shorten(message.body, maximumBodyLength),
+  };
+}
+
+/** Relance réservée par le worker, avec ce qu'il faut pour décider de l'envoi. */
+export interface ClaimedWalletReminder {
+  id: string;
+  tenantId: string;
+  walletCardId: string;
+  provider: WalletCardProviderKind;
+  kind: WalletReminderKind;
+  attemptCount: number;
+  createdAt: Date;
+  settings: WalletReminderSettings;
+  /** Dernière relance envoyée sur cette carte, toutes sortes confondues. */
+  lastSentAt: Date | null;
+  /** Relances envoyées sur cette carte pendant les 7 derniers jours. */
+  sentLast7Days: number;
+  /** Dernière visite acceptée de la Membership (relance « client absent »). */
+  lastVisitAt: Date | null;
+  /** Fuseau du commerce, pour la plage silencieuse. */
+  timezone: string;
+}
+
+export type WalletReminderDecision =
+  | { action: 'SEND' }
+  | {
+      action: 'DEFER';
+      until: Date;
+      code:
+        | 'WALLET_REMINDER_RECENTLY_SENT'
+        | 'WALLET_REMINDER_WEEKLY_CAP'
+        | 'WALLET_REMINDER_QUIET_HOURS';
+    }
+  | {
+      action: 'SKIP';
+      code:
+        | 'WALLET_REMINDER_DISABLED'
+        | 'WALLET_REMINDER_EXPIRED'
+        | 'WALLET_CARD_INACTIVE'
+        | 'WALLET_REWARD_NOT_AVAILABLE'
+        | 'WALLET_CUSTOMER_CAME_BACK';
+    };
+
+/** Décision prise juste avant l'envoi, sur l'état relu de la carte. */
+export function decideWalletReminder(input: {
+  reminder: ClaimedWalletReminder;
+  content: WalletCardContent;
+  now: Date;
+}): WalletReminderDecision {
+  const { reminder, content, now } = input;
+  if (!walletReminderEnabled(reminder.kind, reminder.settings))
+    return { action: 'SKIP', code: 'WALLET_REMINDER_DISABLED' };
+  if (now.getTime() - reminder.createdAt.getTime() > walletReminderLifetimeMs)
+    return { action: 'SKIP', code: 'WALLET_REMINDER_EXPIRED' };
+  if (content.state !== 'ACTIVE') return { action: 'SKIP', code: 'WALLET_CARD_INACTIVE' };
+  if (reminder.kind === 'REWARD_READY' && content.withdrawalCode === null)
+    return { action: 'SKIP', code: 'WALLET_REWARD_NOT_AVAILABLE' };
+  if (
+    reminder.kind === 'WINBACK' &&
+    (reminder.lastVisitAt === null ||
+      now.getTime() - reminder.lastVisitAt.getTime() <
+        reminder.settings.winbackDays * 24 * 60 * 60 * 1000)
+  )
+    return { action: 'SKIP', code: 'WALLET_CUSTOMER_CAME_BACK' };
+  if (
+    reminder.lastSentAt !== null &&
+    now.getTime() - reminder.lastSentAt.getTime() < walletReminderMinimumGapMs
+  )
+    return {
+      action: 'DEFER',
+      until: new Date(reminder.lastSentAt.getTime() + walletReminderMinimumGapMs),
+      code: 'WALLET_REMINDER_RECENTLY_SENT',
+    };
+  if (reminder.sentLast7Days >= maximumWalletRemindersPerWeek)
+    return {
+      action: 'DEFER',
+      until: new Date(now.getTime() + walletReminderMinimumGapMs),
+      code: 'WALLET_REMINDER_WEEKLY_CAP',
+    };
+  if (inQuietHours(now, reminder.timezone))
+    return {
+      action: 'DEFER',
+      until: endOfQuietHours(now, reminder.timezone),
+      code: 'WALLET_REMINDER_QUIET_HOURS',
+    };
+  return { action: 'SEND' };
+}
+
+export type WalletReminderCompletion =
+  | { outcome: 'SENT' }
+  | { outcome: 'RETRY'; code: string; retryAt: Date }
+  | { outcome: 'SKIPPED'; code: string }
+  | { outcome: 'FAILED'; code: string };
+
+export interface WalletReminderRepository {
+  /** Crée les relances « client absent » dues (idempotent), au plus `limit`. */
+  enqueueWinbacks(input: { now: Date; limit: number }): Promise<number>;
+  /** Demande la relance « récompense prête » du cycle de retrait en cours (idempotent). */
+  enqueueRewardReady(input: {
+    walletCardId: string;
+    provider: WalletCardProviderKind;
+    now: Date;
+  }): Promise<void>;
+  claimDue(input: {
+    owner: string;
+    now: Date;
+    leaseMs: number;
+    limit: number;
+  }): Promise<ClaimedWalletReminder[]>;
+  /** Contenu actuel de la carte (sans code), ou null si elle n'existe plus. */
+  loadContent(reminder: ClaimedWalletReminder, now: Date): Promise<WalletCardContent | null>;
+  complete(input: {
+    reminder: ClaimedWalletReminder;
+    owner: string;
+    now: Date;
+    completion: WalletReminderCompletion;
+  }): Promise<void>;
+}
+
+/** Délai entre essais : 5 min, 10 min, 20 min… jusqu'à 6 h. */
+export function walletReminderRetryDelayMs(attemptCount: number): number {
+  const exponent = Math.max(0, Math.min(attemptCount, 20));
+  return Math.min(5 * 60_000 * 2 ** exponent, 6 * 60 * 60 * 1000);
+}
+
+/** Relances envoyées par sorte, sur une période (écran du commerçant). */
+export interface WalletReminderCounts {
+  welcome: number;
+  rewardReady: number;
+  winback: number;
+}
+
+export interface WalletReminderOverview {
+  /** Nom du commerce, pour l'aperçu des textes. */
+  merchantName: string;
+  settings: WalletReminderSettings;
+  sentLast30Days: WalletReminderCounts;
+}
+
+export interface WalletReminderSettingsRepository {
+  overview(tenantId: string, now: Date): Promise<WalletReminderOverview>;
+  save(input: {
+    tenantId: string;
+    settings: WalletReminderSettings;
+    staffMembershipId: string | null;
+    now: Date;
+  }): Promise<void>;
+}

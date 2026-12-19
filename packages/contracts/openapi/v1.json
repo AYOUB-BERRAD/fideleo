@@ -3753,6 +3753,74 @@
         }
       }
     },
+    "/tenants/{tenantId}/wallet-reminders": {
+      "get": {
+        "operationId": "getWalletReminders",
+        "summary": "Réglages des relances Wallet automatiques, aperçu des textes et relances envoyées sur 30 jours (FID-88)",
+        "description": "Audience Staff. Requiert reminders.manage avec un accès tous magasins. Réglages par défaut tant que le commerce n'a rien enregistré. Aucun identifiant de client.",
+        "security": [{ "workOsBearer": [] }],
+        "x-fideleo-audience": "staff",
+        "x-fideleo-permission": "reminders.manage",
+        "parameters": [{ "$ref": "#/components/parameters/TenantId" }],
+        "responses": {
+          "200": {
+            "description": "Réglages, aperçus et compteurs",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/WalletReminders" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "403": { "$ref": "#/components/responses/AuthorizationProblem" },
+          "422": {
+            "description": "Paramètres invalides",
+            "x-fideleo-error-codes": ["VALIDATION_FAILED"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "503": { "$ref": "#/components/responses/IdentityProviderProblem" }
+        }
+      },
+      "put": {
+        "operationId": "updateWalletReminders",
+        "summary": "Enregistre les réglages des relances Wallet automatiques (FID-88)",
+        "description": "Audience Staff. Requiert reminders.manage avec un accès tous magasins. Remplace tous les réglages ; winbackDays de 14 à 180.",
+        "security": [{ "workOsBearer": [] }],
+        "x-fideleo-audience": "staff",
+        "x-fideleo-permission": "reminders.manage",
+        "parameters": [{ "$ref": "#/components/parameters/TenantId" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/WalletReminderSettings" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Réglages enregistrés, aperçus et compteurs",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/WalletReminders" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "403": { "$ref": "#/components/responses/AuthorizationProblem" },
+          "422": {
+            "description": "Réglages invalides",
+            "x-fideleo-error-codes": ["VALIDATION_FAILED"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "503": { "$ref": "#/components/responses/IdentityProviderProblem" }
+        }
+      }
+    },
     "/business/pos/connections": {
       "get": {
         "operationId": "listBusinessPosConnections",
@@ -11098,6 +11166,49 @@
           "nonce": { "type": "string", "pattern": "^[A-Za-z0-9_-]{32}$" }
         },
         "additionalProperties": false
+      },
+      "WalletReminderSettings": {
+        "type": "object",
+        "required": ["welcomeEnabled", "rewardReadyEnabled", "winbackEnabled", "winbackDays"],
+        "additionalProperties": false,
+        "properties": {
+          "welcomeEnabled": { "type": "boolean" },
+          "rewardReadyEnabled": { "type": "boolean" },
+          "winbackEnabled": { "type": "boolean" },
+          "winbackDays": { "type": "integer", "minimum": 14, "maximum": 180 }
+        }
+      },
+      "WalletReminders": {
+        "type": "object",
+        "required": ["tenantId", "settings", "previews", "sentLast30Days"],
+        "additionalProperties": false,
+        "properties": {
+          "tenantId": { "type": "string", "format": "uuid" },
+          "settings": { "$ref": "#/components/schemas/WalletReminderSettings" },
+          "previews": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["kind", "header", "body"],
+              "additionalProperties": false,
+              "properties": {
+                "kind": { "type": "string", "enum": ["WELCOME", "REWARD_READY", "WINBACK"] },
+                "header": { "type": "string" },
+                "body": { "type": "string" }
+              }
+            }
+          },
+          "sentLast30Days": {
+            "type": "object",
+            "required": ["welcome", "rewardReady", "winback"],
+            "additionalProperties": false,
+            "properties": {
+              "welcome": { "type": "integer", "minimum": 0 },
+              "rewardReady": { "type": "integer", "minimum": 0 },
+              "winback": { "type": "integer", "minimum": 0 }
+            }
+          }
+        }
       },
       "BusinessResults": {
         "type": "object",

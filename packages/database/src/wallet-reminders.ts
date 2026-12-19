@@ -1,0 +1,210 @@
+import type {
+  ClaimedWalletReminder,
+  WalletCardContent,
+  WalletCardProviderKind,
+  WalletReminderKind,
+  WalletReminderOverview,
+  WalletReminderRepository,
+  WalletReminderSettings,
+  WalletReminderSettingsRepository,
+} from '@fideleo/domain';
+import { buildWalletCardContent, defaultWalletReminderSettings } from '@fideleo/domain';
+import type { Pool } from 'pg';
+import { withTenantTransaction } from './tenant-context';
+import { loadWalletCardSource } from './wallet-card-sync';
+
+/**
+ * Relances Wallet automatiques (FID-88, ADR-020 proposé).
+ *
+ * - `workerPool` (fideleo_worker) : création des relances dues, réservation et fin, seulement
+ *   par des fonctions SECURITY DEFINER.
+ * - `runtimePool` (fideleo_app) : lecture de la carte, dans le contexte du Tenant, avec le même
+ *   calcul que la synchronisation.
+ */
+export class PostgresWalletReminderRepository implements WalletReminderRepository {
+  constructor(
+    private readonly workerPool: Pool,
+    private readonly runtimePool: Pool,
+  ) {}
+
+  async enqueueWinbacks(input: { now: Date; limit: number }): Promise<number> {
+    const result = await this.workerPool.query<{ inserted: number }>(
+      'SELECT fideleo_enqueue_wallet_card_winbacks($1, $2) AS inserted',
+      [input.now, input.limit],
+    );
+    return result.rows[0]?.inserted ?? 0;
+  }
+
+  async enqueueRewardReady(input: {
+    walletCardId: string;
+    provider: WalletCardProviderKind;
+    now: Date;
+  }): Promise<void> {
+    await this.workerPool.query('SELECT fideleo_enqueue_wallet_card_reward_reminder($1, $2, $3)', [
+      input.walletCardId,
+      input.provider,
+      input.now,
+    ]);
+  }
+
+  async claimDue(input: {
+    owner: string;
+    now: Date;
+    leaseMs: number;
+    limit: number;
+  }): Promise<ClaimedWalletReminder[]> {
+    const result = await this.workerPool.query<{
+      id: string;
+      tenant_id: string;
+      wallet_card_id: string;
+      provider: WalletCardProviderKind;
+      kind: WalletReminderKind;
+      attempt_count: number;
+      created_at: Date;
+      welcome_enabled: boolean;
+      reward_ready_enabled: boolean;
+      winback_enabled: boolean;
+      winback_days: number;
+      last_sent_at: Date | null;
+      sent_last_7_days: number;
+      last_visit_at: Date | null;
+      timezone: string;
+    }>('SELECT * FROM fideleo_claim_wallet_card_reminders($1, $2, $3, $4)', [
+      input.owner,
+      input.now,
+      input.leaseMs,
+      input.limit,
+    ]);
+    return result.rows.map((row) => ({
+      id: row.id,
+      tenantId: row.tenant_id,
+      walletCardId: row.wallet_card_id,
+      provider: row.provider,
+      kind: row.kind,
+      attemptCount: row.attempt_count,
+      createdAt: row.created_at,
+      settings: {
+        welcomeEnabled: row.welcome_enabled,
+        rewardReadyEnabled: row.reward_ready_enabled,
+        winbackEnabled: row.winback_enabled,
+        winbackDays: row.winback_days,
+      },
+      lastSentAt: row.last_sent_at,
+      sentLast7Days: row.sent_last_7_days,
+      lastVisitAt: row.last_visit_at,
+      timezone: row.timezone,
+    }));
+  }
+
+  /** Contenu actuel de la carte, ou null si elle n'existe plus. */
+  loadContent(reminder: ClaimedWalletReminder, now: Date): Promise<WalletCardContent | null> {
+    return withTenantTransaction(this.runtimePool, reminder.tenantId, async (client) => {
+      const source = await loadWalletCardSource(
+        client,
+        reminder.tenantId,
+        reminder.walletCardId,
+        now,
+      );
+      return source ? buildWalletCardContent(source) : null;
+    });
+  }
+
+  async complete(input: Parameters<WalletReminderRepository['complete']>[0]): Promise<void> {
+    const { completion } = input;
+    await this.workerPool.query(
+      'SELECT fideleo_complete_wallet_card_reminder($1, $2, $3, $4, $5, $6)',
+      [
+        input.reminder.id,
+        input.owner,
+        input.now,
+        completion.outcome,
+        completion.outcome === 'SENT' ? null : completion.code,
+        completion.outcome === 'RETRY' ? completion.retryAt : null,
+      ],
+    );
+  }
+}
+
+/** Réglages et compteurs du commerce, lus et écrits par le runtime dans le contexte du Tenant. */
+export class PostgresWalletReminderSettingsRepository implements WalletReminderSettingsRepository {
+  constructor(private readonly pool: Pool) {}
+
+  overview(tenantId: string, now: Date): Promise<WalletReminderOverview> {
+    return withTenantTransaction(this.pool, tenantId, async (client) => {
+      const setting = await client.query<{
+        welcome_enabled: boolean;
+        reward_ready_enabled: boolean;
+        winback_enabled: boolean;
+        winback_days: number;
+      }>(
+        `SELECT welcome_enabled, reward_ready_enabled, winback_enabled, winback_days
+         FROM wallet_reminder_setting WHERE tenant_id = $1`,
+        [tenantId],
+      );
+      const counts = await client.query<{ kind: WalletReminderKind; sent: string }>(
+        `SELECT kind, count(*)::text AS sent
+         FROM wallet_card_reminder
+         WHERE tenant_id = $1 AND status = 'SENT'
+           AND sent_at > $2::timestamptz - interval '30 days' AND sent_at <= $2
+         GROUP BY kind`,
+        [tenantId, now],
+      );
+      const tenant = await client.query<{ name: string }>('SELECT name FROM tenant WHERE id = $1', [
+        tenantId,
+      ]);
+      const sent = (kind: WalletReminderKind) =>
+        Number(counts.rows.find((row) => row.kind === kind)?.sent ?? '0');
+      const row = setting.rows[0];
+      const settings: WalletReminderSettings = row
+        ? {
+            welcomeEnabled: row.welcome_enabled,
+            rewardReadyEnabled: row.reward_ready_enabled,
+            winbackEnabled: row.winback_enabled,
+            winbackDays: row.winback_days,
+          }
+        : { ...defaultWalletReminderSettings };
+      return {
+        merchantName: tenant.rows[0]?.name ?? '',
+        settings,
+        sentLast30Days: {
+          welcome: sent('WELCOME'),
+          rewardReady: sent('REWARD_READY'),
+          winback: sent('WINBACK'),
+        },
+      };
+    });
+  }
+
+  async save(input: {
+    tenantId: string;
+    settings: WalletReminderSettings;
+    staffMembershipId: string | null;
+    now: Date;
+  }): Promise<void> {
+    const { settings } = input;
+    await withTenantTransaction(this.pool, input.tenantId, (client) =>
+      client.query(
+        `INSERT INTO wallet_reminder_setting (
+           tenant_id, welcome_enabled, reward_ready_enabled, winback_enabled, winback_days,
+           updated_by_staff_membership_id, updated_at
+         ) VALUES ($1, $2, $3, $4, $5, $6, $7)
+         ON CONFLICT (tenant_id) DO UPDATE SET
+           welcome_enabled = EXCLUDED.welcome_enabled,
+           reward_ready_enabled = EXCLUDED.reward_ready_enabled,
+           winback_enabled = EXCLUDED.winback_enabled,
+           winback_days = EXCLUDED.winback_days,
+           updated_by_staff_membership_id = EXCLUDED.updated_by_staff_membership_id,
+           updated_at = EXCLUDED.updated_at`,
+        [
+          input.tenantId,
+          settings.welcomeEnabled,
+          settings.rewardReadyEnabled,
+          settings.winbackEnabled,
+          settings.winbackDays,
+          input.staffMembershipId,
+          input.now,
+        ],
+      ),
+    );
+  }
+}

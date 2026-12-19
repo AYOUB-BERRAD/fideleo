@@ -296,6 +296,19 @@ export type WalletCardUpsertResult =
   | { outcome: 'REJECTED'; retryable: boolean; code: string }
   | { outcome: 'UNKNOWN'; code: string };
 
+/** Message au dos de la carte, avec notification (relances FID-88). */
+export interface WalletCardNotifyCommand {
+  content: WalletCardContent;
+  message: {
+    /** Identifiant stable du message : un renvoi ne crée pas de doublon chez le fournisseur. */
+    id: string;
+    header: string;
+    body: string;
+    displayFrom: Date;
+    displayUntil: Date;
+  };
+}
+
 export type WalletCardSaveLinkResult =
   | { outcome: 'READY'; url: string }
   | { outcome: 'REJECTED'; code: string };
@@ -307,6 +320,8 @@ export interface WalletCardProvider {
   saveLink(command: WalletCardCommand): Promise<WalletCardSaveLinkResult>;
   /** Crée ou met à jour la carte déjà enregistrée (solde, tampons, état). */
   upsert(command: WalletCardCommand): Promise<WalletCardUpsertResult>;
+  /** Ajoute un message au dos de la carte et notifie le client (FID-88). */
+  notify(command: WalletCardNotifyCommand): Promise<WalletCardUpsertResult>;
 }
 
 /** Valeur par défaut à l'exécution : refuse tout tant qu'aucun fournisseur n'est activé. */
@@ -322,11 +337,17 @@ export class DisabledWalletCardProvider implements WalletCardProvider {
     void _command;
     return { outcome: 'REJECTED', retryable: false, code: 'WALLET_PROVIDER_NOT_CONFIGURED' };
   }
+
+  async notify(_command: WalletCardNotifyCommand): Promise<WalletCardUpsertResult> {
+    void _command;
+    return { outcome: 'REJECTED', retryable: false, code: 'WALLET_PROVIDER_NOT_CONFIGURED' };
+  }
 }
 
 /** Fournisseur déterministe, en mémoire et sans réseau, réservé aux tests. */
 export class WalletCardProviderSimulator implements WalletCardProvider {
   private readonly cards = new Map<string, { revision: bigint; content: WalletCardContent }>();
+  private readonly messages = new Map<string, WalletCardNotifyCommand['message'][]>();
 
   constructor(readonly kind: WalletCardProviderKind = 'GOOGLE_WALLET') {}
 
@@ -343,6 +364,18 @@ export class WalletCardProviderSimulator implements WalletCardProvider {
         content: command.content,
       });
     return { outcome: 'APPLIED', providerReference: `sim:${command.content.cardId}` };
+  }
+
+  async notify(command: WalletCardNotifyCommand): Promise<WalletCardUpsertResult> {
+    const sent = this.messages.get(command.content.cardId) ?? [];
+    if (!sent.some((message) => message.id === command.message.id))
+      sent.push({ ...command.message });
+    this.messages.set(command.content.cardId, sent);
+    return { outcome: 'APPLIED', providerReference: `sim:${command.content.cardId}` };
+  }
+
+  sentMessages(cardId: string): WalletCardNotifyCommand['message'][] {
+    return [...(this.messages.get(cardId) ?? [])];
   }
 
   card(cardId: string): WalletCardContent | undefined {

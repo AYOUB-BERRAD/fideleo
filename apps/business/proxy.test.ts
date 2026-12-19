@@ -108,6 +108,10 @@ describe('Integrated public site, directory and protected Business boundary', ()
     // FID-87 : résultats derrière la session du commerçant.
     ['GET', '/resultats'],
     ['GET', '/resultats/api'],
+    // FID-88 : relances Wallet derrière la session du commerçant.
+    ['GET', '/relances'],
+    ['GET', '/relances/api'],
+    ['PUT', '/relances/api'],
     ['GET', '/caisse/activer/extra'],
     ['GET', '/caisse/api/activation'],
     ['POST', '/caisse/api/sortie'],
@@ -152,6 +156,7 @@ describe('Integrated public site, directory and protected Business boundary', ()
     ['POST', '/caisses/api', terminalCookie],
     ['PUT', '/avis-google/api', terminalCookie],
     ['GET', '/resultats/api', terminalCookie],
+    ['PUT', '/relances/api', terminalCookie],
     ['GET', '/operations/api/contexts', 'fideleo_terminal=not-a-credential'],
     ['POST', '/operations/api/qr', ''],
     ['PUT', '/operations/api/qr', terminalCookie],

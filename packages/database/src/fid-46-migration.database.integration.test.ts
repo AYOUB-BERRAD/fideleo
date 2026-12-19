@@ -74,8 +74,8 @@ describe('FID-46 additive migration', () => {
             }
           }
           const result = await runMigrations(owner, directory);
-          expect(result.applied.at(-1)).toBe('0058_fid_87_business_results.sql');
-          if (upgrade) expect(result.applied).toHaveLength(58 - upgrade);
+          expect(result.applied.at(-1)).toBe('0059_fid_88_wallet_reminders.sql');
+          if (upgrade) expect(result.applied).toHaveLength(59 - upgrade);
           if (previousTimelineDefinition) {
             expect(
               (

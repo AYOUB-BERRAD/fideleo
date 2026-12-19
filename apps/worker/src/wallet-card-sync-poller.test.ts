@@ -81,6 +81,7 @@ const failing = (result: Awaited<ReturnType<WalletCardProvider['upsert']>> | Err
       if (result instanceof Error) throw result;
       return result;
     },
+    notify: async () => ({ outcome: 'REJECTED', retryable: false, code: 'UNUSED' }),
   }) satisfies WalletCardProvider;
 
 describe('WalletCardSyncPoller (FID-78)', () => {
@@ -174,5 +175,35 @@ describe('WalletCardSyncPoller (FID-78)', () => {
       outcome: 'RETRY',
       code: 'WALLET_CARD_SOURCE_UNAVAILABLE',
     });
+  });
+
+  it('asks for the reward reminder when the card shows a reward, and never blocks on it (FID-88)', async () => {
+    const asked: string[] = [];
+    const sync = (reminders: { enqueueRewardReady(): Promise<void> }, loaded: WalletCardSource) =>
+      new WalletCardSyncPoller(
+        new MemoryRepository([claim()], loaded),
+        new Map([['GOOGLE_WALLET', new WalletCardProviderSimulator()]]),
+        { owner: 'test-worker', leaseMs: 60_000, batchSize: 1, rewardReminders: reminders },
+        () => fixedNow,
+      ).processOnce();
+    const recording = {
+      enqueueRewardReady: async () => {
+        asked.push('reward');
+      },
+    };
+    await sync(recording, { ...source, withdrawalCode: '0427' });
+    expect(asked).toEqual(['reward']);
+    await sync(recording, { ...source, availableUnits: 3n, withdrawalCode: '0427' });
+    expect(asked).toEqual(['reward']);
+    await expect(
+      sync(
+        {
+          enqueueRewardReady: async () => {
+            throw new Error('database unavailable');
+          },
+        },
+        { ...source, withdrawalCode: '0427' },
+      ),
+    ).resolves.toMatchObject({ synced: 1 });
   });
 });

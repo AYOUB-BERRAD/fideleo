@@ -26,6 +26,10 @@ export { PostgresMerchantSignupRepository } from './merchant-signup';
 export { PostgresPlatformRepository } from './platform-subscriptions';
 export { PostgresWalletCardRepository } from './wallet-cards';
 export { PostgresWalletCardSyncRepository } from './wallet-card-sync';
+export {
+  PostgresWalletReminderRepository,
+  PostgresWalletReminderSettingsRepository,
+} from './wallet-reminders';
 export { PostgresMembershipRepository } from './memberships';
 export { PostgresCustomerMerchantDirectoryRepository } from './customer-merchants';
 export { PostgresCustomerLoyaltyHistoryRepository } from './customer-loyalty';

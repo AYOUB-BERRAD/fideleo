@@ -2292,6 +2292,30 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/tenants/{tenantId}/wallet-reminders': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Réglages des relances Wallet automatiques, aperçu des textes et relances envoyées sur 30 jours (FID-88)
+     * @description Audience Staff. Requiert reminders.manage avec un accès tous magasins. Réglages par défaut tant que le commerce n'a rien enregistré. Aucun identifiant de client.
+     */
+    get: operations['getWalletReminders'];
+    /**
+     * Enregistre les réglages des relances Wallet automatiques (FID-88)
+     * @description Audience Staff. Requiert reminders.manage avec un accès tous magasins. Remplace tous les réglages ; winbackDays de 14 à 180.
+     */
+    put: operations['updateWalletReminders'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/terminal-activations': {
     parameters: {
       query?: never;
@@ -4946,6 +4970,28 @@ export interface components {
       storeId: string;
       /** Format: uuid */
       tenantId: string;
+    };
+    WalletReminders: {
+      previews: {
+        body: string;
+        header: string;
+        /** @enum {string} */
+        kind: 'WELCOME' | 'REWARD_READY' | 'WINBACK';
+      }[];
+      sentLast30Days: {
+        rewardReady: number;
+        welcome: number;
+        winback: number;
+      };
+      settings: components['schemas']['WalletReminderSettings'];
+      /** Format: uuid */
+      tenantId: string;
+    };
+    WalletReminderSettings: {
+      rewardReadyEnabled: boolean;
+      welcomeEnabled: boolean;
+      winbackDays: number;
+      winbackEnabled: boolean;
     };
     WeeklyHours: {
       friday: components['schemas']['DailyHours'];
@@ -11646,6 +11692,78 @@ export interface operations {
         };
       };
       /** @description Identifiant invalide */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      503: components['responses']['IdentityProviderProblem'];
+    };
+  };
+  getWalletReminders: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tenantId: components['parameters']['TenantId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Réglages, aperçus et compteurs */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['WalletReminders'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['AuthorizationProblem'];
+      /** @description Paramètres invalides */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      503: components['responses']['IdentityProviderProblem'];
+    };
+  };
+  updateWalletReminders: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tenantId: components['parameters']['TenantId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['WalletReminderSettings'];
+      };
+    };
+    responses: {
+      /** @description Réglages enregistrés, aperçus et compteurs */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['WalletReminders'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['AuthorizationProblem'];
+      /** @description Réglages invalides */
       422: {
         headers: {
           [name: string]: unknown;

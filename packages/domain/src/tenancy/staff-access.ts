@@ -28,6 +28,8 @@ export const staffPermissions = [
   'qr.resolve',
   // FID-87 : tableau de bord des résultats agrégés (aucune donnée nominative).
   'results.read',
+  // FID-88 : réglages des relances Wallet automatiques du commerce.
+  'reminders.manage',
 ] as const;
 export type StaffPermission = (typeof staffPermissions)[number];
 
@@ -46,6 +48,7 @@ const permissionsByRole: Record<StaffRole, ReadonlySet<StaffPermission>> = {
     'memberships.manage',
     'qr.resolve',
     'results.read',
+    'reminders.manage',
   ]),
   CASHIER: new Set([
     'stores.read',
@@ -55,7 +58,13 @@ const permissionsByRole: Record<StaffRole, ReadonlySet<StaffPermission>> = {
     'memberships.read',
     'qr.resolve',
   ]),
-  MARKETING: new Set(['stores.read', 'campaigns.approve', 'campaigns.send', 'customers.read']),
+  MARKETING: new Set([
+    'stores.read',
+    'campaigns.approve',
+    'campaigns.send',
+    'customers.read',
+    'reminders.manage',
+  ]),
   ANALYST: new Set(['stores.read', 'results.read']),
 };
 
