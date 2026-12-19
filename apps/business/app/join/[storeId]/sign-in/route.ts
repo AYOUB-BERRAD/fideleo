@@ -7,6 +7,8 @@ import {
   joinCookieTtlMs,
   newPkce,
   pendingJoinCookie,
+  readJoinPreferences,
+  type JoinPreferences,
   type PendingJoin,
 } from '../../_lib/oauth';
 import { seal } from '../../_lib/seal';
@@ -22,10 +24,42 @@ function back(storeId: string, reason: string, origin: string) {
 /** Démarre la connexion Google, Apple ou code e-mail pour rejoindre le commerce du magasin. */
 export async function GET(request: Request, context: Context) {
   const { storeId } = await context.params;
+  return start(request, storeId, new URL(request.url).searchParams.get('avec'), undefined);
+}
+
+/**
+ * Formulaire de l'écran d'adhésion (FID-88 étape 2) : même départ, avec le consentement WALLET
+ * et l'anniversaire facultatif. Refusé s'il ne vient pas de l'origine publique de Fideleo.
+ */
+export async function POST(request: Request, context: Context) {
+  const { storeId } = await context.params;
+  const config = readJoinConfig();
+  const origin = config?.publicOrigin ?? new URL(request.url).origin;
+  if (request.headers.get('origin') !== origin) return new Response('Forbidden', { status: 403 });
+  let form: FormData;
+  try {
+    form = await request.formData();
+  } catch {
+    return new Response('Bad request', { status: 400 });
+  }
+  const provider = form.get('avec');
+  return start(
+    request,
+    storeId,
+    typeof provider === 'string' ? provider : null,
+    readJoinPreferences(form),
+  );
+}
+
+async function start(
+  request: Request,
+  storeId: string,
+  provider: string | null,
+  preferences: JoinPreferences | undefined,
+) {
   const config = readJoinConfig();
   const origin = config?.publicOrigin ?? new URL(request.url).origin;
   if (!isStoreId(storeId)) return new Response('Not found', { status: 404 });
-  const provider = new URL(request.url).searchParams.get('avec');
   if (!isJoinProvider(provider)) return back(storeId, 'connexion', origin);
   if (!config) return back(storeId, 'indisponible', origin);
 
@@ -44,6 +78,7 @@ export async function GET(request: Request, context: Context) {
     storeId,
     tenantId: store.tenantId,
     tenantName: store.tenantName,
+    ...(preferences ? { preferences } : {}),
   };
   const response = NextResponse.redirect(authorizationUrl(config, provider, pkce), 303);
   response.cookies.set(

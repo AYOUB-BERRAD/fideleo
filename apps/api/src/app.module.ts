@@ -47,8 +47,14 @@ import {
   ConsentDependencies,
   CustomerConsentPoliciesController,
   CustomerConsentsController,
+  CustomerWalletConsentController,
   type ConsentOperations,
 } from './consents.controller';
+import {
+  BirthdayDependencies,
+  CustomerBirthdayController,
+  type BirthdayOperations,
+} from './birthdays.controller';
 import {
   BusinessQrResolutionsController,
   CustomerQrDependencies,
@@ -204,6 +210,7 @@ export class AppModule {
       customerSessions?: CustomerSessions;
       membershipOperations?: MembershipOperations;
       consentOperations?: ConsentOperations;
+      birthdayOperations?: BirthdayOperations;
       customerQrOperations?: CustomerQrOperations;
       walletCardOperations?: WalletCardOperations;
       storeTerminalOperations?: StoreTerminalOperations;
@@ -243,6 +250,8 @@ export class AppModule {
         BusinessMembershipsController,
         CustomerConsentPoliciesController,
         CustomerConsentsController,
+        CustomerWalletConsentController,
+        CustomerBirthdayController,
         CustomerQrTokensController,
         CustomerDataRightsController,
         BusinessQrResolutionsController,
@@ -361,6 +370,9 @@ export class AppModule {
         options.consentOperations
           ? { provide: ConsentDependencies, useValue: options.consentOperations }
           : ConsentDependencies,
+        options.birthdayOperations
+          ? { provide: BirthdayDependencies, useValue: options.birthdayOperations }
+          : BirthdayDependencies,
         options.customerQrOperations
           ? { provide: CustomerQrDependencies, useValue: options.customerQrOperations }
           : CustomerQrDependencies,

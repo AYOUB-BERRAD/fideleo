@@ -97,6 +97,8 @@ describe('Integrated public site, directory and protected Business boundary', ()
     ['GET', `/discover/merchants/${id}/private`],
     ['POST', `/join/${id}`],
     ['POST', '/join/callback'],
+    ['POST', `/join/${id}/sign-in/extra`],
+    ['PUT', `/join/${id}/sign-in`],
     ['GET', '/join'],
     ['GET', '/join/not-a-uuid'],
     ['GET', `/join/${id}/private`],
@@ -127,6 +129,13 @@ describe('Integrated public site, directory and protected Business boundary', ()
     const request = new NextRequest(`https://example.test${path}`, { method });
     expect((await proxy(request, event))?.status).toBe(401);
     expect(protect).toHaveBeenCalledExactlyOnceWith(request, event);
+  });
+  it('lets the join form start the customer sign-in without a Staff session (FID-88)', async () => {
+    const request = new NextRequest(`https://example.test/join/${id}/sign-in`, {
+      method: 'POST',
+    });
+    expect((await proxy(request, event))?.status).toBe(200);
+    expect(protect).not.toHaveBeenCalled();
   });
   it('keeps terminal activation as a public POST', async () => {
     const request = new NextRequest('https://example.test/caisse/api/activation', {

@@ -3,6 +3,7 @@ import { buildWalletCardContent, type WalletCardSource } from './loyalty-card';
 import {
   WalletReminderError,
   decideWalletReminder,
+  normalizeBirthday,
   defaultWalletReminderSettings,
   normalizeWalletReminderSettings,
   renderWalletReminder,
@@ -42,6 +43,7 @@ function reminder(overrides: Partial<ClaimedWalletReminder> = {}): ClaimedWallet
     sentLast7Days: 0,
     lastVisitAt: null,
     timezone: 'Africa/Casablanca',
+    walletConsent: false,
     ...overrides,
   };
 }
@@ -72,6 +74,13 @@ describe('Wallet reminder texts (FID-88)', () => {
         buildWalletCardContent({ ...source, mode: 'POINTS', availableUnits: 120n }),
       ).body,
     ).toBe('Cela fait un moment ! Votre carte vous attend avec 120 points.');
+  });
+
+  it('wishes a happy birthday without any offer (FID-88 step 2)', () => {
+    expect(renderWalletReminder('BIRTHDAY', buildWalletCardContent(source))).toEqual({
+      header: 'Joyeux anniversaire !',
+      body: 'Toute l’équipe de Café Atlas vous souhaite un très joyeux anniversaire.',
+    });
   });
 
   it('never exceeds the header and body limits', () => {
@@ -204,6 +213,53 @@ describe('Wallet reminder decision', () => {
         now: new Date('2026-12-18T00:10:00.000Z'),
       }),
     ).toEqual({ action: 'SEND' });
+  });
+
+  it('sends a birthday message only with the Wallet consent, on the day', () => {
+    expect(
+      decideWalletReminder({ reminder: reminder({ kind: 'BIRTHDAY' }), content, now }),
+    ).toEqual({ action: 'SKIP', code: 'WALLET_CONSENT_MISSING' });
+    expect(
+      decideWalletReminder({
+        reminder: reminder({ kind: 'BIRTHDAY', walletConsent: true }),
+        content,
+        now,
+      }),
+    ).toEqual({ action: 'SEND' });
+    expect(
+      decideWalletReminder({
+        reminder: reminder({
+          kind: 'BIRTHDAY',
+          walletConsent: true,
+          createdAt: new Date(now.getTime() - 21 * 60 * 60 * 1000),
+        }),
+        content,
+        now,
+      }),
+    ).toEqual({ action: 'SKIP', code: 'WALLET_REMINDER_EXPIRED' });
+    expect(
+      decideWalletReminder({
+        reminder: reminder({
+          kind: 'BIRTHDAY',
+          walletConsent: true,
+          settings: { ...defaultWalletReminderSettings, birthdayEnabled: false },
+        }),
+        content,
+        now,
+      }),
+    ).toEqual({ action: 'SKIP', code: 'WALLET_REMINDER_DISABLED' });
+  });
+
+  it('accepts only real days of the year, 29 February included', () => {
+    expect(normalizeBirthday({ month: 2, day: 29 })).toEqual({ month: 2, day: 29 });
+    for (const value of [
+      { month: 2, day: 30 },
+      { month: 4, day: 31 },
+      { month: 13, day: 1 },
+      { month: 1, day: 0 },
+      { month: 1.5, day: 1 },
+    ])
+      expect(() => normalizeBirthday(value)).toThrow(WalletReminderError);
   });
 
   it('backs off between attempts, up to 6 hours', () => {

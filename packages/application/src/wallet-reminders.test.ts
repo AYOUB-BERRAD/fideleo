@@ -22,7 +22,7 @@ class MemorySettings implements WalletReminderSettingsRepository {
     return {
       merchantName: 'Café Atlas',
       settings: this.settings,
-      sentLast30Days: { welcome: 3, rewardReady: 1, winback: 0 },
+      sentLast30Days: { welcome: 3, rewardReady: 1, winback: 0, birthday: 0 },
     };
   }
   async save(input: { settings: WalletReminderSettings }) {
@@ -65,7 +65,7 @@ describe('Wallet reminder settings (FID-88)', () => {
     expect(repository.saved).toHaveLength(0);
   });
 
-  it('previews the three default texts with the merchant name', () => {
+  it('previews the four default texts with the merchant name', () => {
     expect(walletReminderPreviews('Café Atlas')).toEqual([
       {
         kind: 'WELCOME',
@@ -86,6 +86,13 @@ describe('Wallet reminder settings (FID-88)', () => {
         message: {
           header: 'Café Atlas pense à vous',
           body: 'Cela fait un moment ! Votre carte vous attend avec 6/10 tampons.',
+        },
+      },
+      {
+        kind: 'BIRTHDAY',
+        message: {
+          header: 'Joyeux anniversaire !',
+          body: 'Toute l’équipe de Café Atlas vous souhaite un très joyeux anniversaire.',
         },
       },
     ]);

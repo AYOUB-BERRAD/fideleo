@@ -7,8 +7,9 @@ bienvenue, récompense prête, client absent ; puis l'anniversaire avec consente
 
 ## Scope
 
-- Étape 1 (cette PR) : trois relances de service, réglages par commerce, écran `/relances`.
-- Étape 2 : date de naissance (jour + mois), consentement Wallet du client, relance anniversaire.
+- Étape 1 (PR #70, mergée) : trois relances de service, réglages par commerce, écran `/relances`.
+- Étape 2 : date de naissance (jour + mois), consentement Wallet du client, relance anniversaire
+  (avenant ADR-020 §8).
 - Hors périmètre : textes modifiables (lot A4), Apple Wallet (lot A1), mesure des clics.
 
 ## Dependencies
@@ -28,6 +29,11 @@ bienvenue, récompense prête, client absent ; puis l'anniversaire avec consente
 
 - Migration 0059. Domaine `wallet/reminders.ts`, port `WalletCardProvider.notify`, adaptateur
   Google `addMessage`, dépôts PostgreSQL, `WalletReminderPoller`, API, écran Business.
+- Étape 2 : migration 0060 (canal de consentement WALLET, `membership_birthday`, suppression au
+  retrait du consentement ou à la fermeture, `fideleo_enqueue_wallet_card_birthdays`), endpoint
+  `PUT /me/memberships/{membershipId}/birthday`, case de consentement + jour/mois sur `/join`
+  (formulaire POST, origine vérifiée, enregistrement au mieux après l'émission de la carte),
+  4e relance sur `/relances`.
 
 ## Verification
 
@@ -37,4 +43,6 @@ bienvenue, récompense prête, client absent ; puis l'anniversaire avec consente
 ## Risks / deferred work
 
 - Textes validés par ayoub ; arabe avec le lot A8.
-- Anniversaire et consentement Wallet : étape 2.
+- Avenant ADR-020 §8 accepté par ayoub le 19/12 (texte d'anniversaire, texte du consentement WALLET).
+- Pas encore d'écran web pour que le client retire son consentement WALLET : seule l'API
+  (`PUT /me/memberships/{id}/wallet-consent`) le permet aujourd'hui.

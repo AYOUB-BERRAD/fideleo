@@ -390,3 +390,14 @@ MARKETING, accès « tous magasins »). Corps du `PUT` (strict) : `welcomeEnable
 `previews[]` (texte de chaque relance pour ce commerce) et `sentLast30Days`. Réglages par défaut
 tant que rien n'est enregistré (tout activé, 30 jours). Refus : 422 `VALIDATION_FAILED`, 403.
 Les relances partent du worker sur Google Wallet (`addMessage`, `TEXT_AND_NOTIFY`).
+
+Étape 2 (avenant ADR-020 §8, accepté), sans rupture du contrat v1 : `birthdayEnabled` s'ajoute
+aux réglages (facultatif dans le `PUT`, absent = inchangé), `birthdayPreview` à la réponse et
+`birthday` à `sentLast30Days` ; `previews[]` garde ses trois types. Consentement `WALLET`
+(`wallet-marketing-v1`) sur un endpoint dédié `PUT /me/memberships/{membershipId}/wallet-consent`
+(corps `{ decision, policyVersion }`) ; les endpoints de consentement existants restent sur EMAIL
+et l'export ajoute `walletConsentHistory`.
+`PUT /me/memberships/{membershipId}/birthday` (Customer) : corps strict `{ month, day }` (jamais
+l'année) ; 200 avec la date, 404 `MEMBERSHIP_NOT_FOUND`, 409 `BIRTHDAY_CONSENT_REQUIRED` sans
+consentement WALLET accordé, 422 `VALIDATION_FAILED` (jour impossible). Aucune lecture : la date
+n'est utilisée que par le worker et disparaît au retrait du consentement ou à la fermeture.

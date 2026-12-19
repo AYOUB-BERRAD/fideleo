@@ -13,6 +13,11 @@ describe('marketing consent decisions', () => {
         version: 'email-marketing-v1',
         text: 'J’accepte de recevoir par e-mail les communications marketing de ce commerçant.',
       },
+      {
+        channel: 'WALLET',
+        version: 'wallet-marketing-v1',
+        text: 'J’accepte de recevoir sur ma carte Wallet les messages de ce commerçant, dont un message pour mon anniversaire.',
+      },
     ]);
   });
 

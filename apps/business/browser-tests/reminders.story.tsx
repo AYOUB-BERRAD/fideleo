@@ -27,6 +27,7 @@ export function RemindersStory({ role = 'OWNER' }: { role?: OperationContext['ro
     rewardReadyEnabled: true,
     winbackEnabled: true,
     winbackDays: 30,
+    birthdayEnabled: true,
   };
   const view = (): WalletReminders => ({
     tenantId: owner.tenantId,
@@ -48,7 +49,11 @@ export function RemindersStory({ role = 'OWNER' }: { role?: OperationContext['ro
         body: 'Cela fait un moment ! Votre carte vous attend avec 6/10 tampons.',
       },
     ],
-    sentLast30Days: { welcome: 12, rewardReady: 4, winback: 3 },
+    birthdayPreview: {
+      header: 'Joyeux anniversaire !',
+      body: 'Toute l’équipe de Café Atlas vous souhaite un très joyeux anniversaire.',
+    },
+    sentLast30Days: { welcome: 12, rewardReady: 4, winback: 3, birthday: 1 },
   });
   return (
     <RemindersPanel

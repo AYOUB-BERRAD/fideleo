@@ -8,13 +8,15 @@ import type { WalletCardContent, WalletCardProviderKind } from './loyalty-card';
  *
  * - WELCOME : la carte vient d'être ajoutée ;
  * - REWARD_READY : une récompense est disponible (une fois par cycle de retrait) ;
- * - WINBACK : aucune visite acceptée depuis X jours (une fois par absence).
+ * - WINBACK : aucune visite acceptée depuis X jours (une fois par absence) ;
+ * - BIRTHDAY : le jour de l'anniversaire, seulement avec la date et le consentement Wallet du
+ *   client (étape 2).
  *
  * PostgreSQL décide ce qui est dû (avec une clé de dédoublonnage) ; ce module décide, au moment
  * de l'envoi, si le message part encore et compose son texte.
  */
 
-export const walletReminderKinds = ['WELCOME', 'REWARD_READY', 'WINBACK'] as const;
+export const walletReminderKinds = ['WELCOME', 'REWARD_READY', 'WINBACK', 'BIRTHDAY'] as const;
 export type WalletReminderKind = (typeof walletReminderKinds)[number];
 
 export interface WalletReminderSettings {
@@ -23,6 +25,7 @@ export interface WalletReminderSettings {
   winbackEnabled: boolean;
   /** Jours sans visite acceptée avant la relance « client absent ». */
   winbackDays: number;
+  birthdayEnabled: boolean;
 }
 
 export const minimumWinbackDays = 14;
@@ -34,6 +37,7 @@ export const defaultWalletReminderSettings: Readonly<WalletReminderSettings> = O
   rewardReadyEnabled: true,
   winbackEnabled: true,
   winbackDays: 30,
+  birthdayEnabled: true,
 });
 
 /** Au plus une relance automatique par carte et par 24 h (Google en autorise 3). */
@@ -77,6 +81,9 @@ function endOfQuietHours(at: Date, timezone: string): Date {
 /** Une relance qui n'a pas pu partir dans la semaine n'a plus de sens : elle est abandonnée. */
 export const walletReminderLifetimeMs = 7 * 24 * 60 * 60 * 1000;
 
+/** Un message d'anniversaire part le jour même ou pas du tout. */
+export const walletBirthdayReminderLifetimeMs = 20 * 60 * 60 * 1000;
+
 /** Durée d'affichage du message au dos de la carte. */
 export const walletReminderDisplayMs = 7 * 24 * 60 * 60 * 1000;
 
@@ -97,7 +104,12 @@ export class WalletReminderError extends Error {
 export function normalizeWalletReminderSettings(
   value: WalletReminderSettings,
 ): WalletReminderSettings {
-  for (const field of ['welcomeEnabled', 'rewardReadyEnabled', 'winbackEnabled'] as const)
+  for (const field of [
+    'welcomeEnabled',
+    'rewardReadyEnabled',
+    'winbackEnabled',
+    'birthdayEnabled',
+  ] as const)
     if (typeof value[field] !== 'boolean')
       throw new WalletReminderError('WALLET_REMINDERS_INVALID', `${field} must be a boolean.`);
   if (
@@ -114,6 +126,7 @@ export function normalizeWalletReminderSettings(
     rewardReadyEnabled: value.rewardReadyEnabled,
     winbackEnabled: value.winbackEnabled,
     winbackDays: value.winbackDays,
+    birthdayEnabled: value.birthdayEnabled,
   };
 }
 
@@ -123,6 +136,7 @@ export function walletReminderEnabled(
 ): boolean {
   if (kind === 'WELCOME') return settings.welcomeEnabled;
   if (kind === 'REWARD_READY') return settings.rewardReadyEnabled;
+  if (kind === 'BIRTHDAY') return settings.birthdayEnabled;
   return settings.winbackEnabled;
 }
 
@@ -170,6 +184,11 @@ export function renderWalletReminder(
       header: 'Votre récompense est prête',
       body: `${reward} vous attend chez ${merchant}. Donnez votre code de retrait au comptoir.`,
     };
+  } else if (kind === 'BIRTHDAY') {
+    message = {
+      header: 'Joyeux anniversaire !',
+      body: `Toute l’équipe de ${merchant} vous souhaite un très joyeux anniversaire.`,
+    };
   } else {
     message = {
       header: `${merchant} pense à vous`,
@@ -200,6 +219,8 @@ export interface ClaimedWalletReminder {
   lastVisitAt: Date | null;
   /** Fuseau du commerce, pour la plage silencieuse. */
   timezone: string;
+  /** Consentement Wallet du client en vigueur (exigé pour l'anniversaire). */
+  walletConsent: boolean;
 }
 
 export type WalletReminderDecision =
@@ -219,7 +240,8 @@ export type WalletReminderDecision =
         | 'WALLET_REMINDER_EXPIRED'
         | 'WALLET_CARD_INACTIVE'
         | 'WALLET_REWARD_NOT_AVAILABLE'
-        | 'WALLET_CUSTOMER_CAME_BACK';
+        | 'WALLET_CUSTOMER_CAME_BACK'
+        | 'WALLET_CONSENT_MISSING';
     };
 
 /** Décision prise juste avant l'envoi, sur l'état relu de la carte. */
@@ -231,8 +253,12 @@ export function decideWalletReminder(input: {
   const { reminder, content, now } = input;
   if (!walletReminderEnabled(reminder.kind, reminder.settings))
     return { action: 'SKIP', code: 'WALLET_REMINDER_DISABLED' };
-  if (now.getTime() - reminder.createdAt.getTime() > walletReminderLifetimeMs)
+  const lifetime =
+    reminder.kind === 'BIRTHDAY' ? walletBirthdayReminderLifetimeMs : walletReminderLifetimeMs;
+  if (now.getTime() - reminder.createdAt.getTime() > lifetime)
     return { action: 'SKIP', code: 'WALLET_REMINDER_EXPIRED' };
+  if (reminder.kind === 'BIRTHDAY' && !reminder.walletConsent)
+    return { action: 'SKIP', code: 'WALLET_CONSENT_MISSING' };
   if (content.state !== 'ACTIVE') return { action: 'SKIP', code: 'WALLET_CARD_INACTIVE' };
   if (reminder.kind === 'REWARD_READY' && content.withdrawalCode === null)
     return { action: 'SKIP', code: 'WALLET_REWARD_NOT_AVAILABLE' };
@@ -276,6 +302,8 @@ export type WalletReminderCompletion =
 export interface WalletReminderRepository {
   /** Crée les relances « client absent » dues (idempotent), au plus `limit`. */
   enqueueWinbacks(input: { now: Date; limit: number }): Promise<number>;
+  /** Crée les relances d'anniversaire du jour local (idempotent), au plus `limit`. */
+  enqueueBirthdays(input: { now: Date; limit: number }): Promise<number>;
   /** Demande la relance « récompense prête » du cycle de retrait en cours (idempotent). */
   enqueueRewardReady(input: {
     walletCardId: string;
@@ -309,6 +337,7 @@ export interface WalletReminderCounts {
   welcome: number;
   rewardReady: number;
   winback: number;
+  birthday: number;
 }
 
 export interface WalletReminderOverview {
@@ -326,4 +355,25 @@ export interface WalletReminderSettingsRepository {
     staffMembershipId: string | null;
     now: Date;
   }): Promise<void>;
+}
+
+/** Date d'anniversaire (jour et mois seulement), donnée par le client avec son consentement. */
+export interface Birthday {
+  month: number;
+  day: number;
+}
+
+const daysInMonth = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+
+export function normalizeBirthday(value: Birthday): Birthday {
+  if (
+    !Number.isInteger(value.month) ||
+    value.month < 1 ||
+    value.month > 12 ||
+    !Number.isInteger(value.day) ||
+    value.day < 1 ||
+    value.day > daysInMonth[value.month - 1]!
+  )
+    throw new WalletReminderError('WALLET_REMINDERS_INVALID', 'Birthday is not a valid day.');
+  return { month: value.month, day: value.day };
 }

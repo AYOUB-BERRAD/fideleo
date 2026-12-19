@@ -1055,6 +1055,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/me/memberships/{membershipId}/birthday': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Enregistre le jour et le mois d'anniversaire du client pour ce commerce (FID-88)
+     * @description Audience Customer. Exige un consentement WALLET accordé à ce commerce (PUT wallet-consent) ; la date est supprimée au retrait du consentement ou à la fermeture du compte. Ni année ni lecture par le commerce.
+     */
+    put: operations['setMyMembershipBirthday'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/me/memberships/{membershipId}/challenges': {
     parameters: {
       query?: never;
@@ -1286,6 +1306,26 @@ export interface paths {
      * @description Audience Customer uniquement. Idempotent : sans carte active, revokedCount vaut 0. Le Customer peut ensuite émettre une nouvelle carte.
      */
     post: operations['revokeMyWalletCard'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/me/memberships/{membershipId}/wallet-consent': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Ajoute une décision de consentement WALLET versionnée pour ce commerce (FID-88)
+     * @description Audience Customer. Messages du commerçant sur la carte Wallet, dont l'anniversaire. Texte imposé par le serveur (version wallet-marketing-v1). Un refus efface la date d'anniversaire.
+     */
+    put: operations['recordMyWalletConsent'];
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -2434,6 +2474,7 @@ export interface components {
       | 'SEGMENT_SCOPE_DENIED'
       | 'SEGMENT_PREVIEW_UNAVAILABLE'
       | 'MEMBERSHIP_NOT_FOUND'
+      | 'BIRTHDAY_CONSENT_REQUIRED'
       | 'ONBOARDING_ALREADY_COMPLETED'
       | 'ONBOARDING_NOT_FOUND'
       | 'ONBOARDING_NOT_READY'
@@ -3289,6 +3330,19 @@ export interface components {
       tenantId: string;
       /** Format: date-time */
       updatedAt: string;
+      walletConsentHistory: components['schemas']['CustomerExportWalletConsentDecision'][];
+    };
+    CustomerExportWalletConsentDecision: {
+      decision: components['schemas']['ConsentDecision'];
+      /** Format: uuid */
+      decisionId: string;
+      policyText: string;
+      policyVersion: string;
+      /** Format: date-time */
+      recordedAt: string;
+      sequence: string;
+      /** @constant */
+      source: 'CUSTOMER_APP';
     };
     CustomerLifecycle: {
       /** @constant */
@@ -3800,6 +3854,10 @@ export interface components {
       tenantId: string;
       /** Format: date-time */
       updatedAt: string;
+    };
+    MembershipBirthday: {
+      day: number;
+      month: number;
     };
     MembershipChallenge: components['schemas']['ChallengeDefinition'] & {
       /** Format: date-time */
@@ -4971,7 +5029,17 @@ export interface components {
       /** Format: uuid */
       tenantId: string;
     };
+    WalletConsent: {
+      decision: components['schemas']['ConsentDecision'];
+      policyVersion: string;
+      /** Format: date-time */
+      recordedAt: string;
+    };
     WalletReminders: {
+      birthdayPreview: {
+        body: string;
+        header: string;
+      };
       previews: {
         body: string;
         header: string;
@@ -4979,6 +5047,7 @@ export interface components {
         kind: 'WELCOME' | 'REWARD_READY' | 'WINBACK';
       }[];
       sentLast30Days: {
+        birthday: number;
         rewardReady: number;
         welcome: number;
         winback: number;
@@ -4988,6 +5057,15 @@ export interface components {
       tenantId: string;
     };
     WalletReminderSettings: {
+      birthdayEnabled: boolean;
+      rewardReadyEnabled: boolean;
+      welcomeEnabled: boolean;
+      winbackDays: number;
+      winbackEnabled: boolean;
+    };
+    WalletReminderSettingsUpdate: {
+      /** @description Relance anniversaire (FID-88 étape 2) ; absent = réglage inchangé. */
+      birthdayEnabled?: boolean;
       rewardReadyEnabled: boolean;
       welcomeEnabled: boolean;
       winbackDays: number;
@@ -7863,6 +7941,61 @@ export interface operations {
       503: components['responses']['IdentityProviderProblem'];
     };
   };
+  setMyMembershipBirthday: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        membershipId: components['parameters']['MembershipId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['MembershipBirthday'];
+      };
+    };
+    responses: {
+      /** @description Date enregistrée */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['MembershipBirthday'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      /** @description Membership absente ou fermée pour ce Customer */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Consentement WALLET absent */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Identifiant ou date invalide */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      503: components['responses']['IdentityProviderProblem'];
+    };
+  };
   getMyMembershipChallenges: {
     parameters: {
       query?: never;
@@ -8456,6 +8589,61 @@ export interface operations {
         };
       };
       /** @description Identifiant de Membership mal formé */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      503: components['responses']['IdentityProviderProblem'];
+    };
+  };
+  recordMyWalletConsent: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        membershipId: components['parameters']['MembershipId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RecordConsentDecisionRequest'];
+      };
+    };
+    responses: {
+      /** @description Nouvelle décision enregistrée */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['WalletConsent'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      /** @description Membership absente de ce Customer */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Membership fermée ou version du texte devenue obsolète */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Identifiant ou payload invalide */
       422: {
         headers: {
           [name: string]: unknown;
@@ -11748,7 +11936,7 @@ export interface operations {
     };
     requestBody: {
       content: {
-        'application/json': components['schemas']['WalletReminderSettings'];
+        'application/json': components['schemas']['WalletReminderSettingsUpdate'];
       };
     };
     responses: {

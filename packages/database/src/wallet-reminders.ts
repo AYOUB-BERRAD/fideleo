@@ -1,4 +1,5 @@
 import type {
+  Birthday,
   ClaimedWalletReminder,
   WalletCardContent,
   WalletCardProviderKind,
@@ -10,7 +11,7 @@ import type {
 } from '@fideleo/domain';
 import { buildWalletCardContent, defaultWalletReminderSettings } from '@fideleo/domain';
 import type { Pool } from 'pg';
-import { withTenantTransaction } from './tenant-context';
+import { withCustomerTransaction, withTenantTransaction } from './tenant-context';
 import { loadWalletCardSource } from './wallet-card-sync';
 
 /**
@@ -30,6 +31,14 @@ export class PostgresWalletReminderRepository implements WalletReminderRepositor
   async enqueueWinbacks(input: { now: Date; limit: number }): Promise<number> {
     const result = await this.workerPool.query<{ inserted: number }>(
       'SELECT fideleo_enqueue_wallet_card_winbacks($1, $2) AS inserted',
+      [input.now, input.limit],
+    );
+    return result.rows[0]?.inserted ?? 0;
+  }
+
+  async enqueueBirthdays(input: { now: Date; limit: number }): Promise<number> {
+    const result = await this.workerPool.query<{ inserted: number }>(
+      'SELECT fideleo_enqueue_wallet_card_birthdays($1, $2) AS inserted',
       [input.now, input.limit],
     );
     return result.rows[0]?.inserted ?? 0;
@@ -65,10 +74,12 @@ export class PostgresWalletReminderRepository implements WalletReminderRepositor
       reward_ready_enabled: boolean;
       winback_enabled: boolean;
       winback_days: number;
+      birthday_enabled: boolean;
       last_sent_at: Date | null;
       sent_last_7_days: number;
       last_visit_at: Date | null;
       timezone: string;
+      wallet_consent: boolean;
     }>('SELECT * FROM fideleo_claim_wallet_card_reminders($1, $2, $3, $4)', [
       input.owner,
       input.now,
@@ -88,11 +99,13 @@ export class PostgresWalletReminderRepository implements WalletReminderRepositor
         rewardReadyEnabled: row.reward_ready_enabled,
         winbackEnabled: row.winback_enabled,
         winbackDays: row.winback_days,
+        birthdayEnabled: row.birthday_enabled,
       },
       lastSentAt: row.last_sent_at,
       sentLast7Days: row.sent_last_7_days,
       lastVisitAt: row.last_visit_at,
       timezone: row.timezone,
+      walletConsent: row.wallet_consent,
     }));
   }
 
@@ -136,8 +149,10 @@ export class PostgresWalletReminderSettingsRepository implements WalletReminderS
         reward_ready_enabled: boolean;
         winback_enabled: boolean;
         winback_days: number;
+        birthday_enabled: boolean;
       }>(
-        `SELECT welcome_enabled, reward_ready_enabled, winback_enabled, winback_days
+        `SELECT welcome_enabled, reward_ready_enabled, winback_enabled, winback_days,
+                birthday_enabled
          FROM wallet_reminder_setting WHERE tenant_id = $1`,
         [tenantId],
       );
@@ -161,6 +176,7 @@ export class PostgresWalletReminderSettingsRepository implements WalletReminderS
             rewardReadyEnabled: row.reward_ready_enabled,
             winbackEnabled: row.winback_enabled,
             winbackDays: row.winback_days,
+            birthdayEnabled: row.birthday_enabled,
           }
         : { ...defaultWalletReminderSettings };
       return {
@@ -170,6 +186,7 @@ export class PostgresWalletReminderSettingsRepository implements WalletReminderS
           welcome: sent('WELCOME'),
           rewardReady: sent('REWARD_READY'),
           winback: sent('WINBACK'),
+          birthday: sent('BIRTHDAY'),
         },
       };
     });
@@ -186,13 +203,14 @@ export class PostgresWalletReminderSettingsRepository implements WalletReminderS
       client.query(
         `INSERT INTO wallet_reminder_setting (
            tenant_id, welcome_enabled, reward_ready_enabled, winback_enabled, winback_days,
-           updated_by_staff_membership_id, updated_at
-         ) VALUES ($1, $2, $3, $4, $5, $6, $7)
+           updated_by_staff_membership_id, updated_at, birthday_enabled
+         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
          ON CONFLICT (tenant_id) DO UPDATE SET
            welcome_enabled = EXCLUDED.welcome_enabled,
            reward_ready_enabled = EXCLUDED.reward_ready_enabled,
            winback_enabled = EXCLUDED.winback_enabled,
            winback_days = EXCLUDED.winback_days,
+           birthday_enabled = EXCLUDED.birthday_enabled,
            updated_by_staff_membership_id = EXCLUDED.updated_by_staff_membership_id,
            updated_at = EXCLUDED.updated_at`,
         [
@@ -203,8 +221,34 @@ export class PostgresWalletReminderSettingsRepository implements WalletReminderS
           settings.winbackDays,
           input.staffMembershipId,
           input.now,
+          settings.birthdayEnabled,
         ],
       ),
     );
+  }
+}
+
+export type SetBirthdayResult = 'RECORDED' | 'MEMBERSHIP_NOT_FOUND' | 'CONSENT_REQUIRED';
+
+/**
+ * Date d'anniversaire donnée par le client (FID-88 étape 2), seulement avec son consentement
+ * WALLET au commerce. Personne ne la relit en dehors du worker.
+ */
+export class PostgresMembershipBirthdayRepository {
+  constructor(private readonly pool: Pool) {}
+
+  set(input: {
+    customerId: string;
+    membershipId: string;
+    birthday: Birthday;
+    now: Date;
+  }): Promise<SetBirthdayResult> {
+    return withCustomerTransaction(this.pool, input.customerId, async (client) => {
+      const result = await client.query<{ outcome: SetBirthdayResult }>(
+        'SELECT fideleo_set_membership_birthday($1, $2, $3, $4) AS outcome',
+        [input.membershipId, input.birthday.month, input.birthday.day, input.now],
+      );
+      return result.rows[0]!.outcome;
+    });
   }
 }

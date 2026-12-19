@@ -6,20 +6,22 @@ import { useEffect, useState, type FormEvent } from 'react';
 import type { OperationContext } from '../operations/operations-console';
 
 /** Relances Wallet automatiques (FID-88) : réglages, aperçu des textes, relances envoyées. */
-export type ReminderKind = 'WELCOME' | 'REWARD_READY' | 'WINBACK';
+export type ReminderKind = 'WELCOME' | 'REWARD_READY' | 'WINBACK' | 'BIRTHDAY';
 
 export interface ReminderSettings {
   welcomeEnabled: boolean;
   rewardReadyEnabled: boolean;
   winbackEnabled: boolean;
   winbackDays: number;
+  birthdayEnabled: boolean;
 }
 
 export interface WalletReminders {
   tenantId: string;
   settings: ReminderSettings;
-  previews: { kind: ReminderKind; header: string; body: string }[];
-  sentLast30Days: { welcome: number; rewardReady: number; winback: number };
+  previews: { kind: Exclude<ReminderKind, 'BIRTHDAY'>; header: string; body: string }[];
+  birthdayPreview: { header: string; body: string };
+  sentLast30Days: { welcome: number; rewardReady: number; winback: number; birthday: number };
 }
 
 export interface RemindersTransport {
@@ -50,8 +52,8 @@ const absenceChoices = [14, 21, 30, 45, 60, 90, 120, 180];
 
 const kinds: {
   kind: ReminderKind;
-  field: 'welcomeEnabled' | 'rewardReadyEnabled' | 'winbackEnabled';
-  count: 'welcome' | 'rewardReady' | 'winback';
+  field: 'welcomeEnabled' | 'rewardReadyEnabled' | 'winbackEnabled' | 'birthdayEnabled';
+  count: 'welcome' | 'rewardReady' | 'winback' | 'birthday';
   title: string;
   when: string;
 }[] = [
@@ -75,6 +77,13 @@ const kinds: {
     count: 'winback',
     title: 'Client absent',
     when: 'Quand le client n’est pas revenu depuis le délai choisi, une fois par absence.',
+  },
+  {
+    kind: 'BIRTHDAY',
+    field: 'birthdayEnabled',
+    count: 'birthday',
+    title: 'Anniversaire',
+    when: 'Le jour de l’anniversaire, seulement pour les clients qui ont donné leur date et leur accord en rejoignant la carte.',
   },
 ];
 
@@ -195,7 +204,10 @@ export function RemindersPanel({
       ) : (
         <form onSubmit={(event) => void save(event)} style={{ display: 'grid', gap: spacing.lg }}>
           {kinds.map(({ kind, field, count, title, when }) => {
-            const preview = reminders.previews.find((item) => item.kind === kind);
+            const preview =
+              kind === 'BIRTHDAY'
+                ? reminders.birthdayPreview
+                : reminders.previews.find((item) => item.kind === kind);
             return (
               <Surface key={kind} elevated>
                 <div style={{ display: 'grid', gap: spacing.sm }}>

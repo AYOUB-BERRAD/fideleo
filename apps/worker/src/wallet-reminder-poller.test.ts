@@ -47,6 +47,7 @@ function reminder(overrides: Partial<ClaimedWalletReminder> = {}): ClaimedWallet
     sentLast7Days: 0,
     lastVisitAt: null,
     timezone: 'Africa/Casablanca',
+    walletConsent: false,
     ...overrides,
   };
 }
@@ -61,6 +62,9 @@ class MemoryRepository implements WalletReminderRepository {
   async enqueueWinbacks(input: { limit: number }) {
     this.scans.push(input.limit);
     return 2;
+  }
+  async enqueueBirthdays() {
+    return 1;
   }
   async enqueueRewardReady() {}
   async claimDue(input: { limit: number }) {
@@ -104,7 +108,7 @@ describe('WalletReminderPoller (FID-88)', () => {
     const repository = new MemoryRepository([reminder()]);
     const provider = new WalletCardProviderSimulator();
     const metrics = await poller(repository, provider).processOnce();
-    expect(metrics).toMatchObject({ enqueued: 2, claimed: 1, sent: 1 });
+    expect(metrics).toMatchObject({ enqueued: 3, claimed: 1, sent: 1 });
     expect(repository.completions).toEqual([{ outcome: 'SENT' }]);
     expect(provider.sentMessages(buildWalletCardContent(source).cardId)).toEqual([
       {

@@ -109,8 +109,73 @@
   line-height: 1.45;
   color: var(--gris);
 }
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.optIn {
+  margin: 0 0 4px;
+  border: 1px solid #d6e4e0;
+  border-radius: 14px;
+  padding: 12px 14px;
+  background: #fff;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.optInTitle {
+  padding: 0 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--gris);
+}
+.check {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--encre);
+}
+.check input {
+  width: 20px;
+  height: 20px;
+  margin: 1px 0 0;
+  flex: none;
+  accent-color: var(--encre);
+}
+.birthday {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  font-size: 14px;
+  color: var(--encre);
+}
+.birthday span {
+  flex: 1 0 100%;
+}
+.birthday select {
+  min-height: 44px;
+  border: 1px solid #b9cdc8;
+  border-radius: 10px;
+  padding: 0 10px;
+  background: #fff;
+  color: var(--encre);
+  font: inherit;
+}
+.optInNote {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--gris);
+}
 .primary,
 .secondary {
+  font-family: inherit;
+  cursor: pointer;
+  width: 100%;
   display: flex;
   justify-content: center;
   align-items: center;
@@ -123,6 +188,7 @@
   box-sizing: border-box;
 }
 .primary {
+  border: 0;
   background: var(--encre);
   color: #fff;
 }
