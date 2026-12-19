@@ -13,7 +13,7 @@ via Passinstance pendant les pilotes (décision d'ayoub du 4 décembre 2026, ADR
 
 ## Dependencies
 
-- Jira : FID-91. ADR-014 §9 proposé, validation ayoub attendue.
+- Jira : FID-91. ADR-014 §9 accepté par ayoub le 19/12.
 - Compte Passinstance d'ayoub (offre gratuite jusqu'à 5 cartes pour les essais, Starter
   16 € par mois jusqu'à 200) et modèle de carte préparé dans le studio.
 
