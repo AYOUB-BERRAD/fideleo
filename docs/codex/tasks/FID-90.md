@@ -17,7 +17,7 @@ automatiques en arabe, comme Fidelix et Trohet.
 
 ## Dependencies
 
-- Jira : FID-90. Plan lot A (16/12). ADR-022 proposé, validation ayoub attendue.
+- Jira : FID-90. Plan lot A (16/12). ADR-022 accepté par ayoub le 19/12, textes arabes validés.
 
 ## Durable decisions
 
@@ -59,7 +59,7 @@ automatiques en arabe, comme Fidelix et Trohet.
 ## Current state
 
 - Domaine (traductions de la carte et des relances, version de consentement arabe), adaptateur
-  Google Wallet (champs localisés), pages `/join` bilingues. ADR-022 proposé.
+  Google Wallet (champs localisés), pages `/join` bilingues. ADR-022 accepté.
 
 ## Verification
 
@@ -68,5 +68,4 @@ automatiques en arabe, comme Fidelix et Trohet.
 
 ## Risks / deferred work
 
-- Traductions à relire par ayoub avant le merge.
 - Le nombre de tampons restants s'écrit « الطوابع المتبقية: 3 » pour éviter les accords du pluriel.
