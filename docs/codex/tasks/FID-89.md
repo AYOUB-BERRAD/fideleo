@@ -14,7 +14,7 @@ Wallet de ses clients consentants, au plus une fois par semaine, comme Fidelix e
 
 ## Dependencies
 
-- Jira : FID-89. Plan lot A (16/12). ADR-020 et avenant §8 (consentement WALLET), ADR-021 proposé.
+- Jira : FID-89. Plan lot A (16/12). ADR-020 et avenant §8 (consentement WALLET), ADR-021 accepté par ayoub le 19/12.
 
 ## Durable decisions
 
@@ -35,5 +35,4 @@ Wallet de ses clients consentants, au plus une fois par semaine, comme Fidelix e
 
 ## Risks / deferred work
 
-- ADR-021 à valider par ayoub.
 - Les messages ne sont pas relus par Fideleo : le commerçant est responsable de son texte.

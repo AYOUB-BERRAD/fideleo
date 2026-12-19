@@ -402,7 +402,7 @@ l'année) ; 200 avec la date, 404 `MEMBERSHIP_NOT_FOUND`, 409 `BIRTHDAY_CONSENT_
 consentement WALLET accordé, 422 `VALIDATION_FAILED` (jour impossible). Aucune lecture : la date
 n'est utilisée que par le worker et disparaît au retrait du consentement ou à la fermeture.
 
-## FID-89 — message du commerçant sur la carte Wallet (ADR-021, proposé)
+## FID-89 — message du commerçant sur la carte Wallet (ADR-021, accepté)
 
 `GET|POST /tenants/{tenantId}/wallet-messages` (Staff, `reminders.manage`, accès « tous
 magasins »). `GET` : `audience` (cartes Google actives avec consentement WALLET), `nextAllowedAt`
