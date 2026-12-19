@@ -21,6 +21,7 @@ const directoryPage = new RegExp(`^/discover/(stores|merchants)/${uuid}/?$`, 'i'
 const directoryStoreApi = new RegExp(`^/discover/api/stores/${uuid}$`, 'i');
 // FID-79: public web join (customer sign-in via WorkOS, never a Staff session).
 const joinPage = new RegExp(`^/join/(${uuid}(/(sign-in|carte))?|callback)/?$`, 'i');
+const joinSignIn = new RegExp(`^/join/${uuid}/sign-in$`, 'i');
 // FID-80: store terminal activated by link or code (credential checked by the API, never here).
 const terminalCookie = 'fideleo_terminal';
 const terminalCredential = /^fdt_[A-Za-z0-9_-]{43}$/u;
@@ -52,7 +53,9 @@ export default function proxy(request: NextRequest, event: NextFetchEvent) {
   const publicApi =
     (read && directoryStoreApi.test(path)) ||
     (request.method === 'POST' && path === '/discover/api/search') ||
-    (request.method === 'POST' && path === '/caisse/api/activation');
+    (request.method === 'POST' && path === '/caisse/api/activation') ||
+    // FID-88 : formulaire d'adhésion (consentement WALLET, anniversaire), origine vérifiée.
+    (request.method === 'POST' && joinSignIn.test(path));
   // An activated terminal reaches only its console routes; the API re-checks every credential.
   const terminalRoute =
     terminalRoutes.has(`${request.method} ${path}`) &&

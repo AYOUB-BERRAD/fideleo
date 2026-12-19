@@ -742,7 +742,7 @@ export const businessPosConnectionDetailSchema = z
   .strict();
 export type BusinessPosConnectionDetailResponse = z.infer<typeof businessPosConnectionDetailSchema>;
 
-export const consentChannelSchema = z.enum(['EMAIL']);
+export const consentChannelSchema = z.enum(['EMAIL', 'WALLET']);
 export const consentDecisionValueSchema = z.enum(['GRANTED', 'DENIED']);
 
 export const recordConsentDecisionRequestSchema = z
@@ -1532,6 +1532,7 @@ export const walletReminderSettingsSchema = z
     rewardReadyEnabled: z.boolean(),
     winbackEnabled: z.boolean(),
     winbackDays: z.number().int().min(14).max(180),
+    birthdayEnabled: z.boolean(),
   })
   .strict();
 export type WalletReminderSettingsRequest = z.infer<typeof walletReminderSettingsSchema>;
@@ -1547,18 +1548,37 @@ export const walletRemindersResponseSchema = z
     previews: z.array(
       z
         .object({
-          kind: z.enum(['WELCOME', 'REWARD_READY', 'WINBACK']),
+          kind: z.enum(['WELCOME', 'REWARD_READY', 'WINBACK', 'BIRTHDAY']),
           header: z.string(),
           body: z.string(),
         })
         .strict(),
     ),
     sentLast30Days: z
-      .object({ welcome: resultsCount, rewardReady: resultsCount, winback: resultsCount })
+      .object({
+        welcome: resultsCount,
+        rewardReady: resultsCount,
+        winback: resultsCount,
+        birthday: resultsCount,
+      })
       .strict(),
   })
   .strict();
 export type WalletRemindersResponse = z.infer<typeof walletRemindersResponseSchema>;
+
+/** Date d'anniversaire du client pour un commerce (FID-88 étape 2, ADR-020 §8). */
+export const membershipBirthdaySchema = z
+  .object({
+    month: z.number().int().min(1).max(12),
+    day: z.number().int().min(1).max(31),
+  })
+  .strict();
+export type MembershipBirthdayRequest = z.infer<typeof membershipBirthdaySchema>;
+export type MembershipBirthdayResponse = MembershipBirthdayRequest;
+
+export function parseMembershipBirthdayRequest(value: unknown): MembershipBirthdayRequest {
+  return membershipBirthdaySchema.parse(value);
+}
 
 export const redemptionStatusSchema = z.enum(['RESERVED', 'CANCELLED', 'EXPIRED', 'FULFILLED']);
 export const legacyRedemptionStatusSchema = z.enum(['RESERVED', 'CANCELLED', 'EXPIRED']);
@@ -1826,6 +1846,7 @@ export const apiErrorCodeValues = [
   'SEGMENT_SCOPE_DENIED',
   'SEGMENT_PREVIEW_UNAVAILABLE',
   'MEMBERSHIP_NOT_FOUND',
+  'BIRTHDAY_CONSENT_REQUIRED',
   'ONBOARDING_ALREADY_COMPLETED',
   'ONBOARDING_NOT_FOUND',
   'ONBOARDING_NOT_READY',
@@ -2008,6 +2029,7 @@ export const apiErrorStatuses = {
   SEGMENT_SCOPE_DENIED: [403],
   SEGMENT_PREVIEW_UNAVAILABLE: [503],
   MEMBERSHIP_NOT_FOUND: [404],
+  BIRTHDAY_CONSENT_REQUIRED: [409],
   ONBOARDING_ALREADY_COMPLETED: [409],
   ONBOARDING_NOT_FOUND: [404],
   ONBOARDING_NOT_READY: [409],

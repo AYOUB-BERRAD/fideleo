@@ -23,6 +23,34 @@ export interface PendingJoin {
   storeId: string;
   tenantId: string;
   tenantName: string;
+  /** Choix du client sur l'écran d'adhésion (FID-88 étape 2) ; absent = aucun consentement. */
+  preferences?: JoinPreferences;
+}
+
+/**
+ * Consentement WALLET (case non cochée par défaut) et anniversaire facultatif, enregistré
+ * seulement avec ce consentement (ADR-020 §8).
+ */
+export interface JoinPreferences {
+  walletConsent: boolean;
+  birthday: { month: number; day: number } | null;
+}
+
+const daysInMonth = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+
+/** Lit les champs du formulaire d'adhésion ; un anniversaire incomplet ou invalide est ignoré. */
+export function readJoinPreferences(form: FormData): JoinPreferences {
+  const walletConsent = form.get('wallet') === 'oui';
+  const month = Number(form.get('mois'));
+  const day = Number(form.get('jour'));
+  const valid =
+    Number.isInteger(month) &&
+    month >= 1 &&
+    month <= 12 &&
+    Number.isInteger(day) &&
+    day >= 1 &&
+    day <= daysInMonth[month - 1]!;
+  return { walletConsent, birthday: walletConsent && valid ? { month, day } : null };
 }
 
 /** Carte émise, gardée 10 minutes pour afficher la page « Ta carte est prête ». */

@@ -4,9 +4,11 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PostgresActivityCommandGateway } from './activities';
+import { PostgresConsentRepository } from './consents';
 import { withCustomerTransaction, withTenantTransaction } from './tenant-context';
 import { PostgresWalletCardRepository } from './wallet-cards';
 import {
+  PostgresMembershipBirthdayRepository,
   PostgresWalletReminderRepository,
   PostgresWalletReminderSettingsRepository,
 } from './wallet-reminders';
@@ -32,6 +34,8 @@ describe('PostgreSQL Wallet reminders (FID-88)', () => {
   const cards = new PostgresWalletCardRepository(runtimePool);
   const reminders = new PostgresWalletReminderRepository(workerPool, runtimePool);
   const settings = new PostgresWalletReminderSettingsRepository(runtimePool);
+  const birthdays = new PostgresMembershipBirthdayRepository(runtimePool);
+  const consents = new PostgresConsentRepository(runtimePool);
   const tenantId = randomUUID();
   const otherTenantId = randomUUID();
   const storeId = randomUUID();
@@ -307,12 +311,12 @@ describe('PostgreSQL Wallet reminders (FID-88)', () => {
     await expect(settings.overview(otherTenantId, new Date())).resolves.toEqual({
       merchantName: 'Autre café',
       settings: defaultWalletReminderSettings,
-      sentLast30Days: { welcome: 0, rewardReady: 0, winback: 0 },
+      sentLast30Days: { welcome: 0, rewardReady: 0, winback: 0, birthday: 0 },
     });
     await expect(settings.overview(tenantId, new Date(start + 12 * minute))).resolves.toEqual({
       merchantName: 'Café Relance',
       settings: { ...defaultWalletReminderSettings, winbackDays: 21 },
-      sentLast30Days: { welcome: 1, rewardReady: 0, winback: 0 },
+      sentLast30Days: { welcome: 1, rewardReady: 0, winback: 0, birthday: 0 },
     });
     // Le runtime ne voit jamais les relances d'un autre commerce, ni n'écrit dans la file.
     await expect(
@@ -333,5 +337,89 @@ describe('PostgreSQL Wallet reminders (FID-88)', () => {
     await expect(workerPool.query('SELECT * FROM wallet_reminder_setting')).rejects.toMatchObject({
       code: '42501',
     });
+  });
+
+  it('keeps the birthday only with the Wallet consent and wishes it once a year (step 2)', async () => {
+    // Date du jour dans le fuseau du magasin du commerce.
+    const local = (at: Date) =>
+      new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Casablanca' }).format(at);
+    const later = new Date(Date.now() + 40 * day);
+    const [, month, dayOfMonth] = local(later).split('-').map(Number) as [number, number, number];
+    const birthday = { month, day: dayOfMonth };
+    await expect(
+      birthdays.set({ customerId, membershipId, birthday, now: new Date() }),
+    ).resolves.toBe('CONSENT_REQUIRED');
+    await expect(
+      birthdays.set({ customerId: randomUUID(), membershipId, birthday, now: new Date() }),
+    ).resolves.toBe('MEMBERSHIP_NOT_FOUND');
+
+    const consent = (decision: 'GRANTED' | 'DENIED') =>
+      consents.recordForCustomer({
+        id: randomUUID(),
+        customerId,
+        membershipId,
+        channel: 'WALLET',
+        decision,
+        policyVersion: 'wallet-marketing-v1',
+        policyText: 'Texte de test.',
+        source: 'CUSTOMER_APP',
+      });
+    await consent('GRANTED');
+    await expect(
+      birthdays.set({ customerId, membershipId, birthday, now: new Date() }),
+    ).resolves.toBe('RECORDED');
+    // Ni le runtime ni le worker ne lisent la date directement.
+    await expect(
+      withTenantTransaction(runtimePool, tenantId, (client) =>
+        client.query('SELECT * FROM membership_birthday'),
+      ),
+    ).rejects.toMatchObject({ code: '42501' });
+
+    await reminders.enqueueBirthdays({ now: new Date(later.getTime() - 2 * day), limit: 1000 });
+    expect(await rows('BIRTHDAY')).toHaveLength(0);
+    await reminders.enqueueBirthdays({ now: later, limit: 1000 });
+    await reminders.enqueueBirthdays({ now: later, limit: 1000 });
+    const wished = await rows('BIRTHDAY');
+    expect(wished).toHaveLength(1);
+    expect(wished[0]!.dedupe_key).toBe(`birthday:${local(later).slice(0, 4)}`);
+
+    const all = await reminders.claimDue({
+      owner,
+      now: new Date(later.getTime() + 1000),
+      leaseMs: 60_000,
+      limit: 100,
+    });
+    const claimed = all.find(
+      (reminder) => reminder.walletCardId === card && reminder.kind === 'BIRTHDAY',
+    );
+    expect(claimed).toMatchObject({
+      kind: 'BIRTHDAY',
+      walletConsent: true,
+      settings: { birthdayEnabled: true },
+    });
+
+    // Retrait du consentement : la date est effacée.
+    await consent('DENIED');
+    const stored = await ownerPool.query(
+      'SELECT 1 FROM membership_birthday WHERE membership_id = $1',
+      [membershipId],
+    );
+    expect(stored.rowCount).toBe(0);
+    await expect(
+      birthdays.set({ customerId, membershipId, birthday: { month: 2, day: 30 }, now: new Date() }),
+    ).rejects.toMatchObject({ code: 'P4784' });
+
+    // Compte client fermé : la date est effacée aussi.
+    await consent('GRANTED');
+    await birthdays.set({ customerId, membershipId, birthday, now: new Date() });
+    await ownerPool.query(
+      `UPDATE customer SET status = 'CLOSED', closed_at = now(), updated_at = now() WHERE id = $1`,
+      [customerId],
+    );
+    const closed = await ownerPool.query(
+      'SELECT 1 FROM membership_birthday WHERE membership_id = $1',
+      [membershipId],
+    );
+    expect(closed.rowCount).toBe(0);
   });
 });

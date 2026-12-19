@@ -1604,6 +1604,57 @@
         }
       }
     },
+    "/me/memberships/{membershipId}/birthday": {
+      "put": {
+        "operationId": "setMyMembershipBirthday",
+        "summary": "Enregistre le jour et le mois d'anniversaire du client pour ce commerce (FID-88)",
+        "description": "Audience Customer. Exige un consentement WALLET accordé à ce commerce ; la date est supprimée au retrait du consentement ou à la fermeture du compte. Ni année ni lecture par le commerce.",
+        "security": [{ "workOsBearer": [] }],
+        "x-fideleo-audience": "customer",
+        "parameters": [{ "$ref": "#/components/parameters/MembershipId" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/MembershipBirthday" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Date enregistrée",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/MembershipBirthday" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "404": {
+            "description": "Membership absente ou fermée pour ce Customer",
+            "x-fideleo-error-codes": ["MEMBERSHIP_NOT_FOUND"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "409": {
+            "description": "Consentement WALLET absent",
+            "x-fideleo-error-codes": ["BIRTHDAY_CONSENT_REQUIRED"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "422": {
+            "description": "Identifiant ou date invalide",
+            "x-fideleo-error-codes": ["VALIDATION_FAILED"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "503": { "$ref": "#/components/responses/IdentityProviderProblem" }
+        }
+      }
+    },
     "/me/memberships/{membershipId}/closure": {
       "post": {
         "operationId": "closeMyMembership",
@@ -9315,7 +9366,7 @@
         "maxProperties": 0,
         "additionalProperties": false
       },
-      "ConsentChannel": { "type": "string", "enum": ["EMAIL"] },
+      "ConsentChannel": { "type": "string", "enum": ["EMAIL", "WALLET"] },
       "ConsentDecision": { "type": "string", "enum": ["GRANTED", "DENIED"] },
       "ConsentPolicy": {
         "type": "object",
@@ -11169,13 +11220,29 @@
       },
       "WalletReminderSettings": {
         "type": "object",
-        "required": ["welcomeEnabled", "rewardReadyEnabled", "winbackEnabled", "winbackDays"],
+        "required": [
+          "welcomeEnabled",
+          "rewardReadyEnabled",
+          "winbackEnabled",
+          "winbackDays",
+          "birthdayEnabled"
+        ],
         "additionalProperties": false,
         "properties": {
           "welcomeEnabled": { "type": "boolean" },
           "rewardReadyEnabled": { "type": "boolean" },
           "winbackEnabled": { "type": "boolean" },
-          "winbackDays": { "type": "integer", "minimum": 14, "maximum": 180 }
+          "winbackDays": { "type": "integer", "minimum": 14, "maximum": 180 },
+          "birthdayEnabled": { "type": "boolean" }
+        }
+      },
+      "MembershipBirthday": {
+        "type": "object",
+        "required": ["month", "day"],
+        "additionalProperties": false,
+        "properties": {
+          "month": { "type": "integer", "minimum": 1, "maximum": 12 },
+          "day": { "type": "integer", "minimum": 1, "maximum": 31 }
         }
       },
       "WalletReminders": {
@@ -11192,7 +11259,10 @@
               "required": ["kind", "header", "body"],
               "additionalProperties": false,
               "properties": {
-                "kind": { "type": "string", "enum": ["WELCOME", "REWARD_READY", "WINBACK"] },
+                "kind": {
+                  "type": "string",
+                  "enum": ["WELCOME", "REWARD_READY", "WINBACK", "BIRTHDAY"]
+                },
                 "header": { "type": "string" },
                 "body": { "type": "string" }
               }
@@ -11200,12 +11270,13 @@
           },
           "sentLast30Days": {
             "type": "object",
-            "required": ["welcome", "rewardReady", "winback"],
+            "required": ["welcome", "rewardReady", "winback", "birthday"],
             "additionalProperties": false,
             "properties": {
               "welcome": { "type": "integer", "minimum": 0 },
               "rewardReady": { "type": "integer", "minimum": 0 },
-              "winback": { "type": "integer", "minimum": 0 }
+              "winback": { "type": "integer", "minimum": 0 },
+              "birthday": { "type": "integer", "minimum": 0 }
             }
           }
         }
@@ -11866,6 +11937,7 @@
           "SEGMENT_SCOPE_DENIED",
           "SEGMENT_PREVIEW_UNAVAILABLE",
           "MEMBERSHIP_NOT_FOUND",
+          "BIRTHDAY_CONSENT_REQUIRED",
           "ONBOARDING_ALREADY_COMPLETED",
           "ONBOARDING_NOT_FOUND",
           "ONBOARDING_NOT_READY",
@@ -12043,6 +12115,7 @@
           "SEGMENT_SCOPE_DENIED": [403],
           "SEGMENT_PREVIEW_UNAVAILABLE": [503],
           "MEMBERSHIP_NOT_FOUND": [404],
+          "BIRTHDAY_CONSENT_REQUIRED": [409],
           "ONBOARDING_ALREADY_COMPLETED": [409],
           "ONBOARDING_NOT_FOUND": [404],
           "ONBOARDING_NOT_READY": [409],

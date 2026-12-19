@@ -42,7 +42,13 @@ export async function GET(request: Request) {
   let outcome;
   try {
     const accessToken = await exchangeCode(config, code, pending.codeVerifier);
-    outcome = await joinAndIssueCard(config.apiUrl, pending.tenantId, accessToken);
+    outcome = await joinAndIssueCard(
+      config.apiUrl,
+      pending.tenantId,
+      accessToken,
+      fetch,
+      pending.preferences,
+    );
   } catch {
     return redirectTo(`/join/${pending.storeId}?erreur=indisponible`);
   }

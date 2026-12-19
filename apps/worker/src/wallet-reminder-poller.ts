@@ -60,10 +60,15 @@ export class WalletReminderPoller {
     };
     const scanAt = this.now();
     if (scanAt.getTime() - this.lastWinbackScan >= this.options.winbackScanMs) {
-      metrics.enqueued = await this.repository.enqueueWinbacks({
-        now: scanAt,
-        limit: this.options.winbackBatchSize,
-      });
+      metrics.enqueued =
+        (await this.repository.enqueueWinbacks({
+          now: scanAt,
+          limit: this.options.winbackBatchSize,
+        })) +
+        (await this.repository.enqueueBirthdays({
+          now: scanAt,
+          limit: this.options.winbackBatchSize,
+        }));
       this.lastWinbackScan = scanAt.getTime();
     }
 

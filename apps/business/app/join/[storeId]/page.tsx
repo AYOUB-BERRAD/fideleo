@@ -4,6 +4,22 @@ import { readJoinConfig } from '../_lib/config';
 import { monogram } from '../_lib/monogram';
 import styles from '../join.module.css';
 
+const months = [
+  'janvier',
+  'février',
+  'mars',
+  'avril',
+  'mai',
+  'juin',
+  'juillet',
+  'août',
+  'septembre',
+  'octobre',
+  'novembre',
+  'décembre',
+];
+const days = Array.from({ length: 31 }, (_, index) => index + 1);
+
 export const dynamic = 'force-dynamic';
 
 const errors: Record<string, string> = {
@@ -38,7 +54,6 @@ export default async function JoinPage({ params, searchParams }: Props) {
   const errorKey = typeof query.erreur === 'string' ? query.erreur : '';
   const message = unavailable ? errors.indisponible : errors[errorKey];
   const name = store?.tenantName ?? 'ce commerce';
-  const signIn = (provider: string) => `/join/${storeId}/sign-in?avec=${provider}`;
 
   return (
     <main className={styles.screen}>
@@ -85,17 +100,50 @@ export default async function JoinPage({ params, searchParams }: Props) {
           </p>
         ) : null}
         {unavailable ? null : (
-          <>
-            <a className={styles.primary} href={signIn('google')}>
+          <form className={styles.form} method="post" action={`/join/${storeId}/sign-in`}>
+            <fieldset className={styles.optIn}>
+              <legend className={styles.optInTitle}>Facultatif</legend>
+              <label className={styles.check}>
+                <input type="checkbox" name="wallet" value="oui" />
+                <span>
+                  J’accepte de recevoir sur ma carte Wallet les messages de ce commerçant, dont un
+                  message pour mon anniversaire.
+                </span>
+              </label>
+              <div className={styles.birthday}>
+                <span>Mon anniversaire</span>
+                <select name="jour" aria-label="Jour de mon anniversaire" defaultValue="">
+                  <option value="">Jour</option>
+                  {days.map((day) => (
+                    <option key={day} value={day}>
+                      {day}
+                    </option>
+                  ))}
+                </select>
+                <select name="mois" aria-label="Mois de mon anniversaire" defaultValue="">
+                  <option value="">Mois</option>
+                  {months.map((month, index) => (
+                    <option key={month} value={index + 1}>
+                      {month}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <p className={styles.optInNote}>
+                Gardé seulement avec ton accord, jamais montré au commerçant. Tu peux retirer ton
+                accord à tout moment.
+              </p>
+            </fieldset>
+            <button className={styles.primary} type="submit" name="avec" value="google">
               Continuer avec Google
-            </a>
-            <a className={styles.primary} href={signIn('apple')}>
+            </button>
+            <button className={styles.primary} type="submit" name="avec" value="apple">
               Continuer avec Apple
-            </a>
-            <a className={styles.secondary} href={signIn('email')}>
+            </button>
+            <button className={styles.secondary} type="submit" name="avec" value="email">
               Recevoir un code par e-mail
-            </a>
-          </>
+            </button>
+          </form>
         )}
         <div className={styles.spacer} />
         <p className={styles.fine}>

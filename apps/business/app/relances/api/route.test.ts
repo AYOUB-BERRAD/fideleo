@@ -17,6 +17,7 @@ const settings = {
   rewardReadyEnabled: false,
   winbackEnabled: true,
   winbackDays: 45,
+  birthdayEnabled: true,
 };
 
 describe('Business Wallet reminders proxy (FID-88)', () => {

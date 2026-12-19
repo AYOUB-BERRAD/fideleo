@@ -152,6 +152,11 @@ describe('Customer marketing consent API', () => {
           version: 'email-marketing-v1',
           text: 'J’accepte de recevoir par e-mail les communications marketing de ce commerçant.',
         },
+        {
+          channel: 'WALLET',
+          version: 'wallet-marketing-v1',
+          text: 'J’accepte de recevoir sur ma carte Wallet les messages de ce commerçant, dont un message pour mon anniversaire.',
+        },
       ],
     });
   });
@@ -221,6 +226,49 @@ describe('Customer marketing consent API', () => {
     expect(currentB!.json<{ items: Array<{ decision: string }> }>().items[0]?.decision).toBe(
       'GRANTED',
     );
+  });
+
+  it('saves a birthday only with WALLET consent and only for the own Membership (FID-88)', async () => {
+    const url = `/v1/me/memberships/${membershipB}/birthday`;
+    const put = (token: string, payload: Record<string, unknown>, target = url) =>
+      server.inject({ method: 'PUT', url: target, headers: auth(token), payload });
+
+    const withoutConsent = await put('customer-x', { month: 3, day: 14 });
+    expect(withoutConsent.statusCode, withoutConsent.body).toBe(409);
+    expect(withoutConsent.json()).toMatchObject({ code: 'BIRTHDAY_CONSENT_REQUIRED' });
+
+    const granted = await put(
+      'customer-x',
+      { decision: 'GRANTED', policyVersion: 'wallet-marketing-v1' },
+      `/v1/me/memberships/${membershipB}/consents/WALLET`,
+    );
+    expect(granted.statusCode, granted.body).toBe(200);
+
+    const saved = await put('customer-x', { month: 3, day: 14 });
+    expect(saved.statusCode, saved.body).toBe(200);
+    expect(saved.json()).toEqual({ month: 3, day: 14 });
+
+    expect((await put('customer-y', { month: 3, day: 14 })).json()).toMatchObject({
+      code: 'MEMBERSHIP_NOT_FOUND',
+    });
+    for (const payload of [{ month: 2, day: 30 }, { month: 13, day: 1 }, { month: 3 }]) {
+      const invalid = await put('customer-x', payload);
+      expect(invalid.statusCode).toBe(422);
+      expect(invalid.json()).toMatchObject({ code: 'VALIDATION_FAILED' });
+    }
+    expect((await put('staff', { month: 3, day: 14 })).statusCode).toBe(401);
+
+    const withdrawn = await put(
+      'customer-x',
+      { decision: 'DENIED', policyVersion: 'wallet-marketing-v1' },
+      `/v1/me/memberships/${membershipB}/consents/WALLET`,
+    );
+    expect(withdrawn.statusCode, withdrawn.body).toBe(200);
+    const stored = await ownerPool.query(
+      'SELECT 1 FROM membership_birthday WHERE membership_id = $1',
+      [membershipB],
+    );
+    expect(stored.rowCount).toBe(0);
   });
 
   it('rejects another Customer, Staff bearer, privileged fields, and stale policy versions', async () => {

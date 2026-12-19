@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/experimental-ct-react';
 import { RemindersStory } from './reminders.story';
 
-test('shows the three reminders with their texts, then saves the settings', async ({
+test('shows the four reminders with their texts, then saves the settings', async ({
   mount,
   page,
 }) => {
@@ -9,10 +9,12 @@ test('shows the three reminders with their texts, then saves the settings', asyn
   await expect(component.getByText('Bienvenue chez Café Atlas')).toBeVisible();
   await expect(component.getByText('Votre récompense est prête')).toBeVisible();
   await expect(component.getByText('Café Atlas pense à vous')).toBeVisible();
+  await expect(component.getByText('Joyeux anniversaire !')).toBeVisible();
   await expect(component.getByText('Envoyées ces 30 derniers jours : 12')).toBeVisible();
 
   await component.getByLabel('Relance Récompense prête').uncheck();
   await component.getByLabel("Délai d'absence").selectOption('45');
+  await component.getByLabel('Relance Anniversaire').uncheck();
   await component.getByRole('button', { name: 'Enregistrer les réglages' }).click();
   await expect(component.getByText('Réglages enregistrés.')).toBeVisible();
   expect(await page.evaluate(() => window.reminderSaves)).toEqual([
@@ -22,6 +24,7 @@ test('shows the three reminders with their texts, then saves the settings', asyn
       rewardReadyEnabled: false,
       winbackEnabled: true,
       winbackDays: 45,
+      birthdayEnabled: false,
     },
   ]);
 });

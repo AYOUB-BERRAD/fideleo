@@ -1,4 +1,8 @@
 /** Appels serveur à l'API Fideleo pour l'adhésion web (FID-79). Jamais depuis le navigateur. */
+import type { JoinPreferences } from './oauth';
+
+/** Version du texte de consentement WALLET affiché sur l'écran d'adhésion (FID-88). */
+export const walletConsentPolicyVersion = 'wallet-marketing-v1';
 
 export interface JoinStore {
   id: string;
@@ -60,6 +64,7 @@ export async function joinAndIssueCard(
   tenantId: string,
   accessToken: string,
   fetchImplementation: typeof fetch = fetch,
+  preferences?: JoinPreferences,
 ): Promise<JoinOutcome> {
   const headers = { authorization: `Bearer ${accessToken}`, 'content-type': 'application/json' };
   const joined = await fetchImplementation(`${apiUrl}/tenants/${tenantId}/memberships`, {
@@ -92,6 +97,8 @@ export async function joinAndIssueCard(
   const card = (await issued.json()) as { code?: unknown; googleWalletSaveUrl?: unknown };
   if (typeof card.code !== 'string' || !/^FDC1-[A-Z2-7]{26}$/u.test(card.code))
     throw new Error('Wallet card issuance returned no code.');
+  if (preferences?.walletConsent)
+    await savePreferences(apiUrl, membership.id, headers, preferences, fetchImplementation);
   const url = card.googleWalletSaveUrl;
   return {
     status: 'READY',
@@ -99,4 +106,39 @@ export async function joinAndIssueCard(
     googleWalletSaveUrl:
       typeof url === 'string' && url.startsWith('https://pay.google.com/gp/v/save/') ? url : null,
   };
+}
+
+/**
+ * Enregistre le consentement WALLET puis l'anniversaire (FID-88 étape 2). Au mieux : la carte
+ * est déjà émise, un échec ici ne bloque pas l'adhésion.
+ */
+async function savePreferences(
+  apiUrl: string,
+  membershipId: string,
+  headers: Record<string, string>,
+  preferences: JoinPreferences,
+  fetchImplementation: typeof fetch,
+): Promise<void> {
+  try {
+    const consent = await fetchImplementation(
+      `${apiUrl}/me/memberships/${membershipId}/consents/WALLET`,
+      {
+        method: 'PUT',
+        headers,
+        body: JSON.stringify({ decision: 'GRANTED', policyVersion: walletConsentPolicyVersion }),
+        cache: 'no-store',
+        signal: AbortSignal.timeout(8000),
+      },
+    );
+    if (!consent.ok || !preferences.birthday) return;
+    await fetchImplementation(`${apiUrl}/me/memberships/${membershipId}/birthday`, {
+      method: 'PUT',
+      headers,
+      body: JSON.stringify(preferences.birthday),
+      cache: 'no-store',
+      signal: AbortSignal.timeout(8000),
+    });
+  } catch {
+    // Au mieux : le client pourra redonner son accord plus tard.
+  }
 }

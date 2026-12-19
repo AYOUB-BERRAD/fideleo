@@ -1,4 +1,4 @@
-export const consentChannels = ['EMAIL'] as const;
+export const consentChannels = ['EMAIL', 'WALLET'] as const;
 export type ConsentChannel = (typeof consentChannels)[number];
 
 export const consentDecisions = ['GRANTED', 'DENIED'] as const;
@@ -77,6 +77,12 @@ const policies: Record<ConsentChannel, ConsentPolicy> = {
     channel: 'EMAIL',
     version: 'email-marketing-v1',
     text: 'J’accepte de recevoir par e-mail les communications marketing de ce commerçant.',
+  },
+  // FID-88 : messages du commerçant sur la carte Wallet (anniversaire, puis offres du lot A4).
+  WALLET: {
+    channel: 'WALLET',
+    version: 'wallet-marketing-v1',
+    text: 'J’accepte de recevoir sur ma carte Wallet les messages de ce commerçant, dont un message pour mon anniversaire.',
   },
 };
 

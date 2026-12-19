@@ -1055,6 +1055,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/me/memberships/{membershipId}/birthday': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Enregistre le jour et le mois d'anniversaire du client pour ce commerce (FID-88)
+     * @description Audience Customer. Exige un consentement WALLET accordé à ce commerce ; la date est supprimée au retrait du consentement ou à la fermeture du compte. Ni année ni lecture par le commerce.
+     */
+    put: operations['setMyMembershipBirthday'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/me/memberships/{membershipId}/challenges': {
     parameters: {
       query?: never;
@@ -2434,6 +2454,7 @@ export interface components {
       | 'SEGMENT_SCOPE_DENIED'
       | 'SEGMENT_PREVIEW_UNAVAILABLE'
       | 'MEMBERSHIP_NOT_FOUND'
+      | 'BIRTHDAY_CONSENT_REQUIRED'
       | 'ONBOARDING_ALREADY_COMPLETED'
       | 'ONBOARDING_NOT_FOUND'
       | 'ONBOARDING_NOT_READY'
@@ -2890,7 +2911,7 @@ export interface components {
       wouldGrantBonus: boolean;
     };
     /** @enum {string} */
-    ConsentChannel: 'EMAIL';
+    ConsentChannel: 'EMAIL' | 'WALLET';
     /** @enum {string} */
     ConsentDecision: 'GRANTED' | 'DENIED';
     ConsentPolicy: {
@@ -3800,6 +3821,10 @@ export interface components {
       tenantId: string;
       /** Format: date-time */
       updatedAt: string;
+    };
+    MembershipBirthday: {
+      day: number;
+      month: number;
     };
     MembershipChallenge: components['schemas']['ChallengeDefinition'] & {
       /** Format: date-time */
@@ -4976,9 +5001,10 @@ export interface components {
         body: string;
         header: string;
         /** @enum {string} */
-        kind: 'WELCOME' | 'REWARD_READY' | 'WINBACK';
+        kind: 'WELCOME' | 'REWARD_READY' | 'WINBACK' | 'BIRTHDAY';
       }[];
       sentLast30Days: {
+        birthday: number;
         rewardReady: number;
         welcome: number;
         winback: number;
@@ -4988,6 +5014,7 @@ export interface components {
       tenantId: string;
     };
     WalletReminderSettings: {
+      birthdayEnabled: boolean;
       rewardReadyEnabled: boolean;
       welcomeEnabled: boolean;
       winbackDays: number;
@@ -7852,6 +7879,61 @@ export interface operations {
       401: components['responses']['AuthenticationProblem'];
       409: components['responses']['CustomerClosedProblem'];
       /** @description Curseur ou limite invalide */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      503: components['responses']['IdentityProviderProblem'];
+    };
+  };
+  setMyMembershipBirthday: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        membershipId: components['parameters']['MembershipId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['MembershipBirthday'];
+      };
+    };
+    responses: {
+      /** @description Date enregistrée */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['MembershipBirthday'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      /** @description Membership absente ou fermée pour ce Customer */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Consentement WALLET absent */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Identifiant ou date invalide */
       422: {
         headers: {
           [name: string]: unknown;

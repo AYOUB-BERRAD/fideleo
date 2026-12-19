@@ -41,12 +41,14 @@ export async function PUT(request: Request) {
     rewardReadyEnabled: body.rewardReadyEnabled,
     winbackEnabled: body.winbackEnabled,
     winbackDays: body.winbackDays,
+    birthdayEnabled: body.birthdayEnabled,
   };
   if (
     typeof settings.welcomeEnabled !== 'boolean' ||
     typeof settings.rewardReadyEnabled !== 'boolean' ||
     typeof settings.winbackEnabled !== 'boolean' ||
-    typeof settings.winbackDays !== 'number'
+    typeof settings.winbackDays !== 'number' ||
+    typeof settings.birthdayEnabled !== 'boolean'
   )
     return invalid();
   return forward(

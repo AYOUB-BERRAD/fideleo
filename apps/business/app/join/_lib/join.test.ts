@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fetchJoinStore, isStoreId, joinAndIssueCard } from './api';
 import { readJoinConfig } from './config';
 import { monogram } from './monogram';
-import { isJoinProvider, joinCallbackUrl, newPkce, sameState } from './oauth';
+import { isJoinProvider, joinCallbackUrl, newPkce, readJoinPreferences, sameState } from './oauth';
 import { seal, unseal } from './seal';
 
 const secret = 'x'.repeat(40);
@@ -132,5 +132,52 @@ describe('join API calls', () => {
     await expect(joinAndIssueCard('http://api/v1', tenantId, 'access')).resolves.toEqual({
       status: 'UNAVAILABLE',
     });
+  });
+  it('saves the WALLET consent then the birthday, without blocking the card (FID-88)', async () => {
+    const calls: Array<[string, string | undefined]> = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        calls.push([url, init?.body as string | undefined]);
+        if (url.endsWith('/memberships'))
+          return Response.json({ id: membershipId, status: 'ACTIVE' }, { status: 201 });
+        if (url.endsWith('/wallet-card'))
+          return Response.json({ code: 'FDC1-' + 'A'.repeat(26) }, { status: 201 });
+        if (url.endsWith('/birthday')) throw new Error('network');
+        return Response.json({}, { status: 200 });
+      }),
+    );
+    const result = await joinAndIssueCard('http://api/v1', tenantId, 'access', fetch, {
+      walletConsent: true,
+      birthday: { month: 3, day: 14 },
+    });
+    expect(result.status).toBe('READY');
+    expect(calls.slice(2)).toEqual([
+      [
+        `http://api/v1/me/memberships/${membershipId}/consents/WALLET`,
+        JSON.stringify({ decision: 'GRANTED', policyVersion: 'wallet-marketing-v1' }),
+      ],
+      [`http://api/v1/me/memberships/${membershipId}/birthday`, '{"month":3,"day":14}'],
+    ]);
+  });
+  it('reads the join form: no consent by default, birthday only with consent', () => {
+    const form = (entries: Record<string, string>) => {
+      const data = new FormData();
+      for (const [key, value] of Object.entries(entries)) data.set(key, value);
+      return data;
+    };
+    expect(readJoinPreferences(form({ mois: '3', jour: '14' }))).toEqual({
+      walletConsent: false,
+      birthday: null,
+    });
+    expect(readJoinPreferences(form({ wallet: 'oui', mois: '3', jour: '14' }))).toEqual({
+      walletConsent: true,
+      birthday: { month: 3, day: 14 },
+    });
+    expect(readJoinPreferences(form({ wallet: 'oui', mois: '2', jour: '30' }))).toEqual({
+      walletConsent: true,
+      birthday: null,
+    });
+    expect(readJoinPreferences(form({ wallet: 'oui', mois: '', jour: '' })).birthday).toBeNull();
   });
 });

@@ -74,13 +74,15 @@ describe('Wallet reminders API (FID-88)', () => {
         rewardReadyEnabled: true,
         winbackEnabled: true,
         winbackDays: 30,
+        birthdayEnabled: true,
       },
       previews: [
         expect.objectContaining({ kind: 'WELCOME', header: 'Bienvenue chez Café Relances' }),
         expect.objectContaining({ kind: 'REWARD_READY' }),
         expect.objectContaining({ kind: 'WINBACK', header: 'Café Relances pense à vous' }),
+        expect.objectContaining({ kind: 'BIRTHDAY', header: 'Joyeux anniversaire !' }),
       ],
-      sentLast30Days: { welcome: 0, rewardReady: 0, winback: 0 },
+      sentLast30Days: { welcome: 0, rewardReady: 0, winback: 0, birthday: 0 },
     });
 
     const settings = {
@@ -88,6 +90,7 @@ describe('Wallet reminders API (FID-88)', () => {
       rewardReadyEnabled: false,
       winbackEnabled: true,
       winbackDays: 45,
+      birthdayEnabled: false,
     };
     const saved = await server.inject({ method: 'PUT', url, headers: owner, payload: settings });
     expect(saved.statusCode).toBe(200);
@@ -99,13 +102,20 @@ describe('Wallet reminders API (FID-88)', () => {
   it('refuses invalid settings and staff of other businesses', async () => {
     const url = `/v1/tenants/${tenantId}/wallet-reminders`;
     for (const payload of [
-      { welcomeEnabled: true, rewardReadyEnabled: true, winbackEnabled: true, winbackDays: 7 },
-      { welcomeEnabled: true, rewardReadyEnabled: true, winbackEnabled: true },
+      {
+        welcomeEnabled: true,
+        rewardReadyEnabled: true,
+        winbackEnabled: true,
+        winbackDays: 7,
+        birthdayEnabled: true,
+      },
+      { welcomeEnabled: true, rewardReadyEnabled: true, winbackEnabled: true, winbackDays: 30 },
       {
         welcomeEnabled: true,
         rewardReadyEnabled: true,
         winbackEnabled: true,
         winbackDays: 30,
+        birthdayEnabled: true,
         text: 'Promo -50 %',
       },
     ]) {
@@ -125,6 +135,7 @@ describe('Wallet reminders API (FID-88)', () => {
             rewardReadyEnabled: false,
             winbackEnabled: false,
             winbackDays: 30,
+            birthdayEnabled: false,
           },
         })
       ).statusCode,
