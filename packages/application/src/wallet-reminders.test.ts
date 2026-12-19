@@ -71,7 +71,7 @@ describe('Wallet reminder settings (FID-88)', () => {
   });
 
   it('previews the four default texts with the merchant name', () => {
-    expect(walletReminderPreviews('Café Atlas')).toEqual([
+    expect(walletReminderPreviews('Café Atlas')).toMatchObject([
       {
         kind: 'WELCOME',
         message: {

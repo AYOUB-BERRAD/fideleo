@@ -9,7 +9,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, themeColor: '#00838F' };
 
-/** Polices du kit Essaouira : Anton (titres), Inter (texte), Caveat (étiquettes). */
+/** Polices du kit Essaouira : Anton (titres), Inter (texte), Caveat (étiquettes),
+ * Cairo pour l'arabe (FID-90). */
 export default function JoinLayout({ children }: { children: ReactNode }) {
   return (
     <>
@@ -18,7 +19,7 @@ export default function JoinLayout({ children }: { children: ReactNode }) {
       <link
         rel="stylesheet"
         precedence="default"
-        href="https://fonts.googleapis.com/css2?family=Anton&family=Caveat:wght@700&family=Inter:wght@400;500;600;700&display=swap"
+        href="https://fonts.googleapis.com/css2?family=Anton&family=Cairo:wght@400;600;700&family=Caveat:wght@700&family=Inter:wght@400;500;600;700&display=swap"
       />
       {children}
     </>

@@ -86,6 +86,18 @@ const policies: Record<ConsentChannel, ConsentPolicy> = {
   },
 };
 
+/**
+ * Traductions affichées au client (FID-90, ADR-022) : même portée que la politique d'origine,
+ * mais une version distincte, pour que la preuve garde le texte réellement lu.
+ */
+const translatedPolicies: readonly ConsentPolicy[] = [
+  {
+    channel: 'WALLET',
+    version: 'wallet-marketing-v1-ar',
+    text: 'أوافق على تلقي رسائل هذا التاجر على بطاقتي في Wallet، ومنها رسالة بمناسبة عيد ميلادي.',
+  },
+];
+
 export function currentConsentPolicies(): ConsentPolicy[] {
   return consentChannels.map((channel) => ({ ...policies[channel] }));
 }
@@ -95,6 +107,10 @@ export function currentConsentPolicy(
   expectedVersion: string,
 ): ConsentPolicy {
   const policy = policies[channel];
+  const translated = translatedPolicies.find(
+    (candidate) => candidate.channel === channel && candidate.version === expectedVersion,
+  );
+  if (translated) return { ...translated };
   if (policy.version !== expectedVersion) {
     throw new ConsentError(
       'CONSENT_POLICY_VERSION_MISMATCH',

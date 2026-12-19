@@ -411,3 +411,10 @@ magasins »). `GET` : `audience` (cartes Google actives avec consentement WALLET
 état ; 409 `WALLET_MESSAGE_TOO_SOON` (un message ces 7 derniers jours) ou
 `WALLET_MESSAGE_NO_AUDIENCE` (aucun client consentant, rien n'est enregistré) ; 422
 `VALIDATION_FAILED` ; 403. Envoi par le worker des relances (plafonds RG-12 par carte).
+
+## FID-90 — pages client et carte Wallet en arabe (ADR-022, accepté)
+
+Aucun endpoint nouveau. `PUT /me/memberships/{membershipId}/wallet-consent` accepte en plus la
+version `wallet-marketing-v1-ar` (texte arabe du même consentement WALLET) : la preuve garde le
+texte réellement affiché. Les objets Google Wallet et les messages `addMessage` portent une
+traduction arabe (`localizedHeader`, `localizedBody`, `localizedLabel`, `localizedDescription`).

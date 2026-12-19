@@ -2,6 +2,7 @@ import { cookies } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
 import { isStoreId } from '../../_lib/api';
 import { readJoinConfig } from '../../_lib/config';
+import { isJoinLanguage, joinTexts } from '../../_lib/i18n';
 import { monogram } from '../../_lib/monogram';
 import { joinedCardCookie, type JoinedCard } from '../../_lib/oauth';
 import { unseal } from '../../_lib/seal';
@@ -11,10 +12,11 @@ export const dynamic = 'force-dynamic';
 
 interface Props {
   params: Promise<{ storeId: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
 /** Écran « Ta carte est prête » : ajout au Wallet, et code à montrer en caisse. */
-export default async function JoinedCardPage({ params }: Props) {
+export default async function JoinedCardPage({ params, searchParams }: Props) {
   const { storeId } = await params;
   if (!isStoreId(storeId)) notFound();
   const config = readJoinConfig();
@@ -26,20 +28,30 @@ export default async function JoinedCardPage({ params }: Props) {
       )
     : null;
   if (!card || card.storeId !== storeId) redirect(`/join/${storeId}`);
+  const requested = (await searchParams).langue;
+  const language = isJoinLanguage(requested) ? requested : (card.language ?? 'fr');
+  const t = joinTexts[language];
+  const other = language === 'ar' ? 'fr' : 'ar';
 
   return (
-    <main className={`${styles.screen} ${styles.ready}`}>
+    <main className={`${styles.screen} ${styles.ready}`} lang={language} dir={t.direction}>
+      <a
+        className={styles.language}
+        href={`/join/${storeId}/carte?langue=${other}`}
+        lang={other}
+        hrefLang={other}
+      >
+        {t.switchLabel}
+      </a>
       <div>
-        <span className={styles.tag}>bienvenue</span>
+        <span className={styles.tag}>{t.welcome}</span>
       </div>
       <h1 className={styles.title}>
-        Ta carte
+        {t.readyTitle[0]}
         <br />
-        est prête
+        {t.readyTitle[1]}
       </h1>
-      <p className={styles.lead}>
-        Ajoute-la à ton téléphone. Montre-la en caisse à chaque passage, même sans internet.
-      </p>
+      <p className={styles.lead}>{t.readyLead}</p>
       <div className={styles.card}>
         <div className={styles.cardHead}>
           <span
@@ -49,26 +61,23 @@ export default async function JoinedCardPage({ params }: Props) {
           >
             {monogram(card.tenantName)}
           </span>
-          <span>{card.tenantName}</span>
+          <bdi>{card.tenantName}</bdi>
         </div>
         <div className={styles.cardCode}>
-          CODE CARTE
-          <strong>{card.code}</strong>
+          {t.cardCode}
+          <strong dir="ltr">{card.code}</strong>
         </div>
       </div>
       <div className={styles.spacer} />
       {card.googleWalletSaveUrl ? (
         <a className={styles.primary} href={card.googleWalletSaveUrl} rel="noreferrer">
-          Ajouter à Google Wallet
+          {t.addGoogle}
         </a>
       ) : (
-        <p className={styles.alert}>
-          L&apos;ajout au Wallet arrive bientôt. En attendant, garde ce code : le caissier peut le
-          saisir.
-        </p>
+        <p className={styles.alert}>{t.walletSoon}</p>
       )}
-      <p className={styles.muted}>Apple Wallet : bientôt disponible.</p>
-      <div className={styles.brand}>
+      <p className={styles.muted}>{t.appleSoon}</p>
+      <div className={styles.brand} dir="ltr">
         fideleo<span>•</span>
       </div>
     </main>

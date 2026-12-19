@@ -12,6 +12,7 @@ import {
   type PendingJoin,
 } from '../_lib/oauth';
 import { seal, unseal } from '../_lib/seal';
+import { withJoinLanguage } from '../_lib/i18n';
 
 /**
  * Retour de WorkOS : vérifie le state, échange le code (PKCE), rejoint le commerce et émet la
@@ -29,7 +30,10 @@ export async function GET(request: Request) {
   if (!config || !pending) return NextResponse.redirect(new URL('/discover', origin), 303);
 
   const redirectTo = (path: string) => {
-    const response = NextResponse.redirect(new URL(path, origin), 303);
+    const response = NextResponse.redirect(
+      new URL(withJoinLanguage(path, pending.language), origin),
+      303,
+    );
     response.cookies.delete({ name: pendingJoinCookie, path: '/join' });
     response.headers.set('cache-control', 'no-store');
     response.headers.set('referrer-policy', 'no-referrer');
@@ -59,6 +63,7 @@ export async function GET(request: Request) {
     tenantName: pending.tenantName,
     code: outcome.code,
     googleWalletSaveUrl: outcome.googleWalletSaveUrl,
+    ...(pending.language === 'ar' ? { language: pending.language } : {}),
   };
   const response = redirectTo(`/join/${pending.storeId}/carte`);
   response.cookies.set(joinedCardCookie, seal(card, config.cookieSecret, now, joinCookieTtlMs), {

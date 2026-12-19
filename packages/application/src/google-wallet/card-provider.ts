@@ -1,12 +1,24 @@
 import { createSign } from 'node:crypto';
-import type {
-  WalletCardCommand,
-  WalletCardContent,
-  WalletCardNotifyCommand,
-  WalletCardProvider,
-  WalletCardSaveLinkResult,
-  WalletCardUpsertResult,
+import {
+  walletCardLabels,
+  type WalletCardCommand,
+  type WalletCardContent,
+  type WalletCardNotifyCommand,
+  type WalletCardProvider,
+  type WalletCardSaveLinkResult,
+  type WalletCardUpsertResult,
 } from '@fideleo/domain';
+
+/**
+ * Texte français par défaut, avec sa traduction arabe (FID-90, ADR-022) : Google affiche celle
+ * qui correspond à la langue du téléphone.
+ */
+function localized(french: string, arabic: string | null): Record<string, unknown> {
+  return {
+    defaultValue: { language: 'fr', value: french },
+    ...(arabic ? { translatedValues: [{ language: 'ar', value: arabic }] } : {}),
+  };
+}
 
 /**
  * Adaptateur Google Wallet (ADR-014, proposé), hors ligne.
@@ -104,12 +116,14 @@ export class GoogleWalletCardProvider implements WalletCardProvider {
   }
 
   loyaltyObject(content: WalletCardContent): Record<string, unknown> {
+    const { arabic } = content;
     const textModulesData = [
       ...(content.stamps
         ? [
             {
               id: 'stamps',
-              header: 'Carte',
+              header: walletCardLabels.stamps.fr,
+              localizedHeader: localized(walletCardLabels.stamps.fr, walletCardLabels.stamps.ar),
               body: `${'●'.repeat(content.stamps.filled)}${'○'.repeat(
                 content.stamps.total - content.stamps.filled,
               )}`,
@@ -117,13 +131,36 @@ export class GoogleWalletCardProvider implements WalletCardProvider {
           ]
         : []),
       ...(content.nextRewardLabel
-        ? [{ id: 'next_reward', header: 'Prochaine récompense', body: content.nextRewardLabel }]
+        ? [
+            {
+              id: 'next_reward',
+              header: walletCardLabels.nextReward.fr,
+              localizedHeader: localized(
+                walletCardLabels.nextReward.fr,
+                walletCardLabels.nextReward.ar,
+              ),
+              body: content.nextRewardLabel,
+              localizedBody: localized(content.nextRewardLabel, arabic.nextRewardLabel),
+            },
+          ]
         : []),
       // Toujours présent (vide hors récompense disponible) pour effacer un ancien code au PATCH.
       {
         id: 'withdrawal_code',
-        header: 'Code de retrait',
-        body: content.withdrawalCode ?? 'Pas de récompense à retirer',
+        header: walletCardLabels.withdrawalCode.fr,
+        localizedHeader: localized(
+          walletCardLabels.withdrawalCode.fr,
+          walletCardLabels.withdrawalCode.ar,
+        ),
+        body: content.withdrawalCode ?? walletCardLabels.noWithdrawal.fr,
+        ...(content.withdrawalCode
+          ? {}
+          : {
+              localizedBody: localized(
+                walletCardLabels.noWithdrawal.fr,
+                walletCardLabels.noWithdrawal.ar,
+              ),
+            }),
       },
     ];
     return {
@@ -133,6 +170,7 @@ export class GoogleWalletCardProvider implements WalletCardProvider {
       ...(content.holderDisplayName ? { accountName: content.holderDisplayName } : {}),
       loyaltyPoints: {
         label: content.balanceLabel,
+        localizedLabel: localized(content.balanceLabel, arabic.balanceLabel),
         balance: { string: content.balanceValue },
       },
       // Sans code connu (mise à jour), le QR déjà enregistré chez Google reste inchangé.
@@ -161,6 +199,7 @@ export class GoogleWalletCardProvider implements WalletCardProvider {
                 id: 'google_review',
                 uri: content.reviewLink.uri,
                 description: content.reviewLink.label,
+                localizedDescription: localized(content.reviewLink.label, arabic.reviewLabel),
               },
             ]
           : [],
@@ -270,6 +309,12 @@ export class GoogleWalletCardProvider implements WalletCardProvider {
             id: message.id,
             header: message.header,
             body: message.body,
+            ...(message.arabic
+              ? {
+                  localizedHeader: localized(message.header, message.arabic.header),
+                  localizedBody: localized(message.body, message.arabic.body),
+                }
+              : {}),
             messageType: 'TEXT_AND_NOTIFY',
             displayInterval: {
               start: { date: message.displayFrom.toISOString() },

@@ -91,6 +91,30 @@ describe('buildWalletCardContent', () => {
     expect(buildWalletCardContent({ ...source, nextReward: null }).nextRewardLabel).toBeNull();
   });
 
+  it('carries the Arabic texts, keeping the merchant names as typed (FID-90)', () => {
+    expect(buildWalletCardContent(source).arabic).toEqual({
+      balanceLabel: 'الطوابع',
+      nextRewardLabel: 'Café offert · الطوابع المتبقية: 3',
+      nextRewardName: 'Café offert',
+      reviewLabel: 'شارك رأيك على Google',
+    });
+    expect(buildWalletCardContent({ ...source, availableUnits: 12n }).arabic.nextRewardLabel).toBe(
+      'Café offert: متاحة',
+    );
+    expect(
+      buildWalletCardContent({
+        ...source,
+        mode: 'POINTS',
+        availableUnits: 1250n,
+        nextReward: { name: 'Dessert', costUnits: 1251n },
+      }).arabic,
+    ).toMatchObject({ balanceLabel: 'النقاط', nextRewardLabel: 'Dessert · النقاط المتبقية: 1' });
+    expect(buildWalletCardContent({ ...source, nextReward: null }).arabic).toMatchObject({
+      nextRewardLabel: null,
+      nextRewardName: null,
+    });
+  });
+
   it('omits the QR on updates, where the raw code is no longer known', () => {
     expect(buildWalletCardContent({ ...source, cardCode: null }).barcode).toBeNull();
   });

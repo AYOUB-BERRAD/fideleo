@@ -92,6 +92,28 @@ describe('GoogleWalletCardProvider', () => {
         { id: 'withdrawal_code', body: 'Pas de récompense à retirer' },
       ],
     });
+    // Traduction arabe (FID-90) : Google choisit selon la langue du téléphone.
+    expect(payload.loyaltyObjects[0]).toMatchObject({
+      loyaltyPoints: {
+        localizedLabel: {
+          defaultValue: { language: 'fr', value: 'Tampons' },
+          translatedValues: [{ language: 'ar', value: 'الطوابع' }],
+        },
+      },
+      textModulesData: [
+        { localizedHeader: { translatedValues: [{ language: 'ar', value: 'البطاقة' }] } },
+        {
+          localizedBody: {
+            translatedValues: [{ language: 'ar', value: 'Café offert · الطوابع المتبقية: 2' }],
+          },
+        },
+        {
+          localizedBody: {
+            translatedValues: [{ language: 'ar', value: 'لا توجد مكافأة للاستلام' }],
+          },
+        },
+      ],
+    });
     expect(JSON.stringify(decoded)).not.toContain('accountName');
     expect(payload.loyaltyObjects[0]?.merchantLocations).toEqual([]);
     expect(payload.loyaltyObjects[0]?.linksModuleData).toEqual({ uris: [] });
@@ -121,6 +143,10 @@ describe('GoogleWalletCardProvider', () => {
           id: 'google_review',
           uri: 'https://g.page/r/CabcDEF123/review',
           description: 'Donner votre avis sur Google',
+          localizedDescription: {
+            defaultValue: { language: 'fr', value: 'Donner votre avis sur Google' },
+            translatedValues: [{ language: 'ar', value: 'شارك رأيك على Google' }],
+          },
         },
       ],
     });
@@ -184,6 +210,10 @@ describe('GoogleWalletCardProvider', () => {
     ).toContainEqual({
       id: 'withdrawal_code',
       header: 'Code de retrait',
+      localizedHeader: {
+        defaultValue: { language: 'fr', value: 'Code de retrait' },
+        translatedValues: [{ language: 'ar', value: 'رمز الاستلام' }],
+      },
       body: '0427',
     });
     // Jamais de position sur la classe : elle n'est pas renvoyée aux mises à jour.
@@ -341,6 +371,23 @@ describe('GoogleWalletCardProvider', () => {
         },
       },
     ]);
+
+    const translated = new RecordingTransport([200]);
+    await new GoogleWalletCardProvider(config, translated).notify({
+      content,
+      message: { ...message, arabic: { header: 'مرحبًا بك في Café Atlas', body: 'بطاقتك جاهزة.' } },
+    });
+    expect(translated.calls[0]?.body.message).toMatchObject({
+      header: 'Bienvenue chez Café Atlas',
+      localizedHeader: {
+        defaultValue: { language: 'fr', value: 'Bienvenue chez Café Atlas' },
+        translatedValues: [{ language: 'ar', value: 'مرحبًا بك في Café Atlas' }],
+      },
+      localizedBody: {
+        defaultValue: { language: 'fr', value: 'Votre carte est prête.' },
+        translatedValues: [{ language: 'ar', value: 'بطاقتك جاهزة.' }],
+      },
+    });
 
     const notSaved = new RecordingTransport([404]);
     await expect(

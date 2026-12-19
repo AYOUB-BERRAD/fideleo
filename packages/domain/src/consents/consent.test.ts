@@ -31,6 +31,17 @@ describe('marketing consent decisions', () => {
     );
   });
 
+  it('accepts the Arabic WALLET text as its own version, only on the WALLET channel', () => {
+    expect(currentConsentPolicy('WALLET', 'wallet-marketing-v1-ar')).toEqual({
+      channel: 'WALLET',
+      version: 'wallet-marketing-v1-ar',
+      text: 'أوافق على تلقي رسائل هذا التاجر على بطاقتي في Wallet، ومنها رسالة بمناسبة عيد ميلادي.',
+    });
+    expect(() => currentConsentPolicy('EMAIL', 'wallet-marketing-v1-ar')).toThrowError(
+      expect.objectContaining({ code: 'CONSENT_POLICY_VERSION_MISMATCH' }),
+    );
+  });
+
   it('reconstitutes an explicit append-only decision with auditable text and sequence', () => {
     const decision = reconstituteConsentDecision({
       id: '318d3f88-9349-4d8e-aee4-d1514c1431e8',

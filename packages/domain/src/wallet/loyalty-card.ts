@@ -115,10 +115,32 @@ export interface WalletCardContent {
   withdrawalCode: string | null;
   /** Lien d'avis Google neutre, présent seulement sur une carte active (FID-86). */
   reviewLink: { uri: string; label: string } | null;
+  /**
+   * Traduction arabe des textes de Fideleo (FID-90, ADR-022). Le téléphone réglé en arabe les
+   * affiche ; les noms saisis par le commerçant (commerce, récompense) restent tels quels.
+   */
+  arabic: WalletCardArabicTexts;
 }
+
+export interface WalletCardArabicTexts {
+  balanceLabel: string;
+  nextRewardLabel: string | null;
+  /** Nom de la prochaine récompense, tel que saisi par le commerçant. */
+  nextRewardName: string | null;
+  reviewLabel: string;
+}
+
+/** Textes fixes de la carte, en français puis en arabe (FID-90). */
+export const walletCardLabels = Object.freeze({
+  stamps: { fr: 'Carte', ar: 'البطاقة' },
+  nextReward: { fr: 'Prochaine récompense', ar: 'المكافأة القادمة' },
+  withdrawalCode: { fr: 'Code de retrait', ar: 'رمز الاستلام' },
+  noWithdrawal: { fr: 'Pas de récompense à retirer', ar: 'لا توجد مكافأة للاستلام' },
+});
 
 /** Texte du lien d'avis : une invitation, sans promesse ni contrepartie (RG-13). */
 export const walletCardReviewLabel = 'Donner votre avis sur Google';
+export const walletCardReviewLabelArabic = 'شارك رأيك على Google';
 
 function invalid(message: string): never {
   throw new WalletCardError('WALLET_CARD_INVALID', message);
@@ -228,8 +250,10 @@ export function buildWalletCardContent(source: WalletCardSource): WalletCardCont
     invalid('withdrawalCode must be 4 digits.');
   let rewardAvailable = false;
   let nextRewardLabel: string | null = null;
+  let nextRewardLabelArabic: string | null = null;
+  let rewardName: string | null = null;
   if (reward !== null) {
-    const rewardName = text(reward.name, 'nextReward.name', 120);
+    rewardName = text(reward.name, 'nextReward.name', 120);
     const missing = reward.costUnits - available;
     rewardAvailable = missing <= 0n;
     nextRewardLabel =
@@ -244,6 +268,13 @@ export function buildWalletCardContent(source: WalletCardSource): WalletCardCont
                 ? 'point'
                 : 'points'
           }`;
+    // Sans accord de nombre en arabe : « الطوابع المتبقية: 3 » se lit juste pour tout nombre.
+    nextRewardLabelArabic =
+      missing <= 0n
+        ? `${rewardName}: متاحة`
+        : `${rewardName} · ${
+            source.mode === 'VISITS' ? 'الطوابع المتبقية' : 'النقاط المتبقية'
+          }: ${formatUnits(missing)}`;
   }
 
   return {
@@ -278,6 +309,12 @@ export function buildWalletCardContent(source: WalletCardSource): WalletCardCont
       reviewUrl !== null && source.membershipStatus === 'ACTIVE' && !source.cardRevoked
         ? { uri: reviewUrl, label: walletCardReviewLabel }
         : null,
+    arabic: {
+      balanceLabel: source.mode === 'VISITS' ? 'الطوابع' : 'النقاط',
+      nextRewardLabel: nextRewardLabelArabic,
+      nextRewardName: rewardName,
+      reviewLabel: walletCardReviewLabelArabic,
+    },
   };
 }
 
@@ -304,6 +341,8 @@ export interface WalletCardNotifyCommand {
     id: string;
     header: string;
     body: string;
+    /** Version arabe, affichée par un téléphone réglé en arabe (FID-90). */
+    arabic?: { header: string; body: string };
     displayFrom: Date;
     displayUntil: Date;
   };

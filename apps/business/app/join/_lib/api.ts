@@ -1,8 +1,6 @@
 /** Appels serveur à l'API Fideleo pour l'adhésion web (FID-79). Jamais depuis le navigateur. */
+import { walletConsentVersion } from './i18n';
 import type { JoinPreferences } from './oauth';
-
-/** Version du texte de consentement WALLET affiché sur l'écran d'adhésion (FID-88). */
-export const walletConsentPolicyVersion = 'wallet-marketing-v1';
 
 export interface JoinStore {
   id: string;
@@ -125,7 +123,10 @@ async function savePreferences(
       {
         method: 'PUT',
         headers,
-        body: JSON.stringify({ decision: 'GRANTED', policyVersion: walletConsentPolicyVersion }),
+        body: JSON.stringify({
+          decision: 'GRANTED',
+          policyVersion: walletConsentVersion(preferences.language),
+        }),
         cache: 'no-store',
         signal: AbortSignal.timeout(8000),
       },

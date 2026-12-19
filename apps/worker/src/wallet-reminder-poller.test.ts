@@ -116,6 +116,10 @@ describe('WalletReminderPoller (FID-88)', () => {
         id: 'fideleo-reminder-00000000-0000-4000-8000-0000000000aa',
         header: 'Bienvenue chez Café Relance',
         body: 'Votre carte est prête. Montrez-la à chaque passage pour cumuler vos tampons.',
+        arabic: {
+          header: 'مرحبًا بك في Café Relance',
+          body: 'بطاقتك جاهزة. أظهرها في كل زيارة لجمع الطوابع.',
+        },
         displayFrom: fixedNow,
         displayUntil: new Date('2026-12-24T10:00:00.000Z'),
       },
