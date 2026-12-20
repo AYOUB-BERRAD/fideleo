@@ -17,7 +17,7 @@ et les envoyer au retour du réseau, sans jamais créditer hors ligne.
 
 ## Dependencies
 
-- Jira : FID-94. Plan du 16/12, lot B6. ADR-023 (proposé). Aucun endpoint ni table : lecture de
+- Jira : FID-94. Plan du 16/12, lot B6. ADR-023 (accepté le 20/12). Aucun endpoint ni table : lecture de
   carte et enregistrement de visite existants, avec `Idempotency-Key` et `occurredAt`.
 
 ## Verification
