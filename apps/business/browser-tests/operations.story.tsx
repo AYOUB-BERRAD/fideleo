@@ -280,3 +280,54 @@ export function WalletCounterStory() {
     />
   );
 }
+
+declare global {
+  interface Window {
+    networkDown?: boolean;
+  }
+}
+
+/** Caisse qui perd le réseau puis le retrouve (FID-94). */
+export function OfflineStory() {
+  window.activityInputs = [];
+  const down = () => {
+    if (window.networkDown) throw new TypeError('Failed to fetch');
+  };
+  return (
+    <OperationsConsole
+      revalidationMs={0}
+      cameraFactory={() => ({ start: async () => undefined, stop: () => undefined })}
+      transport={transport({
+        contexts: async () => {
+          down();
+          return { contexts: [context()] };
+        },
+        resolveQr: async (input) => {
+          down();
+          if (input.token.endsWith('B'.repeat(26)))
+            throw new OperationApiError(400, 'QR_TOKEN_INVALID', 'Code invalide.');
+          return {
+            resolutionId: '50000000-0000-4000-8000-000000000009',
+            status: 'MEMBERSHIP_FOUND',
+            membershipId,
+            membershipStatus: 'ACTIVE',
+            expiresAt: futureQrExpiry(),
+            source: 'WALLET_CARD',
+          };
+        },
+        recordVisit: async (input) => {
+          down();
+          window.activityInputs?.push(input);
+          return {
+            activityId: '60000000-0000-4000-8000-000000000009',
+            status: 'ACCEPTED',
+            unit: 'VISITS',
+            earnedQuantity: '1',
+            balance: '3',
+            occurredAt: input.occurredAt,
+          };
+        },
+      })}
+    />
+  );
+}

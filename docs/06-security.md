@@ -73,7 +73,9 @@ Membership éventuelle, et utilise ENABLE+FORCE RLS. Le rôle runtime n'a aucun 
 `customer_qr_token`; trois fonctions SQL étroites couvrent émission, révocation et consommation.
 `qr.resolve` appartient uniquement à Owner, Manager et Cashier, avec scope store revalidé et store
 ACTIVE. Le scan n'est jamais un ordre de crédit, de visite, de reward ou de modification Membership.
-Hors réseau : QR non garanti utilisable, aucun crédit confirmé offline.
+Hors réseau : QR non garanti utilisable, aucun crédit confirmé offline. Seul le passage lu sur le
+code fixe d'une carte Wallet peut être gardé par le poste puis envoyé au retour du réseau, avec sa
+clé d'idempotence et l'heure du scan ; le serveur revérifie tout à l'envoi (ADR-023).
 
 ## Cycle des données
 Inventaire par champ : finalité, sensibilité, scope et durée. Coordonnées chiffrées au repos, index de recherche par HMAC normalisé avec rotation, secrets en coffre serveur. Exports asynchrones bornés et journalisés. Historique de consentement append-only avec texte/version et source de collecte ; retrait effectif avant tout nouvel envoi marketing.

@@ -6,6 +6,7 @@ import {
   CameraSuccessStory,
   FulfillmentRetryStory,
   InvalidQrStory,
+  OfflineStory,
   RevocationStory,
   SelectionStory,
   WalletCounterStory,
@@ -184,4 +185,63 @@ test('a Wallet card reading lets the cashier hand over the reward with the 4-dig
   );
   // Un refus certain ouvre une nouvelle opération idempotente.
   expect(inputs[0]!.operationKey).not.toBe(inputs[1]!.operationKey);
+});
+
+test('hors ligne : garde les passages carte Wallet et les envoie au retour du réseau', async ({
+  mount,
+  page,
+}) => {
+  const card = `FDC1-${'A'.repeat(26)}`;
+  const revoked = `FDC1-${'B'.repeat(26)}`;
+  const component = await mount(<OfflineStory />);
+  await expect(component.getByRole('status').first()).toContainText('Magasin : Centre');
+  await page.evaluate(() => {
+    window.networkDown = true;
+  });
+
+  const field = component.getByLabel('Code sécurisé du client');
+  await field.fill('qr-application-123');
+  await component.getByRole('button', { name: 'Identifier le client' }).click();
+  await expect(
+    component.getByText('seule la carte Wallet du client', { exact: false }),
+  ).toBeVisible();
+  await expect(component.getByRole('button', { name: 'Garder le passage hors ligne' })).toHaveCount(
+    0,
+  );
+
+  for (const code of [card, revoked]) {
+    await field.fill(code);
+    await component.getByRole('button', { name: 'Identifier le client' }).click();
+    await component.getByRole('button', { name: 'Garder le passage hors ligne' }).click();
+    await expect(component.getByText('Passage gardé.', { exact: false })).toBeVisible();
+  }
+  await field.fill(card);
+  await component.getByRole('button', { name: 'Identifier le client' }).click();
+  await component.getByRole('button', { name: 'Garder le passage hors ligne' }).click();
+  await expect(component.getByText('déjà un passage gardé', { exact: false })).toBeVisible();
+  await expect(component.getByText('2 passages en attente d’envoi.')).toBeVisible();
+  expect(await page.evaluate(() => window.activityInputs?.length)).toBe(0);
+  if (process.env.FIDELEO_SCREENSHOTS)
+    await page.screenshot({
+      path: `${process.env.FIDELEO_SCREENSHOTS}/caisse-hors-ligne.png`,
+      fullPage: true,
+    });
+
+  await page.evaluate(() => {
+    window.networkDown = false;
+    window.dispatchEvent(new Event('online'));
+  });
+  await expect(component.getByText('1 passage hors ligne envoyé', { exact: false })).toBeVisible();
+  await expect(component.getByText('Carte …BBBB', { exact: false })).toContainText('révoquée');
+  const inputs = await page.evaluate(() => window.activityInputs ?? []);
+  expect(inputs).toHaveLength(1);
+  expect(inputs[0]!.occurredAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+  expect(
+    await page.evaluate(() => localStorage.getItem('fideleo.operations.offline-visits.v1')),
+  ).toContain('FAILED');
+  await component.getByRole('button', { name: 'Effacer les passages refusés' }).click();
+  await expect(component.getByText('Aucun passage en attente d’envoi.')).toBeVisible();
+  expect(
+    await page.evaluate(() => localStorage.getItem('fideleo.operations.offline-visits.v1')),
+  ).toBeNull();
 });
