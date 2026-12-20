@@ -11,6 +11,15 @@ import {
   TextField,
 } from '@fideleo/ui-web';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  queueOfflineVisit,
+  readOfflineVisits,
+  replayOfflineVisits,
+  walletCardCodeOf,
+  writeOfflineVisits,
+  type OfflineVisit,
+  type ReplayRejection,
+} from './_lib/offline-visits';
 
 export interface OperationStore {
   storeId: string;
@@ -156,6 +165,24 @@ export const browserOperationsTransport: OperationsTransport = {
       body: JSON.stringify(input),
     }),
 };
+
+/** Pas de réseau, ou serveur injoignable : rien n'a été décidé côté serveur (FID-94). */
+export function isNetworkFailure(error: unknown): boolean {
+  if (!(error instanceof OperationApiError)) return true;
+  return error.status === 502 || error.status === 503 || error.status === 504;
+}
+
+function replayRejection(error: unknown): ReplayRejection | null {
+  return error instanceof OperationApiError && !isNetworkFailure(error)
+    ? { status: error.status, code: error.code }
+    : null;
+}
+
+function offlineTime(iso: string): string {
+  return new Intl.DateTimeFormat('fr-MA', { hour: '2-digit', minute: '2-digit' }).format(
+    new Date(iso),
+  );
+}
 
 /** Message au caissier après un retrait refusé (FID-85). */
 export function counterRedemptionMessage(code: string): string {
@@ -376,6 +403,61 @@ export function OperationsConsole({
   const activityInFlight = useRef(false);
   const fulfillmentInFlight = useRef(false);
   const contextInvalidated = useRef(false);
+  const [offline, setOffline] = useState(false);
+  const contextsLoaded = useRef(false);
+  const [offlineCandidate, setOfflineCandidate] = useState<string | null>(null);
+  const [offlineMessage, setOfflineMessage] = useState('');
+  const [offlineVisits, setOfflineVisits] = useState<OfflineVisit[]>([]);
+  const offlineVisitsRef = useRef<OfflineVisit[]>([]);
+  const replayInFlight = useRef(false);
+
+  const storeOfflineVisits = useCallback((next: OfflineVisit[]) => {
+    offlineVisitsRef.current = next;
+    setOfflineVisits(next);
+    writeOfflineVisits(localStorage, next);
+  }, []);
+
+  const sendOfflineVisits = useCallback(async () => {
+    if (replayInFlight.current) return;
+    const snapshot = offlineVisitsRef.current;
+    if (!snapshot.some((visit) => visit.status === 'PENDING')) return;
+    replayInFlight.current = true;
+    try {
+      const result = await replayOfflineVisits(
+        snapshot,
+        { resolve: transport.resolveQr, record: transport.recordVisit },
+        now(),
+        replayRejection,
+      );
+      // Les passages gardés pendant l'envoi sont ajoutés après ceux déjà traités.
+      const known = new Set(snapshot.map((visit) => visit.operationKey));
+      const added = offlineVisitsRef.current.filter((visit) => !known.has(visit.operationKey));
+      storeOfflineVisits([...result.visits, ...added]);
+      setOffline(result.interrupted);
+      const failed = result.visits.filter((visit) => visit.status === 'FAILED').length;
+      if (result.sent > 0 || failed > 0)
+        setOfflineMessage(
+          `${result.sent} passage${result.sent > 1 ? 's' : ''} hors ligne envoyé${result.sent > 1 ? 's' : ''}` +
+            (failed > 0 ? ` · ${failed} refusé${failed > 1 ? 's' : ''}, voir la liste.` : '.'),
+        );
+    } finally {
+      replayInFlight.current = false;
+    }
+  }, [now, storeOfflineVisits, transport]);
+
+  useEffect(() => {
+    const stored = readOfflineVisits(localStorage);
+    offlineVisitsRef.current = stored;
+    setOfflineVisits(stored);
+    const back = () => void sendOfflineVisits();
+    const lost = () => setOffline(true);
+    window.addEventListener('online', back);
+    window.addEventListener('offline', lost);
+    return () => {
+      window.removeEventListener('online', back);
+      window.removeEventListener('offline', lost);
+    };
+  }, [sendOfflineVisits]);
 
   const selectedContext = contexts?.find((item) => item.tenantId === selection?.tenantId);
   const selectedStore = selectedContext?.stores.find((item) => item.storeId === selection?.storeId);
@@ -400,7 +482,10 @@ export function OperationsConsole({
     try {
       const response = await transport.contexts();
       if (requestGeneration.current !== generation) return;
+      contextsLoaded.current = true;
       setContexts(response.contexts);
+      setOffline(false);
+      void sendOfflineVisits();
       if (!contextInvalidated.current) setContextMessage('');
       setSelection((current) => {
         let candidate = current;
@@ -436,13 +521,18 @@ export function OperationsConsole({
         }
         return null;
       });
-    } catch {
-      if (requestGeneration.current === generation) {
-        setContextMessage('Impossible de vérifier vos accès. Les opérations sont suspendues.');
-        setSelection(null);
+    } catch (error) {
+      if (requestGeneration.current !== generation) return;
+      if (isNetworkFailure(error) && contextsLoaded.current) {
+        // Hors ligne : on garde le magasin choisi pour garder des passages ; le serveur
+        // revalidera l'accès au moment de l'envoi (ADR-023).
+        setOffline(true);
+        return;
       }
+      setContextMessage('Impossible de vérifier vos accès. Les opérations sont suspendues.');
+      setSelection(null);
     }
-  }, [transport]);
+  }, [sendOfflineVisits, transport]);
 
   useEffect(() => {
     void loadContexts();
@@ -475,6 +565,7 @@ export function OperationsConsole({
     setQrPending(true);
     setQrMessage('');
     setQrResolution(null);
+    setOfflineCandidate(null);
     activityIntent.current = null;
     try {
       const result = await transport.resolveQr({ ...selection, token: code });
@@ -489,6 +580,19 @@ export function OperationsConsole({
       setQrCode('');
       activityIntent.current = createActivityIntent(now);
     } catch (error) {
+      if (isNetworkFailure(error)) {
+        setOffline(true);
+        const walletCode = walletCardCodeOf(code);
+        if (walletCode && selectedStore.canEarn) {
+          setOfflineCandidate(walletCode);
+          setQrMessage('Pas de réseau. Gardez ce passage : il sera envoyé au retour du réseau.');
+        } else {
+          setQrMessage(
+            'Pas de réseau. Hors ligne, seule la carte Wallet du client permet de garder un passage.',
+          );
+        }
+        return;
+      }
       setQrMessage(
         error instanceof OperationApiError && error.code === 'QR_TOKEN_INVALID'
           ? 'Ce code n’est plus valide. Demandez au client de le renouveler.'
@@ -499,6 +603,36 @@ export function OperationsConsole({
       setQrPending(false);
     }
   };
+
+  const keepOfflineVisit = () => {
+    if (!selection || !offlineCandidate || !selectedStore?.canEarn) return;
+    const scanned = offlineCandidate;
+    const outcome = queueOfflineVisit(
+      offlineVisitsRef.current,
+      { ...selection, token: scanned, operationKey: operationId() },
+      now(),
+    );
+    setOfflineCandidate(null);
+    setQrCode('');
+    if (outcome.kind === 'QUEUED') {
+      storeOfflineVisits(outcome.visits);
+      setQrMessage('');
+      setOfflineMessage(
+        'Passage gardé. Aucun tampon n’est encore crédité : il le sera au retour du réseau.',
+      );
+      return;
+    }
+    setQrMessage(
+      outcome.reason === 'DUPLICATE'
+        ? 'Ce client a déjà un passage gardé il y a moins de 10 minutes.'
+        : outcome.reason === 'FULL'
+          ? 'Trop de passages en attente (100). Attendez le retour du réseau.'
+          : 'Hors ligne, seule la carte Wallet du client permet de garder un passage.',
+    );
+  };
+
+  const clearFailedOfflineVisits = () =>
+    storeOfflineVisits(offlineVisitsRef.current.filter((visit) => visit.status !== 'FAILED'));
 
   const recordVisit = async () => {
     if (
@@ -680,6 +814,15 @@ export function OperationsConsole({
         />
       ) : (
         <>
+          {offline || offlineVisits.length > 0 || offlineMessage ? (
+            <OfflinePanel
+              offline={offline}
+              visits={offlineVisits}
+              message={offlineMessage}
+              onSend={() => void sendOfflineVisits()}
+              onClearFailed={clearFailedOfflineVisits}
+            />
+          ) : null}
           {selectedStore.canResolveQr ? (
             <Surface>
               <p className="page-header__eyebrow">Identification</p>
@@ -708,6 +851,11 @@ export function OperationsConsole({
                 >
                   {qrMessage}
                 </Feedback>
+              ) : null}
+              {offlineCandidate ? (
+                <div style={{ marginBlockStart: spacing.md }}>
+                  <Button onClick={keepOfflineVisit}>Garder le passage hors ligne</Button>
+                </div>
               ) : null}
               {qrResolution?.status === 'MEMBERSHIP_FOUND' &&
               qrResolution.membershipStatus === 'ACTIVE' &&
@@ -803,5 +951,56 @@ export function OperationsConsole({
         </>
       )}
     </div>
+  );
+}
+
+function OfflinePanel({
+  offline,
+  visits,
+  message,
+  onSend,
+  onClearFailed,
+}: {
+  offline: boolean;
+  visits: OfflineVisit[];
+  message: string;
+  onSend: () => void;
+  onClearFailed: () => void;
+}) {
+  const pending = visits.filter((visit) => visit.status === 'PENDING');
+  const failed = visits.filter((visit) => visit.status === 'FAILED');
+  return (
+    <Surface>
+      <p className="page-header__eyebrow">Hors ligne</p>
+      <h2>Passages hors ligne</h2>
+      {offline ? (
+        <Feedback tone="warning">
+          Pas de réseau. Les passages avec la carte Wallet sont gardés et envoyés au retour du
+          réseau. Les récompenses restent indisponibles.
+        </Feedback>
+      ) : null}
+      {message ? <p role="status">{message}</p> : null}
+      <p>
+        {pending.length === 0
+          ? 'Aucun passage en attente d’envoi.'
+          : `${pending.length} passage${pending.length > 1 ? 's' : ''} en attente d’envoi.`}
+      </p>
+      {pending.length > 0 ? <Button onClick={onSend}>Envoyer maintenant</Button> : null}
+      {failed.length > 0 ? (
+        <>
+          <h3>Passages refusés</h3>
+          <ul>
+            {failed.map((visit) => (
+              <li key={visit.operationKey}>
+                Carte …{visit.code.slice(-4)} à {offlineTime(visit.scannedAt)} : {visit.failure}
+              </li>
+            ))}
+          </ul>
+          <Button variant="secondary" onClick={onClearFailed}>
+            Effacer les passages refusés
+          </Button>
+        </>
+      ) : null}
+    </Surface>
   );
 }
