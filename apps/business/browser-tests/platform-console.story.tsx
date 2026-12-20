@@ -4,6 +4,9 @@ import { PageHeader } from '../app/components/page-header';
 
 const user = { firstName: 'Ayoub', lastName: null, email: 'ayoub@example.test' };
 
+// Date fixe des tests : les fiches de test datent du 16/12/2026.
+const now = () => new Date('2026-12-20T10:00:00.000Z');
+
 export function PlatformConsoleStory({ screen }: { screen: 'overview' | 'merchants' | 'plans' }) {
   const pathname =
     screen === 'overview'
@@ -26,7 +29,7 @@ export function PlatformConsoleStory({ screen }: { screen: 'overview' | 'merchan
               title="Vue d'ensemble"
               description="Le réseau Fideleo en un coup d'œil : commerces, abonnements et activité des 30 derniers jours."
             />
-            <OverviewPanel />
+            <OverviewPanel now={now} />
           </>
         ) : screen === 'merchants' ? (
           <>
@@ -35,7 +38,7 @@ export function PlatformConsoleStory({ screen }: { screen: 'overview' | 'merchan
               title="Commerces et abonnements"
               description="Choisissez l'offre d'un commerce et enregistrez les règlements reçus par virement ou en espèces. Fideleo n'encaisse rien."
             />
-            <MerchantsPanel />
+            <MerchantsPanel now={now} />
           </>
         ) : (
           <>

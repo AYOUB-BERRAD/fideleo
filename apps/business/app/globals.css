@@ -1162,9 +1162,17 @@ a {
 }
 
 .console-filters {
+  align-items: end;
   display: grid;
   gap: 12px;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
+}
+
+.console-check {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+  min-block-size: 44px;
 }
 
 .console-table-wrap {

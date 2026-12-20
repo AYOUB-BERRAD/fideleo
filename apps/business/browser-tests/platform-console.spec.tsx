@@ -197,6 +197,28 @@ test('vue d’ensemble : indicateurs et commerces à relancer', async ({ mount, 
     });
 });
 
+test('vue d’ensemble : commerces à activer avec relance WhatsApp', async ({ mount, page }) => {
+  await mockApi(page, []);
+  const component = await mount(<PlatformConsoleStory screen="overview" />);
+  const section = component.getByRole('region', { name: 'Commerces à activer' });
+  await expect(section.getByText('Pressing Mogador')).toBeVisible();
+  await expect(section.getByText('Aucun client · inscrit le', { exact: false })).toBeVisible();
+  await expect(section.getByText('Café Atlas')).toHaveCount(0);
+  const relaunch = section.getByRole('link', { name: 'Relancer sur WhatsApp' });
+  await expect(relaunch).toHaveAttribute('href', /^https:\/\/wa\.me\/\?text=/);
+  await expect(relaunch).toHaveAttribute('target', '_blank');
+  expect(decodeURIComponent((await relaunch.getAttribute('href')) ?? '')).toContain('Affiches QR');
+});
+
+test('commerces : colonne et filtre « à activer »', async ({ mount, page }) => {
+  await mockApi(page, []);
+  const component = await mount(<PlatformConsoleStory screen="merchants" />);
+  await expect(component.getByRole('columnheader', { name: 'Activation' })).toBeVisible();
+  await component.getByLabel('À activer seulement').check();
+  await expect(component.getByRole('button', { name: 'Pressing Mogador' })).toBeVisible();
+  await expect(component.getByRole('button', { name: 'Café Atlas' })).toHaveCount(0);
+});
+
 test('commerces : ouvrir un abonnement et enregistrer un règlement', async ({ mount, page }) => {
   const requests: Array<{ method: string; url: string; body: unknown }> = [];
   await mockApi(page, requests);
