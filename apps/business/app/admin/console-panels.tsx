@@ -12,6 +12,13 @@ import type {
   SubscriptionStatusValue,
 } from '@fideleo/contracts';
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import {
+  activationLabels,
+  activationState,
+  activationWhatsappUrl,
+  needsActivation,
+  type ActivationState,
+} from './_lib/activation';
 
 /** Console superadmin (FID-83, ADR-017). Tous les montants sont en dirhams entiers. */
 
@@ -161,8 +168,10 @@ function Loading({ label }: { label: string }) {
 
 export function OverviewPanel({
   transport = browserConsoleTransport,
+  now = () => new Date(),
 }: {
   transport?: ConsoleTransport;
+  now?: () => Date;
 }) {
   const load = useCallback(
     () => Promise.all([transport.overview(), transport.merchants()]),
@@ -173,6 +182,10 @@ export function OverviewPanel({
   if (loading || !data) return <Loading label="Chargement de la vue d’ensemble…" />;
   const [overview, merchants] = data;
   const toFollow = merchants.items.filter((merchant) => merchant.status === 'PAST_DUE');
+  const today = now();
+  const toActivate = merchants.items
+    .map((merchant) => ({ merchant, state: activationState(merchant, today) }))
+    .filter(({ state }) => needsActivation(state));
   const kpis: Array<{ label: string; value: string; hint?: string; accent?: boolean }> = [
     {
       label: 'Commerces',
@@ -235,14 +248,47 @@ export function OverviewPanel({
           </ul>
         )}
       </section>
+      <section className="console-card" aria-labelledby="console-activation">
+        <h2 id="console-activation">Commerces à activer</h2>
+        <p className="console-muted">
+          Inscrits depuis plus de 3 jours sans aucun client, ou sans passage depuis 14 jours.
+        </p>
+        {toActivate.length === 0 ? (
+          <p className="console-muted">Tous les commerces ont des clients et des passages.</p>
+        ) : (
+          <ul className="console-list">
+            {toActivate.map(({ merchant, state }) => (
+              <li key={merchant.tenantId}>
+                <strong>{merchant.tenantName}</strong>
+                <span className="console-muted">
+                  {activationLabels[state]} · inscrit le {formatDate(merchant.createdAt)}
+                  {merchant.lastActivityAt
+                    ? ` · dernier passage le ${formatDate(merchant.lastActivityAt)}`
+                    : ''}
+                </span>
+                <a
+                  className="console-link"
+                  href={activationWhatsappUrl(merchant, state)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Relancer sur WhatsApp
+                </a>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </>
   );
 }
 
 export function MerchantsPanel({
   transport = browserConsoleTransport,
+  now = () => new Date(),
 }: {
   transport?: ConsoleTransport;
+  now?: () => Date;
 }) {
   const load = useCallback(
     () => Promise.all([transport.merchants(), transport.catalog()]),
@@ -251,6 +297,7 @@ export function MerchantsPanel({
   const { data, error, loading, reload } = useLoad(load);
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<SubscriptionStatusValue | 'ALL'>('ALL');
+  const [activationOnly, setActivationOnly] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
 
   useEffect(() => {
@@ -259,16 +306,23 @@ export function MerchantsPanel({
   }, []);
 
   const merchants = data?.[0].items;
+  const states = useMemo(() => {
+    const today = now();
+    return new Map<string, ActivationState>(
+      (merchants ?? []).map((merchant) => [merchant.tenantId, activationState(merchant, today)]),
+    );
+  }, [merchants, now]);
   const filtered = useMemo(() => {
     const needle = query.trim().toLocaleLowerCase('fr');
     return (merchants ?? []).filter(
       (merchant) =>
         (statusFilter === 'ALL' || merchant.status === statusFilter) &&
+        (!activationOnly || needsActivation(states.get(merchant.tenantId) ?? 'ACTIVE')) &&
         (needle === '' ||
           merchant.tenantName.toLocaleLowerCase('fr').includes(needle) ||
           (merchant.city ?? '').toLocaleLowerCase('fr').includes(needle)),
     );
-  }, [merchants, query, statusFilter]);
+  }, [merchants, query, statusFilter, activationOnly, states]);
 
   if (error) return <Notice tone="error">{error}</Notice>;
   if (loading && !data) return <Loading label="Chargement des commerces…" />;
@@ -305,6 +359,14 @@ export function MerchantsPanel({
               ))}
             </select>
           </label>
+          <label className="console-check">
+            <input
+              type="checkbox"
+              checked={activationOnly}
+              onChange={(event) => setActivationOnly(event.target.checked)}
+            />
+            À activer seulement
+          </label>
         </div>
         {filtered.length === 0 ? (
           <p className="console-muted">Aucun commerce ne correspond.</p>
@@ -319,6 +381,7 @@ export function MerchantsPanel({
                   <th scope="col">Payé jusqu’au</th>
                   <th scope="col">Clients</th>
                   <th scope="col">Dernier passage</th>
+                  <th scope="col">Activation</th>
                 </tr>
               </thead>
               <tbody>
@@ -362,6 +425,7 @@ export function MerchantsPanel({
                     <td>{formatDate(merchant.paidUntil)}</td>
                     <td>{merchant.activeMembers}</td>
                     <td>{formatDate(merchant.lastActivityAt)}</td>
+                    <td>{activationLabels[states.get(merchant.tenantId) ?? 'ACTIVE']}</td>
                   </tr>
                 ))}
               </tbody>
