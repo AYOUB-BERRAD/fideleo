@@ -156,6 +156,8 @@ describe('Integrated public site, directory and protected Business boundary', ()
     ['POST', '/operations/api/qr'],
     ['POST', '/operations/api/activity'],
     ['POST', '/operations/api/fulfillment'],
+    // FID-95 : remise par code de retrait, oubliée de la liste des routes de la caisse.
+    ['POST', '/operations/api/counter-redemption'],
     ['POST', '/caisse/api/sortie'],
   ])('lets an activated terminal reach %s %s', async (method, path) => {
     const request = new NextRequest(`https://example.test${path}`, {

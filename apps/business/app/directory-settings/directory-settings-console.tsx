@@ -16,7 +16,13 @@ const empty: DirectoryStoreInput = {
   longitude: null,
   visibility: 'ALWAYS',
 };
-export function DirectorySettingsConsole({ tenantId }: { tenantId: string }) {
+export function DirectorySettingsConsole({
+  tenantId,
+  initialStoreId = '',
+}: {
+  tenantId: string;
+  initialStoreId?: string;
+}) {
   const [data, setData] = useState<DirectorySettings | null>(null),
     [tenantPublished, setTenantPublished] = useState(false),
     [store, setStore] = useState(''),
@@ -51,7 +57,7 @@ export function DirectorySettingsConsole({ tenantId }: { tenantId: string }) {
         }
         throw new Error(
           response.status === 403
-            ? 'Seul un Owner actif peut gérer la publication.'
+            ? 'Seul le propriétaire du commerce peut gérer la publication.'
             : 'Configuration indisponible.',
         );
       }
@@ -72,7 +78,7 @@ export function DirectorySettingsConsole({ tenantId }: { tenantId: string }) {
   }
   useEffect(() => {
     setData(null);
-    void load('');
+    void load(initialStoreId);
     return () => {
       generation.current++;
     };

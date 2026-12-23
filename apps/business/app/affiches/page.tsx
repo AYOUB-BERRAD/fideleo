@@ -1,7 +1,7 @@
 import { withAuth } from '@workos-inc/authkit-nextjs';
 import { BusinessAppShell } from '../components/business-app-shell';
 import { PageHeader } from '../components/page-header';
-import { loadPosterStores, type PosterStore } from './_lib/posters';
+import { loadPosterStores, publishHref, type PosterStore } from './_lib/posters';
 import styles from './affiches.module.css';
 
 export const dynamic = 'force-dynamic';
@@ -40,7 +40,7 @@ export default async function PostersPage() {
                   {store.published ? null : (
                     <span className={styles.warning}>
                       Pas encore visible dans l’annuaire : le QR ne fonctionnera qu’après la
-                      publication. <a href="/directory-settings">Publier le magasin</a>
+                      publication. <a href={publishHref(store)}>Publier le magasin</a>
                     </span>
                   )}
                 </div>

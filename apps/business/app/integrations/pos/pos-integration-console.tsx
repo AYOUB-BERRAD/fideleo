@@ -65,7 +65,7 @@ export function PosIntegrationConsole() {
   const [detailLoading, setDetailLoading] = useState(false);
 
   useEffect(() => {
-    void json<{ contexts: OperationContext[] }>('/operations/api/contexts')
+    void json<{ contexts: OperationContext[] }>('/caisses/api/contexts')
       .then((r) => setContexts(r.contexts))
       .catch(() => setContexts([]));
   }, []);

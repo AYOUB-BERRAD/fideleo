@@ -31,6 +31,7 @@ const terminalRoutes = new Set([
   'POST /operations/api/qr',
   'POST /operations/api/activity',
   'POST /operations/api/fulfillment',
+  'POST /operations/api/counter-redemption',
   'POST /caisse/api/sortie',
 ]);
 

@@ -1,4 +1,4 @@
-import { operationApiRequest } from '../../../operations/api/proxy';
+import { ownerApiRequest } from '../../../caisses/api/owner';
 interface Context {
   params: Promise<{ segments?: string[] }>;
 }
@@ -15,7 +15,7 @@ async function forward(request: Request, context: Context, method: 'GET' | 'PUT'
   )
     return new Response('Not found', { status: 404 });
   try {
-    const response = await operationApiRequest(
+    const response = await ownerApiRequest(
       `/tenants/${tenant}/directory${parts.length ? '/' + parts.join('/') : ''}`,
       {
         method,

@@ -1,4 +1,4 @@
-import { operationApiRequest } from '../../../operations/api/proxy';
+import { ownerApiRequest } from '../../../caisses/api/owner';
 interface Context {
   params: Promise<{ segments?: string[] }>;
 }
@@ -25,7 +25,7 @@ async function forward(request: Request, context: Context, method: string) {
   if (key) headers['idempotency-key'] = key;
   const match = request.headers.get('if-match');
   if (match) headers['if-match'] = match;
-  const response = await operationApiRequest(
+  const response = await ownerApiRequest(
     `/tenants/${encodeURIComponent(tenant)}/campaigns${parts.length ? '/' + parts.map(encodeURIComponent).join('/') : ''}?${query}`,
     {
       method,

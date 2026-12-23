@@ -9,7 +9,7 @@ test('B22 maps only opaque references and exposes waiting diagnostics without se
   const connectionId = '30000000-0000-4000-8000-000000000001';
   const storeId = '20000000-0000-4000-8000-000000000001';
   const requests: Array<{ body: string; ifMatch: string | undefined }> = [];
-  await page.route('**/operations/api/contexts', async (route) =>
+  await page.route('**/caisses/api/contexts', async (route) =>
     route.fulfill({
       json: {
         contexts: [
@@ -88,7 +88,7 @@ test('B22 presents an honest empty state when a tenant has no POS connection', a
   page,
 }) => {
   const tenantId = '10000000-0000-4000-8000-000000000099';
-  await page.route('**/operations/api/contexts', async (route) =>
+  await page.route('**/caisses/api/contexts', async (route) =>
     route.fulfill({
       json: {
         contexts: [
@@ -130,7 +130,7 @@ test('B22 sends current versions for explicit Store and Member remaps and refres
   const storeRequests: Array<{ ifMatch: string | undefined; body: string }> = [];
   const memberRequests: Array<{ ifMatch: string | undefined; body: string }> = [];
   let detailLoads = 0;
-  await page.route('**/operations/api/contexts', async (route) =>
+  await page.route('**/caisses/api/contexts', async (route) =>
     route.fulfill({
       json: {
         contexts: [

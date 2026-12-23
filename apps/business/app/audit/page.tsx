@@ -1,5 +1,7 @@
 import { withAuth } from '@workos-inc/authkit-nextjs';
 import { BusinessAppShell } from '../components/business-app-shell';
+import { loadMerchantSelection } from '../components/merchant-context';
+import { MerchantPicker } from '../components/merchant-picker';
 import { PageHeader } from '../components/page-header';
 import { CrmGovernanceConsole } from './crm-governance-console';
 export default async function AuditPage({
@@ -12,8 +14,10 @@ export default async function AuditPage({
     segmentVersion?: string;
   }>;
 }) {
-  const { user } = await withAuth({ ensureSignedIn: true });
-  const { tenantId = '', membershipId, segmentId, segmentVersion } = await searchParams;
+  const { accessToken, user } = await withAuth({ ensureSignedIn: true });
+  const { tenantId: requested = '', membershipId, segmentId, segmentVersion } = await searchParams;
+  const selection = await loadMerchantSelection(accessToken, requested);
+  const { tenantId } = selection;
   const source = membershipId
     ? { source: 'MEMBERSHIP' as const, membershipId }
     : segmentId && segmentVersion
@@ -29,16 +33,10 @@ export default async function AuditPage({
           title="Audit et exports"
           description="Préparez une extraction limitée et suivez les accès sensibles de votre enseigne."
         />
-        <form method="get" className="context-form">
-          <label htmlFor="audit-tenant">Tenant</label>
-          <input id="audit-tenant" name="tenantId" defaultValue={tenantId} required />
-          <button type="submit">Charger</button>
-        </form>
+        <MerchantPicker selection={selection} />
         {tenantId ? (
           <CrmGovernanceConsole key={tenantId} tenantId={tenantId} initialSource={source} />
-        ) : (
-          <p>Sélectionnez votre tenant.</p>
-        )}
+        ) : null}
       </div>
     </BusinessAppShell>
   );

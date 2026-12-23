@@ -16,6 +16,6 @@ test('warns before printing the poster of an unpublished store', async ({ mount 
   await expect(component.getByRole('alert')).toContainText('pas encore visible dans l’annuaire');
   await expect(component.getByRole('link', { name: 'Publier le magasin' })).toHaveAttribute(
     'href',
-    '/directory-settings',
+    '/directory-settings?tenantId=22222222-2222-4222-8222-222222222222&storeId=11111111-1111-4111-8111-111111111111',
   );
 });

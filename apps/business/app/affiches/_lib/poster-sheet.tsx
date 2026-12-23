@@ -1,7 +1,7 @@
 import { QrCode } from '../../inscription/_lib/qr';
 import { PrintButton } from '../../inscription/prete/print-button';
 import styles from '../affiches.module.css';
-import { posterTexts, type PosterStore } from './posters';
+import { posterTexts, publishHref, type PosterStore } from './posters';
 
 /** Affiche A4 d'un magasin (FID-92) : QR vers /join, textes en français et en arabe. */
 export function PosterSheet({ store, url }: { store: PosterStore; url: string }) {
@@ -14,7 +14,7 @@ export function PosterSheet({ store, url }: { store: PosterStore; url: string })
       {store.published ? null : (
         <p className={`${styles.warning} ${styles.toolbar}`} role="alert">
           Ce magasin n’est pas encore visible dans l’annuaire : publiez-le avant d’imprimer, sinon
-          le QR mènera à une page introuvable. <a href="/directory-settings">Publier le magasin</a>
+          le QR mènera à une page introuvable. <a href={publishHref(store)}>Publier le magasin</a>
         </p>
       )}
       <section className={styles.poster} aria-label={`Affiche de ${store.storeName}`}>

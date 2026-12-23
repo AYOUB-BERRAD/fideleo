@@ -1,5 +1,7 @@
 import { withAuth } from '@workos-inc/authkit-nextjs';
 import { BusinessAppShell } from '../components/business-app-shell';
+import { loadMerchantSelection } from '../components/merchant-context';
+import { MerchantPicker } from '../components/merchant-picker';
 import { PageHeader } from '../components/page-header';
 import { CampaignsConsole } from './campaigns-console';
 export default async function CampaignsPage({
@@ -7,8 +9,10 @@ export default async function CampaignsPage({
 }: {
   searchParams: Promise<{ tenantId?: string }>;
 }) {
-  const { user } = await withAuth({ ensureSignedIn: true });
-  const { tenantId = '' } = await searchParams;
+  const { accessToken, user } = await withAuth({ ensureSignedIn: true });
+  const { tenantId: requested = '' } = await searchParams;
+  const selection = await loadMerchantSelection(accessToken, requested);
+  const { tenantId } = selection;
   return (
     <BusinessAppShell
       user={{ firstName: user.firstName, lastName: user.lastName, email: user.email }}
@@ -19,16 +23,8 @@ export default async function CampaignsPage({
           title="Campagnes"
           description="Composez, approuvez et préparez vos campagnes. La livraison est désactivée."
         />
-        <form method="get" className="context-form">
-          <label htmlFor="campaign-tenant">Tenant</label>
-          <input id="campaign-tenant" name="tenantId" defaultValue={tenantId} required />
-          <button type="submit">Charger les campagnes</button>
-        </form>
-        {tenantId ? (
-          <CampaignsConsole key={tenantId} tenantId={tenantId} />
-        ) : (
-          <p>Sélectionnez votre tenant pour consulter ses campagnes.</p>
-        )}
+        <MerchantPicker selection={selection} />
+        {tenantId ? <CampaignsConsole key={tenantId} tenantId={tenantId} /> : null}
       </div>
     </BusinessAppShell>
   );

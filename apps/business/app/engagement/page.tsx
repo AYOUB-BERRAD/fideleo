@@ -5,10 +5,12 @@ import type {
   StreakRuleListResponse,
   TierDefinitionListResponse,
 } from '@fideleo/contracts';
-import { ErrorState, Surface } from '@fideleo/ui-web';
+import { ErrorState } from '@fideleo/ui-web';
 import { withAuth } from '@workos-inc/authkit-nextjs';
 import Link from 'next/link';
 import { BusinessAppShell } from '../components/business-app-shell';
+import { loadMerchantSelection } from '../components/merchant-context';
+import { MerchantPicker } from '../components/merchant-picker';
 import { PageHeader } from '../components/page-header';
 import { EngagementConsole } from './engagement-console';
 
@@ -31,7 +33,9 @@ export default async function EngagementPage({
   searchParams: Promise<{ tenantId?: string; versionId?: string }>;
 }) {
   const { accessToken, user } = await withAuth({ ensureSignedIn: true });
-  const { tenantId = '', versionId } = await searchParams;
+  const { tenantId: requested = '', versionId } = await searchParams;
+  const selection = await loadMerchantSelection(accessToken, requested);
+  const { tenantId } = selection;
   let content = null;
   let error: string | null = null;
   if (tenantId) {
@@ -92,20 +96,7 @@ export default async function EngagementPage({
           title="Engagement"
           description="Configurez, simulez puis publiez les niveaux, challenges et streaks versionnés."
         />
-        <Surface elevated>
-          <div className="screen-intro-card">
-            <div>
-              <p className="page-header__eyebrow">Contexte tenant</p>
-              <h2>Programme autorisé</h2>
-              <p>Chaque lecture et mutation reste isolée par le tenant Staff courant.</p>
-            </div>
-            <form className="context-form" method="get">
-              <label htmlFor="engagement-tenant">Tenant</label>
-              <input id="engagement-tenant" required name="tenantId" defaultValue={tenantId} />
-              <button type="submit">Charger l’engagement</button>
-            </form>
-          </div>
-        </Surface>
+        <MerchantPicker selection={selection} />
         {error ? (
           <ErrorState
             title="Engagement indisponible"

@@ -76,6 +76,11 @@ export async function loadPosterStores(
   );
 }
 
+/** Réglages de publication, ouverts directement sur ce commerce et ce magasin (FID-95). */
+export function publishHref({ tenantId, storeId }: Pick<PosterStore, 'tenantId' | 'storeId'>) {
+  return `/directory-settings?${new URLSearchParams({ tenantId, storeId })}`;
+}
+
 /** Textes de l'affiche, en français puis en arabe (à relire par ayoub). */
 export const posterTexts = Object.freeze({
   title: { fr: ['Scanne,', 'c’est ta carte', 'fidélité'], ar: 'امسح الرمز لتحصل على بطاقة الوفاء' },
