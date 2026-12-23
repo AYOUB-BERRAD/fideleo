@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import { EmptyState, ErrorState, Surface } from '@fideleo/ui-web';
+import { EmptyState, ErrorState } from '@fideleo/ui-web';
 import { withAuth } from '@workos-inc/authkit-nextjs';
 import Link from 'next/link';
 import { BusinessAppShell } from '../components/business-app-shell';
+import { loadMerchantSelection } from '../components/merchant-context';
+import { MerchantPicker } from '../components/merchant-picker';
 import { PageHeader, StatusBadge } from '../components/page-header';
 import {
   ArchiveRewardForm,
@@ -71,7 +73,9 @@ export default async function RewardsPage({
   searchParams: Promise<{ tenantId?: string; cursor?: string; cursorTrail?: string }>;
 }) {
   const { accessToken, user } = await withAuth({ ensureSignedIn: true });
-  const { tenantId = '', cursor, cursorTrail = '' } = await searchParams;
+  const { tenantId: requested = '', cursor, cursorTrail = '' } = await searchParams;
+  const selection = await loadMerchantSelection(accessToken, requested);
+  const { tenantId } = selection;
   const trail = cursorTrail ? cursorTrail.split(',') : [];
   let catalogue: RewardList | null = null;
   let options: RewardOptions | null = null;
@@ -91,7 +95,7 @@ export default async function RewardsPage({
       if (failed) {
         error =
           failed.status === 403
-            ? 'Accès refusé à ce tenant.'
+            ? 'Votre rôle ne donne pas accès à ce commerce.'
             : `Catalogue indisponible (${failed.status}).`;
       } else {
         catalogue = (await catalogueResponse.json()) as RewardList;
@@ -115,22 +119,7 @@ export default async function RewardsPage({
           title="Rewards"
           description="Créez vos avantages, maîtrisez leurs versions et ajustez les stocks par magasin."
         />
-        <Surface elevated>
-          <div className="screen-intro-card">
-            <div>
-              <p className="page-header__eyebrow">Contexte tenant</p>
-              <h2>Catalogue autorisé</h2>
-              <p>Utilisez l’identifiant tenant fourni par votre contexte Business existant.</p>
-            </div>
-            <form className="context-form" method="get">
-              <label>
-                Tenant
-                <input required name="tenantId" defaultValue={tenantId} />
-              </label>
-              <button type="submit">Charger le catalogue</button>
-            </form>
-          </div>
-        </Surface>
+        <MerchantPicker selection={selection} />
         {error ? (
           <ErrorState
             title="Catalogue indisponible"

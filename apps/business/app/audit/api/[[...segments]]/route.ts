@@ -1,4 +1,4 @@
-import { operationApiRequest } from '../../../operations/api/proxy';
+import { ownerApiRequest } from '../../../caisses/api/owner';
 interface Context {
   params: Promise<{ segments?: string[] }>;
 }
@@ -23,7 +23,7 @@ async function forward(request: Request, context: Context, method: string) {
     const key = request.headers.get('idempotency-key');
     if (key) headers['idempotency-key'] = key;
   }
-  const response = await operationApiRequest(
+  const response = await ownerApiRequest(
     `/tenants/${encodeURIComponent(tenant)}/crm/${parts.map(encodeURIComponent).join('/')}?${query}`,
     { method, headers, body: method === 'POST' ? await request.text() : undefined },
   );

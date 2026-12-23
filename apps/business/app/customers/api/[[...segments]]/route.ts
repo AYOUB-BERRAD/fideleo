@@ -1,4 +1,4 @@
-import { operationApiRequest } from '../../../operations/api/proxy';
+import { ownerApiRequest } from '../../../caisses/api/owner';
 interface Context {
   params: Promise<{ segments?: string[] }>;
 }
@@ -21,7 +21,7 @@ async function forward(request: Request, context: Context, method: string) {
               method === 'PATCH')));
   if (!uuid.test(tenantId) || !allowed) return new Response('Not found', { status: 404 });
   query.delete('tenantId');
-  const response = await operationApiRequest(
+  const response = await ownerApiRequest(
     `/tenants/${encodeURIComponent(tenantId)}/memberships${segments.length ? '/' + segments.map(encodeURIComponent).join('/') : ''}?${query}`,
     {
       method,

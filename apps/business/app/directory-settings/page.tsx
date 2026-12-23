@@ -1,14 +1,20 @@
 import { withAuth } from '@workos-inc/authkit-nextjs';
 import { BusinessAppShell } from '../components/business-app-shell';
+import { loadMerchantSelection } from '../components/merchant-context';
+import { MerchantPicker } from '../components/merchant-picker';
 import { PageHeader } from '../components/page-header';
 import { DirectorySettingsConsole } from './directory-settings-console';
 export default async function DirectorySettingsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tenantId?: string }>;
+  searchParams: Promise<{ tenantId?: string; storeId?: string }>;
 }) {
-  const { user } = await withAuth({ ensureSignedIn: true }),
-    { tenantId = '' } = await searchParams;
+  const { accessToken, user } = await withAuth({ ensureSignedIn: true }),
+    { tenantId: requested = '', storeId } = await searchParams;
+  const selection = await loadMerchantSelection(accessToken, requested, {
+    roles: ['OWNER'],
+  });
+  const { tenantId } = selection;
   return (
     <BusinessAppShell
       user={{ firstName: user.firstName, lastName: user.lastName, email: user.email }}
@@ -19,18 +25,13 @@ export default async function DirectorySettingsPage({
           title="Annuaire public"
           description="Choisissez les informations publiques de votre enseigne et de vos magasins."
         />
-        <form method="get" className="context-form">
-          <label>
-            Tenant
-            <input name="tenantId" defaultValue={tenantId} required />
-          </label>
-          <button>Charger</button>
-        </form>
+        <MerchantPicker
+          selection={selection}
+          emptyMessage="Seul le propriétaire du commerce peut gérer sa publication."
+        />
         {tenantId ? (
-          <DirectorySettingsConsole key={tenantId} tenantId={tenantId} />
-        ) : (
-          <p>Sélectionnez votre tenant.</p>
-        )}
+          <DirectorySettingsConsole key={tenantId} tenantId={tenantId} initialStoreId={storeId} />
+        ) : null}
       </div>
     </BusinessAppShell>
   );

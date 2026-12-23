@@ -227,6 +227,6 @@ test('Owner explicitly opts in tenant and store, handles version conflict and re
   await expect(component.getByLabel('Adresse publique')).toHaveValue('12 rue publique');
   revoked = true;
   await component.getByRole('button', { name: 'Recharger la configuration' }).click();
-  await expect(component.getByRole('alert')).toContainText('Owner actif');
+  await expect(component.getByRole('alert')).toContainText('Seul le propriétaire');
   await expect(component.getByLabel('Adresse publique')).toHaveCount(0);
 });

@@ -1,5 +1,7 @@
 import { withAuth } from '@workos-inc/authkit-nextjs';
 import { BusinessAppShell } from '../components/business-app-shell';
+import { loadMerchantSelection } from '../components/merchant-context';
+import { MerchantPicker } from '../components/merchant-picker';
 import { PageHeader } from '../components/page-header';
 import { CustomersConsole } from './customers-console';
 
@@ -8,8 +10,10 @@ export default async function CustomersPage({
 }: {
   searchParams: Promise<{ tenantId?: string; membershipId?: string }>;
 }) {
-  const { user } = await withAuth({ ensureSignedIn: true });
-  const { tenantId = '', membershipId } = await searchParams;
+  const { accessToken, user } = await withAuth({ ensureSignedIn: true });
+  const { tenantId: requested = '', membershipId } = await searchParams;
+  const selection = await loadMerchantSelection(accessToken, requested);
+  const { tenantId } = selection;
   return (
     <BusinessAppShell
       user={{ firstName: user.firstName, lastName: user.lastName, email: user.email }}
@@ -20,16 +24,10 @@ export default async function CustomersPage({
           title="Clients"
           description="Consultez les adhésions et l’historique de votre enseigne."
         />
-        <form method="get" className="context-form">
-          <label htmlFor="customers-tenant">Tenant</label>
-          <input id="customers-tenant" name="tenantId" defaultValue={tenantId} required />
-          <button type="submit">Charger les clients</button>
-        </form>
+        <MerchantPicker selection={selection} />
         {tenantId ? (
           <CustomersConsole key={tenantId} tenantId={tenantId} initialMembershipId={membershipId} />
-        ) : (
-          <p>Sélectionnez votre tenant pour consulter ses clients.</p>
-        )}
+        ) : null}
       </div>
     </BusinessAppShell>
   );

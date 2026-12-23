@@ -138,6 +138,11 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
   return payload;
 }
 
+/** Commerces du compte connecté, même si ce navigateur est aussi activé comme caisse (FID-95). */
+export const ownerContextsTransport: Pick<OperationsTransport, 'contexts'> = {
+  contexts: () => request('/caisses/api/contexts'),
+};
+
 export const browserOperationsTransport: OperationsTransport = {
   contexts: () => request('/operations/api/contexts'),
   resolveQr: (input) =>

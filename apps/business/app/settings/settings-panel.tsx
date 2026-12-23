@@ -11,7 +11,7 @@ import {
 } from '@fideleo/ui-web';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  browserOperationsTransport,
+  ownerContextsTransport,
   type OperationContext,
   type OperationsTransport,
 } from '../operations/operations-console';
@@ -29,7 +29,7 @@ function roleLabel(role: OperationContext['role']): string {
 }
 
 export function BusinessSettings({
-  transport = browserOperationsTransport,
+  transport = ownerContextsTransport,
   revalidationMs = 30_000,
 }: {
   transport?: Pick<OperationsTransport, 'contexts'>;

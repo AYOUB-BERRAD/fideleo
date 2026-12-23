@@ -18,7 +18,7 @@ import {
 } from '@fideleo/ui-web';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  browserOperationsTransport,
+  ownerContextsTransport,
   type OperationContext,
   type OperationsTransport,
 } from '../operations/operations-console';
@@ -174,7 +174,7 @@ function nextStep(step: Step): Step {
 
 export function MerchantOnboardingWizard({
   transport = browserOnboardingTransport,
-  contextTransport = browserOperationsTransport,
+  contextTransport = ownerContextsTransport,
   revalidationMs = 30_000,
 }: {
   transport?: OnboardingTransport;

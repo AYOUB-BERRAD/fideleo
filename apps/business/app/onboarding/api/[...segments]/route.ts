@@ -1,4 +1,4 @@
-import { operationApiRequest } from '../../../operations/api/proxy';
+import { ownerApiRequest } from '../../../caisses/api/owner';
 
 interface RouteContext {
   params: Promise<{ segments?: string[] }>;
@@ -9,7 +9,7 @@ async function forward(request: Request, context: RouteContext, method: string) 
   const tenantId = query.get('tenantId') ?? '';
   const segments = (await context.params).segments ?? [];
   const body = method === 'GET' ? undefined : await request.text();
-  return operationApiRequest(
+  return ownerApiRequest(
     `/business/onboarding${segments.length ? `/${segments.map(encodeURIComponent).join('/')}` : ''}`,
     {
       method,
