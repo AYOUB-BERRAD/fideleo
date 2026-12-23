@@ -91,7 +91,7 @@ describe('FID-80 store terminal web activation', () => {
     const cookie = response.headers.get('set-cookie') ?? '';
     expect(cookie).toContain(`${TERMINAL_COOKIE}=${credential}`);
     expect(cookie).toMatch(/HttpOnly/iu);
-    expect(cookie).toMatch(/SameSite=strict/iu);
+    expect(cookie).toMatch(/SameSite=lax/iu);
     expect(cookie).toMatch(/Secure/iu);
   });
 
@@ -108,11 +108,9 @@ describe('FID-80 store terminal web activation', () => {
   });
 
   it('forgets the terminal on this device', () => {
-    const response = exitRoute(
-      new Request('https://business.test/caisse/api/sortie', { method: 'POST' }),
-    );
+    const response = exitRoute();
     expect(response.status).toBe(303);
-    expect(response.headers.get('location')).toBe('https://business.test/caisse/activer');
+    expect(response.headers.get('location')).toBe('/caisse/activer');
     expect(response.headers.get('set-cookie')).toMatch(new RegExp(`${TERMINAL_COOKIE}=;`, 'u'));
   });
 });
