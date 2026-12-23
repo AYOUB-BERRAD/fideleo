@@ -12,7 +12,7 @@ le propriétaire crée la caisse, l'appareil l'active avec un lien ou un code, p
   `POST /tenants/{id}/store-terminals/{id}/revocation`, `POST /terminal-activations` (publique),
   authentification `Bearer fdt_…` devant WorkOS.
 - Étape 2 (même PR) : `apps/business` — `/caisse/activer` (lien `#t=…` ou code), `/caisse/api/activation`
-  (cookie httpOnly `fideleo_terminal`, SameSite=Strict, 400 jours), `/caisse` (console d'opérations
+  (cookie httpOnly `fideleo_terminal`, SameSite=Lax depuis FID-97, 400 jours), `/caisse` (console d'opérations
   existante), `/caisse/api/sortie` ; écran propriétaire `/caisses` (créer, lien + code + WhatsApp,
   couper). Le proxy Next laisse passer une caisse uniquement vers ses routes de console ; la route
   `/operations/api/*` utilise l'identifiant de caisse s'il est présent, sinon la session WorkOS.

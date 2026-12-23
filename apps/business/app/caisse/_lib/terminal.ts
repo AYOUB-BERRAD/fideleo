@@ -14,11 +14,15 @@ export function isTerminalCredential(value: string | undefined | null): value is
   return typeof value === 'string' && credentialPattern.test(value);
 }
 
+/**
+ * Lax et non Strict (FID-97) : /caisse ouvert depuis WhatsApp doit retrouver la caisse activée.
+ * Les requêtes POST venant d'un autre site n'envoient toujours pas ce cookie.
+ */
 export function terminalCookieOptions(secure: boolean) {
   return {
     httpOnly: true,
     secure,
-    sameSite: 'strict' as const,
+    sameSite: 'lax' as const,
     path: '/',
     maxAge: TERMINAL_COOKIE_MAX_AGE_SECONDS,
   };
