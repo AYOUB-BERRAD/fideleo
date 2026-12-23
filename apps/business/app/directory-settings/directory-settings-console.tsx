@@ -16,6 +16,18 @@ const empty: DirectoryStoreInput = {
   longitude: null,
   visibility: 'ALWAYS',
 };
+type Place = 'load' | 'tenant' | 'store';
+interface Feedback {
+  place: Place;
+  failed: boolean;
+  text: string;
+}
+/** Champs que l'API exige, dans l'ordre de l'écran. */
+const requiredFields = [
+  ['city', 'Ville'],
+  ['address', 'Adresse publique'],
+  ['benefits', 'Avantages présentés au public'],
+] as const;
 export function DirectorySettingsConsole({
   tenantId,
   initialStoreId = '',
@@ -29,11 +41,12 @@ export function DirectorySettingsConsole({
     [draft, setDraft] = useState<DirectoryStoreInput>(empty),
     [latitude, setLatitude] = useState(''),
     [longitude, setLongitude] = useState(''),
-    [message, setMessage] = useState(''),
     [busy, setBusy] = useState(false),
-    [error, setError] = useState('');
+    [feedback, setFeedback] = useState<Feedback | null>(null);
   const generation = useRef(0);
   const base = `/directory-settings/api?tenantId=${encodeURIComponent(tenantId)}`;
+  const fail = (place: Place, error: unknown, fallback: string) =>
+    setFeedback({ place, failed: true, text: error instanceof Error ? error.message : fallback });
   function choose(id: string, settings = data) {
     setStore(id);
     const value = settings?.stores.find((s) => s.id === id)?.publication ?? empty;
@@ -41,10 +54,10 @@ export function DirectorySettingsConsole({
     setLatitude(value.latitude === null ? '' : String(value.latitude));
     setLongitude(value.longitude === null ? '' : String(value.longitude));
   }
-  async function load(selected = store) {
+  async function load(selected = store, saved: Feedback | null = null) {
     const current = ++generation.current;
     setBusy(true);
-    setError('');
+    setFeedback(saved);
     try {
       const response = await fetch(base, { cache: 'no-store' });
       if (current !== generation.current) return;
@@ -70,8 +83,7 @@ export function DirectorySettingsConsole({
         value,
       );
     } catch (e) {
-      if (current === generation.current)
-        setError(e instanceof Error ? e.message : 'Configuration indisponible.');
+      if (current === generation.current) fail('load', e, 'Configuration indisponible.');
     } finally {
       if (current === generation.current) setBusy(false);
     }
@@ -87,10 +99,14 @@ export function DirectorySettingsConsole({
     if (!data) return;
     const current = ++generation.current;
     setBusy(true);
-    setError('');
-    setMessage('');
+    setFeedback(null);
     const selected = data.stores.find((s) => s.id === store);
     try {
+      const missing = requiredFields
+        .filter(([key]) => !draft[key].trim())
+        .map(([, label]) => label);
+      if (kind === 'store' && missing.length > 0)
+        throw new Error(`Champs à remplir : ${missing.join(', ')}.`);
       if (kind === 'store' && (!selected || (latitude === '') !== (longitude === '')))
         throw new Error('Renseignez les deux coordonnées ou laissez-les vides.');
       const body =
@@ -130,15 +146,33 @@ export function DirectorySettingsConsole({
               : 'Enregistrement refusé ou indisponible.',
         );
       }
-      setMessage('Configuration enregistrée.');
-      await load(store);
+      const text =
+        kind === 'tenant'
+          ? tenantPublished
+            ? 'Enseigne autorisée. Il reste à autoriser et enregistrer la fiche du magasin ci-dessous, si ce n’est pas déjà fait.'
+            : 'Enregistré : l’enseigne et ses magasins sont masqués.'
+          : !draft.published
+            ? 'Fiche enregistrée. Le magasin n’est pas publié : cochez l’autorisation pour le rendre visible.'
+            : data.published
+              ? 'Fiche enregistrée, publication autorisée.'
+              : 'Fiche enregistrée, mais l’enseigne n’est pas encore autorisée : cochez son autorisation en haut de page et enregistrez-la.';
+      await load(store, { place: kind, failed: false, text });
     } catch (e) {
-      if (current === generation.current)
-        setError(e instanceof Error ? e.message : 'Enregistrement indisponible.');
+      if (current === generation.current) fail(kind, e, 'Enregistrement indisponible.');
     } finally {
       if (current === generation.current) setBusy(false);
     }
   }
+  // Près du bouton utilisé (FID-96) ; en haut si le formulaire a été retiré.
+  const notice = (place: Place) =>
+    feedback && (data ? feedback.place === place : place === 'load') ? (
+      <p
+        className={feedback.failed ? 'form-notice form-notice--error' : 'form-notice'}
+        role={feedback.failed ? 'alert' : 'status'}
+      >
+        {feedback.text}
+      </p>
+    ) : null;
   return (
     <section aria-label="Publication dans l’annuaire">
       <p>
@@ -146,8 +180,7 @@ export function DirectorySettingsConsole({
         magasin doivent autoriser leur publication.
       </p>
       {busy && <p role="status">Chargement…</p>}
-      {error && <p role="alert">{error}</p>}
-      {message && <p role="status">{message}</p>}
+      {notice('load')}
       <button disabled={busy} onClick={() => void load()}>
         Recharger la configuration
       </button>
@@ -174,6 +207,7 @@ export function DirectorySettingsConsole({
               conservées.
             </p>
             <button disabled={busy}>Enregistrer la visibilité de l’enseigne</button>
+            {notice('tenant')}
           </form>
           <hr />
           <form
@@ -181,7 +215,8 @@ export function DirectorySettingsConsole({
               e.preventDefault();
               void save('store');
             }}
-            className="context-form"
+            className="stacked-form"
+            noValidate
           >
             <h2>Fiche publique du magasin</h2>
             <label>
@@ -310,6 +345,7 @@ export function DirectorySettingsConsole({
                   suspension ou l’absence de programme publié masque toujours la fiche.
                 </p>
                 <button disabled={busy}>Enregistrer la fiche publique</button>
+                {notice('store')}
                 <a href={`/discover/stores/${store}`} target="_blank" rel="noreferrer">
                   Consulter la fiche publique
                 </a>
