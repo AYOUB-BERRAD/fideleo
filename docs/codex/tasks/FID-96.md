@@ -10,6 +10,8 @@ Que le propriétaire sache toujours si la publication de son magasin a été enr
 - Les champs obligatoires vides sont nommés dans le message.
 - Après la fiche, le message prévient si l'enseigne ou le magasin n'est pas encore autorisé.
 - Fiche du magasin sur une seule colonne.
+- Page `/join/{storeId}` : « service indisponible » quand l'API est arrêtée ou trop lente, au lieu d'une
+  erreur serveur.
 - Hors périmètre : fusion des deux autorisations (enseigne et magasin).
 
 ## Dependencies

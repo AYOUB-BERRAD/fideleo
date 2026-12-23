@@ -40,6 +40,9 @@ export async function fetchJoinStore(
   const response = await fetchImplementation(`${apiUrl}/public/directory/stores/${storeId}`, {
     cache: 'no-store',
     signal: AbortSignal.timeout(8000),
+  }).catch((cause: unknown) => {
+    // API arrêtée ou trop lente (FID-96) : la page affiche « indisponible » au lieu de planter.
+    throw new Error('Directory unavailable (no response).', { cause });
   });
   if (response.status === 404 || response.status === 422) return null;
   if (!response.ok) throw new Error(`Directory unavailable (HTTP ${response.status}).`);

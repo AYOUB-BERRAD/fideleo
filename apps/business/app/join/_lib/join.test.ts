@@ -103,6 +103,14 @@ describe('join API calls', () => {
     );
     await expect(fetchJoinStore('http://api/v1', storeId)).resolves.toBeNull();
   });
+  it('reports a stopped or slow API as unavailable (FID-96)', async () => {
+    const slow = vi.fn(async () => {
+      throw new DOMException('The operation was aborted due to timeout', 'TimeoutError');
+    });
+    await expect(fetchJoinStore('http://api/v1', storeId, slow)).rejects.toThrow(
+      /^Directory unavailable/u,
+    );
+  });
   it('joins then issues the card, and reports a closed program', async () => {
     const calls: string[] = [];
     vi.stubGlobal(
