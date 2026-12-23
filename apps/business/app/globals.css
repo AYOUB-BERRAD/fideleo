@@ -693,6 +693,28 @@ a {
   grid-template-columns: minmax(220px, 1fr) auto;
 }
 
+.stacked-form {
+  display: grid;
+  gap: 16px;
+  max-inline-size: 720px;
+}
+
+.stacked-form p {
+  margin: 0;
+}
+
+.form-notice {
+  background: var(--color-surface);
+  border: 1.5px solid var(--color-border-strong);
+  border-radius: 12px;
+  font-weight: 600;
+  padding: 12px 16px;
+}
+
+.form-notice--error {
+  border-color: var(--color-danger);
+}
+
 .reward-grid {
   display: grid;
   gap: 20px;

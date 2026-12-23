@@ -174,8 +174,11 @@ for (const status of [401, 403, 404])
     );
     const c = await mount(<CampaignsConsoleStory />);
     await c.getByRole('button', { name: 'Invitation', exact: true }).click();
+    // La campagne doit être chargée avant le retrait d'accès, sinon rien n'est à purger.
+    const reload = c.getByRole('button', { name: 'Recharger cette campagne' });
+    await expect(reload).toBeEnabled();
     revoked = true;
-    await c.getByRole('button', { name: 'Recharger cette campagne' }).click();
+    await reload.click();
     await expect(c.getByRole('alert')).toBeVisible();
     await expect(c.getByLabel('Message', { exact: true })).toHaveCount(0);
     await expect(c.getByText('Invitation', { exact: true })).toHaveCount(0);

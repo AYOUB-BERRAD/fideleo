@@ -215,6 +215,15 @@ test('Owner explicitly opts in tenant and store, handles version conflict and re
   await component.getByRole('button', { name: 'Enregistrer la visibilité de l’enseigne' }).click();
   await expect(tenantBox).toBeChecked();
   expect(payloads[0]).toEqual({ published: true, version: 0 });
+  await expect(component.getByText(/^Enseigne autorisée/)).toBeVisible();
+  const save = component.getByRole('button', { name: 'Enregistrer la fiche publique' });
+  // FID-96 : le résultat reste visible à côté du bouton, sans remonter la page.
+  await save.click();
+  await expect(component.getByRole('alert')).toHaveText(
+    'Champs à remplir : Ville, Adresse publique, Avantages présentés au public.',
+  );
+  await expect(component.getByRole('alert')).toBeInViewport();
+  expect(payloads).toHaveLength(1);
   await component.getByLabel('Ville', { exact: true }).fill('Rabat');
   await component.getByLabel('Adresse publique').fill('12 rue publique');
   await component.getByLabel('Avantages présentés au public').fill('Points en magasin');
@@ -222,7 +231,7 @@ test('Owner explicitly opts in tenant and store, handles version conflict and re
     .getByLabel('J’autorise la publication de cette fiche, de son adresse et de sa position')
     .check();
   conflict = true;
-  await component.getByRole('button', { name: 'Enregistrer la fiche publique' }).click();
+  await save.click();
   await expect(component.getByRole('alert')).toContainText('configuration a changé');
   await expect(component.getByLabel('Adresse publique')).toHaveValue('12 rue publique');
   revoked = true;
