@@ -12,6 +12,7 @@ Que le propriétaire sache toujours si la publication de son magasin a été enr
 - Fiche du magasin sur une seule colonne.
 - Page `/join/{storeId}` : « service indisponible » quand l'API est arrêtée ou trop lente, au lieu d'une
   erreur serveur.
+- Affiche et page `/join` : interligne du titre agrandi, les accents ne touchent plus la ligne du dessus.
 - Hors périmètre : fusion des deux autorisations (enseigne et magasin).
 
 ## Dependencies
