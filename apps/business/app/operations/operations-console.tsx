@@ -454,7 +454,11 @@ export function OperationsConsole({
     const stored = readOfflineVisits(localStorage);
     offlineVisitsRef.current = stored;
     setOfflineVisits(stored);
-    const back = () => void sendOfflineVisits();
+    const back = () => {
+      // Réseau revenu : sans passage en attente, rien d'autre n'effacerait « hors ligne ».
+      if (!offlineVisitsRef.current.some((visit) => visit.status === 'PENDING')) setOffline(false);
+      void sendOfflineVisits();
+    };
     const lost = () => setOffline(true);
     window.addEventListener('online', back);
     window.addEventListener('offline', lost);
@@ -534,7 +538,14 @@ export function OperationsConsole({
         setOffline(true);
         return;
       }
-      setContextMessage('Impossible de vérifier vos accès. Les opérations sont suspendues.');
+      const revoked = error instanceof OperationApiError && error.status === 401;
+      setContextMessage(
+        revoked
+          ? 'Cette caisse a été coupée ou la session a expiré. Demandez un nouveau code au propriétaire, ou reconnectez-vous.'
+          : 'Impossible de vérifier vos accès. Les opérations sont suspendues.',
+      );
+      // Sans cela, un premier chargement refusé resterait sur « Vérification… » (FID-98).
+      if (revoked || !contextsLoaded.current) setContexts([]);
       setSelection(null);
     }
   }, [sendOfflineVisits, transport]);
@@ -571,6 +582,11 @@ export function OperationsConsole({
     setQrMessage('');
     setQrResolution(null);
     setOfflineCandidate(null);
+    // Nouveau client : ne jamais laisser à l'écran le résultat du client précédent.
+    setActivityResult(null);
+    setActivityMessage('');
+    setCounterMessage('');
+    setWithdrawalCode('');
     activityIntent.current = null;
     try {
       const result = await transport.resolveQr({ ...selection, token: code });
@@ -603,7 +619,8 @@ export function OperationsConsole({
           ? 'Ce code n’est plus valide. Demandez au client de le renouveler.'
           : 'Résolution impossible. Vérifiez le réseau puis réessayez.',
       );
-      if (error instanceof OperationApiError && error.status === 403) void loadContexts();
+      if (error instanceof OperationApiError && [401, 403].includes(error.status))
+        void loadContexts();
     } finally {
       setQrPending(false);
     }
@@ -661,12 +678,13 @@ export function OperationsConsole({
         ...intent,
       });
       setActivityResult(result);
-      setActivityMessage('Visite enregistrée depuis la réponse serveur.');
+      setActivityMessage('Passage enregistré. La carte du client est mise à jour.');
       setQrResolution(null);
       activityIntent.current = createActivityIntent(now);
     } catch (error) {
       setActivityMessage('Résultat incertain. Réessayez avec la même opération.');
-      if (error instanceof OperationApiError && error.status === 403) void loadContexts();
+      if (error instanceof OperationApiError && [401, 403].includes(error.status))
+        void loadContexts();
     } finally {
       activityInFlight.current = false;
       setActivityPending(false);
@@ -686,14 +704,15 @@ export function OperationsConsole({
       });
       setFulfillmentMessage(
         result.redemptionState === 'FULFILLED'
-          ? 'Avantage validé par le serveur.'
+          ? 'Récompense remise.'
           : `État serveur : ${result.redemptionState ?? result.status}.`,
       );
       setNonce('');
       fulfillmentKey.current = operationId();
     } catch (error) {
       setFulfillmentMessage('Validation incertaine. Réessayez avec le même code.');
-      if (error instanceof OperationApiError && error.status === 403) void loadContexts();
+      if (error instanceof OperationApiError && [401, 403].includes(error.status))
+        void loadContexts();
     } finally {
       fulfillmentInFlight.current = false;
       setFulfillmentPending(false);
@@ -732,7 +751,8 @@ export function OperationsConsole({
       // Un refus certain ouvre une nouvelle opération ; un résultat incertain garde la même clé.
       if (error instanceof OperationApiError && error.status >= 400 && error.status < 500)
         counterKey.current = operationId();
-      if (error instanceof OperationApiError && error.status === 403) void loadContexts();
+      if (error instanceof OperationApiError && [401, 403].includes(error.status))
+        void loadContexts();
     } finally {
       counterInFlight.current = false;
       setCounterPending(false);
@@ -866,8 +886,8 @@ export function OperationsConsole({
               qrResolution.membershipStatus === 'ACTIVE' &&
               selectedStore.canEarn ? (
                 <div style={{ marginBlockStart: spacing.md }}>
-                  <h3>Enregistrer une activité</h3>
-                  <p>La visite sera horodatée par le serveur.</p>
+                  <h3>Enregistrer un passage</h3>
+                  <p>Un seul appui par passage : le tampon ou les points sont ajoutés aussitôt.</p>
                   <Button loading={activityPending} onClick={() => void recordVisit()}>
                     Enregistrer une visite
                   </Button>
@@ -910,8 +930,8 @@ export function OperationsConsole({
               ) : null}
               {activityResult ? (
                 <p role="status">
-                  Gain : {activityResult.earnedQuantity}{' '}
-                  {activityResult.unit === 'POINTS' ? 'points' : 'visites'} · Solde serveur :{' '}
+                  Ajouté : {activityResult.earnedQuantity}{' '}
+                  {activityResult.unit === 'POINTS' ? 'points' : 'passage(s)'} · Total :{' '}
                   {activityResult.balance}
                 </p>
               ) : null}

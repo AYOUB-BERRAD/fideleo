@@ -379,11 +379,23 @@ a {
   margin-block-end: 30px;
 }
 
+/* Texte réservé aux lecteurs d'écran. */
+.sr-only {
+  block-size: 1px;
+  clip-path: inset(50%);
+  inline-size: 1px;
+  overflow: hidden;
+  position: absolute;
+  white-space: nowrap;
+}
+
 .page-header__eyebrow {
   background: #04191b;
   border-radius: 999px;
   color: var(--color-accent);
   display: inline-block;
+  /* Dans un formulaire en grille, l'étiquette ne doit pas s'étirer. */
+  justify-self: start;
   font-family: var(--font-hand);
   font-size: 20px;
   font-weight: 700;
@@ -974,6 +986,27 @@ a {
   border-color: var(--color-interactive);
   color: var(--color-interactive);
   font-weight: 750;
+}
+
+@media (max-width: 720px) {
+  .onboarding-stepper {
+    display: flex;
+  }
+
+  .onboarding-stepper li {
+    flex: 0 1 20px;
+    min-inline-size: 0;
+  }
+
+  /* Six libellés ne tiennent pas sur un téléphone : seule l'étape en cours est écrite. */
+  .onboarding-stepper li:not([aria-current='step']) {
+    color: transparent;
+    font-size: 0;
+  }
+
+  .onboarding-stepper li[aria-current='step'] {
+    flex: 1 0 auto;
+  }
 }
 
 .readiness-list {
@@ -1633,4 +1666,10 @@ a {
 }
 .segment-fields fieldset label + label {
   margin-top: 0.75rem;
+}
+
+/* FID-98 : sur téléphone, seul l'e-mail passe à la ligne, jamais le statut ni le bouton. */
+.customer-console table :is(th, td):not(:first-child) {
+  overflow-wrap: normal;
+  white-space: nowrap;
 }

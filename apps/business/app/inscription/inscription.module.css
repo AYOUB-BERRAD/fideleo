@@ -145,6 +145,19 @@
   outline: 3px solid var(--jaune);
   outline-offset: 2px;
 }
+.consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.consent input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  accent-color: var(--jaune);
+}
 .phone {
   display: flex;
   gap: 8px;

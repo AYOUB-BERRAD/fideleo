@@ -4,7 +4,8 @@ import type { ReactNode } from 'react';
 export const metadata: Metadata = {
   title: 'Ta carte fidélité · Fideleo',
   robots: { index: false, follow: false },
-  referrer: 'no-referrer',
+  // « no-referrer » ferait envoyer `Origin: null` par le formulaire, refusé par /sign-in (FID-98).
+  referrer: 'same-origin',
 };
 
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, themeColor: '#00838F' };

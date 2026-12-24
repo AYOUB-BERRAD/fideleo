@@ -9,6 +9,8 @@ import {
   posterLine,
   storeDraft,
   whatsappShareUrl,
+  categoryFor,
+  parsePublicationForm,
 } from './signup';
 
 describe('FID-81 signup screens', () => {
@@ -96,6 +98,25 @@ describe('FID-81 signup screens', () => {
     expect(whatsappShareUrl('Café Atlas', url)).toMatch(
       /^https:\/\/wa\.me\/\?text=Caf%C3%A9%20Atlas/u,
     );
+  });
+
+  it('publishes only complete information with an explicit consent (FID-98)', () => {
+    const form = { city: ' Casablanca ', address: '12 rue du Parc', category: 'FOOD' };
+    expect(parsePublicationForm({ ...form, consent: true })).toEqual({
+      city: 'Casablanca',
+      address: '12 rue du Parc',
+      category: 'FOOD',
+    });
+    for (const input of [
+      form,
+      { ...form, consent: 'true' },
+      { ...form, consent: true, address: ' ' },
+      { ...form, consent: true, category: 'CAFE' },
+      null,
+    ])
+      expect(parsePublicationForm(input)).toBeNull();
+    expect(categoryFor('BARBER')).toBe('BEAUTY');
+    expect(categoryFor(undefined)).toBe('OTHER');
   });
 
   it('only forwards a plausible e-mail to WorkOS', () => {

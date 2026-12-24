@@ -15,6 +15,8 @@ const publicDocuments = new Set([
   '/robots.txt',
   '/sitemap.xml',
   '/favicon.svg',
+  // Logo par défaut des cartes Google Wallet, lu par les serveurs de Google (FID-98).
+  '/logo-carte.png',
 ]);
 const uuid = '[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}';
 const directoryPage = new RegExp(`^/discover/(stores|merchants)/${uuid}/?$`, 'i');

@@ -35,6 +35,8 @@ function StoreCard({
   index: number;
   detail: boolean;
 }) {
+  // L'inscription crée le magasin sans horaires : ne pas l'annoncer fermé toute la semaine.
+  const hasHours = Object.values(store.hours).some((intervals) => intervals.length > 0);
   return (
     <article id={`store-${store.id}`} className={styles.card} tabIndex={-1}>
       <p className={styles.eyebrow}>
@@ -49,30 +51,36 @@ function StoreCard({
         {store.program.mode === 'POINTS' ? 'Points' : 'Visites'} · version {store.program.version}
       </p>
       <p className={styles.status}>
-        {store.isOpen ? 'Ouvert selon les horaires' : 'Fermé selon les horaires'}
+        {!hasHours
+          ? 'Horaires non renseignés'
+          : store.isOpen
+            ? 'Ouvert selon les horaires'
+            : 'Fermé selon les horaires'}
         {store.distanceKm !== null ? ` · ${store.distanceKm.toFixed(1)} km à vol d’oiseau` : ''}
       </p>
-      <details open={detail}>
-        <summary>Horaires du magasin</summary>
-        <p>Heure locale : {store.timezone}</p>
-        <dl>
-          {Object.entries(days).map(([key, label]) => (
-            <div key={key}>
-              <dt>{label}</dt>
-              <dd>
-                {store.hours[key]?.length
-                  ? store.hours[key]!.map((i) => `${i.opensAt}–${i.closesAt}`).join(', ')
-                  : 'Fermé'}
-              </dd>
-            </div>
-          ))}
-        </dl>
-      </details>
-      <a className={styles.join} href={`fideleo://discover/${store.tenantId}`}>
-        Découvrir et rejoindre dans l’application
+      {hasHours ? (
+        <details open={detail}>
+          <summary>Horaires du magasin</summary>
+          <p>Heure locale : {store.timezone}</p>
+          <dl>
+            {Object.entries(days).map(([key, label]) => (
+              <div key={key}>
+                <dt>{label}</dt>
+                <dd>
+                  {store.hours[key]?.length
+                    ? store.hours[key]!.map((i) => `${i.opensAt}–${i.closesAt}`).join(', ')
+                    : 'Fermé'}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </details>
+      ) : null}
+      <a className={styles.join} href={`/join/${store.id}`}>
+        Rejoindre et recevoir ma carte
       </a>
       <small>
-        L’adhésion vous sera demandée explicitement. Aucun compte n’est créé par ce lien.
+        Sans appli : la carte s’ajoute à votre téléphone. Rien n’est créé avant votre connexion.
       </small>
     </article>
   );

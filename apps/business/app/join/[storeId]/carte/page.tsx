@@ -1,11 +1,12 @@
 import { cookies } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
+import { QrCode } from '../../../inscription/_lib/qr';
 import { isStoreId } from '../../_lib/api';
 import { readJoinConfig } from '../../_lib/config';
 import { isJoinLanguage, joinTexts } from '../../_lib/i18n';
 import { monogram } from '../../_lib/monogram';
 import { joinedCardCookie, type JoinedCard } from '../../_lib/oauth';
-import { unseal } from '../../_lib/seal';
+import { joinSealed, unseal } from '../../_lib/seal';
 import styles from '../../join.module.css';
 
 export const dynamic = 'force-dynamic';
@@ -20,9 +21,10 @@ export default async function JoinedCardPage({ params, searchParams }: Props) {
   const { storeId } = await params;
   if (!isStoreId(storeId)) notFound();
   const config = readJoinConfig();
+  const jar = await cookies();
   const card = config
     ? unseal<JoinedCard>(
-        (await cookies()).get(joinedCardCookie)?.value,
+        joinSealed(joinedCardCookie, (name) => jar.get(name)?.value),
         config.cookieSecret,
         new Date(),
       )
@@ -62,6 +64,9 @@ export default async function JoinedCardPage({ params, searchParams }: Props) {
             {monogram(card.tenantName)}
           </span>
           <bdi>{card.tenantName}</bdi>
+        </div>
+        <div className={styles.cardQr}>
+          <QrCode value={card.code} label={t.cardCode} />
         </div>
         <div className={styles.cardCode}>
           {t.cardCode}

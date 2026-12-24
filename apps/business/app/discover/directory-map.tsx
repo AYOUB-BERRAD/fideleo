@@ -39,24 +39,24 @@ export function DirectoryMap({ stores }: { stores: PublicStore[] }) {
         viewBox="0 0 960 520"
         role="img"
         aria-labelledby="directory-map-title directory-map-description"
-        style={{ width: '100%', background: '#ecf2ee', borderRadius: 16 }}
+        style={{ width: '100%', background: '#e3eeea', borderRadius: 16 }}
       >
         <title id="directory-map-title">Carte géographique des commerces affichés</title>
         <desc id="directory-map-description">
           Nord en haut. Activez une position pour retrouver sa fiche dans la liste. Carte des
           positions sans fond de rue.
         </desc>
-        <path d="M40 40H920V480H40Z M40 260H920 M480 40V480" fill="none" stroke="#bbc9c0" />
-        <text x="48" y="65" fill="#344d42">
+        <path d="M40 40H920V480H40Z M40 260H920 M480 40V480" fill="none" stroke="#b7ccca" />
+        <text x="48" y="65" fill="#3d5557">
           N ↑
         </text>
-        <text x="48" y="468" fill="#344d42">
+        <text x="48" y="468" fill="#3d5557">
           Positions publiées · distances à vol d’oiseau
         </text>
-        <text x="910" y="65" textAnchor="end" fill="#344d42">
+        <text x="910" y="65" textAnchor="end" fill="#3d5557">
           {north.toFixed(3)}° N
         </text>
-        <text x="910" y="468" textAnchor="end" fill="#344d42">
+        <text x="910" y="468" textAnchor="end" fill="#3d5557">
           {south.toFixed(3)}° N
         </text>
         {points.map((s, index) => (
@@ -65,7 +65,7 @@ export function DirectoryMap({ stores }: { stores: PublicStore[] }) {
               cx={x(s.longitude!)}
               cy={y(s.latitude!)}
               r={17}
-              fill="#146447"
+              fill="#00838f"
               stroke="white"
               strokeWidth={3}
             />

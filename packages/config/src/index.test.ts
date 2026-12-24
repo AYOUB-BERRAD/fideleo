@@ -186,7 +186,20 @@ describe('parseGoogleWalletEnvironment', () => {
       serviceAccountEmail: 'wallet@fideleo-test.iam.gserviceaccount.com',
       privateKeyPem: fakePem,
       origins: ['https://fideleo.ma', 'https://www.fideleo.ma'],
+      defaultLogoUrl: 'https://fideleo.ma/logo-carte.png',
     });
+    expect(
+      parseGoogleWalletEnvironment({
+        ...google,
+        GOOGLE_WALLET_LOGO_URL: 'https://images.example.com/logo.png',
+      })?.defaultLogoUrl,
+    ).toBe('https://images.example.com/logo.png');
+    expect(() =>
+      parseGoogleWalletEnvironment({
+        ...google,
+        GOOGLE_WALLET_LOGO_URL: 'http://fideleo.ma/l.png',
+      }),
+    ).toThrow();
   });
 
   it('refuses a partial configuration, a broken key and plain http origins', () => {

@@ -2,7 +2,11 @@
  * Inscription commerçant en 4 écrans (FID-81, ADR-016 proposé) : règles partagées par les pages,
  * les routes serveur et les tests. Aucun appel réseau ici.
  */
-import type { BusinessActivity, MerchantOnboardingDraft } from '@fideleo/contracts';
+import type {
+  BusinessActivity,
+  DirectoryStoreInput,
+  MerchantOnboardingDraft,
+} from '@fideleo/contracts';
 
 export const activities: ReadonlyArray<{ id: BusinessActivity; label: string }> = [
   { id: 'CAFE', label: 'Café' },
@@ -142,6 +146,51 @@ export function posterLine(draft: MerchantOnboardingDraft): string {
   if (!reward) return '';
   const unit = draft.program?.mode === 'POINTS' ? 'points' : 'passages';
   return `${reward.costUnits} ${unit} = ${reward.name}`;
+}
+
+export type StoreCategory = DirectoryStoreInput['category'];
+
+export const storeCategories: ReadonlyArray<{ id: StoreCategory; label: string }> = [
+  { id: 'FOOD', label: 'Alimentation et restauration' },
+  { id: 'BEAUTY', label: 'Beauté et bien-être' },
+  { id: 'SERVICES', label: 'Services' },
+  { id: 'RETAIL', label: 'Boutique' },
+  { id: 'OTHER', label: 'Autre' },
+];
+
+/** Catégorie publique proposée pour un métier ; le commerçant peut la changer. */
+export function categoryFor(activity: BusinessActivity | undefined): StoreCategory {
+  switch (activity) {
+    case 'CAFE':
+    case 'BAKERY':
+      return 'FOOD';
+    case 'BARBER':
+    case 'BEAUTY_INSTITUTE':
+      return 'BEAUTY';
+    case 'DRY_CLEANING':
+    case 'CAR_WASH':
+    case 'GYM':
+      return 'SERVICES';
+    default:
+      return 'OTHER';
+  }
+}
+
+export interface PublicationForm {
+  city: string;
+  address: string;
+  category: StoreCategory;
+}
+
+/** Écran 4 : les seules informations publiques, avec l'accord explicite du commerçant. */
+export function parsePublicationForm(value: unknown): PublicationForm | null {
+  if (!value || typeof value !== 'object') return null;
+  const input = value as Record<string, unknown>;
+  const city = text(input.city, 80);
+  const address = text(input.address, 240);
+  const category = storeCategories.find(({ id }) => id === input.category)?.id;
+  if (!city || !address || !category || input.consent !== true) return null;
+  return { city, address, category };
 }
 
 export function joinUrl(origin: string, storeId: string): string {

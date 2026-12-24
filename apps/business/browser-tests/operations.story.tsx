@@ -228,6 +228,20 @@ export function RevocationStory() {
   );
 }
 
+/** Caisse coupée par le propriétaire : l'API répond 401 dès le premier chargement (FID-98). */
+export function CutOffStory() {
+  return (
+    <OperationsConsole
+      transport={transport({
+        contexts: async () => {
+          throw new OperationApiError(401, 'SESSION_INVALID', 'hidden');
+        },
+      })}
+      revalidationMs={0}
+    />
+  );
+}
+
 export function InvalidQrStory() {
   return (
     <OperationsConsole

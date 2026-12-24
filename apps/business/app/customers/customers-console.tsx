@@ -43,6 +43,12 @@ function Freshness({ value }: { value: Customer360Detail['freshness'] }) {
   );
 }
 
+const membershipLabels: Record<string, string> = {
+  ACTIVE: 'Active',
+  SUSPENDED: 'Suspendue',
+  CLOSED: 'Fermée',
+};
+
 export function CustomersConsole({
   tenantId,
   initialMembershipId,
@@ -159,7 +165,11 @@ export function CustomersConsole({
                 {list.items.map((item) => (
                   <tr key={item.membershipId}>
                     <td>{item.verifiedEmail ?? item.membershipId}</td>
-                    <td>{item.customerStatus === 'CLOSED' ? 'Compte fermé' : item.status}</td>
+                    <td>
+                      {item.customerStatus === 'CLOSED'
+                        ? 'Compte fermé'
+                        : (membershipLabels[item.status] ?? item.status)}
+                    </td>
                     <td>
                       <button onClick={() => setSelected(item.membershipId)}>
                         Consulter{' '}

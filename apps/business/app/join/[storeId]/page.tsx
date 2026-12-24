@@ -80,7 +80,8 @@ export default async function JoinPage({ params, searchParams }: Props) {
               <span className={styles.dot} />
               <span className={styles.dotEmpty} />
             </span>
-            <span>{store.benefits}</span>
+            {/* Texte saisi par le commerçant : son sens de lecture ne dépend pas de la page. */}
+            <bdi>{store.benefits}</bdi>
           </div>
         ) : null}
       </header>

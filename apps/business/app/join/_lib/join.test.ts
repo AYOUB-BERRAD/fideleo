@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fetchJoinStore, isStoreId, joinAndIssueCard } from './api';
 import { readJoinConfig } from './config';
+import { metadata } from '../layout';
 import { joinTexts, pickJoinLanguage, walletConsentVersion, withJoinLanguage } from './i18n';
 import { monogram } from './monogram';
 import { isJoinProvider, joinCallbackUrl, newPkce, readJoinPreferences, sameState } from './oauth';
-import { seal, unseal } from './seal';
+import { joinSealed, seal, splitSealed, unseal } from './seal';
 
 const secret = 'x'.repeat(40);
 const storeId = '11111111-1111-4111-8111-111111111111';
@@ -27,6 +28,35 @@ describe('join cookie seal', () => {
     expect(unseal(sealed, 'y'.repeat(40), now)).toBeNull();
     expect(unseal('v1.a.b.c', secret, now)).toBeNull();
     expect(unseal(undefined, secret, now)).toBeNull();
+  });
+});
+
+describe('oversized card cookie (FID-98)', () => {
+  const now = new Date('2026-12-24T12:00:00Z');
+  const jar = (chunks: Array<{ name: string; value: string }>) => (name: string) =>
+    chunks.find((chunk) => chunk.name === name)?.value;
+
+  it('splits a signed Google link under the 4,096-byte browser limit and reads it back', () => {
+    const card = { googleWalletSaveUrl: 'https://pay.google.com/gp/v/save/' + 'a'.repeat(5_000) };
+    const chunks = splitSealed('card', seal(card, secret, now, 60_000))!;
+    expect(chunks.length).toBeGreaterThan(1);
+    for (const { name, value } of chunks) expect(name.length + value.length).toBeLessThan(3_800);
+    expect(unseal(joinSealed('card', jar(chunks)), secret, now)).toEqual(card);
+    expect(unseal(joinSealed('card', jar(chunks.slice(0, 1))), secret, now)).toBeNull();
+  });
+  it('clears the chunks of a longer previous card and refuses an absurd size', () => {
+    const chunks = splitSealed('card', seal({ a: 1 }, secret, now, 60_000))!;
+    expect(chunks.slice(1).every(({ value }) => value === '')).toBe(true);
+    expect(unseal(joinSealed('card', jar(chunks)), secret, now)).toEqual({ a: 1 });
+    expect(splitSealed('card', 'x'.repeat(20_000))).toBeNull();
+    expect(joinSealed('card', () => undefined)).toBeUndefined();
+  });
+});
+
+describe('join page referrer (FID-98)', () => {
+  it('lets the browser send the real Origin with the form', () => {
+    // « no-referrer » : le navigateur envoie `Origin: null` et /sign-in répond 403.
+    expect(metadata.referrer).toBe('same-origin');
   });
 });
 
@@ -118,7 +148,7 @@ describe('join API calls', () => {
       vi.fn(async (url: string) => {
         calls.push(url);
         if (url.endsWith('/memberships'))
-          return Response.json({ id: membershipId, status: 'ACTIVE' }, { status: 201 });
+          return Response.json({ membershipId, status: 'ACTIVE' }, { status: 201 });
         return Response.json(
           {
             code: 'FDC1-' + 'A'.repeat(26),
@@ -149,7 +179,7 @@ describe('join API calls', () => {
         'fetch',
         vi.fn(async (url: string) =>
           url.endsWith('/memberships')
-            ? Response.json({ id: membershipId, status: 'ACTIVE' }, { status: 201 })
+            ? Response.json({ membershipId, status: 'ACTIVE' }, { status: 201 })
             : Response.json(
                 { code: 'FDC1-' + 'A'.repeat(26), googleWalletSaveUrl: null, appleWalletSaveUrl },
                 { status: 201 },
@@ -175,7 +205,7 @@ describe('join API calls', () => {
       vi.fn(async (url: string, init?: RequestInit) => {
         calls.push([url, init?.body as string | undefined]);
         if (url.endsWith('/memberships'))
-          return Response.json({ id: membershipId, status: 'ACTIVE' }, { status: 201 });
+          return Response.json({ membershipId, status: 'ACTIVE' }, { status: 201 });
         if (url.endsWith('/wallet-card'))
           return Response.json({ code: 'FDC1-' + 'A'.repeat(26) }, { status: 201 });
         if (url.endsWith('/birthday')) throw new Error('network');
@@ -226,7 +256,7 @@ describe('join API calls', () => {
       vi.fn(async (url: string, init?: RequestInit) => {
         if (url.endsWith('/wallet-consent')) bodies.push(init?.body as string);
         if (url.endsWith('/memberships'))
-          return Response.json({ id: membershipId, status: 'ACTIVE' }, { status: 201 });
+          return Response.json({ membershipId, status: 'ACTIVE' }, { status: 201 });
         if (url.endsWith('/wallet-card'))
           return Response.json({ code: 'FDC1-' + 'A'.repeat(26) }, { status: 201 });
         return Response.json({}, { status: 200 });

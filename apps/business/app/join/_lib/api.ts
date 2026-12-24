@@ -82,21 +82,23 @@ export async function joinAndIssueCard(
   });
   if (joined.status === 409) return { status: 'UNAVAILABLE' };
   if (!joined.ok) throw new Error(`Membership join failed (HTTP ${joined.status}).`);
-  const membership = (await joined.json()) as { id?: unknown; status?: unknown };
-  if (typeof membership.id !== 'string' || !isStoreId(membership.id))
+  const membership = (await joined.json()) as {
+    membershipId?: unknown;
+    status?: unknown;
+  };
+  // Nom du contrat OpenAPI (CustomerMembership) : `membershipId`, jamais `id` (FID-98).
+  const { membershipId } = membership;
+  if (typeof membershipId !== 'string' || !isStoreId(membershipId))
     throw new Error('Membership join returned no id.');
   if (membership.status !== 'ACTIVE') return { status: 'UNAVAILABLE' };
 
-  const issued = await fetchImplementation(
-    `${apiUrl}/me/memberships/${membership.id}/wallet-card`,
-    {
-      method: 'POST',
-      headers,
-      body: '{}',
-      cache: 'no-store',
-      signal: AbortSignal.timeout(15000),
-    },
-  );
+  const issued = await fetchImplementation(`${apiUrl}/me/memberships/${membershipId}/wallet-card`, {
+    method: 'POST',
+    headers,
+    body: '{}',
+    cache: 'no-store',
+    signal: AbortSignal.timeout(15000),
+  });
   if (issued.status === 409) return { status: 'UNAVAILABLE' };
   if (issued.status !== 201)
     throw new Error(`Wallet card issuance failed (HTTP ${issued.status}).`);
@@ -108,7 +110,7 @@ export async function joinAndIssueCard(
   if (typeof card.code !== 'string' || !/^FDC1-[A-Z2-7]{26}$/u.test(card.code))
     throw new Error('Wallet card issuance returned no code.');
   if (preferences?.walletConsent)
-    await savePreferences(apiUrl, membership.id, headers, preferences, fetchImplementation);
+    await savePreferences(apiUrl, membershipId, headers, preferences, fetchImplementation);
   const url = card.googleWalletSaveUrl;
   return {
     status: 'READY',
