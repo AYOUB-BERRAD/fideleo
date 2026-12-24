@@ -5,7 +5,14 @@ vi.mock('@workos-inc/authkit-nextjs', () => ({ authkitProxy: () => protect }));
 import proxy from './proxy';
 const event = {} as NextFetchEvent;
 const id = '11111111-1111-4111-8111-111111111111';
-const documents = ['/fideleo', '/fideleo/', '/robots.txt', '/sitemap.xml', '/favicon.svg'];
+const documents = [
+  '/fideleo',
+  '/fideleo/',
+  '/robots.txt',
+  '/sitemap.xml',
+  '/favicon.svg',
+  '/logo-carte.png',
+];
 const pages = [
   ...documents,
   '/discover',

@@ -44,8 +44,8 @@ test('anonymous manual search, map/list, explicit deep link, and no request for 
     component.getByRole('img', { name: 'Carte géographique des commerces affichés' }),
   ).toBeVisible();
   await expect(
-    component.getByRole('link', { name: 'Découvrir et rejoindre dans l’application' }),
-  ).toHaveAttribute('href', 'fideleo://discover/' + tenant);
+    component.getByRole('link', { name: 'Rejoindre et recevoir ma carte' }),
+  ).toHaveAttribute('href', '/join/' + store.id);
   expect(bodies[0]?.nearby).toBeUndefined();
   await component.getByLabel('Ville', { exact: true }).fill('Rabat');
   await component.getByRole('combobox', { name: 'Catégorie', exact: true }).selectOption('RETAIL');

@@ -2,6 +2,7 @@
 
 import type { BusinessActivity } from '@fideleo/contracts';
 import { useState, type FormEvent } from 'react';
+import { rememberBusiness } from '../_lib/remembered-business';
 import { activities, isMoroccanPhone } from '../_lib/signup';
 import styles from '../inscription.module.css';
 
@@ -46,6 +47,7 @@ export function BusinessFormView({ resumeName }: { resumeName: string | null }) 
         setMessage(body.detail ?? 'Impossible de créer ton espace. Réessaie dans un instant.');
         return;
       }
+      rememberBusiness({ activity, address: city.trim(), city: town?.trim() ?? '' });
       window.location.assign(`/inscription/carte?tenantId=${encodeURIComponent(body.tenantId)}`);
     } catch {
       setMessage('Connexion perdue. Vérifie ton réseau et réessaie.');

@@ -243,6 +243,7 @@ export function BusinessAppShellView({
         </div>
       </aside>
       <div className="app-shell__body">
+        <title>{`${current?.label ?? 'Espace Business'} · Fideleo`}</title>
         <header className="app-shell__topbar">
           <div className="app-shell__user-row">
             <button

@@ -2,20 +2,19 @@
   max-width: 1160px;
   margin: auto;
   padding: 28px 24px 60px;
-  color: #153b2b;
+  color: #04191b;
 }
 .page nav {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 20px;
-  border-bottom: 1px solid #d5ded7;
+  border-bottom: 1px solid #d5e2df;
   padding-bottom: 24px;
 }
 .brand {
-  font-size: 28px;
-  font-weight: 800;
-  letter-spacing: -1px;
+  font-family: Anton, Impact, sans-serif;
+  font-size: 26px;
   text-decoration: none;
 }
 .page header {
@@ -23,9 +22,11 @@
   padding: 55px 0 30px;
 }
 .page h1 {
+  font-family: Anton, Impact, sans-serif;
   font-size: clamp(2.1rem, 4.4vw, 3.7rem);
-  line-height: 1.06;
-  letter-spacing: -0.035em;
+  font-weight: 400;
+  line-height: 1.24;
+  text-transform: uppercase;
   margin: 12px 0 20px;
 }
 .eyebrow {
@@ -33,7 +34,7 @@
   text-transform: uppercase;
   font-weight: 700;
   letter-spacing: 0.08em;
-  color: #4e7561;
+  color: #005f68;
 }
 .page a {
   color: inherit;
@@ -42,7 +43,7 @@
 .page button:focus-visible,
 .page input:focus-visible,
 .page select:focus-visible {
-  outline: 3px solid #a36011;
+  outline: 3px solid #00838f;
   outline-offset: 3px;
 }
 .search {
@@ -52,7 +53,7 @@
   flex-wrap: wrap;
   padding: 24px;
   background: white;
-  border: 1px solid #d5ded7;
+  border: 1px solid #d5e2df;
   border-radius: 16px;
 }
 .page label {
@@ -67,17 +68,17 @@
 .page input,
 .page select {
   min-height: 42px;
-  border: 1px solid #9dad9f;
+  border: 1px solid #b7ccca;
   border-radius: 8px;
   background: white;
   padding: 8px;
-  color: #153b2b;
+  color: #04191b;
   font: inherit;
   width: 100%;
 }
 .page button,
 .join {
-  background: #155b3e;
+  background: #04191b;
   color: white !important;
   padding: 12px 18px;
   border: 0;
@@ -118,7 +119,7 @@
 }
 .card {
   background: white;
-  border: 1px solid #d5ded7;
+  border: 1px solid #d5e2df;
   border-radius: 16px;
   padding: 24px;
   scroll-margin: 20px;
@@ -156,15 +157,15 @@
   display: block;
   margin-top: 12px;
   line-height: 1.5;
-  color: #536d5c;
+  color: #3d5557;
 }
 .page figcaption {
   font-size: 0.85rem;
   margin-top: 8px;
-  color: #536d5c;
+  color: #3d5557;
 }
 .page footer {
-  border-top: 1px solid #d5ded7;
+  border-top: 1px solid #d5e2df;
   margin-top: 40px;
   padding-top: 25px;
 }
@@ -172,7 +173,7 @@
   outline: none;
 }
 .page svg a:focus circle {
-  stroke: #a36011;
+  stroke: #00838f;
   stroke-width: 6px;
 }
 @media (max-width: 600px) {

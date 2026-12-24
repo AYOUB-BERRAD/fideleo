@@ -13,6 +13,7 @@ const config = {
   serviceAccountEmail: 'wallet@fideleo-test.iam.gserviceaccount.com',
   privateKeyPem: privateKey.export({ type: 'pkcs8', format: 'pem' }).toString(),
   origins: ['https://fideleo.ma'],
+  defaultLogoUrl: 'https://fideleo.ma/logo-carte.png',
 };
 const content = buildWalletCardContent({
   tenantId: '3f1d8c2a-5b6e-4f70-8a91-b2c3d4e5f607',
@@ -80,6 +81,8 @@ describe('GoogleWalletCardProvider', () => {
       issuerName: 'Café Atlas',
       hexBackgroundColor: '#58BAF9',
       countryCode: 'MA',
+      // Obligatoire chez Google, même pour un commerce sans logo (FID-98).
+      programLogo: { sourceUri: { uri: 'https://fideleo.ma/logo-carte.png' } },
     });
     expect(payload.loyaltyObjects[0]).toMatchObject({
       id: `${config.issuerId}.${content.cardId}`,
@@ -117,6 +120,39 @@ describe('GoogleWalletCardProvider', () => {
     expect(JSON.stringify(decoded)).not.toContain('accountName');
     expect(payload.loyaltyObjects[0]?.merchantLocations).toEqual([]);
     expect(payload.loyaltyObjects[0]?.linksModuleData).toEqual({ uris: [] });
+  });
+
+  it('creates the card at Google first and signs a short link (FID-98)', async () => {
+    const claimsOf = (url: string) =>
+      decode(url.slice(googleWalletSaveUrl.length).split('.')[1]!).payload;
+    const link = async (statuses: (number | Error)[]) => {
+      const transport = new RecordingTransport(statuses);
+      const result = await new GoogleWalletCardProvider(config, transport, now).saveLink({
+        content,
+        revision: 1n,
+      });
+      if (result.outcome !== 'READY') throw new Error(result.code);
+      return { url: result.url, paths: transport.calls.map(({ path }) => path) };
+    };
+    for (const statuses of [
+      [200, 200],
+      [409, 409],
+    ]) {
+      const { url, paths } = await link(statuses);
+      expect(paths).toEqual(['/walletobjects/v1/loyaltyClass', '/walletobjects/v1/loyaltyObject']);
+      expect(url.length).toBeLessThan(1_800);
+      expect(claimsOf(url)).toEqual({
+        loyaltyObjects: [
+          {
+            id: `${config.issuerId}.${content.cardId}`,
+            classId: `${config.issuerId}.tenant-${content.tenantId}`,
+          },
+        ],
+      });
+    }
+    // Google en panne ou refus : le lien complet signé localement reste émis.
+    for (const statuses of [[503], [200, 400], [new Error('socket hang up')]])
+      expect(claimsOf((await link(statuses)).url)).toHaveProperty('loyaltyClasses');
   });
 
   it('puts the neutral Google review link on the object and clears it when gone (FID-86)', async () => {

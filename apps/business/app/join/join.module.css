@@ -315,3 +315,17 @@
   font-size: 14px;
   color: var(--gris);
 }
+
+.cardQr {
+  display: grid;
+  justify-items: center;
+  padding: 18px 18px 0;
+}
+
+.cardQr svg {
+  width: 168px;
+  height: 168px;
+  padding: 10px;
+  border-radius: 14px;
+  background: #fff;
+}

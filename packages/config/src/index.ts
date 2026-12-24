@@ -173,6 +173,11 @@ const googleWalletEnvironmentSchema = z.object({
   GOOGLE_WALLET_ISSUER_ID: z.string().regex(/^\d{1,32}$/u),
   GOOGLE_WALLET_SERVICE_ACCOUNT_KEY_BASE64: z.string().min(1).max(16_384),
   GOOGLE_WALLET_ORIGINS: z.string().min(1).max(1_024),
+  GOOGLE_WALLET_LOGO_URL: z
+    .string()
+    .max(1_024)
+    .regex(/^https:\/\/[^\s]+$/u)
+    .optional(),
 });
 
 const googleServiceAccountKeySchema = z.object({
@@ -185,6 +190,8 @@ export interface GoogleWalletEnvironment {
   serviceAccountEmail: string;
   privateKeyPem: string;
   origins: string[];
+  /** Logo par défaut des cartes : GOOGLE_WALLET_LOGO_URL, sinon celui de la première origine. */
+  defaultLogoUrl: string;
 }
 
 /**
@@ -199,7 +206,10 @@ export function parseGoogleWalletEnvironment(
   if (present.length === 0) return null;
   if (present.length !== googleWalletKeys.length)
     throw new Error(`Google Wallet needs ${googleWalletKeys.join(', ')} together.`);
-  const value = googleWalletEnvironmentSchema.parse(environment);
+  const value = googleWalletEnvironmentSchema.parse({
+    ...environment,
+    GOOGLE_WALLET_LOGO_URL: environment.GOOGLE_WALLET_LOGO_URL || undefined,
+  });
   let key: z.infer<typeof googleServiceAccountKeySchema>;
   try {
     key = googleServiceAccountKeySchema.parse(
@@ -217,5 +227,6 @@ export function parseGoogleWalletEnvironment(
     serviceAccountEmail: key.client_email,
     privateKeyPem: key.private_key,
     origins,
+    defaultLogoUrl: value.GOOGLE_WALLET_LOGO_URL ?? `${origins[0]}/logo-carte.png`,
   };
 }

@@ -1,10 +1,19 @@
 import type {
+  DirectorySettings,
+  DirectoryStoreInput,
   MerchantOnboardingResponse,
   MerchantSignupResponse,
   PendingMerchantSignupsResponse,
 } from '@fideleo/contracts';
 import { signupApi, type ProblemBody } from './api';
-import { cardDraft, storeDraft, type BusinessForm, type CardForm } from './signup';
+import {
+  cardDraft,
+  posterLine,
+  storeDraft,
+  type BusinessForm,
+  type CardForm,
+  type PublicationForm,
+} from './signup';
 
 /** Erreur montrée telle quelle à la personne qui s'inscrit. */
 export class SignupFlowError extends Error {
@@ -134,4 +143,59 @@ export async function publishCard(
   );
   if (!published.ok) fail(published.status, 'Impossible de mettre ta carte en ligne.');
   return { storeId: (published.body as MerchantOnboardingResponse).resources.storeId };
+}
+
+async function readDirectory(tenantId: string): Promise<DirectorySettings> {
+  const result = await signupApi<DirectorySettings & ProblemBody>(
+    `/tenants/${tenantId}/directory`,
+    {
+      tenantId,
+    },
+  );
+  if (!result.ok) fail(result.status, 'Impossible de lire la publication de ta carte.');
+  return result.body;
+}
+
+/** La page /join du QR n'existe que si l'enseigne ET le magasin sont publiés (FID-73). */
+export async function isCardOnline(tenantId: string, storeId: string): Promise<boolean> {
+  const directory = await readDirectory(tenantId);
+  const store = directory.stores.find((item) => item.id === storeId);
+  return directory.published && store?.publication?.published === true;
+}
+
+/**
+ * Écran 4 : publie la fiche du magasin puis l'enseigne, avec les routes de l'annuaire existantes.
+ * Rejouable : chaque étape déjà faite est relue avec sa version courante.
+ */
+export async function putCardOnline(tenantId: string, form: PublicationForm): Promise<void> {
+  const { onboarding } = await readOnboarding(tenantId);
+  const storeId = onboarding.resources.storeId;
+  if (onboarding.status !== 'COMPLETED' || !storeId)
+    throw new SignupFlowError(409, 'Termine d’abord ta carte.');
+  const directory = await readDirectory(tenantId);
+  const store = directory.stores.find((item) => item.id === storeId);
+  if (!store) throw new SignupFlowError(409, 'Ton magasin est introuvable.');
+  const current = store.publication;
+  const publication: DirectoryStoreInput = {
+    published: true,
+    category: form.category,
+    city: form.city,
+    address: form.address,
+    benefits: current?.benefits ?? (posterLine(onboarding.draft) || 'Programme de fidélité'),
+    latitude: current?.latitude ?? null,
+    longitude: current?.longitude ?? null,
+    visibility: current?.visibility ?? 'ALWAYS',
+  };
+  const savedStore = await signupApi<ProblemBody>(
+    `/tenants/${tenantId}/directory/stores/${storeId}`,
+    { method: 'PUT', tenantId, body: { version: store.version, publication } },
+  );
+  if (!savedStore.ok) fail(savedStore.status, 'Impossible de mettre ta carte en ligne.');
+  if (directory.published) return;
+  const savedTenant = await signupApi<ProblemBody>(`/tenants/${tenantId}/directory`, {
+    method: 'PUT',
+    tenantId,
+    body: { version: directory.version, published: true },
+  });
+  if (!savedTenant.ok) fail(savedTenant.status, 'Impossible de mettre ta carte en ligne.');
 }

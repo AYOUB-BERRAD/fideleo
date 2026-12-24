@@ -1,11 +1,12 @@
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { readOnboarding, readSituation } from '../_lib/flow';
+import { isCardOnline, readOnboarding, readSituation } from '../_lib/flow';
 import { Progress } from '../_lib/progress';
 import { QrCode } from '../_lib/qr';
 import { joinUrl, posterLine, whatsappShareUrl } from '../_lib/signup';
 import styles from '../inscription.module.css';
 import { PrintButton } from './print-button';
+import { PublishForm } from './publish-form';
 
 export const dynamic = 'force-dynamic';
 
@@ -37,6 +38,25 @@ export default async function SignupReadyPage({
   const storeId = onboarding.resources.storeId;
   if (onboarding.status !== 'COMPLETED' || !storeId)
     redirect(`/inscription/carte?tenantId=${encodeURIComponent(tenantId)}`);
+  if (!(await isCardOnline(tenantId, storeId)))
+    return (
+      <main className={`${styles.screen} ${styles.dark}`}>
+        <div className={styles.body}>
+          <Progress step={4} bright />
+          <span className={styles.tagTurquoise}>dernière étape</span>
+          <h1 className={`${styles.title} ${styles.yellow}`}>
+            Mets ta carte
+            <br />
+            en ligne
+          </h1>
+          <p className={`${styles.lead} ${styles.muted}`}>
+            Ta carte est créée. Confirme ces informations pour que tes clients puissent la scanner :
+            ton affiche arrive juste après.
+          </p>
+          <PublishForm tenantId={tenantId} />
+        </div>
+      </main>
+    );
   const url = joinUrl(await publicOrigin(), storeId);
   const line = posterLine(onboarding.draft);
   return (

@@ -4,6 +4,7 @@ import {
   CameraDeniedStory,
   CameraDoubleStartStory,
   CameraSuccessStory,
+  CutOffStory,
   FulfillmentRetryStory,
   InvalidQrStory,
   OfflineStory,
@@ -74,7 +75,7 @@ test('double click records one visit and a lost response retries the same durabl
   ).toBeVisible();
   expect(await page.evaluate(() => window.operationKeys)).toHaveLength(1);
   await component.getByRole('button', { name: 'Enregistrer une visite' }).click();
-  await expect(component.getByText('Gain : 1 visites · Solde serveur : 12')).toBeVisible();
+  await expect(component.getByText('Ajouté : 1 passage(s) · Total : 12')).toBeVisible();
   const keys = await page.evaluate(() => window.operationKeys!);
   expect(keys).toHaveLength(2);
   expect(keys[1]).toBe(keys[0]);
@@ -117,7 +118,7 @@ test('fulfillment keeps its operation key after an uncertain response and confir
     component.getByText('Validation incertaine. Réessayez avec le même code.'),
   ).toBeVisible();
   await component.getByRole('button', { name: 'Valider la remise' }).click();
-  await expect(component.getByText('Avantage validé par le serveur.')).toBeVisible();
+  await expect(component.getByText('Récompense remise.')).toBeVisible();
   const keys = await page.evaluate(() => window.operationKeys!);
   expect(keys[1]).toBe(keys[0]);
 });
@@ -244,4 +245,23 @@ test('hors ligne : garde les passages carte Wallet et les envoie au retour du r�
   expect(
     await page.evaluate(() => localStorage.getItem('fideleo.operations.offline-visits.v1')),
   ).toBeNull();
+});
+
+test('caisse coupée : un message clair remplace « Vérification… » (FID-98)', async ({ mount }) => {
+  const component = await mount(<CutOffStory />);
+  await expect(
+    component.getByText('Cette caisse a été coupée ou la session a expiré.', { exact: false }),
+  ).toBeVisible();
+});
+
+test('réseau revenu sans passage gardé : le bandeau hors ligne disparaît (FID-98)', async ({
+  mount,
+  page,
+}) => {
+  const component = await mount(<OfflineStory />);
+  await expect(component.getByRole('status').first()).toContainText('Magasin : Centre');
+  await page.evaluate(() => window.dispatchEvent(new Event('offline')));
+  await expect(component.getByText('Passages hors ligne', { exact: false })).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await expect(component.getByText('Passages hors ligne', { exact: false })).toHaveCount(0);
 });

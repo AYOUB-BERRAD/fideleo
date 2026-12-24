@@ -11,7 +11,7 @@ import {
   type JoinedCard,
   type PendingJoin,
 } from '../_lib/oauth';
-import { seal, unseal } from '../_lib/seal';
+import { seal, splitSealed, unseal } from '../_lib/seal';
 import { withJoinLanguage } from '../_lib/i18n';
 
 /**
@@ -53,7 +53,9 @@ export async function GET(request: Request) {
       fetch,
       pending.preferences,
     );
-  } catch {
+  } catch (error) {
+    // Trace serveur sans donnée client : ces messages ne portent qu'une étape et un code HTTP.
+    console.error('join-callback-failed', error instanceof Error ? error.message : 'unknown');
     return redirectTo(`/join/${pending.storeId}?erreur=indisponible`);
   }
   if (outcome.status !== 'READY') return redirectTo(`/join/${pending.storeId}?erreur=ferme`);
@@ -67,12 +69,17 @@ export async function GET(request: Request) {
     ...(pending.language === 'ar' ? { language: pending.language } : {}),
   };
   const response = redirectTo(`/join/${pending.storeId}/carte`);
-  response.cookies.set(joinedCardCookie, seal(card, config.cookieSecret, now, joinCookieTtlMs), {
-    httpOnly: true,
-    secure: config.secureCookies,
-    sameSite: 'lax',
-    path: '/join',
-    maxAge: joinCookieTtlMs / 1000,
-  });
+  const sealCard = (value: JoinedCard) =>
+    splitSealed(joinedCardCookie, seal(value, config.cookieSecret, now, joinCookieTtlMs));
+  // Lien hors norme : la carte et son code restent affichés, sans le bouton Google.
+  const chunks = sealCard(card) ?? sealCard({ ...card, googleWalletSaveUrl: null }) ?? [];
+  for (const { name, value } of chunks)
+    response.cookies.set(name, value, {
+      httpOnly: true,
+      secure: config.secureCookies,
+      sameSite: 'lax',
+      path: '/join',
+      maxAge: value ? joinCookieTtlMs / 1000 : 0,
+    });
   return response;
 }

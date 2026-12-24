@@ -35,7 +35,12 @@ export interface GoogleWalletConfig {
   privateKeyPem: string;
   /** Domaines autorisés à afficher le bouton (pages /join). */
   origins: readonly string[];
+  /** Logo utilisé quand le commerce n'en a pas : `programLogo` est obligatoire chez Google. */
+  defaultLogoUrl: string;
 }
+
+/** Au-delà, l'émission n'attend plus Google : le lien complet, signé localement, prend le relais. */
+const preparationTimeoutMs = 6_000;
 
 export interface GoogleWalletResponse {
   status: number;
@@ -79,6 +84,8 @@ export class GoogleWalletCardProvider implements WalletCardProvider {
     for (const origin of config.origins)
       if (!/^https:\/\/[A-Za-z0-9.-]+(?::\d+)?$/u.test(origin))
         throw new Error('Google Wallet origins must be https origins.');
+    if (!/^https:\/\/[^\s]+$/u.test(config.defaultLogoUrl))
+      throw new Error('Google Wallet default logo must be an https URL.');
   }
 
   classId(content: WalletCardContent): string {
@@ -102,16 +109,12 @@ export class GoogleWalletCardProvider implements WalletCardProvider {
       hexBackgroundColor: content.brandColor,
       reviewStatus: 'UNDER_REVIEW',
       countryCode: 'MA',
-      ...(content.logoUrl
-        ? {
-            programLogo: {
-              sourceUri: { uri: content.logoUrl },
-              contentDescription: {
-                defaultValue: { language: 'fr', value: content.merchantName },
-              },
-            },
-          }
-        : {}),
+      programLogo: {
+        sourceUri: { uri: content.logoUrl ?? this.config.defaultLogoUrl },
+        contentDescription: {
+          defaultValue: { language: 'fr', value: content.merchantName },
+        },
+      },
     };
   }
 
@@ -207,8 +210,11 @@ export class GoogleWalletCardProvider implements WalletCardProvider {
     };
   }
 
-  /** JWT signé RS256, au format « savetowallet ». */
-  signSaveJwt(content: WalletCardContent): string {
+  /**
+   * JWT signé RS256, au format « savetowallet ». `prepared` : la carte existe déjà chez Google, le
+   * JWT ne porte que ses identifiants et reste sous les 1 800 caractères conseillés (FID-98).
+   */
+  signSaveJwt(content: WalletCardContent, prepared = false): string {
     const header = { alg: 'RS256', typ: 'JWT' };
     const claims = {
       iss: this.config.serviceAccountEmail,
@@ -216,10 +222,12 @@ export class GoogleWalletCardProvider implements WalletCardProvider {
       typ: 'savetowallet',
       iat: Math.floor(this.now().getTime() / 1000),
       origins: [...this.config.origins],
-      payload: {
-        loyaltyClasses: [this.loyaltyClass(content)],
-        loyaltyObjects: [this.loyaltyObject(content)],
-      },
+      payload: prepared
+        ? { loyaltyObjects: [{ id: this.objectId(content), classId: this.classId(content) }] }
+        : {
+            loyaltyClasses: [this.loyaltyClass(content)],
+            loyaltyObjects: [this.loyaltyObject(content)],
+          },
     };
     const signingInput = `${base64Url(JSON.stringify(header))}.${base64Url(JSON.stringify(claims))}`;
     const signature = createSign('RSA-SHA256').update(signingInput).sign(this.config.privateKeyPem);
@@ -233,12 +241,51 @@ export class GoogleWalletCardProvider implements WalletCardProvider {
     try {
       return {
         outcome: 'READY',
-        url: `${googleWalletSaveUrl}${this.signSaveJwt(command.content)}`,
+        url: `${googleWalletSaveUrl}${this.signSaveJwt(
+          command.content,
+          await this.prepare(command.content),
+        )}`,
       };
     } catch {
       // Ne jamais remonter le détail : il pourrait citer la clé privée.
       return { outcome: 'REJECTED', code: 'WALLET_SIGNING_FAILED' };
     }
+  }
+
+  /** Crée la classe et l'objet avant le lien. Un échec ne bloque jamais l'émission. */
+  private async prepare(content: WalletCardContent): Promise<boolean> {
+    if (!this.transport) return false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const expired = new Promise<boolean>((resolve) => {
+      timer = setTimeout(() => resolve(false), preparationTimeoutMs);
+    });
+    try {
+      return await Promise.race([this.createCard(content, this.transport), expired]);
+    } catch {
+      return false;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  private async createCard(
+    content: WalletCardContent,
+    transport: GoogleWalletTransport,
+  ): Promise<boolean> {
+    const accepted = ({ status }: GoogleWalletResponse) => status >= 200 && status < 300;
+    const createdClass = await transport.request(
+      'POST',
+      '/walletobjects/v1/loyaltyClass',
+      this.loyaltyClass(content),
+    );
+    if (!accepted(createdClass) && createdClass.status !== 409) return false;
+    const createdObject = await transport.request(
+      'POST',
+      '/walletobjects/v1/loyaltyObject',
+      this.loyaltyObject(content),
+    );
+    // 409 : carte déjà créée par un envoi précédent, la synchronisation la tient à jour.
+    return accepted(createdObject) || createdObject.status === 409;
   }
 
   async upsert(command: WalletCardCommand): Promise<WalletCardUpsertResult> {

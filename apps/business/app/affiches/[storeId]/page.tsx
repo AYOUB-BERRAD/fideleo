@@ -6,6 +6,7 @@ import { PosterSheet } from '../_lib/poster-sheet';
 import { loadPosterStores, posterOrigin } from '../_lib/posters';
 
 export const dynamic = 'force-dynamic';
+export const metadata = { title: 'Affiche QR · Fideleo' };
 
 const apiUrl = process.env.FIDELEO_API_URL ?? 'http://127.0.0.1:3001/v1';
 
