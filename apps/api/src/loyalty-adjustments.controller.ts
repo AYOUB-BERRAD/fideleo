@@ -12,7 +12,8 @@ import {
   type OnModuleDestroy,
   Post,
 } from '@nestjs/common';
-import { Pool } from 'pg';
+import type { Pool } from 'pg';
+import { apiPool } from './database-pool';
 import { AuthenticationError, CurrentIdentity, type AuthenticatedIdentity } from './authentication';
 import { asValidationErrors, isUuid, problem, requestId } from './problem';
 import { mapAccessError, StaffAuthorization } from './staff-authorization';
@@ -32,7 +33,7 @@ export class LoyaltyAdjustmentDependencies implements OnModuleDestroy, LoyaltyAd
 
   constructor() {
     const environment = parseApiEnvironment(process.env);
-    this.pool = new Pool({ connectionString: environment.DATABASE_URL });
+    this.pool = apiPool(environment);
     this.adjustment = new RecordLoyaltyAdjustment(
       new PostgresLoyaltyAdjustmentCommandGateway(this.pool),
     );

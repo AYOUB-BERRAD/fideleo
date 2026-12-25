@@ -13,6 +13,7 @@ import type { RedemptionOperations } from './redemptions.controller';
 import type { CustomerMerchantOperations } from './customer-merchants.controller';
 import type { CustomerLoyaltyOperations } from './customer-loyalty.controller';
 import { ProblemExceptionFilter } from './problem';
+import { UnexpectedErrorFilter } from './unexpected-error';
 import type { PosWebhookOperations } from './pos-webhooks.controller';
 import type { TierOperations } from './tiers.controller';
 import type { ChallengeOperations } from './challenges.controller';
@@ -76,7 +77,11 @@ export async function createApiApplication(
     },
   );
   app.setGlobalPrefix('v1');
-  app.useGlobalFilters(new ProblemExceptionFilter());
+  // Nest essaie le dernier filtre déclaré en premier : le filet de sécurité vient donc en tête.
+  app.useGlobalFilters(
+    new UnexpectedErrorFilter(app.getHttpAdapter()),
+    new ProblemExceptionFilter(),
+  );
   app.enableShutdownHooks();
   return app;
 }

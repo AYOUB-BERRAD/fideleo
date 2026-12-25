@@ -14,7 +14,8 @@ import {
   Param,
   Query,
 } from '@nestjs/common';
-import { Pool } from 'pg';
+import type { Pool } from 'pg';
+import { apiPool } from './database-pool';
 import {
   AuthenticationError,
   CurrentIdentity,
@@ -32,7 +33,7 @@ export class BusinessResultsDependencies implements OnModuleDestroy {
 
   constructor() {
     const environment = parseApiEnvironment(process.env);
-    this.pool = new Pool({ connectionString: environment.DATABASE_URL });
+    this.pool = apiPool(environment);
     this.getResults = new GetBusinessResults({
       reader: new PostgresBusinessResultsReader(this.pool),
       now: () => new Date(),

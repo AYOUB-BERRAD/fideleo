@@ -20,7 +20,8 @@ import {
   type RawBodyRequest,
 } from '@nestjs/common';
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import { Pool } from 'pg';
+import type { Pool } from 'pg';
+import { apiPool } from './database-pool';
 import { PublicRoute } from './authentication';
 import { EnvironmentPosWebhookSecretResolver } from './pos-webhook-secret-resolver';
 import { isUuid, problem, requestId } from './problem';
@@ -38,7 +39,7 @@ export class PosWebhookDependencies implements OnModuleDestroy, PosWebhookOperat
 
   constructor() {
     const environment = parseApiEnvironment(process.env);
-    this.pool = new Pool({ connectionString: environment.DATABASE_URL });
+    this.pool = apiPool(environment);
     const repository = new PostgresPosWebhookRepository(this.pool);
     this.receiver = new ReceivePosWebhook(
       repository,

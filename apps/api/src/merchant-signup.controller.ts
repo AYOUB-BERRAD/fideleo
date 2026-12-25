@@ -18,7 +18,8 @@ import {
   Get,
   Post,
 } from '@nestjs/common';
-import { Pool } from 'pg';
+import type { Pool } from 'pg';
+import { apiPool } from './database-pool';
 import { AuthenticationError, CurrentIdentity, type AuthenticatedIdentity } from './authentication';
 import { asValidationErrors, problem, requestId } from './problem';
 import { mapAccessError } from './staff-authorization';
@@ -36,7 +37,7 @@ export class MerchantSignupDependencies implements OnModuleDestroy {
   readonly listPending: ListPendingMerchantSignups;
 
   constructor() {
-    this.pool = new Pool({ connectionString: parseApiEnvironment(process.env).DATABASE_URL });
+    this.pool = apiPool(parseApiEnvironment(process.env));
     const repository = new PostgresMerchantSignupRepository(this.pool);
     this.listPending = new ListPendingMerchantSignups(repository);
     this.signUp = new SignUpMerchant({

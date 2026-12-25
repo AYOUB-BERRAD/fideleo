@@ -20,7 +20,8 @@ import {
   type OnModuleDestroy,
   Query,
 } from '@nestjs/common';
-import { Pool } from 'pg';
+import type { Pool } from 'pg';
+import { apiPool } from './database-pool';
 import {
   CurrentIdentity,
   AuthenticationError,
@@ -44,7 +45,7 @@ export class CustomerMerchantDependencies implements CustomerMerchantOperations,
   private readonly listMerchants: ListCustomerMerchants;
 
   constructor() {
-    this.pool = new Pool({ connectionString: parseApiEnvironment(process.env).DATABASE_URL });
+    this.pool = apiPool(parseApiEnvironment(process.env));
     this.listMerchants = new ListCustomerMerchants(
       new PostgresCustomerMerchantDirectoryRepository(this.pool),
     );

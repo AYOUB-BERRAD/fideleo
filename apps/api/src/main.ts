@@ -5,7 +5,7 @@ import { createApiApplication } from './app';
 async function bootstrap() {
   const environment = parseApiEnvironment(process.env);
   const app = await createApiApplication();
-  await app.listen(environment.PORT, '127.0.0.1');
+  await app.listen(environment.PORT, environment.HOST);
 }
 
 bootstrap().catch((error: unknown) => {

@@ -16,7 +16,8 @@ import {
   Param,
   Put,
 } from '@nestjs/common';
-import { Pool } from 'pg';
+import type { Pool } from 'pg';
+import { apiPool } from './database-pool';
 import {
   CurrentIdentity,
   RequireSessionAudience,
@@ -40,7 +41,7 @@ export class BirthdayDependencies implements BirthdayOperations, OnModuleDestroy
   private readonly repository: PostgresMembershipBirthdayRepository;
 
   constructor() {
-    this.pool = new Pool({ connectionString: parseApiEnvironment(process.env).DATABASE_URL });
+    this.pool = apiPool(parseApiEnvironment(process.env));
     this.repository = new PostgresMembershipBirthdayRepository(this.pool);
   }
 

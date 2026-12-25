@@ -26,7 +26,8 @@ import {
   Res,
 } from '@nestjs/common';
 import type { FastifyReply } from 'fastify';
-import { Pool } from 'pg';
+import type { Pool } from 'pg';
+import { apiPool } from './database-pool';
 import { AuthenticationError, CurrentIdentity, type AuthenticatedIdentity } from './authentication';
 import { ProgramDependencies } from './programs.controller';
 import { asValidationErrors, isUuid, problem, requestId } from './problem';
@@ -168,7 +169,7 @@ export class OnboardingDependencies implements OnModuleDestroy {
     @Inject(ProgramDependencies) readonly programs: ProgramDependencies,
     @Inject(RewardDependencies) readonly rewards: RewardDependencies,
   ) {
-    this.pool = new Pool({ connectionString: parseApiEnvironment(process.env).DATABASE_URL });
+    this.pool = apiPool(parseApiEnvironment(process.env));
     this.repository = new PostgresMerchantOnboardingRepository(this.pool);
   }
 

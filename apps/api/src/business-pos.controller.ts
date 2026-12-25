@@ -20,7 +20,7 @@ import {
   Query,
   type OnModuleDestroy,
 } from '@nestjs/common';
-import { Pool } from 'pg';
+import { apiPool } from './database-pool';
 import {
   AuthenticationError,
   CurrentIdentity,
@@ -43,9 +43,7 @@ export interface BusinessPosOperations {
 
 @Injectable()
 export class BusinessPosDependencies implements OnModuleDestroy, BusinessPosOperations {
-  private readonly pool = new Pool({
-    connectionString: parseApiEnvironment(process.env).DATABASE_URL,
-  });
+  private readonly pool = apiPool(parseApiEnvironment(process.env));
   private readonly repository = new PostgresPosManagementRepository(this.pool);
   listConnections(tenantId: string) {
     return this.repository.listConnections(tenantId);

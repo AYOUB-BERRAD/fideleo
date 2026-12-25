@@ -31,7 +31,7 @@ import {
   Post,
   Query,
 } from '@nestjs/common';
-import { Pool } from 'pg';
+import { apiPool } from './database-pool';
 import {
   AuthenticationError,
   CurrentIdentity,
@@ -53,9 +53,7 @@ export interface RedemptionOperations {
 
 @Injectable()
 export class RedemptionDependencies implements RedemptionOperations, OnModuleDestroy {
-  private readonly pool = new Pool({
-    connectionString: parseApiEnvironment(process.env).DATABASE_URL,
-  });
+  private readonly pool = apiPool(parseApiEnvironment(process.env));
   private readonly gateway = new PostgresRedemptionGateway(this.pool);
   private readonly reserveOperation = new ReserveReward(this.gateway);
   private readonly cancelOperation = new CancelRedemption(this.gateway);

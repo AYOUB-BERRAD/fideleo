@@ -38,7 +38,8 @@ import {
   Query,
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import { Pool } from 'pg';
+import type { Pool } from 'pg';
+import { apiPool } from './database-pool';
 import {
   AuthenticationError,
   CurrentIdentity,
@@ -69,7 +70,7 @@ export class MembershipDependencies implements MembershipOperations, OnModuleDes
   private readonly activateBusinessMembership: ActivateBusinessMembership;
 
   constructor() {
-    this.pool = new Pool({ connectionString: parseApiEnvironment(process.env).DATABASE_URL });
+    this.pool = apiPool(parseApiEnvironment(process.env));
     const repository = new PostgresMembershipRepository(this.pool);
     const dependencies = { repository, newId: randomUUID, now: () => new Date() };
     this.joinMembership = new JoinMembership(dependencies);

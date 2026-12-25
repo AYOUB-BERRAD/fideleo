@@ -18,7 +18,7 @@ import {
   Param,
   Query,
 } from '@nestjs/common';
-import { Pool } from 'pg';
+import { apiPool } from './database-pool';
 import {
   AuthenticationError,
   CurrentIdentity,
@@ -35,9 +35,7 @@ export interface CustomerLoyaltyOperations {
 
 @Injectable()
 export class CustomerLoyaltyDependencies implements CustomerLoyaltyOperations, OnModuleDestroy {
-  private readonly pool = new Pool({
-    connectionString: parseApiEnvironment(process.env).DATABASE_URL,
-  });
+  private readonly pool = apiPool(parseApiEnvironment(process.env));
   private readonly operation = new GetCustomerLoyalty(
     new PostgresCustomerLoyaltyHistoryRepository(this.pool),
     new PostgresTierGateway(this.pool),

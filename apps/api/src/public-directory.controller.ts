@@ -12,7 +12,6 @@ import {
   Post,
   Put,
 } from '@nestjs/common';
-import { Pool } from 'pg';
 import { parseApiEnvironment } from '@fideleo/config';
 import {
   directorySearchSchema,
@@ -21,6 +20,7 @@ import {
 } from '@fideleo/contracts';
 import { DirectoryError, StaffAccessError } from '@fideleo/domain';
 import { PostgresPublicDirectoryRepository } from '@fideleo/database';
+import { apiPool } from './database-pool';
 import {
   AuthenticationError,
   CurrentIdentity,
@@ -31,9 +31,7 @@ import { StaffAuthorization, mapAccessError } from './staff-authorization';
 import { isUuid, problem, requestId } from './problem';
 @Injectable()
 export class PublicDirectoryDependencies implements OnModuleDestroy {
-  private readonly pool = new Pool({
-    connectionString: parseApiEnvironment(process.env).DATABASE_URL,
-  });
+  private readonly pool = apiPool(parseApiEnvironment(process.env));
   readonly repository = new PostgresPublicDirectoryRepository(this.pool);
   async onModuleDestroy() {
     await this.pool.end();

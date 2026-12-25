@@ -13,6 +13,24 @@ const validEnvironment = {
 };
 
 describe('parseApiEnvironment', () => {
+  it('FID-99 : écoute en local par défaut et exige les secrets en production', () => {
+    expect(parseApiEnvironment(validEnvironment)).toMatchObject({
+      HOST: '127.0.0.1',
+      DATABASE_POOL_MAX: 20,
+    });
+    expect(parseApiEnvironment({ ...validEnvironment, HOST: '0.0.0.0' }).HOST).toBe('0.0.0.0');
+    expect(() => parseApiEnvironment({ ...validEnvironment, HOST: 'fideleo.ma' })).toThrow();
+    const production = {
+      ...validEnvironment,
+      NODE_ENV: 'production',
+      CRM_CURSOR_SECRET: 'c'.repeat(32),
+    };
+    expect(() => parseApiEnvironment(production)).toThrow('WALLET_CARD_CODE_SECRET');
+    expect(() =>
+      parseApiEnvironment({ ...production, WALLET_CARD_CODE_SECRET: 'w'.repeat(32) }),
+    ).not.toThrow();
+  });
+
   it('FID-83 : lit la liste blanche superadmin, fermée par défaut', () => {
     expect(parseApiEnvironment(validEnvironment).FIDELEO_PLATFORM_OPERATORS).toEqual([]);
     expect(

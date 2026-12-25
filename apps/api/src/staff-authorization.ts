@@ -8,7 +8,8 @@ import {
   type StaffPermission,
 } from '@fideleo/domain';
 import { Inject, Injectable, type OnModuleDestroy } from '@nestjs/common';
-import { Pool } from 'pg';
+import type { Pool } from 'pg';
+import { apiPool } from './database-pool';
 import {
   AuthenticationError,
   SESSION_AUTHENTICATOR,
@@ -24,7 +25,7 @@ export class StaffAuthorization implements OnModuleDestroy {
 
   constructor(@Inject(SESSION_AUTHENTICATOR) private readonly sessions: SessionAuthenticator) {
     const environment = parseApiEnvironment(process.env);
-    this.pool = new Pool({ connectionString: environment.DATABASE_URL });
+    this.pool = apiPool(environment);
     this.authorizeStaff = new AuthorizeStaffAccess(new PostgresStaffAccessRepository(this.pool));
   }
 

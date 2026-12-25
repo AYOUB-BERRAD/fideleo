@@ -11,7 +11,8 @@ import { Inject, Injectable, type OnModuleDestroy } from '@nestjs/common';
 import { createWorkOS } from '@workos-inc/node';
 import { decodeJwt } from 'jose';
 import { randomUUID } from 'node:crypto';
-import { Pool } from 'pg';
+import type { Pool } from 'pg';
+import { apiPool } from './database-pool';
 import {
   AuthenticationError,
   SESSION_AUTHENTICATOR,
@@ -312,7 +313,7 @@ export class CustomerSessionDependencies implements CustomerSessions, OnModuleDe
   constructor(@Inject(SESSION_AUTHENTICATOR) sessions: SessionAuthenticator) {
     const apiEnvironment = parseApiEnvironment(process.env);
     const workOsEnvironment = parseWorkOsEnvironment(process.env);
-    this.pool = new Pool({ connectionString: apiEnvironment.DATABASE_URL });
+    this.pool = apiPool(apiEnvironment);
     this.service = new CustomerSessionService(
       sessions,
       new WorkOsCustomerIdentityProvider(

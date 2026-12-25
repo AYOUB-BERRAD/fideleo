@@ -29,7 +29,7 @@ import {
   Param,
   Put,
 } from '@nestjs/common';
-import { Pool } from 'pg';
+import { apiPool } from './database-pool';
 import {
   AuthenticationError,
   CurrentIdentity,
@@ -49,9 +49,7 @@ export interface StreakOperations {
 
 @Injectable()
 export class StreakDependencies implements StreakOperations, OnModuleDestroy {
-  private readonly pool = new Pool({
-    connectionString: parseApiEnvironment(process.env).DATABASE_URL,
-  });
+  private readonly pool = apiPool(parseApiEnvironment(process.env));
   private readonly gateway = new PostgresStreakGateway(this.pool);
   private readonly listOperation = new ListStreakRuleDefinitions(this.gateway);
   private readonly replaceOperation = new ReplaceStreakRuleDefinitions(this.gateway);
