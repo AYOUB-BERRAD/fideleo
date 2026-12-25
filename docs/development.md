@@ -2,7 +2,7 @@
 
 ## Prérequis
 
-- Node.js 24.19.0 (`nvm use` lit `.nvmrc`)
+- Node.js 24.24.0 (`nvm use` lit `.nvmrc`)
 - pnpm 10.34.5
 - Docker avec Compose pour PostgreSQL et Redis
 

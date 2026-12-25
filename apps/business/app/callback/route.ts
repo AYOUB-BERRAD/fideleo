@@ -1,5 +1,8 @@
 import { handleAuth } from '@workos-inc/authkit-nextjs';
+import { NextResponse } from 'next/server';
 import { callbackBaseUrl } from './base-url';
+
+const baseURL = callbackBaseUrl(process.env.NEXT_PUBLIC_WORKOS_REDIRECT_URI);
 
 /**
  * Retour d'AuthKit. La redirection finale part de l'origine déclarée dans
@@ -9,5 +12,15 @@ import { callbackBaseUrl } from './base-url';
  */
 export const GET = handleAuth({
   returnPathname: '/connexion',
-  baseURL: callbackBaseUrl(process.env.NEXT_PUBLIC_WORKOS_REDIRECT_URI),
+  baseURL,
+  // Connexion annulée, lien déjà utilisé ou expiré : une page claire, jamais la réponse JSON
+  // d'AuthKit (FID-102). La cause reste dans le journal, sans donnée personnelle.
+  onError: ({ error, request }) => {
+    const name = error instanceof Error ? error.name : 'unknown';
+    console.error(JSON.stringify({ code: 'SIGN_IN_CALLBACK_FAILED', error_name: name }));
+    return NextResponse.redirect(
+      new URL('/connexion/interrompue', baseURL ?? request.nextUrl.origin),
+      303,
+    );
+  },
 });
