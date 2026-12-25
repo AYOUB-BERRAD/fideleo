@@ -322,6 +322,13 @@ export class PublishProgramDraft {
       }
       previewProgramVersion(draft);
       const now = this.dependencies.now();
+      // Publier retire aussitôt la version en cours : avec une prise d'effet future, le commerce
+      // resterait sans règle, adhésions et passages refusés, jusqu'à cette date (FID-99).
+      if (command.expectedPublishedVersion > 0 && draft.version.effectiveFrom > now)
+        throw new ProgramError(
+          'PROGRAM_INVALID',
+          'A replacement version cannot take effect after its publication.',
+        );
       await transaction.publishDraft(
         command.tenantId,
         program.id,

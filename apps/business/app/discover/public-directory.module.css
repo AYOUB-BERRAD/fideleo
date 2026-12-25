@@ -150,6 +150,7 @@
 }
 .page nav a,
 .page footer a,
+.card h2 a,
 .card > a {
   display: inline-flex;
   align-items: center;

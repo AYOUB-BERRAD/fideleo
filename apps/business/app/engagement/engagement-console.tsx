@@ -674,7 +674,7 @@ export function EngagementConsole({
           setSimulation(null);
           setDraftPreviewEtag(null);
           throw new Error(
-            `Simulation Engagement calculée. Preview du gain indisponible : ${messageFor(program.reason)}`,
+            `Le gain de base n’a pas pu être calculé : ${messageFor(program.reason)}`,
           );
         }
         if (
@@ -710,6 +710,12 @@ export function EngagementConsole({
           !draftPreviewEtag
         )
           return;
+        if (Date.parse(version.effectiveFrom) > Date.now())
+          throw new EngagementTransportError(
+            422,
+            'PROGRAM_INVALID',
+            'La prise d’effet est dans le futur : votre commerce serait sans règles d’ici là. Mettez la date du jour, ou publiez ce jour-là.',
+          );
         const published = await transport.request<ProgramVersionResponse>(
           `${versionPath}/publication`,
           {
@@ -1734,11 +1740,7 @@ function SimulationResult({ value }: { value: EngagementSimulationResponse }) {
           · seuil {value.streak.targetReached ? 'atteint' : 'non atteint'}.
         </p>
       ) : null}
-      <ul>
-        {value.assumptions.map((assumption) => (
-          <li key={assumption}>{assumption}</li>
-        ))}
-      </ul>
+      <p>Calcul d’essai sur la version en brouillon : aucun client n’est concerné.</p>
     </div>
   );
 }

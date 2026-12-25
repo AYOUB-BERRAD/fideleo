@@ -1,0 +1,14 @@
+# Certificat TLS obtenu et renouvelé automatiquement pour ce domaine.
+{$FIDELEO_DOMAIN} {
+	encode zstd gzip
+
+	# État du service pour une sonde externe : 200 si tout va bien, 503 sinon. Aucune donnée client.
+	handle /status {
+		rewrite * /v1/health/operations
+		reverse_proxy api:3001
+	}
+
+	handle {
+		reverse_proxy web:3000
+	}
+}

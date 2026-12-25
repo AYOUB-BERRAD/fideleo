@@ -8,7 +8,8 @@ async function forward(request: Request, context: RouteContext, method: string) 
   const query = new URL(request.url).searchParams;
   const tenantId = query.get('tenantId') ?? '';
   const segments = (await context.params).segments ?? [];
-  const body = method === 'GET' ? undefined : await request.text();
+  // Fastify refuse un corps vide annoncé en JSON : les actions sans corps partent sans type (FID-99).
+  const body = method === 'GET' ? undefined : (await request.text()) || undefined;
   return ownerApiRequest(
     `/business/onboarding${segments.length ? `/${segments.map(encodeURIComponent).join('/')}` : ''}`,
     {
