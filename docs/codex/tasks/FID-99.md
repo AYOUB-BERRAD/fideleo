@@ -19,7 +19,7 @@ restauration et mode d'emploi essayés.
 - Serveur : un seul pool PostgreSQL par processus API (`DATABASE_POOL_MAX`), erreurs inattendues
   journalisées sans donnée client, connexions perdues sans arrêt du processus, en-têtes de sécurité,
   limite par adresse sur les formulaires publics, dépendances à jour.
-- Exploitation : `infra/production/` et `docs/runbooks/MISE-EN-PRODUCTION.md` (proposition ADR-012).
+- Exploitation : `infra/production/` et `docs/runbooks/MISE-EN-PRODUCTION.md` (ADR-012).
 
 ## Hors périmètre
 
@@ -29,7 +29,7 @@ restauration et mode d'emploi essayés.
 
 ## Dependencies
 
-- Jira : FID-99. ADR-014 §10 et ADR-012 : proposés, validation ayoub.
+- Jira : FID-99. ADR-014 §10 et ADR-012 (pilotes) : acceptés par ayoub le 25 décembre 2026.
 - Migration `0062` (deux fonctions SQL, aucune table). `rewardReady` est un champ facultatif ajouté à
   la réponse d'un passage.
 

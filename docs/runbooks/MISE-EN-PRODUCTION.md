@@ -1,6 +1,6 @@
 # Mise en production de Fideleo
 
-Pour un serveur Linux (proposition ADR-012) : 2 processeurs, 4 Go de mémoire, 40 Go de disque,
+Pour un serveur Linux (ADR-012) : 2 processeurs, 4 Go de mémoire, 40 Go de disque,
 Docker avec Compose, Git, OpenSSL et Node 24. Ports ouverts : 22 (administration), 80 et 443.
 
 Cette procédure a été jouée en local, certificat local compris. Elle n'a pas encore été jouée chez
