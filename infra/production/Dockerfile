@@ -1,6 +1,6 @@
 # Images de production de Fideleo (FID-99). Construire depuis la racine du dépôt :
 #   docker compose --env-file infra/production/.env -f infra/production/compose.yaml build
-FROM node:24.19.0-bookworm-slim AS build
+FROM node:24.24.0-bookworm-slim AS build
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH TURBO_TELEMETRY_DISABLED=1 NEXT_TELEMETRY_DISABLED=1
 RUN npm install --global pnpm@10.34.5
 WORKDIR /src
@@ -23,7 +23,7 @@ ENV FIDELEO_PUBLIC_ORIGIN=$FIDELEO_PUBLIC_ORIGIN \
 RUN pnpm --filter "@fideleo/business^..." build && pnpm --filter @fideleo/business build
 
 # API, worker et migrations : même image, commandes différentes.
-FROM node:24.19.0-bookworm-slim AS server
+FROM node:24.24.0-bookworm-slim AS server
 ENV NODE_ENV=production
 COPY --from=server-build /src/package.json /srv/
 COPY --from=server-build /src/node_modules /srv/node_modules
@@ -34,7 +34,7 @@ USER node
 WORKDIR /srv/apps/api
 CMD ["node", "dist/main.js"]
 
-FROM node:24.19.0-bookworm-slim AS web
+FROM node:24.24.0-bookworm-slim AS web
 ENV NODE_ENV=production HOSTNAME=0.0.0.0 PORT=3000 NEXT_TELEMETRY_DISABLED=1
 COPY --from=web-build --chown=node:node /src/apps/business/.next/standalone /srv
 COPY --from=web-build --chown=node:node /src/apps/business/.next/static /srv/apps/business/.next/static
