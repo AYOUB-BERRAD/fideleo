@@ -8,6 +8,6 @@ import { callbackBaseUrl } from './base-url';
  * alors absent de la page suivante (boucle vers AuthKit puis `missing_pkce_cookie`).
  */
 export const GET = handleAuth({
-  returnPathname: '/',
+  returnPathname: '/connexion',
   baseURL: callbackBaseUrl(process.env.NEXT_PUBLIC_WORKOS_REDIRECT_URI),
 });

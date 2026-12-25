@@ -96,6 +96,9 @@
   font-size: 14px;
   font-weight: 600;
   gap: 18px;
+  padding-inline: 20px;
+  border: 1px solid currentcolor;
+  border-radius: 999px;
 }
 .public-hero {
   max-inline-size: var(--public-max);

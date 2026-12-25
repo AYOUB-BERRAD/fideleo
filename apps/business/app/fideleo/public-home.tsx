@@ -61,8 +61,8 @@ export function PublicHome() {
           <a href="/discover">Les commerces</a>
           <a href="#questions">Vos questions</a>
         </nav>
-        <a className="public-header__business" href="/sign-in">
-          Espace Business <Arrow />
+        <a className="public-header__business" href="/connexion">
+          Connexion <Arrow />
         </a>
       </header>
       <main id="public-main" tabIndex={-1}>
@@ -176,7 +176,7 @@ export function PublicHome() {
                 <li>Accueillez vos membres et enregistrez leurs activités en magasin.</li>
                 <li>Gérez vos récompenses et confirmez leur remise.</li>
               </ol>
-              <a className="public-text-link" href="/sign-in">
+              <a className="public-text-link" href="/connexion">
                 Accéder à l’espace Business <Arrow />
               </a>
             </article>
@@ -329,7 +329,7 @@ export function PublicHome() {
           <a href="#questions">Vos questions</a>
           <a href="/confidentialite">Confidentialité</a>
           <a href="/conditions">Conditions</a>
-          <a href="/sign-in">Espace Business</a>
+          <a href="/connexion">Connexion</a>
         </nav>
       </footer>
     </div>

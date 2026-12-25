@@ -104,3 +104,16 @@ test('narrow screens and reduced motion retain readable, keyboard-operable conte
   const focus = await button.evaluate((element) => getComputedStyle(element).outlineStyle);
   expect(focus).not.toBe('none');
 });
+
+test('one sign-in button for everyone, without naming the internal console (FID-101)', async ({
+  mount,
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  const component = await mount(<PublicSiteStory />);
+  const signIn = component.getByRole('banner').getByRole('link', { name: 'Connexion' });
+  await expect(signIn).toBeVisible();
+  await expect(signIn).toHaveAttribute('href', '/connexion');
+  await expect(component.getByText(/superadmin|console/iu)).toHaveCount(0);
+  await expect(component.locator('a[href^="/admin"]')).toHaveCount(0);
+});

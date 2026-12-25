@@ -271,3 +271,13 @@ test('offres : un prix vide reste « à fixer » et la version part avec la modi
     body: { monthlyPriceMad: 249, expectedVersion: 2, status: 'PUBLISHED' },
   });
 });
+
+test('console : retour possible vers son propre commerce (FID-101)', async ({ mount, page }) => {
+  await mockApi(page, []);
+  const component = await mount(<PlatformConsoleStory screen="overview" />);
+  await expect(
+    component
+      .getByRole('navigation', { name: 'Navigation principale' })
+      .getByRole('link', { name: 'Mon espace commerçant' }),
+  ).toHaveAttribute('href', '/');
+});
