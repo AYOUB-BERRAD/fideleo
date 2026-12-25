@@ -28,6 +28,11 @@ const consoleNavigation: Navigation = [
       { href: '/admin/offres', label: 'Offres et prix', icon: 'rewards' },
     ],
   },
+  // FID-101 : un opérateur peut aussi avoir son propre commerce.
+  {
+    label: 'Changer d’espace',
+    items: [{ href: '/', label: 'Mon espace commerçant', icon: 'operations' }],
+  },
 ];
 
 const navigation: Navigation = [

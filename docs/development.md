@@ -44,7 +44,8 @@ que la session WorkOS est toujours active.
 L'application Business charge `apps/business/.env.local` à partir de
 `apps/business/.env.example`. `WORKOS_COOKIE_PASSWORD` scelle la session web côté serveur et
 `NEXT_PUBLIC_WORKOS_REDIRECT_URI` doit correspondre exactement à l'URI de callback déclarée dans
-AuthKit. Les routes `/sign-in` et `/callback` restent publiques ; les écrans Business exigent une
+AuthKit. Les routes `/sign-in` et `/callback` restent publiques ; `/connexion` aiguille ensuite
+vers la console ou l'espace commerçant selon le compte (FID-101) ; les écrans Business exigent une
 session AuthKit. Le site public `/fideleo` et ses documents SEO fonctionnent sans configuration WorkOS.
 
 ### Site public FID-72

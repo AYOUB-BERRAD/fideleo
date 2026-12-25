@@ -1673,3 +1673,13 @@ a {
   overflow-wrap: normal;
   white-space: nowrap;
 }
+
+.app-shell__space-link {
+  align-items: center;
+  color: var(--color-interactive-hover);
+  display: inline-flex;
+  font-size: 14px;
+  font-weight: 650;
+  margin-block-end: 12px;
+  min-block-size: 44px;
+}

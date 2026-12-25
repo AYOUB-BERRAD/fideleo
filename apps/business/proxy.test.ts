@@ -149,6 +149,10 @@ describe('Integrated public site, directory and protected Business boundary', ()
     ['GET', '/caisse/activer/extra'],
     ['GET', '/caisse/api/activation'],
     ['POST', '/caisse/api/sortie'],
+    // FID-101 : l'entrée unique et la console restent derrière AuthKit.
+    ['GET', '/connexion'],
+    ['GET', '/admin'],
+    ['GET', '/admin/api/me'],
     // FID-81 : l'inscription passe par AuthKit (écran 1 et renvoi WorkOS autorisés sans session).
     ['GET', '/inscription'],
     ['GET', '/inscription/compte'],

@@ -12,6 +12,11 @@ un hébergeur.
 - WorkOS, environnement Production : application « commerçants » avec `https://<domaine>/callback`,
   application « clients » avec `https://<domaine>/join/callback`, page d'accueil `https://<domaine>`,
   Google et Apple avec de vrais identifiants.
+- Double vérification du compte opérateur (à essayer d'abord dans l'environnement Staging) : dans
+  WorkOS, Authentication → Features → Multi-factor auth, choisir **Optional**, jamais **Required** :
+  ce mode l'imposerait aussi aux commerçants et aux clients. Créer ensuite une organisation qui
+  contient le seul compte opérateur et y exiger la double vérification. Se reconnecter et vérifier
+  que le code est bien demandé, y compris par Google.
 - Google Wallet : accès en publication accordé.
 - Pages légales relues, déclaration CNDP faite.
 
@@ -37,7 +42,8 @@ suffit pas, il faut aussi `ALTER ROLE … PASSWORD` dans PostgreSQL.
 1. `docker compose --env-file .env -f compose.yaml ps` : tout est `Up`, `migrate` est terminé.
 2. `https://<domaine>/status` répond 200 avec `"status":"ok"`.
 3. `https://<domaine>/fideleo`, `/confidentialite` et `/conditions` s'affichent.
-4. Un commerce de test s'inscrit, un téléphone reçoit la carte, la caisse la scanne, la carte change.
+4. Sur `/fideleo`, « Connexion » mène le compte opérateur à `/admin` et un commerçant à son espace.
+5. Un commerce de test s'inscrit, un téléphone reçoit la carte, la caisse la scanne, la carte change.
 
 ## 4. Sauvegarde
 
