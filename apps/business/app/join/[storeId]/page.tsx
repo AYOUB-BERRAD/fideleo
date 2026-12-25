@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { fetchJoinStore, isStoreId, type JoinStore } from '../_lib/api';
 import { readJoinConfig } from '../_lib/config';
 import { joinTexts, pickJoinLanguage, withJoinLanguage } from '../_lib/i18n';
+import { ExclusiveChoices } from '../exclusive-choices';
 import { monogram } from '../_lib/monogram';
 import styles from '../join.module.css';
 
@@ -101,7 +102,7 @@ export default async function JoinPage({ params, searchParams }: Props) {
             action={withJoinLanguage(`/join/${storeId}/sign-in`, language)}
           >
             <input type="hidden" name="langue" value={language} />
-            <fieldset className={styles.optIn}>
+            <ExclusiveChoices className={styles.optIn}>
               <legend className={styles.optInTitle}>{t.optional}</legend>
               <label className={styles.check}>
                 <input type="checkbox" name="wallet" value="oui" />
@@ -131,7 +132,7 @@ export default async function JoinPage({ params, searchParams }: Props) {
                 <input type="checkbox" name="retrait" value="oui" />
                 <span>{t.withdraw}</span>
               </label>
-            </fieldset>
+            </ExclusiveChoices>
             <button className={styles.primary} type="submit" name="avec" value="google">
               {t.google}
             </button>
