@@ -1771,6 +1771,11 @@ export const activityResponseSchema = z
     ledgerEntryId: z.guid(),
     balance: decimalIntegerSchema,
     occurredAt: isoDateTime(),
+    /** Récompense atteinte après ce passage (FID-99) ; absente si aucune ou si sa lecture échoue. */
+    rewardReady: z
+      .object({ name: z.string().min(1).max(120), costUnits: positiveDecimalIntegerSchema })
+      .strict()
+      .optional(),
   })
   .strict();
 export type ActivityResponse = z.infer<typeof activityResponseSchema>;

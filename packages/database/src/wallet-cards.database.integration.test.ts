@@ -233,6 +233,22 @@ describe('PostgreSQL Wallet cards (FID-78)', () => {
     ).resolves.toBe(0);
   });
 
+  it('finds the active card only for its owner (ADR-014 §10)', async () => {
+    const owned = { customerId: customerY, membershipId: membershipYA };
+    await expect(repository.findActive(owned)).resolves.toBeNull();
+    const { code, record } = await issue(customerY, membershipYA);
+    await expect(repository.findActive(owned)).resolves.toMatchObject({
+      codeHash: hash(code),
+      tenantId: tenantA,
+      revision: record.revision,
+    });
+    await expect(repository.findActive({ ...owned, customerId: customerX })).rejects.toMatchObject({
+      code: 'WALLET_CARD_SCOPE_INVALID',
+    });
+    await repository.revoke({ ...owned, revokedAt: now() });
+    await expect(repository.findActive(owned)).resolves.toBeNull();
+  });
+
   it("refuses to issue or revoke another Customer's card", async () => {
     await expect(issue(customerY, membershipXA)).rejects.toMatchObject({
       code: 'WALLET_CARD_SCOPE_INVALID',

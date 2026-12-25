@@ -166,6 +166,20 @@ export interface WalletCardPosition {
   next: { versionId: string; name: string; costUnits: bigint } | null;
 }
 
+/** Récompense déjà accessible d'une Membership, annoncée en caisse après un passage (FID-99). */
+export function readReadyReward(
+  pool: Pool,
+  input: { tenantId: string; membershipId: string; now: Date },
+): Promise<{ name: string; costUnits: bigint } | null> {
+  return withTenantTransaction(pool, input.tenantId, async (client) => {
+    const position = await loadCardPosition(client, input.tenantId, input.membershipId, input.now);
+    const next = position?.next;
+    return position && next && next.costUnits <= position.available
+      ? { name: next.name, costUnits: next.costUnits }
+      : null;
+  });
+}
+
 /** Position affichée sur la carte Wallet d'une Membership (même calcul que l'application). */
 export async function loadCardPosition(
   client: PoolClient,

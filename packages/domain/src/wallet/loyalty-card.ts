@@ -451,6 +451,12 @@ export interface WalletCardResolution {
   expiresAt: Date;
 }
 
+export interface ActiveWalletCardRecord extends IssuedWalletCardRecord {
+  id: string;
+  codeHash: string;
+  issuedAt: Date;
+}
+
 export interface WalletCardRepository {
   issue(input: {
     id: string;
@@ -459,6 +465,11 @@ export interface WalletCardRepository {
     codeHash: string;
     issuedAt: Date;
   }): Promise<IssuedWalletCardRecord>;
+  /** Carte active de la Membership du Customer, ou null s'il n'en a pas (ADR-014 §10). */
+  findActive(input: {
+    customerId: string;
+    membershipId: string;
+  }): Promise<ActiveWalletCardRecord | null>;
   revoke(input: { customerId: string; membershipId: string; revokedAt: Date }): Promise<number>;
   resolve(input: {
     codeHash: string;

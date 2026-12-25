@@ -2418,6 +2418,11 @@ export interface components {
       programVersion: number;
       /** Format: uuid */
       programVersionId: string;
+      /** @description Récompense atteinte après ce passage (FID-99), absente si aucune */
+      rewardReady?: {
+        costUnits: string;
+        name: string;
+      };
       /** @constant */
       status: 'ACCEPTED';
       unit: components['schemas']['ProgramMode'];

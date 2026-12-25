@@ -1,6 +1,7 @@
 import {
   WalletCardAccessError,
   WalletCardProviderSimulator,
+  type ActiveWalletCardRecord,
   type Customer,
   type WalletCardRepository,
   type WalletCardResolution,
@@ -8,6 +9,7 @@ import {
 } from '@fideleo/domain';
 import { describe, expect, it } from 'vitest';
 import {
+  deriveWalletCardCode,
   hashWalletCardCode,
   IssueWalletCard,
   ResolveWalletCard,
@@ -53,6 +55,10 @@ class RecordingRepository implements WalletCardRepository {
     this.issued.push(input);
     return { tenantId: source.tenantId, revision: 3n };
   }
+  active: ActiveWalletCardRecord | null = null;
+  async findActive() {
+    return this.active;
+  }
   async revoke() {
     return 1;
   }
@@ -91,6 +97,44 @@ describe('wallet card use cases', () => {
     expect(issued.googleWalletSaveUrl).toBeNull();
     expect(issued.appleWalletSaveUrl).toBeNull();
     expect(repository.registered).toEqual([]);
+  });
+
+  it('gives back the installed card when the customer scans the poster again (ADR-014 §10)', async () => {
+    const repository = new RecordingRepository();
+    const googleWallet = new WalletCardProviderSimulator('GOOGLE_WALLET');
+    const codeSecret = 's'.repeat(32);
+    const use = new IssueWalletCard({ ...dependencies(repository), codeSecret, googleWallet });
+    const first = await use.execute(customer, membershipId);
+    expect(first.code).toBe(deriveWalletCardCode(codeSecret, source.walletCardId));
+
+    const issuedAt = new Date('2026-12-01T10:00:00.000Z');
+    repository.active = {
+      id: source.walletCardId,
+      tenantId: source.tenantId,
+      codeHash: hashWalletCardCode(first.code),
+      revision: 3n,
+      issuedAt,
+    };
+    const second = await use.execute(customer, membershipId);
+    expect(second).toMatchObject({ code: first.code, issuedAt, revision: 3n });
+    expect(second.googleWalletSaveUrl).toBe(first.googleWalletSaveUrl);
+    expect(repository.issued).toHaveLength(1);
+  });
+
+  it('renews a card whose code cannot be derived from the current secret', async () => {
+    const repository = new RecordingRepository();
+    repository.active = {
+      id: source.walletCardId,
+      tenantId: source.tenantId,
+      codeHash: hashWalletCardCode(`FDC1-${'B'.repeat(26)}`),
+      revision: 3n,
+      issuedAt: now,
+    };
+    await new IssueWalletCard({
+      ...dependencies(repository),
+      codeSecret: 's'.repeat(32),
+    }).execute(customer, membershipId);
+    expect(repository.issued).toHaveLength(1);
   });
 
   it('returns a Google Wallet link carrying the QR and registers the card as synchronized', async () => {
@@ -158,6 +202,7 @@ describe('wallet card use cases', () => {
     const repository = new RecordingRepository();
     const tracked: WalletCardRepository = {
       issue: (input) => repository.issue(input),
+      findActive: () => repository.findActive(),
       revoke: () => repository.revoke(),
       resolve: (input) => repository.resolve(input),
       registerSync: async (input) => {

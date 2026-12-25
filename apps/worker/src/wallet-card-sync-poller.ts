@@ -1,4 +1,5 @@
 import { walletCardContentHash } from '@fideleo/application';
+import { createHash } from 'node:crypto';
 import {
   buildWalletCardContent,
   maximumWalletCardSyncAttempts,
@@ -20,6 +21,8 @@ export interface WalletCardSyncPollMetrics {
   retried: number;
   failed: number;
 }
+
+const REVOKED_CARD_STATE_HASH = createHash('sha256').update('wallet-card-revoked').digest('hex');
 
 const errorCodePattern = /^[A-Z0-9_]{1,80}$/u;
 const safeCode = (code: string): string =>
@@ -88,10 +91,12 @@ export class WalletCardSyncPoller {
     if (!provider) return { outcome: 'FAILED', code: 'WALLET_PROVIDER_NOT_CONFIGURED' };
 
     let content: WalletCardContent;
+    let cardRevoked = false;
     try {
       const source = await this.repository.loadSource(claim, this.now());
       if (!source) return { outcome: 'FAILED', code: 'WALLET_CARD_SOURCE_MISSING' };
       content = buildWalletCardContent(source);
+      cardRevoked = source.cardRevoked;
     } catch {
       return this.retry(claim, 'WALLET_CARD_SOURCE_UNAVAILABLE');
     }
@@ -110,7 +115,9 @@ export class WalletCardSyncPoller {
       }
     }
 
-    const stateHash = walletCardContentHash(content);
+    // Une carte annulée ne change plus chez le fournisseur : les visites suivantes de la même
+    // Membership ne doivent pas l'annuler à nouveau (appels Passinstance inutiles, FID-99).
+    const stateHash = cardRevoked ? REVOKED_CARD_STATE_HASH : walletCardContentHash(content);
     if (stateHash === claim.syncedStateHash) {
       metrics.unchanged++;
       return { outcome: 'SYNCED', stateHash };

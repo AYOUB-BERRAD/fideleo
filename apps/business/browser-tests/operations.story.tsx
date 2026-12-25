@@ -295,6 +295,43 @@ export function WalletCounterStory() {
   );
 }
 
+/** Le passage fait atteindre la récompense : elle est annoncée et remise sans rescanner (FID-99). */
+export function RewardReachedStory() {
+  window.activityInputs = [];
+  return (
+    <OperationsConsole
+      transport={transport({
+        resolveQr: async () => ({
+          resolutionId: '50000000-0000-4000-8000-000000000009',
+          status: 'MEMBERSHIP_FOUND',
+          membershipId,
+          membershipStatus: 'ACTIVE',
+          expiresAt: futureQrExpiry(),
+          source: 'WALLET_CARD',
+        }),
+        recordVisit: async (input) => {
+          window.activityInputs!.push(input);
+          return {
+            activityId: '60000000-0000-4000-8000-000000000009',
+            status: 'ACCEPTED',
+            unit: 'VISITS',
+            earnedQuantity: '1',
+            balance: '10',
+            occurredAt: input.occurredAt,
+            rewardReady: { name: 'Café offert', costUnits: '10' },
+          };
+        },
+        redeemAtCounter: async () => ({
+          redemptionId: '70000000-0000-4000-8000-000000000009',
+          rewardName: 'Café offert',
+          redemptionState: 'FULFILLED',
+        }),
+      })}
+      revalidationMs={0}
+    />
+  );
+}
+
 declare global {
   interface Window {
     networkDown?: boolean;

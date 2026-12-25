@@ -1,5 +1,6 @@
 import {
   WalletCardAccessError,
+  type ActiveWalletCardRecord,
   type IssuedWalletCardRecord,
   type MembershipStatus,
   type WalletCardRepository,
@@ -46,6 +47,38 @@ export class PostgresWalletCardRepository implements WalletCardRepository {
         const row = result.rows[0];
         if (!row) throw new Error('Wallet card issuance returned no row.');
         return { tenantId: row.card_tenant_id, revision: BigInt(row.card_revision) };
+      } catch (error) {
+        return mapIssueError(error);
+      }
+    });
+  }
+
+  findActive(
+    input: Parameters<WalletCardRepository['findActive']>[0],
+  ): Promise<ActiveWalletCardRecord | null> {
+    return withCustomerTransaction(this.pool, input.customerId, async (client) => {
+      try {
+        const result = await client.query<{
+          card_id: string;
+          card_tenant_id: string;
+          card_code_hash: Buffer;
+          card_revision: string;
+          card_issued_at: Date;
+        }>(
+          `SELECT card_id, card_tenant_id, card_code_hash,
+                  card_revision::text AS card_revision, card_issued_at
+           FROM fideleo_current_wallet_card($1)`,
+          [input.membershipId],
+        );
+        const row = result.rows[0];
+        if (!row) return null;
+        return {
+          id: row.card_id,
+          tenantId: row.card_tenant_id,
+          codeHash: row.card_code_hash.toString('hex'),
+          revision: BigInt(row.card_revision),
+          issuedAt: row.card_issued_at,
+        };
       } catch (error) {
         return mapIssueError(error);
       }
