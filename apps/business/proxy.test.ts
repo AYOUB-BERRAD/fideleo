@@ -9,6 +9,7 @@ const documents = [
   '/fideleo',
   '/fideleo/',
   '/confidentialite',
+  '/connexion/interrompue',
   '/conditions',
   '/robots.txt',
   '/sitemap.xml',
@@ -165,6 +166,20 @@ describe('Integrated public site, directory and protected Business boundary', ()
     const request = new NextRequest(`https://example.test${path}`, { method });
     expect((await proxy(request, event))?.status).toBe(401);
     expect(protect).toHaveBeenCalledExactlyOnceWith(request, event);
+  });
+  it('answers a page call with a readable 401 when the session has expired (FID-102)', async () => {
+    protect.mockReturnValue(Response.redirect('https://auth.example.test/', 307));
+    const call = (path: string, mode: string) =>
+      proxy(
+        new NextRequest(`https://example.test${path}`, { headers: { 'sec-fetch-mode': mode } }),
+        event,
+      );
+    const expired = await call('/horaires/api', 'cors');
+    expect(expired?.status).toBe(401);
+    expect(expired?.headers.get('location')).toBeNull();
+    expect(await expired?.json()).toMatchObject({ code: 'SESSION_EXPIRED' });
+    expect((await call('/horaires', 'cors'))?.status).toBe(307);
+    expect((await call('/horaires/api', 'navigate'))?.status).toBe(307);
   });
   it('lets the join form start the customer sign-in without a Staff session (FID-88)', async () => {
     const request = new NextRequest(`https://example.test/join/${id}/sign-in`, {
