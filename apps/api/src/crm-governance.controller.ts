@@ -18,7 +18,7 @@ import {
   type OnModuleDestroy,
 } from '@nestjs/common';
 import type { FastifyReply } from 'fastify';
-import { Pool } from 'pg';
+import { apiPool } from './database-pool';
 import {
   CurrentIdentity,
   RequireSessionAudience,
@@ -29,7 +29,7 @@ import { mapAccessError, StaffAuthorization } from './staff-authorization';
 @Injectable()
 export class CrmGovernanceDependencies implements OnModuleDestroy {
   readonly environment = parseApiEnvironment(process.env);
-  private readonly pool = new Pool({ connectionString: this.environment.DATABASE_URL });
+  private readonly pool = apiPool(this.environment);
   readonly repository = new PostgresCrmGovernanceRepository(this.pool, {
     accessSeconds: this.environment.CRM_EXPORT_ACCESS_TTL_SECONDS,
     maxRows: this.environment.CRM_EXPORT_MAX_ROWS,

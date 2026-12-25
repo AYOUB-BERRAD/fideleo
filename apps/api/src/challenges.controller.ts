@@ -29,7 +29,7 @@ import {
   Param,
   Put,
 } from '@nestjs/common';
-import { Pool } from 'pg';
+import { apiPool } from './database-pool';
 import {
   AuthenticationError,
   CurrentIdentity,
@@ -49,9 +49,7 @@ export interface ChallengeOperations {
 
 @Injectable()
 export class ChallengeDependencies implements ChallengeOperations, OnModuleDestroy {
-  private readonly pool = new Pool({
-    connectionString: parseApiEnvironment(process.env).DATABASE_URL,
-  });
+  private readonly pool = apiPool(parseApiEnvironment(process.env));
   private readonly gateway = new PostgresChallengeGateway(this.pool);
   private readonly listOperation = new ListChallengeDefinitions(this.gateway);
   private readonly replaceOperation = new ReplaceChallengeDefinitions(this.gateway);

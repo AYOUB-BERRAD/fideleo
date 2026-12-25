@@ -17,6 +17,13 @@ export class OperationalHealthDependencies implements OnModuleDestroy {
   });
   private readonly repository = new PostgresWorkerObservabilityRepository(this.pool);
 
+  constructor() {
+    // Sans écouteur, une connexion inactive coupée par PostgreSQL arrête tout le processus (FID-99).
+    this.pool.on('error', () => {
+      console.error(JSON.stringify({ code: 'DATABASE_POOL_CONNECTION_LOST', service: 'api' }));
+    });
+  }
+
   async check(): Promise<WorkerOperationalHealth> {
     try {
       return await this.repository.health(this.environment.WORKER_HEARTBEAT_MAX_AGE_MS);

@@ -1,4 +1,5 @@
 import type {
+  BusinessRewardListResponse,
   ChallengeDefinitionListResponse,
   LoyaltyProgramResponse,
   ProgramVersionListResponse,
@@ -12,7 +13,7 @@ import { BusinessAppShell } from '../components/business-app-shell';
 import { loadMerchantSelection } from '../components/merchant-context';
 import { MerchantPicker } from '../components/merchant-picker';
 import { PageHeader } from '../components/page-header';
-import { EngagementConsole } from './engagement-console';
+import { EngagementConsole, type EngagementReward } from './engagement-console';
 
 const apiBase = process.env.FIDELEO_API_URL ?? 'http://127.0.0.1:3001/v1';
 
@@ -25,6 +26,21 @@ async function readJson<T>(response: Response): Promise<T> {
     throw new Error(detail?.detail ?? detail?.code ?? `Erreur HTTP ${response.status}.`);
   }
   return response.json() as Promise<T>;
+}
+
+async function publishedRewards(headers: Record<string, string>): Promise<EngagementReward[]> {
+  const response = await fetch(`${apiBase}/business/rewards?limit=50`, {
+    headers,
+    cache: 'no-store',
+  });
+  const { items } = await readJson<BusinessRewardListResponse>(response);
+  return items
+    .filter((reward) => reward.status === 'ACTIVE')
+    .flatMap((reward) =>
+      reward.versions
+        .filter((version) => version.status === 'PUBLISHED')
+        .map((version) => ({ versionId: version.id, name: reward.name, unit: version.unit })),
+    );
 }
 
 export default async function EngagementPage({
@@ -66,7 +82,10 @@ export default async function EngagementPage({
             ),
           )
         : [];
+      // Choix des récompenses par leur nom ; sans catalogue, les règles restent modifiables.
+      const rewards = await publishedRewards(headers).catch(() => []);
       content = {
+        rewards,
         program,
         versions,
         selected,
@@ -78,7 +97,7 @@ export default async function EngagementPage({
         streaks: streaks ? await readJson<StreakRuleListResponse>(streaks) : { items: [] },
       };
     } catch (cause) {
-      error = cause instanceof Error ? cause.message : 'Surface Engagement indisponible.';
+      error = cause instanceof Error ? cause.message : 'Niveaux et défis indisponibles.';
     }
   }
 
@@ -93,13 +112,13 @@ export default async function EngagementPage({
       <div className="business-screen">
         <PageHeader
           eyebrow="Fidélité"
-          title="Engagement"
-          description="Configurez, simulez puis publiez les niveaux, challenges et streaks versionnés."
+          title="Niveaux et défis"
+          description="Récompensez vos clients les plus fidèles : niveaux, défis avec dates et séries de visites."
         />
         <MerchantPicker selection={selection} />
         {error ? (
           <ErrorState
-            title="Engagement indisponible"
+            title="Niveaux et défis indisponibles"
             description={error}
             action={
               <Link href={`/engagement?tenantId=${encodeURIComponent(tenantId)}`}>Réessayer</Link>

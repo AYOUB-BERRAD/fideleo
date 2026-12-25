@@ -489,6 +489,41 @@ describe('Activity earnings API', () => {
     }
   });
 
+  it('announces the reward reached by the visit, without a second reading (FID-99)', async () => {
+    const now = new Date('2026-09-16T00:00:00.000Z');
+    const rewardId = randomUUID();
+    const rewardVersionId = randomUUID();
+    const visit = () =>
+      server.inject({
+        method: 'POST',
+        url: '/v1/business/activities',
+        headers: headers('CASHIER'),
+        payload: staffPayload(),
+      });
+    expect((await visit()).json()).not.toHaveProperty('rewardReady');
+    await ownerPool.query(
+      `INSERT INTO reward (id, tenant_id, program_id, name, status, revision, created_at,
+         updated_at, archived_at)
+       VALUES ($1, $2, $3, 'Café offert', 'ACTIVE', 1, $4, $4, NULL)`,
+      [rewardId, tenantA, programId, now],
+    );
+    await ownerPool.query(
+      `INSERT INTO reward_version (id, tenant_id, reward_id, version, unit, status, description,
+         cost_units, conditions, revision, valid_from, valid_to, created_at, updated_at,
+         published_at, retired_at)
+       VALUES ($1, $2, $3, 1, 'POINTS', 'DRAFT', 'Un café', 5, $4, 1, $5, NULL, $5, $5, NULL, NULL)`,
+      [rewardVersionId, tenantA, rewardId, { kind: 'ALWAYS' }, now],
+    );
+    await ownerPool.query(
+      `UPDATE reward_version SET status = 'PUBLISHED', published_at = $2, updated_at = $2
+       WHERE id = $1`,
+      [rewardVersionId, now],
+    );
+    const response = await visit();
+    expect(response.statusCode, response.body).toBe(201);
+    expect(response.json()).toMatchObject({ rewardReady: { name: 'Café offert', costUnits: '5' } });
+  });
+
   it('refuses Customer bearer on the Business route', async () => {
     const response = await server.inject({
       method: 'POST',

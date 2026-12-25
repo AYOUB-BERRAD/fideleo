@@ -29,7 +29,8 @@ import {
   Put,
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import { Pool } from 'pg';
+import type { Pool } from 'pg';
+import { apiPool } from './database-pool';
 import {
   CurrentIdentity,
   RequireSessionAudience,
@@ -55,7 +56,7 @@ export class ConsentDependencies implements ConsentOperations, OnModuleDestroy {
   private readonly listMyConsents: ListMyCurrentConsents;
 
   constructor() {
-    this.pool = new Pool({ connectionString: parseApiEnvironment(process.env).DATABASE_URL });
+    this.pool = apiPool(parseApiEnvironment(process.env));
     const repository = new PostgresConsentRepository(this.pool);
     this.recordMyConsent = new RecordMyConsentDecision({ repository, newId: randomUUID });
     this.listMyConsents = new ListMyCurrentConsents(repository);

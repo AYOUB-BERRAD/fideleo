@@ -34,7 +34,20 @@ const workerEnvironmentSchema = commonEnvironmentSchema.extend({
 });
 
 const apiEnvironmentSchema = commonEnvironmentSchema.extend({
+  /**
+   * Interface d'écoute. Par défaut la boucle locale ; dans un conteneur, `0.0.0.0` sur un réseau
+   * interne, derrière le proxy (FID-99).
+   */
+  HOST: z.union([z.ipv4(), z.ipv6()]).default('127.0.0.1'),
   PORT: z.coerce.number().int().min(1).max(65_535).default(3001),
+  /** Nombre maximal de connexions PostgreSQL ouvertes par un processus API (FID-99). */
+  DATABASE_POOL_MAX: z.coerce.number().int().min(2).max(200).default(20),
+  /**
+   * Secret qui permet de redonner au client la même carte Wallet quand il rescanne l'affiche
+   * (ADR-014 §10). Sans lui, chaque demande renouvelle la carte. Obligatoire en production ; le
+   * changer renouvelle les cartes à la prochaine demande de chaque client.
+   */
+  WALLET_CARD_CODE_SECRET: z.string().min(32).max(1_024).optional(),
   HEALTHCHECK_TIMEOUT_MS: z.coerce.number().int().min(100).max(10_000).default(1_500),
   WORKER_HEARTBEAT_MAX_AGE_MS: z.coerce.number().int().min(1_000).max(3_600_000).default(120_000),
   POS_WEBHOOK_TIMESTAMP_TOLERANCE_SECONDS: z.coerce.number().int().min(30).max(900).default(300),
@@ -91,6 +104,8 @@ export function parseApiEnvironment(
   const value = apiEnvironmentSchema.parse(environment);
   if (value.NODE_ENV === 'production' && !value.CRM_CURSOR_SECRET)
     throw new Error('CRM_CURSOR_SECRET must be configured in production.');
+  if (value.NODE_ENV === 'production' && !value.WALLET_CARD_CODE_SECRET)
+    throw new Error('WALLET_CARD_CODE_SECRET must be configured in production.');
   return value;
 }
 

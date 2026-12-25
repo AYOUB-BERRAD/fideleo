@@ -32,36 +32,37 @@ const consoleNavigation: Navigation = [
 
 const navigation: Navigation = [
   {
-    label: 'Principal',
+    label: 'Au quotidien',
     items: [
       { href: '/', label: 'Accueil', icon: 'home' },
-      { href: '/onboarding', label: 'Onboarding', icon: 'onboarding' },
+      { href: '/operations', label: 'Poste de caisse', icon: 'operations' },
+      { href: '/resultats', label: 'Résultats', icon: 'engagement' },
+      { href: '/customers', label: 'Clients', icon: 'customers' },
     ],
   },
   {
     label: 'Fidélité',
     items: [
-      { href: '/operations', label: 'Opérations', icon: 'operations' },
-      { href: '/resultats', label: 'Résultats', icon: 'engagement' },
-      { href: '/caisses', label: 'Caisses', icon: 'operations' },
-      { href: '/affiches', label: 'Affiches QR', icon: 'operations' },
-      { href: '/avis-google', label: 'Avis Google', icon: 'customers' },
+      { href: '/rewards', label: 'Récompenses', icon: 'rewards' },
       { href: '/relances', label: 'Relances', icon: 'engagement' },
       { href: '/messages', label: 'Message aux clients', icon: 'engagement' },
-      { href: '/rewards', label: 'Rewards', icon: 'rewards' },
-      { href: '/customers', label: 'Clients', icon: 'customers' },
+      { href: '/avis-google', label: 'Avis Google', icon: 'customers' },
+      { href: '/engagement', label: 'Niveaux et défis', icon: 'engagement' },
       { href: '/segments', label: 'Segments', icon: 'customers' },
       { href: '/campaigns', label: 'Campagnes', icon: 'customers' },
-      { href: '/audit', label: 'Audit et exports', icon: 'customers' },
-      { href: '/engagement', label: 'Engagement', icon: 'engagement' },
     ],
   },
   {
-    label: 'Plateforme',
+    label: 'Mon commerce',
     items: [
-      { href: '/integrations/pos', label: 'Intégrations POS', icon: 'integrations' },
-      { href: '/settings', label: 'Paramètres', icon: 'settings' },
+      { href: '/caisses', label: 'Caisses', icon: 'operations' },
+      { href: '/affiches', label: 'Affiches QR', icon: 'operations' },
+      { href: '/horaires', label: 'Horaires', icon: 'settings' },
       { href: '/directory-settings', label: 'Annuaire public', icon: 'settings' },
+      { href: '/onboarding', label: 'Configuration guidée', icon: 'onboarding' },
+      { href: '/integrations/pos', label: 'Logiciel de caisse', icon: 'integrations' },
+      { href: '/audit', label: 'Audit et exports', icon: 'customers' },
+      { href: '/settings', label: 'Paramètres', icon: 'settings' },
     ],
   },
 ];

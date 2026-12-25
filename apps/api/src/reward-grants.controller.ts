@@ -16,7 +16,7 @@ import {
   Param,
   Query,
 } from '@nestjs/common';
-import { Pool } from 'pg';
+import { apiPool } from './database-pool';
 import {
   AuthenticationError,
   CurrentIdentity,
@@ -33,9 +33,7 @@ export interface RewardGrantOperations {
 
 @Injectable()
 export class RewardGrantDependencies implements RewardGrantOperations, OnModuleDestroy {
-  private readonly pool = new Pool({
-    connectionString: parseApiEnvironment(process.env).DATABASE_URL,
-  });
+  private readonly pool = apiPool(parseApiEnvironment(process.env));
   private readonly operation = new ListCustomerRewardGrants(
     new PostgresRewardGrantGateway(this.pool),
     () => new Date(),

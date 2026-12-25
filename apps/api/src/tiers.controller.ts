@@ -28,7 +28,7 @@ import {
   Param,
   Put,
 } from '@nestjs/common';
-import { Pool } from 'pg';
+import { apiPool } from './database-pool';
 import { AuthenticationError, CurrentIdentity, type AuthenticatedIdentity } from './authentication';
 import { asValidationErrors, isUuid, problem, requestId } from './problem';
 import { mapAccessError, StaffAuthorization } from './staff-authorization';
@@ -41,9 +41,7 @@ export interface TierOperations {
 
 @Injectable()
 export class TierDependencies implements TierOperations, OnModuleDestroy {
-  private readonly pool = new Pool({
-    connectionString: parseApiEnvironment(process.env).DATABASE_URL,
-  });
+  private readonly pool = apiPool(parseApiEnvironment(process.env));
   private readonly gateway = new PostgresTierGateway(this.pool);
   private readonly listOperation = new ListTierDefinitions(this.gateway);
   private readonly replaceOperation = new ReplaceTierDefinitions(this.gateway);

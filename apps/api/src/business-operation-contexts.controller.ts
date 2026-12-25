@@ -4,7 +4,8 @@ import type { BusinessOperationContextListResponse } from '@fideleo/contracts';
 import { PostgresStaffOperationContextRepository } from '@fideleo/database';
 import { permissionsForRole } from '@fideleo/domain';
 import { Controller, Get, Headers, Inject, Injectable, type OnModuleDestroy } from '@nestjs/common';
-import { Pool } from 'pg';
+import type { Pool } from 'pg';
+import { apiPool } from './database-pool';
 import {
   CurrentIdentity,
   RequireSessionAudience,
@@ -21,7 +22,7 @@ export class BusinessOperationContextDependencies implements OnModuleDestroy {
   private readonly listContexts: ListStaffOperationContexts;
 
   constructor() {
-    this.pool = new Pool({ connectionString: parseApiEnvironment(process.env).DATABASE_URL });
+    this.pool = apiPool(parseApiEnvironment(process.env));
     this.listContexts = new ListStaffOperationContexts(
       new PostgresStaffOperationContextRepository(this.pool),
     );

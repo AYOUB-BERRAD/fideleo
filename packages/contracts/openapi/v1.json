@@ -10957,7 +10957,17 @@
           "accountId": { "type": "string", "format": "uuid" },
           "ledgerEntryId": { "type": "string", "format": "uuid" },
           "balance": { "type": "string", "pattern": "^-?(0|[1-9][0-9]*)$" },
-          "occurredAt": { "type": "string", "format": "date-time" }
+          "occurredAt": { "type": "string", "format": "date-time" },
+          "rewardReady": {
+            "type": "object",
+            "description": "Récompense atteinte après ce passage (FID-99), absente si aucune",
+            "required": ["name", "costUnits"],
+            "properties": {
+              "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+              "costUnits": { "type": "string", "pattern": "^[1-9][0-9]*$" }
+            },
+            "additionalProperties": false
+          }
         },
         "additionalProperties": false
       },

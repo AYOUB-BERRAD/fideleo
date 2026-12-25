@@ -109,6 +109,8 @@ export async function joinAndIssueCard(
   };
   if (typeof card.code !== 'string' || !/^FDC1-[A-Z2-7]{26}$/u.test(card.code))
     throw new Error('Wallet card issuance returned no code.');
+  if (preferences?.withdrawConsent)
+    await putConsent(apiUrl, membershipId, headers, 'DENIED', preferences, fetchImplementation);
   if (preferences?.walletConsent)
     await savePreferences(apiUrl, membershipId, headers, preferences, fetchImplementation);
   const url = card.googleWalletSaveUrl;
@@ -137,6 +139,31 @@ function appleSaveUrl(value: unknown): string | null {
 }
 
 /**
+ * Enregistre la décision WALLET du client. Un retrait qui échoue doit se voir : l'erreur remonte et
+ * la page demande de réessayer, au lieu de laisser croire que les messages s'arrêtent (FID-99).
+ */
+async function putConsent(
+  apiUrl: string,
+  membershipId: string,
+  headers: Record<string, string>,
+  decision: 'GRANTED' | 'DENIED',
+  preferences: JoinPreferences,
+  fetchImplementation: typeof fetch,
+): Promise<void> {
+  const response = await fetchImplementation(
+    `${apiUrl}/me/memberships/${membershipId}/wallet-consent`,
+    {
+      method: 'PUT',
+      headers,
+      body: JSON.stringify({ decision, policyVersion: walletConsentVersion(preferences.language) }),
+      cache: 'no-store',
+      signal: AbortSignal.timeout(8000),
+    },
+  );
+  if (!response.ok) throw new Error(`Wallet consent failed (HTTP ${response.status}).`);
+}
+
+/**
  * Enregistre le consentement WALLET puis l'anniversaire (FID-88 étape 2). Au mieux : la carte
  * est déjà émise, un échec ici ne bloque pas l'adhésion.
  */
@@ -148,20 +175,8 @@ async function savePreferences(
   fetchImplementation: typeof fetch,
 ): Promise<void> {
   try {
-    const consent = await fetchImplementation(
-      `${apiUrl}/me/memberships/${membershipId}/wallet-consent`,
-      {
-        method: 'PUT',
-        headers,
-        body: JSON.stringify({
-          decision: 'GRANTED',
-          policyVersion: walletConsentVersion(preferences.language),
-        }),
-        cache: 'no-store',
-        signal: AbortSignal.timeout(8000),
-      },
-    );
-    if (!consent.ok || !preferences.birthday) return;
+    await putConsent(apiUrl, membershipId, headers, 'GRANTED', preferences, fetchImplementation);
+    if (!preferences.birthday) return;
     await fetchImplementation(`${apiUrl}/me/memberships/${membershipId}/birthday`, {
       method: 'PUT',
       headers,

@@ -10,7 +10,7 @@ import {
   Surface,
   TextField,
 } from '@fideleo/ui-web';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   queueOfflineVisit,
   readOfflineVisits,
@@ -20,6 +20,7 @@ import {
   type OfflineVisit,
   type ReplayRejection,
 } from './_lib/offline-visits';
+import { createQrReader } from './_lib/qr-reader';
 
 export interface OperationStore {
   storeId: string;
@@ -54,6 +55,8 @@ export interface ActivityResult {
   earnedQuantity: string;
   balance: string;
   occurredAt: string;
+  /** Récompense atteinte après ce passage (FID-99). */
+  rewardReady?: { name: string; costUnits: string };
 }
 
 export interface ActivityIntent {
@@ -102,14 +105,6 @@ export interface OperationsTransport {
 export interface CameraSession {
   start(video: HTMLVideoElement, onCode: (code: string) => void): Promise<void>;
   stop(): void;
-}
-
-interface BarcodeDetectorLike {
-  detect(source: HTMLVideoElement): Promise<Array<{ rawValue?: string }>>;
-}
-
-interface BarcodeDetectorConstructor {
-  new (options: { formats: string[] }): BarcodeDetectorLike;
 }
 
 export class OperationApiError extends Error {
@@ -221,14 +216,7 @@ export function createBrowserCameraSession(): CameraSession {
 
   return {
     async start(video, onCode) {
-      const detectorConstructor = (
-        globalThis as typeof globalThis & {
-          BarcodeDetector?: BarcodeDetectorConstructor;
-        }
-      ).BarcodeDetector;
-      if (!navigator.mediaDevices?.getUserMedia || !detectorConstructor) {
-        throw new Error('CAMERA_UNSUPPORTED');
-      }
+      if (!navigator.mediaDevices?.getUserMedia) throw new Error('CAMERA_UNSUPPORTED');
       stopped = false;
       const acquired = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: 'environment' },
@@ -245,14 +233,15 @@ export function createBrowserCameraSession(): CameraSession {
         if (stream === acquired) stopStream(acquired);
         return;
       }
-      const detector = new detectorConstructor({ formats: ['qr_code'] });
+      const read = await createQrReader();
+      if (stopped) return;
       const scan = async () => {
         if (stopped) return;
         try {
-          const [result] = await detector.detect(video);
+          const code = await read(video);
           if (stopped) return;
-          if (result?.rawValue) {
-            onCode(result.rawValue);
+          if (code) {
+            onCode(code);
             return;
           }
         } catch {
@@ -284,7 +273,7 @@ function CameraCapture({
 }) {
   const video = useRef<HTMLVideoElement>(null);
   const session = useRef<CameraSession | null>(null);
-  const [cameraState, setCameraState] = useState<'IDLE' | 'ACTIVE' | 'ERROR'>('IDLE');
+  const [cameraState, setCameraState] = useState<'IDLE' | 'STARTING' | 'ACTIVE' | 'ERROR'>('IDLE');
   const [cameraMessage, setCameraMessage] = useState('');
 
   const stop = useCallback(() => {
@@ -301,6 +290,8 @@ function CameraCapture({
     const next = sessionFactory();
     session.current = next;
     setCameraMessage('');
+    // Visible dès le démarrage : Safari ne lit pas les images d'une vidéo masquée.
+    setCameraState('STARTING');
     try {
       await next.start(video.current, (code) => {
         if (session.current !== next) return;
@@ -344,7 +335,7 @@ function CameraCapture({
         aria-label="Aperçu caméra local"
         muted
         playsInline
-        hidden={cameraState !== 'ACTIVE'}
+        hidden={cameraState !== 'ACTIVE' && cameraState !== 'STARTING'}
         style={{ inlineSize: '100%', maxInlineSize: 480 }}
       />
       {cameraMessage ? <Feedback tone="warning">{cameraMessage}</Feedback> : null}
@@ -377,8 +368,11 @@ export function OperationsConsole({
   cameraFactory = createBrowserCameraSession,
   revalidationMs = 30_000,
   now = Date.now,
+  emptyState,
 }: {
   transport?: OperationsTransport;
+  /** Écran du compte sans commerce ; une caisse activée garde le message par défaut (FID-99). */
+  emptyState?: ReactNode;
   cameraFactory?: () => CameraSession;
   revalidationMs?: number;
   now?: () => number;
@@ -393,9 +387,12 @@ export function OperationsConsole({
   const [activityPending, setActivityPending] = useState(false);
   const [activityMessage, setActivityMessage] = useState('');
   const [activityResult, setActivityResult] = useState<ActivityResult | null>(null);
+  /** Passage déjà enregistré pour la lecture en cours : elle ne sert plus qu'au retrait (FID-99). */
+  const [visitRecorded, setVisitRecorded] = useState(false);
   const [nonce, setNonce] = useState('');
   const [fulfillmentPending, setFulfillmentPending] = useState(false);
   const [fulfillmentMessage, setFulfillmentMessage] = useState('');
+  const [fulfillmentDone, setFulfillmentDone] = useState(false);
   const requestGeneration = useRef(0);
   const activityIntent = useRef<ActivityIntent | null>(null);
   const fulfillmentKey = useRef(operationId());
@@ -516,7 +513,7 @@ export function OperationsConsole({
           contextInvalidated.current = true;
           localStorage.removeItem(preferenceKey);
           setQrResolution(null);
-          setContextMessage('Votre accès à ce contexte magasin a été retiré.');
+          setContextMessage('Votre accès à ce magasin a été retiré.');
           return null;
         }
         if (contextInvalidated.current) return null;
@@ -570,7 +567,7 @@ export function OperationsConsole({
     const delay = Math.max(0, Date.parse(qrResolution.expiresAt) - now());
     const timeout = window.setTimeout(() => {
       setQrResolution(null);
-      setQrMessage('Le contexte client a expiré. Scannez un nouveau code.');
+      setQrMessage('La lecture a expiré. Scannez de nouveau la carte du client.');
     }, delay);
     return () => window.clearTimeout(timeout);
   }, [now, qrResolution]);
@@ -581,6 +578,7 @@ export function OperationsConsole({
     setQrPending(true);
     setQrMessage('');
     setQrResolution(null);
+    setVisitRecorded(false);
     setOfflineCandidate(null);
     // Nouveau client : ne jamais laisser à l'écran le résultat du client précédent.
     setActivityResult(null);
@@ -617,7 +615,7 @@ export function OperationsConsole({
       setQrMessage(
         error instanceof OperationApiError && error.code === 'QR_TOKEN_INVALID'
           ? 'Ce code n’est plus valide. Demandez au client de le renouveler.'
-          : 'Résolution impossible. Vérifiez le réseau puis réessayez.',
+          : 'Lecture impossible. Vérifiez le réseau puis réessayez.',
       );
       if (error instanceof OperationApiError && [401, 403].includes(error.status))
         void loadContexts();
@@ -659,6 +657,7 @@ export function OperationsConsole({
   const recordVisit = async () => {
     if (
       activityInFlight.current ||
+      visitRecorded ||
       !selection ||
       !selectedStore?.canEarn ||
       qrResolution?.status !== 'MEMBERSHIP_FOUND' ||
@@ -679,7 +678,10 @@ export function OperationsConsole({
       });
       setActivityResult(result);
       setActivityMessage('Passage enregistré. La carte du client est mise à jour.');
-      setQrResolution(null);
+      setQrMessage('');
+      // Récompense atteinte : la lecture reste ouverte pour la remettre sans rescanner la carte.
+      if (result.rewardReady && qrResolution.source === 'WALLET_CARD') setVisitRecorded(true);
+      else setQrResolution(null);
       activityIntent.current = createActivityIntent(now);
     } catch (error) {
       setActivityMessage('Résultat incertain. Réessayez avec la même opération.');
@@ -696,16 +698,19 @@ export function OperationsConsole({
     fulfillmentInFlight.current = true;
     setFulfillmentPending(true);
     setFulfillmentMessage('');
+    setFulfillmentDone(false);
     try {
       const result = await transport.fulfill({
         ...selection,
         nonce: code,
         operationKey: fulfillmentKey.current,
       });
+      const done = result.redemptionState === 'FULFILLED';
+      setFulfillmentDone(done);
       setFulfillmentMessage(
-        result.redemptionState === 'FULFILLED'
+        done
           ? 'Récompense remise.'
-          : `État serveur : ${result.redemptionState ?? result.status}.`,
+          : 'Récompense non remise : ce code n’est plus valable. Demandez un nouveau code au client.',
       );
       setNonce('');
       fulfillmentKey.current = operationId();
@@ -741,6 +746,8 @@ export function OperationsConsole({
         operationKey: counterKey.current,
       });
       setCounterDone(true);
+      setActivityResult(null);
+      setActivityMessage('');
       setCounterMessage(`${result.rewardName} : récompense remise, carte mise à jour.`);
       setWithdrawalCode('');
       setQrResolution(null);
@@ -761,11 +768,12 @@ export function OperationsConsole({
 
   const tenantOptions = useMemo(() => contexts ?? [], [contexts]);
   if (!contexts) return <LoadingState title="Vérification de vos accès magasin" />;
+  if (contexts.length === 0 && !contextMessage && emptyState) return emptyState;
   if (contexts.length === 0)
     return (
       <ForbiddenState
-        title="Accès opérations indisponible"
-        description={contextMessage || 'Aucun contexte magasin actif ne vous est attribué.'}
+        title="Caisse indisponible"
+        description={contextMessage || 'Aucun magasin ouvert ne vous est attribué.'}
         action={<Button onClick={() => void loadContexts()}>Revérifier mes accès</Button>}
       />
     );
@@ -774,9 +782,9 @@ export function OperationsConsole({
     <div style={{ color: colors.textPrimary, display: 'grid', gap: spacing.lg }}>
       <Surface elevated>
         <h2 style={{ fontSize: typography.size.headingSmall, marginBlockStart: 0 }}>
-          Contexte magasin
+          Votre magasin
         </h2>
-        <p>Sélectionnez l’enseigne et le point de vente avant toute action.</p>
+        <p>Choisissez l’enseigne et le magasin où vous travaillez.</p>
         {contextMessage ? <Feedback tone="warning">{contextMessage}</Feedback> : null}
         <div style={{ display: 'grid', gap: spacing.md }}>
           <label>
@@ -835,7 +843,7 @@ export function OperationsConsole({
       {!selectedStore ? (
         <EmptyState
           title="Choisissez votre magasin"
-          description="Le contexte sera revalidé avant chaque opération."
+          description="Votre accès est vérifié avant chaque passage."
         />
       ) : (
         <>
@@ -884,7 +892,8 @@ export function OperationsConsole({
               ) : null}
               {qrResolution?.status === 'MEMBERSHIP_FOUND' &&
               qrResolution.membershipStatus === 'ACTIVE' &&
-              selectedStore.canEarn ? (
+              selectedStore.canEarn &&
+              !visitRecorded ? (
                 <div style={{ marginBlockStart: spacing.md }}>
                   <h3>Enregistrer un passage</h3>
                   <p>Un seul appui par passage : le tampon ou les points sont ajoutés aussitôt.</p>
@@ -935,6 +944,14 @@ export function OperationsConsole({
                   {activityResult.balance}
                 </p>
               ) : null}
+              {activityResult?.rewardReady ? (
+                <Feedback tone="success" heading="Récompense prête">
+                  {activityResult.rewardReady.name}.{' '}
+                  {visitRecorded && selectedStore.canFulfill
+                    ? 'Pour la remettre maintenant, saisissez le code à 4 chiffres affiché au dos de la carte du client.'
+                    : 'Prévenez le client : il peut la demander dès maintenant.'}
+                </Feedback>
+              ) : null}
             </Surface>
           ) : null}
 
@@ -960,7 +977,7 @@ export function OperationsConsole({
                 Valider la remise
               </Button>
               {fulfillmentMessage ? (
-                <Feedback tone={fulfillmentMessage.startsWith('Avantage') ? 'success' : 'warning'}>
+                <Feedback tone={fulfillmentDone ? 'success' : 'warning'}>
                   {fulfillmentMessage}
                 </Feedback>
               ) : null}
@@ -969,8 +986,8 @@ export function OperationsConsole({
 
           {!selectedStore.canResolveQr && !selectedStore.canEarn && !selectedStore.canFulfill ? (
             <ForbiddenState
-              title="Aucune opération autorisée"
-              description="Votre rôle permet de consulter ce magasin, mais pas d’effectuer les opérations B03, B04 ou B05."
+              title="Aucune action autorisée"
+              description="Votre rôle permet de consulter ce magasin, mais pas d’enregistrer un passage ni de remettre une récompense."
             />
           ) : null}
         </>

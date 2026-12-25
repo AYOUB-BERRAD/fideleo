@@ -23,7 +23,8 @@ import {
   Post,
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import { Pool } from 'pg';
+import type { Pool } from 'pg';
+import { apiPool } from './database-pool';
 import {
   AuthenticationError,
   CurrentIdentity,
@@ -51,7 +52,7 @@ export class CustomerQrDependencies implements CustomerQrOperations, OnModuleDes
   private readonly resolveQrToken: ResolveCustomerQrToken;
 
   constructor() {
-    this.pool = new Pool({ connectionString: parseApiEnvironment(process.env).DATABASE_URL });
+    this.pool = apiPool(parseApiEnvironment(process.env));
     const dependencies = {
       repository: new PostgresCustomerQrRepository(this.pool),
       newId: randomUUID,

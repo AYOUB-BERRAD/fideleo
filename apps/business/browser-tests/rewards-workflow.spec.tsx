@@ -98,19 +98,26 @@ test('B10 completes the catalogue workflow without manually entering identifiers
   await component.getByRole('button', { name: 'Publier Café offert' }).click();
 
   const stock = component.getByRole('form', { name: 'Stock de Café offert à Centre' });
-  await stock.getByLabel('Stock restant').fill('25');
+  await stock.getByLabel('Quantité restante').fill('25');
   await stock.getByRole('button', { name: 'Mettre à jour le stock' }).click();
 
   const nextVersion = component.getByRole('form', { name: 'Créer une version de Café offert' });
   await expect(nextVersion.getByLabel('Description')).toHaveValue('Description initiale');
-  await nextVersion.getByRole('button', { name: 'Créer la nouvelle version' }).click();
+  await nextVersion.getByRole('button', { name: 'Préparer la nouvelle version' }).click();
 
-  await component.getByRole('button', { name: 'Archiver Café offert' }).click();
+  const archive = component.getByRole('button', { name: 'Archiver Café offert' });
+  await expect(archive).toBeDisabled();
+  await component.getByLabel('Je confirme le retrait définitif').check();
+  await archive.click();
 
   expect(await page.evaluate(() => window.rewardSubmissions)).toEqual([
     expect.objectContaining({
       kind: 'create',
-      values: expect.objectContaining({ programId, idempotencyKey: 'create-key' }),
+      values: expect.objectContaining({
+        programId,
+        unit: 'POINTS',
+        idempotencyKey: 'create-key',
+      }),
     }),
     expect.objectContaining({
       kind: 'update',

@@ -9,7 +9,7 @@ import {
   type WalletCardRepository,
   type WalletCardResolution,
 } from '@fideleo/domain';
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, createHmac, randomBytes } from 'node:crypto';
 
 /** Durée pendant laquelle une lecture de carte en caisse reste utilisable (aligné sur le QR). */
 export const WALLET_CARD_RESOLUTION_TTL_MS = 180_000;
@@ -19,6 +19,11 @@ export interface WalletCardDependencies {
   newId: () => string;
   now: () => Date;
   randomBytes?: (size: number) => Uint8Array;
+  /**
+   * Secret serveur dont dérive le code de chaque carte (ADR-014 §10). Présent, il permet de
+   * redonner la même carte au client ; absent, le code est aléatoire et chaque demande renouvelle.
+   */
+  codeSecret?: string | undefined;
   /** Google Wallet, seulement si configuré (sinon aucun lien n'est proposé). */
   googleWallet?: WalletCardProvider | null;
   /** Apple Wallet via Passinstance (FID-91), seulement si configuré. */
@@ -34,6 +39,14 @@ export function hashWalletCardCode(code: string): string {
   return createHash('sha256').update(code, 'utf8').digest('hex');
 }
 
+/** Code propre à une carte, recalculable par le serveur seul : la base ne garde que son hachage. */
+export function deriveWalletCardCode(secret: string, walletCardId: string): string {
+  const digest = createHmac('sha256', secret)
+    .update(`fideleo-wallet-card-v1:${walletCardId.toLowerCase()}`, 'utf8')
+    .digest();
+  return encodeWalletCardCode(digest.subarray(0, 16));
+}
+
 export interface IssuedWalletCard {
   code: string;
   tenantId: string;
@@ -45,22 +58,33 @@ export interface IssuedWalletCard {
   appleWalletSaveUrl: string | null;
 }
 
-/** Émet (ou renouvelle) le code de carte d'une Membership du Customer connecté. */
+interface CardRecord {
+  walletCardId: string;
+  tenantId: string;
+  revision: bigint;
+  issuedAt: Date;
+  code: string;
+}
+
+/**
+ * Donne la carte d'une Membership au Customer connecté. Une carte active est redonnée telle quelle,
+ * pour que rescanner l'affiche n'annule pas celle du téléphone ; sinon une carte est émise.
+ */
 export class IssueWalletCard {
   constructor(private readonly dependencies: WalletCardDependencies) {}
 
   async execute(customer: Customer, membershipId: string): Promise<IssuedWalletCard> {
-    const issuedAt = this.dependencies.now();
-    const code = encodeWalletCardCode((this.dependencies.randomBytes ?? randomBytes)(16));
-    const walletCardId = this.dependencies.newId();
-    const record = await this.dependencies.repository.issue({
-      id: walletCardId,
-      customerId: customer.id,
-      membershipId,
-      codeHash: hashWalletCardCode(code),
-      issuedAt,
-    });
-    const card = { customer, walletCardId, tenantId: record.tenantId, code, issuedAt };
+    const now = this.dependencies.now();
+    const record =
+      (await this.reuse(customer, membershipId)) ?? (await this.issue(customer, membershipId, now));
+    const { code } = record;
+    const card = {
+      customer,
+      walletCardId: record.walletCardId,
+      tenantId: record.tenantId,
+      code,
+      now,
+    };
     const googleWalletSaveUrl = await this.walletLink(this.dependencies.googleWallet, card);
     // Un fournisseur en panne ne prive pas le client de l'autre lien ni de son code.
     const appleWalletSaveUrl = await this.walletLink(this.dependencies.appleWallet, card).catch(
@@ -70,10 +94,49 @@ export class IssueWalletCard {
       code,
       tenantId: record.tenantId,
       revision: record.revision,
-      issuedAt,
+      issuedAt: record.issuedAt,
       googleWalletSaveUrl,
       appleWalletSaveUrl,
     };
+  }
+
+  /** Une carte émise avant ce secret, ou avec un ancien secret, ne correspond pas : elle est renouvelée. */
+  private async reuse(customer: Customer, membershipId: string): Promise<CardRecord | null> {
+    const { codeSecret } = this.dependencies;
+    if (!codeSecret) return null;
+    const active = await this.dependencies.repository.findActive({
+      customerId: customer.id,
+      membershipId,
+    });
+    if (!active) return null;
+    const code = deriveWalletCardCode(codeSecret, active.id);
+    if (hashWalletCardCode(code) !== active.codeHash) return null;
+    return {
+      walletCardId: active.id,
+      tenantId: active.tenantId,
+      revision: active.revision,
+      issuedAt: active.issuedAt,
+      code,
+    };
+  }
+
+  private async issue(
+    customer: Customer,
+    membershipId: string,
+    issuedAt: Date,
+  ): Promise<CardRecord> {
+    const walletCardId = this.dependencies.newId();
+    const code = this.dependencies.codeSecret
+      ? deriveWalletCardCode(this.dependencies.codeSecret, walletCardId)
+      : encodeWalletCardCode((this.dependencies.randomBytes ?? randomBytes)(16));
+    const record = await this.dependencies.repository.issue({
+      id: walletCardId,
+      customerId: customer.id,
+      membershipId,
+      codeHash: hashWalletCardCode(code),
+      issuedAt,
+    });
+    return { walletCardId, code, issuedAt, ...record };
   }
 
   /**
@@ -88,7 +151,7 @@ export class IssueWalletCard {
       walletCardId: string;
       tenantId: string;
       code: string;
-      issuedAt: Date;
+      now: Date;
     },
   ): Promise<string | null> {
     if (!provider) return null;
@@ -96,13 +159,13 @@ export class IssueWalletCard {
       customerId: input.customer.id,
       walletCardId: input.walletCardId,
       provider: provider.kind,
-      registeredAt: input.issuedAt,
+      registeredAt: input.now,
       startSynced: true,
     });
     const source = await this.dependencies.repository.loadSource({
       tenantId: input.tenantId,
       walletCardId: input.walletCardId,
-      now: input.issuedAt,
+      now: input.now,
     });
     if (!source) return null;
     const link = await provider.saveLink({

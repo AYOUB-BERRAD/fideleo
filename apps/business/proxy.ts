@@ -1,5 +1,6 @@
 import { NextResponse, type NextFetchEvent, type NextRequest } from 'next/server';
 import { authkitProxy } from '@workos-inc/authkit-nextjs';
+import { clientAddress, RateLimiter } from './app/_lib/rate-limit';
 
 const protectedProxy = authkitProxy({
   middlewareAuth: {
@@ -12,6 +13,8 @@ const protectedProxy = authkitProxy({
 const publicDocuments = new Set([
   '/fideleo',
   '/fideleo/',
+  '/confidentialite',
+  '/conditions',
   '/robots.txt',
   '/sitemap.xml',
   '/favicon.svg',
@@ -37,6 +40,27 @@ const terminalRoutes = new Set([
   'POST /caisse/api/sortie',
 ]);
 
+/**
+ * Formulaires publics (FID-99) : au-delà de ces volumes par minute et par adresse, la requête est
+ * refusée. Les seuils restent larges, car les clients d'un même opérateur mobile ou du Wi-Fi d'un
+ * commerce partagent une adresse.
+ */
+const publicPosts = [
+  { route: /^\/caisse\/api\/activation$/u, limiter: new RateLimiter(20) },
+  { route: /^\/discover\/api\/search$/u, limiter: new RateLimiter(120) },
+  { route: joinSignIn, limiter: new RateLimiter(120) },
+];
+
+function tooMany(request: NextRequest, path: string): NextResponse | null {
+  if (request.method !== 'POST') return null;
+  const rule = publicPosts.find(({ route }) => route.test(path));
+  if (!rule || rule.limiter.accept(clientAddress(request.headers), Date.now())) return null;
+  return NextResponse.json(
+    { code: 'RATE_LIMITED', detail: 'Trop de demandes. Réessayez dans une minute.' },
+    { status: 429, headers: { 'retry-after': '60', 'cache-control': 'no-store' } },
+  );
+}
+
 export default function proxy(request: NextRequest, event: NextFetchEvent) {
   const path = request.nextUrl.pathname;
   const read = request.method === 'GET' || request.method === 'HEAD';
@@ -59,6 +83,8 @@ export default function proxy(request: NextRequest, event: NextFetchEvent) {
     (request.method === 'POST' && path === '/caisse/api/activation') ||
     // FID-88 : formulaire d'adhésion (consentement WALLET, anniversaire), origine vérifiée.
     (request.method === 'POST' && joinSignIn.test(path));
+  const refused = tooMany(request, path);
+  if (refused) return refused;
   // An activated terminal reaches only its console routes; the API re-checks every credential.
   const terminalRoute =
     terminalRoutes.has(`${request.method} ${path}`) &&

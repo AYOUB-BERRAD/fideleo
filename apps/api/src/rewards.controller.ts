@@ -48,7 +48,8 @@ import {
   Put,
   Query,
 } from '@nestjs/common';
-import { Pool } from 'pg';
+import type { Pool } from 'pg';
+import { apiPool } from './database-pool';
 import {
   AuthenticationError,
   CurrentIdentity,
@@ -92,7 +93,7 @@ export class RewardDependencies implements RewardOperations, OnModuleDestroy {
   };
 
   constructor() {
-    this.pool = new Pool({ connectionString: parseApiEnvironment(process.env).DATABASE_URL });
+    this.pool = apiPool(parseApiEnvironment(process.env));
     this.gateway = new PostgresRewardCatalogGateway(this.pool);
     this.operations = {
       create: new CreateRewardCatalogItem(this.gateway),

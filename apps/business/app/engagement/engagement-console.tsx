@@ -18,7 +18,15 @@ import { Feedback, Surface } from '@fideleo/ui-web';
 import { useMemo, useState } from 'react';
 import { StatusBadge } from '../components/page-header';
 
+/** Récompense publiée, proposée dans les niveaux et défis. */
+export interface EngagementReward {
+  versionId: string;
+  name: string;
+  unit: 'POINTS' | 'VISITS';
+}
+
 export interface EngagementInitialData {
+  rewards?: EngagementReward[];
   program: LoyaltyProgramResponse;
   versions: ProgramVersionListResponse;
   selected: ProgramVersionResponse | null;
@@ -140,7 +148,7 @@ function rewardExpiryDays(value: string): number | null {
     throw new EngagementTransportError(
       422,
       'BENEFIT_INVALID',
-      'L’expiration Reward doit être un nombre entier de 1 à 36 500 jours.',
+      'La durée de validité doit être un nombre entier de 1 à 36 500 jours.',
     );
   }
   return days;
@@ -167,6 +175,37 @@ function messageFor(error: unknown): string {
     return error.message;
   }
   return 'Réseau indisponible. La saisie est conservée ; réessayez.';
+}
+
+const versionStatusLabels = {
+  DRAFT: 'Brouillon',
+  PUBLISHED: 'Publiée',
+  RETIRED: 'Retirée',
+} as const;
+
+/** Récompenses publiées du catalogue, choisies par leur nom plutôt que par leur identifiant. */
+function RewardChoice({
+  rewards,
+  value,
+  onChange,
+}: {
+  rewards: EngagementReward[];
+  value: string;
+  onChange: (rewardVersionId: string) => void;
+}) {
+  return (
+    <select value={value} onChange={(event) => onChange(event.target.value)}>
+      <option value="">Aucune</option>
+      {value && !rewards.some((reward) => reward.versionId === value) ? (
+        <option value={value}>Récompense déjà choisie</option>
+      ) : null}
+      {rewards.map((reward) => (
+        <option key={reward.versionId} value={reward.versionId}>
+          {reward.name}
+        </option>
+      ))}
+    </select>
+  );
 }
 
 function MutationFeedback({ message, error }: { message: string; error: boolean }) {
@@ -316,7 +355,7 @@ export function EngagementConsole({
     if (hasTierBenefits || hasChallengeBenefits) {
       setNoticeError(false);
       setNotice(
-        'Mode modifié : les RewardVersions des niveaux et challenges ont été retirées. Enregistrez ces sections après avoir vérifié les benefits compatibles.',
+        'Mode modifié : les récompenses des niveaux et défis ont été retirées. Choisissez-en de nouvelles, puis enregistrez ces parties.',
       );
     }
   };
@@ -370,7 +409,7 @@ export function EngagementConsole({
           throw new EngagementTransportError(
             422,
             'VALIDATION_FAILED',
-            'Vérifiez le fuseau IANA et la prise d’effet.',
+            'Vérifiez le fuseau horaire et la prise d’effet.',
           );
         }
         const payload = {
@@ -385,7 +424,7 @@ export function EngagementConsole({
           throw new EngagementTransportError(
             422,
             'VALIDATION_FAILED',
-            'Vérifiez le fuseau IANA et la prise d’effet.',
+            'Vérifiez le fuseau horaire et la prise d’effet.',
           );
         }
         const created = await transport.request<ProgramVersionResponse>(
@@ -400,7 +439,7 @@ export function EngagementConsole({
           `/engagement?tenantId=${encodeURIComponent(tenantId)}&versionId=${created.data.id}`,
         );
       },
-      'DRAFT créé. Configurez sa règle de gain et son engagement.',
+      'Brouillon créé. Réglez le gain, puis les niveaux, défis et séries.',
     );
 
   const saveBase = () =>
@@ -450,7 +489,7 @@ export function EngagementConsole({
           throw new EngagementTransportError(
             422,
             'VALIDATION_FAILED',
-            'Vérifiez le fuseau IANA, la prise d’effet et les points entiers (1 à 1 000 000).',
+            'Vérifiez le fuseau horaire, la prise d’effet et les points entiers (1 à 1 000 000).',
           );
         }
         const configured = await transport.request<ProgramVersionResponse>(
@@ -463,7 +502,7 @@ export function EngagementConsole({
         setVersion(configured.data);
         setDirty((current) => ({ ...current, base: false }));
       },
-      'Paramètres du DRAFT et règle de gain enregistrés.',
+      'Gain de base enregistré.',
     );
 
   const saveTiers = () =>
@@ -501,7 +540,7 @@ export function EngagementConsole({
         );
         setDirty((current) => ({ ...current, tiers: false }));
       },
-      'Niveaux du DRAFT enregistrés.',
+      'Niveaux enregistrés.',
     );
 
   const saveChallenges = () =>
@@ -556,7 +595,7 @@ export function EngagementConsole({
         setChallengeId(saved.data.items[0]?.id ?? '');
         setDirty((current) => ({ ...current, challenges: false }));
       },
-      'Challenges du DRAFT enregistrés.',
+      'Défis enregistrés.',
     );
 
   const saveStreaks = () =>
@@ -588,7 +627,7 @@ export function EngagementConsole({
         setStreakId(saved.data.items[0]?.id ?? '');
         setDirty((current) => ({ ...current, streaks: false }));
       },
-      'Streaks du DRAFT enregistrés.',
+      'Séries enregistrées.',
     );
 
   const simulate = () =>
@@ -605,7 +644,7 @@ export function EngagementConsole({
           throw new EngagementTransportError(
             422,
             'SIMULATION_INVALID',
-            'Vérifiez l’instant métier occurred_at de la simulation.',
+            'Vérifiez la date du passage à simuler.',
           );
         }
         const input: EngagementSimulationRequest = {
@@ -635,7 +674,7 @@ export function EngagementConsole({
           setSimulation(null);
           setDraftPreviewEtag(null);
           throw new Error(
-            `Simulation Engagement calculée. Preview du gain indisponible : ${messageFor(program.reason)}`,
+            `Le gain de base n’a pas pu être calculé : ${messageFor(program.reason)}`,
           );
         }
         if (
@@ -649,14 +688,14 @@ export function EngagementConsole({
           throw new EngagementTransportError(
             412,
             'PROGRAM_VERSION_PRECONDITION_FAILED',
-            'Le DRAFT a changé pendant les previews. Relancez-les avant de publier.',
+            'Le brouillon a changé pendant la simulation. Relancez-la avant de publier.',
           );
         }
         setProgramPreview(program.value.data);
         setSimulation(engagement.value.data);
         setDraftPreviewEtag(program.value.etag);
       },
-      'Simulation répétable terminée sans écriture métier.',
+      'Simulation terminée. Rien n’a été modifié pour vos clients.',
     );
 
   const publish = () =>
@@ -671,6 +710,12 @@ export function EngagementConsole({
           !draftPreviewEtag
         )
           return;
+        if (Date.parse(version.effectiveFrom) > Date.now())
+          throw new EngagementTransportError(
+            422,
+            'PROGRAM_INVALID',
+            'La prise d’effet est dans le futur : votre commerce serait sans règles d’ici là. Mettez la date du jour, ou publiez ce jour-là.',
+          );
         const published = await transport.request<ProgramVersionResponse>(
           `${versionPath}/publication`,
           {
@@ -701,11 +746,11 @@ export function EngagementConsole({
           setVersions(listed.data.items);
         } catch {
           throw new Error(
-            'Version publiée et verrouillée. La relecture réseau a échoué ; rechargez pour confirmer les données serveur.',
+            'Version publiée et verrouillée. L’affichage n’a pas pu être mis à jour : rechargez la page.',
           );
         }
       },
-      'Version publiée et relue ; elle est désormais en lecture seule.',
+      'Version publiée. Elle ne se modifie plus ; préparez une nouvelle version pour changer les règles.',
     );
 
   return (
@@ -715,9 +760,6 @@ export function EngagementConsole({
           <div>
             <p className="page-header__eyebrow">{initial.program.name}</p>
             <h2>Versions du programme</h2>
-            <p>
-              Version publiée observée : <code>{etag}</code>
-            </p>
           </div>
           {version ? (
             <StatusBadge
@@ -729,7 +771,7 @@ export function EngagementConsole({
                     : 'muted'
               }
             >
-              {version.status} · v{version.version}
+              {versionStatusLabels[version.status]} · version {version.version}
             </StatusBadge>
           ) : null}
         </div>
@@ -740,13 +782,14 @@ export function EngagementConsole({
               href={`/engagement?tenantId=${encodeURIComponent(tenantId)}&versionId=${item.id}`}
               key={item.id}
             >
-              v{item.version} · {item.status}
+              Version {item.version} · {versionStatusLabels[item.status]}
             </a>
           ))}
         </nav>
         {!editable ? (
           <Feedback tone="information">
-            Les versions PUBLISHED et RETIRED sont strictement en lecture seule.
+            Une version publiée ou retirée ne se modifie plus : vos clients gardent les règles
+            annoncées.
           </Feedback>
         ) : null}
       </Surface>
@@ -757,18 +800,18 @@ export function EngagementConsole({
         <Surface>
           <h2>Nouvelle version</h2>
           <p>
-            Créez un DRAFT à partir du mode, du fuseau et de la prise d’effet affichés, puis
-            configurez explicitement ses règles d’engagement.
+            Repartez des réglages affichés, puis modifiez les niveaux, défis et séries. Rien ne
+            change pour vos clients avant la publication.
           </p>
           <button type="button" disabled={pending !== null} onClick={() => void createDraft()}>
-            {pending === 'create' ? 'Création…' : 'Créer une nouvelle ProgramVersion DRAFT'}
+            {pending === 'create' ? 'Création…' : 'Préparer une nouvelle version'}
           </button>
         </Surface>
       ) : null}
 
       {!version ? (
         <Surface>
-          <h2>Créer le premier DRAFT</h2>
+          <h2>Créer le programme</h2>
           <BaseFields
             value={base}
             setValue={editBase}
@@ -777,7 +820,7 @@ export function EngagementConsole({
             disabled={pending !== null}
           />
           <button type="button" disabled={pending !== null} onClick={() => void createDraft()}>
-            {pending === 'create' ? 'Création…' : 'Créer le DRAFT'}
+            {pending === 'create' ? 'Création…' : 'Créer le brouillon'}
           </button>
         </Surface>
       ) : (
@@ -793,12 +836,13 @@ export function EngagementConsole({
             />
             {editable ? (
               <button type="button" disabled={pending !== null} onClick={() => void saveBase()}>
-                {pending === 'base' ? 'Enregistrement…' : 'Enregistrer le DRAFT'}
+                {pending === 'base' ? 'Enregistrement…' : 'Enregistrer le brouillon'}
               </button>
             ) : null}
           </Surface>
 
           <TierEditor
+            rewards={(initial.rewards ?? []).filter((reward) => reward.unit === base.mode)}
             items={tiers}
             setItems={editTiers}
             editable={editable}
@@ -806,6 +850,7 @@ export function EngagementConsole({
             save={saveTiers}
           />
           <ChallengeEditor
+            rewards={(initial.rewards ?? []).filter((reward) => reward.unit === base.mode)}
             items={challenges}
             setItems={editChallenges}
             editable={editable}
@@ -822,15 +867,13 @@ export function EngagementConsole({
           />
 
           <Surface>
-            <h2>Preview et simulation sans écriture</h2>
+            <h2>Simulation</h2>
             <p>
-              La preview réutilise le moteur ProgramVersion. Le dry-run Engagement utilise les
-              calculateurs purs de tiers, challenges et streaks ; aucune Activity ni récompense
-              n’est créée.
+              Essayez vos règles sur un client imaginaire. Aucun point ni récompense n’est créé.
             </p>
             <div className="engagement-form-grid">
               <label>
-                Unités qualifiantes hypothétiques
+                Points ou visites gagnés sur 365 jours
                 <input
                   inputMode="numeric"
                   min="0"
@@ -842,7 +885,7 @@ export function EngagementConsole({
                 />
               </label>
               <label>
-                Challenge à simuler
+                Défi à simuler
                 <select
                   value={challengeId}
                   onChange={(event) => {
@@ -864,7 +907,7 @@ export function EngagementConsole({
                 </select>
               </label>
               <label>
-                Instant métier occurred_at
+                Date et heure du passage
                 <input
                   type="datetime-local"
                   value={challengeAt}
@@ -875,7 +918,7 @@ export function EngagementConsole({
                 />
               </label>
               <label>
-                Nombre d’activités hypothétique
+                Nombre de passages
                 <input
                   inputMode="numeric"
                   min="0"
@@ -887,7 +930,7 @@ export function EngagementConsole({
                 />
               </label>
               <label>
-                Unités gagnées hypothétiques
+                Points ou visites gagnés pendant le défi
                 <input
                   inputMode="numeric"
                   min="0"
@@ -899,7 +942,7 @@ export function EngagementConsole({
                 />
               </label>
               <label>
-                Streak à simuler
+                Série à simuler
                 <select
                   value={streakId}
                   onChange={(event) => {
@@ -921,11 +964,11 @@ export function EngagementConsole({
               </label>
             </div>
             <fieldset>
-              <legend>Séquence de périodes locales</legend>
+              <legend>Jours ou semaines de la série</legend>
               {periods.map((period, index) => (
                 <div className="engagement-inline-row" key={`${index}-${period.periodStartLocal}`}>
                   <label>
-                    Début local
+                    Début
                     <input
                       type="date"
                       value={period.periodStartLocal}
@@ -956,7 +999,7 @@ export function EngagementConsole({
                         );
                       }}
                     />
-                    Succès unique de la période
+                    Le client est venu
                   </label>
                   <button
                     type="button"
@@ -986,14 +1029,14 @@ export function EngagementConsole({
               disabled={!editable || pending !== null || hasUnsavedConfiguration}
               onClick={() => void simulate()}
             >
-              {pending === 'simulation' ? 'Simulation…' : 'Lancer la preview et la simulation'}
+              {pending === 'simulation' ? 'Simulation…' : 'Lancer la simulation'}
             </button>
             {programPreview ? (
               <div className="engagement-result" role="status">
                 <h3>Gain de base</h3>
                 <p>
                   {programPreview.units} {programPreview.mode === 'POINTS' ? 'points' : 'visite'}{' '}
-                  par activité.
+                  par passage.
                 </p>
               </div>
             ) : null}
@@ -1001,10 +1044,10 @@ export function EngagementConsole({
           </Surface>
 
           <Surface elevated>
-            <h2>Publication versionnée</h2>
+            <h2>Publication</h2>
             <p>
-              La publication utilise exclusivement le workflow ProgramVersion et la précondition
-              <code> If-Match: {etag}</code>. Un conflit conserve toutes les saisies ci-dessus.
+              Dès la publication, les nouvelles règles s’appliquent aux passages à venir.
+              L’historique de vos clients ne change pas.
             </p>
             {editable && hasUnsavedConfiguration ? (
               <Feedback tone="warning">
@@ -1013,7 +1056,7 @@ export function EngagementConsole({
             ) : null}
             {editable && !hasUnsavedConfiguration && !hasFreshSimulation ? (
               <Feedback tone="warning">
-                Lancez une preview et une simulation fraîches avant de publier cette version.
+                Lancez une nouvelle simulation avant de publier cette version.
               </Feedback>
             ) : null}
             {editable ? (
@@ -1024,7 +1067,7 @@ export function EngagementConsole({
                     checked={confirmed}
                     onChange={(event) => setConfirmed(event.target.checked)}
                   />
-                  Je confirme la publication de cette version et l’immuabilité de son historique.
+                  Je confirme la publication de cette version. Elle ne pourra plus être modifiée.
                 </label>
                 <button
                   type="button"
@@ -1033,11 +1076,11 @@ export function EngagementConsole({
                   }
                   onClick={() => void publish()}
                 >
-                  {pending === 'publication' ? 'Publication…' : 'Publier cette ProgramVersion'}
+                  {pending === 'publication' ? 'Publication…' : 'Publier cette version'}
                 </button>
               </>
             ) : (
-              <p>Cette version est publiée ou retirée : aucune mutation n’est proposée.</p>
+              <p>Cette version est déjà publiée ou retirée.</p>
             )}
           </Surface>
         </>
@@ -1080,7 +1123,7 @@ function BaseFields({
         </select>
       </label>
       <label>
-        Fuseau IANA
+        Fuseau horaire
         <input
           disabled={disabled}
           required
@@ -1105,7 +1148,7 @@ function BaseFields({
       </label>
       {value.mode === 'POINTS' ? (
         <label>
-          Points entiers par activité
+          Points par passage
           <input
             disabled={disabled}
             required
@@ -1118,7 +1161,7 @@ function BaseFields({
           />
         </label>
       ) : (
-        <p>Chaque activité qualifiante compte exactement une visite.</p>
+        <p>Chaque passage compte pour une visite.</p>
       )}
     </div>
   );
@@ -1127,23 +1170,22 @@ function BaseFields({
 function TierEditor({
   items,
   setItems,
+  rewards,
   editable,
   pending,
   save,
 }: {
   items: TierDraft[];
   setItems: React.Dispatch<React.SetStateAction<TierDraft[]>>;
+  rewards: EngagementReward[];
   editable: boolean;
   pending: string | null;
   save: () => void;
 }) {
   return (
     <Surface>
-      <h2>Niveaux · fenêtre glissante 365 jours</h2>
-      <p>
-        Les rangs sont uniques et les seuils augmentent strictement. Aucun Bronze implicite n’est
-        ajouté.
-      </p>
+      <h2>Niveaux (sur les 365 derniers jours)</h2>
+      <p>Donnez à chaque niveau un rang différent et un seuil plus élevé que le précédent.</p>
       {items.length === 0 ? <p>Aucun niveau configuré.</p> : null}
       {items.map((tier, index) => (
         <fieldset key={index} disabled={!editable || pending !== null}>
@@ -1203,19 +1245,18 @@ function TierEditor({
           {tier.benefits.map((benefit, benefitIndex) => (
             <div className="engagement-inline-row" key={benefitIndex}>
               <label>
-                RewardVersion UUID
-                <input
+                Récompense offerte
+                <RewardChoice
+                  rewards={rewards}
                   value={benefit.rewardVersionId}
-                  onChange={(event) =>
+                  onChange={(rewardVersionId) =>
                     setItems((current) =>
                       current.map((item, currentIndex) =>
                         currentIndex === index
                           ? {
                               ...item,
                               benefits: item.benefits.map((entry, entryIndex) =>
-                                entryIndex === benefitIndex
-                                  ? { ...entry, rewardVersionId: event.target.value }
-                                  : entry,
+                                entryIndex === benefitIndex ? { ...entry, rewardVersionId } : entry,
                               ),
                             }
                           : item,
@@ -1225,7 +1266,7 @@ function TierEditor({
                 />
               </label>
               <label>
-                Expiration (jours)
+                Valable pendant (jours)
                 <input
                   inputMode="numeric"
                   min="1"
@@ -1329,27 +1370,29 @@ function TierEditor({
 function ChallengeEditor({
   items,
   setItems,
+  rewards,
   editable,
   pending,
   save,
 }: {
   items: ChallengeDraft[];
   setItems: React.Dispatch<React.SetStateAction<ChallengeDraft[]>>;
+  rewards: EngagementReward[];
   editable: boolean;
   pending: string | null;
   save: () => void;
 }) {
   return (
     <Surface>
-      <h2>Challenges datés</h2>
+      <h2>Défis avec dates</h2>
       <p>
-        La période est semi-ouverte [début, fin) sur occurred_at. Les retours/corrections peuvent
-        disqualifier une complétion.
+        Le défi compte les passages entre le début et la fin. Un retour ou une correction peut le
+        faire perdre.
       </p>
-      {items.length === 0 ? <p>Aucun challenge configuré.</p> : null}
+      {items.length === 0 ? <p>Aucun défi.</p> : null}
       {items.map((item, index) => (
         <fieldset key={index} disabled={!editable || pending !== null}>
-          <legend>Challenge {index + 1}</legend>
+          <legend>Défi {index + 1}</legend>
           <div className="engagement-form-grid">
             <label>
               Nom
@@ -1366,7 +1409,7 @@ function ChallengeEditor({
               />
             </label>
             <label>
-              Métrique
+              Ce qui compte
               <select
                 value={item.metric}
                 onChange={(event) =>
@@ -1379,8 +1422,8 @@ function ChallengeEditor({
                   )
                 }
               >
-                <option value="ACTIVITY_COUNT">Nombre d’activités</option>
-                <option value="EARNED_UNITS">Unités gagnées</option>
+                <option value="ACTIVITY_COUNT">Nombre de passages</option>
+                <option value="EARNED_UNITS">Points ou visites gagnés</option>
               </select>
             </label>
             <label>
@@ -1430,7 +1473,7 @@ function ChallengeEditor({
               />
             </label>
             <label>
-              Bonus unités
+              Bonus (points ou visites)
               <input
                 inputMode="numeric"
                 min="0"
@@ -1445,22 +1488,21 @@ function ChallengeEditor({
               />
             </label>
             <label>
-              RewardVersion UUID optionnelle
-              <input
+              Récompense offerte (facultatif)
+              <RewardChoice
+                rewards={rewards}
                 value={item.rewardVersionId}
-                onChange={(event) =>
+                onChange={(rewardVersionId) =>
                   setItems((current) =>
                     current.map((entry, currentIndex) =>
-                      currentIndex === index
-                        ? { ...entry, rewardVersionId: event.target.value }
-                        : entry,
+                      currentIndex === index ? { ...entry, rewardVersionId } : entry,
                     ),
                   )
                 }
               />
             </label>
             <label>
-              Expiration Reward (jours)
+              Valable pendant (jours)
               <input
                 disabled={!item.rewardVersionId}
                 inputMode="numeric"
@@ -1485,7 +1527,7 @@ function ChallengeEditor({
                 setItems((current) => current.filter((_, currentIndex) => currentIndex !== index))
               }
             >
-              Retirer le challenge
+              Retirer le défi
             </button>
           ) : null}
         </fieldset>
@@ -1514,10 +1556,10 @@ function ChallengeEditor({
               ])
             }
           >
-            Ajouter un challenge
+            Ajouter un défi
           </button>
           <button type="button" disabled={pending !== null} onClick={() => void save()}>
-            {pending === 'challenges' ? 'Enregistrement…' : 'Enregistrer les challenges'}
+            {pending === 'challenges' ? 'Enregistrement…' : 'Enregistrer les défis'}
           </button>
         </div>
       ) : null}
@@ -1542,15 +1584,15 @@ function StreakEditor({
 }) {
   return (
     <Surface>
-      <h2>Streaks en calendrier local</h2>
+      <h2>Séries de visites</h2>
       <p>
-        DAILY/WEEKLY utilisent le fuseau IANA du programme, les semaines commencent lundi et
-        received_at dispose d’une tolérance de 48 h.
+        Une série compte des jours ou des semaines de suite avec au moins un passage. La semaine
+        commence le lundi.
       </p>
-      {items.length === 0 ? <p>Aucun streak configuré.</p> : null}
+      {items.length === 0 ? <p>Aucune série.</p> : null}
       {items.map((item, index) => (
         <fieldset key={index} disabled={!editable || pending !== null}>
-          <legend>Streak {index + 1}</legend>
+          <legend>Série {index + 1}</legend>
           <div className="engagement-form-grid">
             <label>
               Nom
@@ -1585,7 +1627,7 @@ function StreakEditor({
               </select>
             </label>
             <label>
-              Fuseau IANA
+              Fuseau horaire
               <input
                 required
                 aria-describedby={`streak-timezone-help-${index}`}
@@ -1601,7 +1643,7 @@ function StreakEditor({
               <span id={`streak-timezone-help-${index}`}>Doit rester {programTimezone}.</span>
             </label>
             <label>
-              Périodes cibles
+              Nombre de jours ou semaines à tenir
               <input
                 required
                 inputMode="numeric"
@@ -1619,7 +1661,7 @@ function StreakEditor({
               />
             </label>
             <label>
-              Bonus unités
+              Bonus (points ou visites)
               <input
                 inputMode="numeric"
                 min="0"
@@ -1641,7 +1683,7 @@ function StreakEditor({
                 setItems((current) => current.filter((_, currentIndex) => currentIndex !== index))
               }
             >
-              Retirer le streak
+              Retirer la série
             </button>
           ) : null}
         </fieldset>
@@ -1665,10 +1707,10 @@ function StreakEditor({
               ])
             }
           >
-            Ajouter un streak
+            Ajouter une série
           </button>
           <button type="button" disabled={pending !== null} onClick={() => void save()}>
-            {pending === 'streaks' ? 'Enregistrement…' : 'Enregistrer les streaks'}
+            {pending === 'streaks' ? 'Enregistrement…' : 'Enregistrer les séries'}
           </button>
         </div>
       ) : null}
@@ -1679,7 +1721,7 @@ function StreakEditor({
 function SimulationResult({ value }: { value: EngagementSimulationResponse }) {
   return (
     <div className="engagement-result" role="status" aria-live="polite">
-      <h3>Résultat dry-run</h3>
+      <h3>Résultat de la simulation</h3>
       {value.tier ? (
         <p>
           Niveau : {value.tier.current?.name ?? 'aucun'} · prochain :{' '}
@@ -1688,22 +1730,17 @@ function SimulationResult({ value }: { value: EngagementSimulationResponse }) {
       ) : null}
       {value.challenge ? (
         <p>
-          Challenge {value.challenge.state} · progression {value.challenge.progress} · cible{' '}
-          {value.challenge.completed ? 'atteinte' : 'non atteinte'} · aucun grant créé.
+          Défi · progression {value.challenge.progress} · cible{' '}
+          {value.challenge.completed ? 'atteinte' : 'non atteinte'}.
         </p>
       ) : null}
       {value.streak ? (
         <p>
-          Streak {value.streak.period} · série {value.streak.consecutiveSuccesses} · record{' '}
-          {value.streak.longestStreak} · seuil{' '}
-          {value.streak.targetReached ? 'atteint' : 'non atteint'} · aucun bonus créé.
+          Série en cours : {value.streak.consecutiveSuccesses} · record {value.streak.longestStreak}{' '}
+          · seuil {value.streak.targetReached ? 'atteint' : 'non atteint'}.
         </p>
       ) : null}
-      <ul>
-        {value.assumptions.map((assumption) => (
-          <li key={assumption}>{assumption}</li>
-        ))}
-      </ul>
+      <p>Calcul d’essai sur la version en brouillon : aucun client n’est concerné.</p>
     </div>
   );
 }

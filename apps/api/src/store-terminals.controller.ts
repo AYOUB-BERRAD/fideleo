@@ -39,7 +39,8 @@ import {
   Post,
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import { Pool } from 'pg';
+import type { Pool } from 'pg';
+import { apiPool } from './database-pool';
 import {
   AuthenticationError,
   CurrentIdentity,
@@ -85,7 +86,7 @@ export class StoreTerminalDependencies implements StoreTerminalOperations, OnMod
   private readonly authenticateTerminal: AuthenticateStoreTerminal;
 
   constructor() {
-    this.pool = new Pool({ connectionString: parseApiEnvironment(process.env).DATABASE_URL });
+    this.pool = apiPool(parseApiEnvironment(process.env));
     const dependencies = {
       repository: new PostgresStoreTerminalRepository(this.pool),
       newId: randomUUID,

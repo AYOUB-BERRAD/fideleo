@@ -19,7 +19,7 @@ import {
   type OnModuleDestroy,
 } from '@nestjs/common';
 import type { FastifyReply } from 'fastify';
-import { Pool } from 'pg';
+import { apiPool } from './database-pool';
 import {
   CurrentIdentity,
   RequireSessionAudience,
@@ -29,9 +29,7 @@ import { asValidationErrors, isUuid, problem, requestId } from './problem';
 import { mapAccessError, StaffAuthorization } from './staff-authorization';
 @Injectable()
 export class CampaignDependencies implements OnModuleDestroy {
-  private readonly pool = new Pool({
-    connectionString: parseApiEnvironment(process.env).DATABASE_URL,
-  });
+  private readonly pool = apiPool(parseApiEnvironment(process.env));
   readonly repository = new PostgresCampaignRepository(this.pool);
   async onModuleDestroy() {
     await this.pool.end();

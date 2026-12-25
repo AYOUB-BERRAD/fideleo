@@ -9,6 +9,7 @@ import {
   InvalidQrStory,
   OfflineStory,
   RevocationStory,
+  RewardReachedStory,
   SelectionStory,
   WalletCounterStory,
 } from './operations.story';
@@ -132,7 +133,7 @@ test('automatic revalidation removes revoked access and a removed store scope wi
   await page.evaluate(() => {
     window.operationAccess = 'REVOKED';
   });
-  await expect(component.getByText('Accès opérations indisponible')).toBeVisible();
+  await expect(component.getByText('Caisse indisponible')).toBeVisible();
   await expect(component.getByRole('button', { name: 'Scanner le QR client' })).toHaveCount(0);
 
   await page.evaluate(() => {
@@ -143,9 +144,7 @@ test('automatic revalidation removes revoked access and a removed store scope wi
   await page.evaluate(() => {
     window.operationAccess = 'OTHER_STORE';
   });
-  await expect(
-    component.getByText('Votre accès à ce contexte magasin a été retiré.'),
-  ).toBeVisible();
+  await expect(component.getByText('Votre accès à ce magasin a été retiré.')).toBeVisible();
   await expect(component.getByRole('button', { name: 'Scanner le QR client' })).toHaveCount(0);
 });
 
@@ -186,6 +185,26 @@ test('a Wallet card reading lets the cashier hand over the reward with the 4-dig
   );
   // Un refus certain ouvre une nouvelle opération idempotente.
   expect(inputs[0]!.operationKey).not.toBe(inputs[1]!.operationKey);
+});
+
+test('announces the reward reached by the visit and hands it over without a second scan', async ({
+  mount,
+  page,
+}) => {
+  const component = await mount(<RewardReachedStory />);
+  await component.getByLabel('Code sécurisé du client').fill('FDC1-AAAAAAAAAAAAAAAAAAAAAAAAAA');
+  await component.getByRole('button', { name: 'Identifier le client' }).click();
+  await component.getByRole('button', { name: 'Enregistrer une visite' }).click();
+  await expect(component.getByText('Récompense prête', { exact: true })).toBeVisible();
+  // La lecture reste ouverte pour le retrait seulement : pas de second passage possible.
+  await expect(component.getByRole('button', { name: 'Enregistrer une visite' })).toHaveCount(0);
+  await component.getByLabel('Code de retrait').fill('0427');
+  await component.getByRole('button', { name: 'Remettre la récompense' }).click();
+  await expect(
+    component.getByText('Café offert : récompense remise, carte mise à jour.'),
+  ).toBeVisible();
+  await expect(component.getByText('Récompense prête', { exact: true })).toHaveCount(0);
+  expect(await page.evaluate(() => window.activityInputs?.length)).toBe(1);
 });
 
 test('hors ligne : garde les passages carte Wallet et les envoie au retour du réseau', async ({

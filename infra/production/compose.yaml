@@ -1,0 +1,168 @@
+# Fideleo en production sur un seul serveur (FID-99). Mode d'emploi :
+# docs/runbooks/MISE-EN-PRODUCTION.md. Seul le proxy est joignable depuis Internet.
+name: fideleo
+
+x-service: &service
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: '5' }
+
+x-databases: &databases
+  DATABASE_URL: postgresql://fideleo_app:${FIDELEO_APP_DB_PASSWORD:?}@postgres:5432/${FIDELEO_DATABASE:-fideleo}
+  DATABASE_WORKER_URL: postgresql://fideleo_worker:${FIDELEO_WORKER_DB_PASSWORD:?}@postgres:5432/${FIDELEO_DATABASE:-fideleo}
+  REDIS_URL: redis://redis:6379
+
+x-wallets: &wallets
+  GOOGLE_WALLET_ISSUER_ID: ${GOOGLE_WALLET_ISSUER_ID:-}
+  GOOGLE_WALLET_SERVICE_ACCOUNT_KEY_BASE64: ${GOOGLE_WALLET_SERVICE_ACCOUNT_KEY_BASE64:-}
+  GOOGLE_WALLET_ORIGINS: ${GOOGLE_WALLET_ORIGINS:-}
+  GOOGLE_WALLET_LOGO_URL: ${GOOGLE_WALLET_LOGO_URL:-}
+  PASSINSTANCE_API_KEY: ${PASSINSTANCE_API_KEY:-}
+  PASSINSTANCE_TEMPLATE_ID: ${PASSINSTANCE_TEMPLATE_ID:-}
+  PASSINSTANCE_API_URL: ${PASSINSTANCE_API_URL:-}
+
+services:
+  proxy:
+    <<: *service
+    image: caddy:2-alpine
+    ports: ['80:80', '443:443', '443:443/udp']
+    environment:
+      FIDELEO_DOMAIN: ${FIDELEO_DOMAIN:?}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [web, api]
+
+  web:
+    <<: *service
+    image: fideleo-web:${FIDELEO_RELEASE:-local}
+    build:
+      context: ../..
+      dockerfile: infra/production/Dockerfile
+      target: web
+      args:
+        FIDELEO_PUBLIC_ORIGIN: https://${FIDELEO_DOMAIN:?}
+        NEXT_PUBLIC_WORKOS_REDIRECT_URI: https://${FIDELEO_DOMAIN:?}/callback
+    environment:
+      FIDELEO_API_URL: http://api:3001/v1
+      FIDELEO_PUBLIC_ORIGIN: https://${FIDELEO_DOMAIN:?}
+      NEXT_PUBLIC_WORKOS_REDIRECT_URI: https://${FIDELEO_DOMAIN:?}/callback
+      WORKOS_API_KEY: ${WORKOS_API_KEY:?}
+      WORKOS_CLIENT_ID: ${WORKOS_CLIENT_ID:?}
+      WORKOS_COOKIE_PASSWORD: ${WORKOS_COOKIE_PASSWORD:?}
+      WORKOS_CUSTOMER_CLIENT_ID: ${WORKOS_CUSTOMER_CLIENT_ID:?}
+      JOIN_PUBLIC_ORIGIN: https://${FIDELEO_DOMAIN:?}
+      JOIN_COOKIE_SECRET: ${JOIN_COOKIE_SECRET:?}
+      LEGAL_COMPANY_NAME: ${LEGAL_COMPANY_NAME:-}
+      LEGAL_COMPANY_ADDRESS: ${LEGAL_COMPANY_ADDRESS:-}
+      LEGAL_COMPANY_REGISTRATION: ${LEGAL_COMPANY_REGISTRATION:-}
+      LEGAL_CONTACT_EMAIL: ${LEGAL_CONTACT_EMAIL:-}
+      LEGAL_CNDP_NUMBER: ${LEGAL_CNDP_NUMBER:-}
+      LEGAL_HOSTING_PROVIDER: ${LEGAL_HOSTING_PROVIDER:-}
+    depends_on:
+      api: { condition: service_healthy }
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/robots.txt').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+  api:
+    <<: *service
+    image: &server fideleo-server:${FIDELEO_RELEASE:-local}
+    build: &server-build
+      context: ../..
+      dockerfile: infra/production/Dockerfile
+      target: server
+    environment:
+      <<: [*databases, *wallets]
+      HOST: 0.0.0.0
+      PORT: '3001'
+      DATABASE_POOL_MAX: ${DATABASE_POOL_MAX:-20}
+      WALLET_CARD_CODE_SECRET: ${WALLET_CARD_CODE_SECRET:?}
+      CRM_CURSOR_SECRET: ${CRM_CURSOR_SECRET:?}
+      WORKOS_API_KEY: ${WORKOS_API_KEY:?}
+      WORKOS_CLIENT_ID: ${WORKOS_CLIENT_ID:?}
+      WORKOS_CUSTOMER_API_KEY: ${WORKOS_CUSTOMER_API_KEY:?}
+      WORKOS_CUSTOMER_CLIENT_ID: ${WORKOS_CUSTOMER_CLIENT_ID:?}
+      WORKOS_AUTHKIT_ISSUER: ${WORKOS_AUTHKIT_ISSUER:-https://api.workos.com}
+      FIDELEO_PLATFORM_OPERATORS: ${FIDELEO_PLATFORM_OPERATORS:-}
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3001/v1/health/ready').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+  worker:
+    <<: *service
+    image: *server
+    build: *server-build
+    working_dir: /srv/apps/worker
+    environment:
+      <<: [*databases, *wallets]
+    stop_grace_period: 30s
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  # S'exécute à chaque mise à jour, avant l'API et le worker, puis s'arrête.
+  migrate:
+    <<: *service
+    image: *server
+    build: *server-build
+    restart: 'no'
+    working_dir: /srv/packages/database
+    command: ['node', 'dist/cli.js', 'up']
+    environment: &owner
+      DATABASE_MIGRATION_URL: postgresql://fideleo_owner:${FIDELEO_OWNER_DB_PASSWORD:?}@postgres:5432/${FIDELEO_DATABASE:-fideleo}
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  postgres:
+    <<: *service
+    image: postgres:18
+    environment:
+      POSTGRES_DB: fideleo
+      POSTGRES_USER: fideleo_owner
+      POSTGRES_PASSWORD: ${FIDELEO_OWNER_DB_PASSWORD:?}
+      FIDELEO_APP_DB_PASSWORD: ${FIDELEO_APP_DB_PASSWORD:?}
+      FIDELEO_WORKER_DB_PASSWORD: ${FIDELEO_WORKER_DB_PASSWORD:?}
+    volumes:
+      - postgres_data:/var/lib/postgresql
+      - ./postgres-roles.sh:/docker-entrypoint-initdb.d/001-roles.sh:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U fideleo_owner -d fideleo']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    <<: *service
+    image: redis:7-alpine
+    # BullMQ exige qu'aucune clé ne soit évincée.
+    command: ['redis-server', '--appendonly', 'yes', '--maxmemory-policy', 'noeviction']
+    volumes: ['redis_data:/data']
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  postgres_data:
+  redis_data:
+  caddy_data:
+  caddy_config:

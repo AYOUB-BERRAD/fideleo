@@ -22,7 +22,7 @@ import {
   Post,
   Query,
 } from '@nestjs/common';
-import { Pool } from 'pg';
+import { apiPool } from './database-pool';
 import {
   CurrentIdentity,
   RequireSessionAudience,
@@ -33,9 +33,7 @@ import { mapAccessError, StaffAuthorization } from './staff-authorization';
 
 @Injectable()
 export class Customer360Dependencies implements OnModuleDestroy {
-  private readonly pool = new Pool({
-    connectionString: parseApiEnvironment(process.env).DATABASE_URL,
-  });
+  private readonly pool = apiPool(parseApiEnvironment(process.env));
   readonly repository = new PostgresCustomer360Repository(
     this.pool,
     parseApiEnvironment(process.env).CRM_CURSOR_SECRET,

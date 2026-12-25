@@ -23,7 +23,7 @@ import {
   Res,
 } from '@nestjs/common';
 import type { FastifyReply } from 'fastify';
-import { Pool } from 'pg';
+import { apiPool } from './database-pool';
 import { AuthenticationError, CurrentIdentity, type AuthenticatedIdentity } from './authentication';
 import { asValidationErrors, isUuid, problem, requestId } from './problem';
 import { mapAccessError, StaffAuthorization } from './staff-authorization';
@@ -36,9 +36,7 @@ export interface EngagementSimulationOperations {
 export class EngagementSimulationDependencies
   implements EngagementSimulationOperations, OnModuleDestroy
 {
-  private readonly pool = new Pool({
-    connectionString: parseApiEnvironment(process.env).DATABASE_URL,
-  });
+  private readonly pool = apiPool(parseApiEnvironment(process.env));
   private readonly operation = new SimulateEngagementDraft(
     new PostgresEngagementSimulationSource(this.pool),
   );

@@ -71,11 +71,11 @@ test('home contains only real routes and no invented KPI', async ({ mount }) => 
   const component = await mount(<PremiumHomeStory />);
   await expect(component.getByRole('heading', { name: 'Bonjour Mahir' })).toBeVisible();
   for (const [name, href] of [
-    ['Onboarding', '/onboarding'],
-    ['Opérations', '/operations'],
-    ['Rewards', '/rewards'],
-    ['Intégrations POS', '/integrations/pos'],
-    ['Paramètres', '/settings'],
+    ['Poste de caisse', '/operations'],
+    ['Résultats', '/resultats'],
+    ['Affiches QR', '/affiches'],
+    ['Récompenses', '/rewards'],
+    ['Horaires', '/horaires'],
   ] as const) {
     await expect(
       component.getByRole('link', { name: new RegExp(name, 'u') }).first(),

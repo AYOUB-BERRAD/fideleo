@@ -30,7 +30,8 @@ import {
   Post,
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import { Pool } from 'pg';
+import type { Pool } from 'pg';
+import { apiPool } from './database-pool';
 import {
   AuthenticationError,
   CurrentIdentity,
@@ -64,7 +65,7 @@ export class CustomerDataRightsDependencies
     @Inject(SESSION_AUTHENTICATOR) private readonly sessions: SessionAuthenticator,
     @Inject(CustomerSessionDependencies) customers: CustomerSessionDependencies,
   ) {
-    this.pool = new Pool({ connectionString: parseApiEnvironment(process.env).DATABASE_URL });
+    this.pool = apiPool(parseApiEnvironment(process.env));
     const dependencies = {
       repository: new PostgresCustomerDataRightsRepository(this.pool),
       newId: randomUUID,

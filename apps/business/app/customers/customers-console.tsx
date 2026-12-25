@@ -454,7 +454,7 @@ function CustomerDetail({
                 ) : null}
               </section>
               <section>
-                <h3>Notes Staff</h3>
+                <h3>Notes de l’équipe</h3>
                 {notes ? <p>Notes lues au {date(notes.asOf)}</p> : null}
                 {detail.profile.customerStatus === 'CLOSED' ? (
                   <p>Les notes sont masquées pour ce compte fermé.</p>
@@ -546,12 +546,7 @@ function NoteForm({
   }
   return (
     <form onSubmit={submit} className="customer-note">
-      {note ? (
-        <p>
-          Auteur Staff : {note.authorStaffMembershipId} · Modifiée le {date(note.updatedAt)} ·
-          Révision {note.revision}
-        </p>
-      ) : null}
+      {note ? <p>Modifiée le {date(note.updatedAt)}</p> : null}
       <label htmlFor={field}>{note ? 'Modifier la note' : 'Nouvelle note'}</label>
       <textarea
         id={field}

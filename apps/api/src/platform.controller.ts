@@ -35,7 +35,8 @@ import {
   Post,
   Put,
 } from '@nestjs/common';
-import { Pool } from 'pg';
+import type { Pool } from 'pg';
+import { apiPool } from './database-pool';
 import { CurrentIdentity, type AuthenticatedIdentity } from './authentication';
 import { asValidationErrors, isUuid, problem, requestId } from './problem';
 
@@ -48,7 +49,7 @@ export class PlatformDependencies implements OnModuleDestroy {
 
   constructor() {
     const environment = parseApiEnvironment(process.env);
-    this.pool = new Pool({ connectionString: environment.DATABASE_URL });
+    this.pool = apiPool(environment);
     this.operators = new Set(environment.FIDELEO_PLATFORM_OPERATORS);
     this.console = new PlatformConsole({
       repository: new PostgresPlatformRepository(this.pool),

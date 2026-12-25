@@ -118,7 +118,7 @@ describe('PostgreSQL versioned loyalty programs', () => {
       programId: programA,
       mode: 'POINTS',
       timezone: 'Africa/Nouakchott',
-      effectiveFrom: new Date('2026-10-01T00:00:00Z'),
+      effectiveFrom: new Date('2026-09-01T00:00:00Z'),
     });
     pointsVersion = draft.version.id;
     await updateDraft.execute({
@@ -302,7 +302,7 @@ describe('PostgreSQL versioned loyalty programs', () => {
       programId: programA,
       mode: 'VISITS',
       timezone: 'Africa/Nouakchott',
-      effectiveFrom: new Date('2026-11-01T00:00:00Z'),
+      effectiveFrom: new Date('2026-09-01T00:00:00Z'),
     });
     visitsVersion = visits.version.id;
     await replaceRules.execute({
@@ -427,7 +427,7 @@ describe('PostgreSQL versioned loyalty programs', () => {
       programId: programA,
       mode: 'VISITS',
       timezone: 'UTC',
-      effectiveFrom: new Date('2026-12-01T00:00:00Z'),
+      effectiveFrom: new Date('2026-09-01T00:00:00Z'),
     });
     await new ReplaceProgramRules(dependencies()).execute({
       tenantId: tenantA,
@@ -462,6 +462,34 @@ describe('PostgreSQL versioned loyalty programs', () => {
     expect(versionsAfter.length).toBe(versionsBefore.length + 1);
   });
 
+  it('never replaces the current rules by a version that starts later (FID-99)', async () => {
+    const draft = await new CreateProgramDraft(dependencies()).execute({
+      tenantId: tenantA,
+      programId: programA,
+      mode: 'VISITS',
+      timezone: 'UTC',
+      effectiveFrom: new Date('2026-12-01T00:00:00Z'),
+    });
+    await new ReplaceProgramRules(dependencies()).execute({
+      tenantId: tenantA,
+      programId: programA,
+      versionId: draft.version.id,
+      rules: [{ priority: 1, trigger: 'QUALIFYING_ACTIVITY', config: { type: 'FIXED_VISIT' } }],
+    });
+    await expect(
+      new PublishProgramDraft(dependencies()).execute({
+        tenantId: tenantA,
+        programId: programA,
+        versionId: draft.version.id,
+        expectedPublishedVersion: 2,
+      }),
+    ).rejects.toMatchObject({ code: 'PROGRAM_INVALID' });
+    const versions = await new ListProgramVersions(dependencies()).execute(tenantA, programA);
+    expect(versions.find(({ version }) => version.id === visitsVersion)?.version.status).toBe(
+      'PUBLISHED',
+    );
+  });
+
   it('allows exactly one of 12 simultaneous publications with the same precondition', async () => {
     const createDraft = new CreateProgramDraft(dependencies(concurrentRepository));
     const replaceRules = new ReplaceProgramRules(dependencies(concurrentRepository));
@@ -472,7 +500,7 @@ describe('PostgreSQL versioned loyalty programs', () => {
         programId: programA,
         mode: 'POINTS',
         timezone: 'UTC',
-        effectiveFrom: new Date(`2027-01-${String(index + 1).padStart(2, '0')}T00:00:00Z`),
+        effectiveFrom: new Date(`2026-08-${String(index + 1).padStart(2, '0')}T00:00:00Z`),
       });
       await replaceRules.execute({
         tenantId: tenantA,

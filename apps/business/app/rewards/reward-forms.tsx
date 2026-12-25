@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState } from 'react';
+import { useActionState, useState } from 'react';
 import {
   archiveRewardAction,
   createRewardAction,
@@ -64,6 +64,11 @@ export function RewardPagination({
   );
 }
 
+/** Nom courant de l'unité d'un programme. */
+export function unitLabel(unit: 'POINTS' | 'VISITS'): string {
+  return unit === 'POINTS' ? 'points' : 'visites';
+}
+
 function initial(operationKey: string): RewardFormState {
   return { error: null, success: null, values: { idempotencyKey: operationKey } };
 }
@@ -85,7 +90,7 @@ function OperationFields({
       />
       {state.error ? (
         <button type="submit" name="operationIntent" value="NEW">
-          Soumettre comme nouvelle opération
+          Recommencer comme une nouvelle demande
         </button>
       ) : null}
     </>
@@ -114,40 +119,42 @@ export function CreateRewardForm({
   operationKey: string;
 }) {
   const [state, action, pending] = useActionState(createRewardAction, initial(operationKey));
+  const [programId, setProgramId] = useState(state.values.programId ?? programs[0]?.id ?? '');
+  // L'unité est celle du programme : une récompense en points sur une carte à tampons est refusée.
+  const unit = programs.find((program) => program.id === programId)?.unit ?? 'POINTS';
   return (
     <form action={action} aria-label="Créer une récompense">
       <p className="page-header__eyebrow">Création</p>
       <h2 id="new-reward-title">Nouvelle récompense</h2>
       <input type="hidden" name="tenantId" value={tenantId} />
+      <input type="hidden" name="unit" value={unit} />
       <OperationFields state={state} operationKey={operationKey} />
       <label>
         Programme{' '}
-        <select required name="programId" defaultValue={state.values.programId ?? programs[0]?.id}>
+        <select
+          required
+          name="programId"
+          value={programId}
+          onChange={(event) => setProgramId(event.target.value)}
+        >
           {programs.map((program) => (
             <option key={program.id} value={program.id}>
-              {program.name} ({program.unit})
+              {program.name} ({unitLabel(program.unit)})
             </option>
           ))}
-        </select>
-      </label>
-      <label>
-        Unité{' '}
-        <select name="unit" defaultValue={state.values.unit ?? programs[0]?.unit ?? 'POINTS'}>
-          <option>POINTS</option>
-          <option>VISITS</option>
         </select>
       </label>
       <label>
         Nom <input required name="name" maxLength={120} defaultValue={state.values.name} />
       </label>
       <label>
-        Coût{' '}
+        Coût en {unitLabel(unit)}{' '}
         <input
           required
           name="costUnits"
           inputMode="numeric"
           pattern="0|[1-9][0-9]*"
-          defaultValue={state.values.costUnits ?? '0'}
+          defaultValue={state.values.costUnits ?? '10'}
         />
       </label>
       <label>
@@ -283,7 +290,8 @@ export function CreateRewardVersionForm({
   const [state, action, pending] = useActionState(createRewardVersionAction, initial(operationKey));
   return (
     <form action={action} aria-label={`Créer une version de ${rewardName}`}>
-      <h3>Nouvelle version DRAFT</h3>
+      <h3>Changer le coût ou la description</h3>
+      <p>Une nouvelle version est préparée ; l’actuelle reste valable jusqu’à la publication.</p>
       <p>{rewardName}</p>
       <input type="hidden" name="tenantId" value={tenantId} />
       <input type="hidden" name="rewardId" value={rewardId} />
@@ -315,7 +323,7 @@ export function CreateRewardVersionForm({
         />
       </label>
       <button disabled={pending} type="submit">
-        {pending ? 'Création…' : 'Créer la nouvelle version'}
+        {pending ? 'Création…' : 'Préparer la nouvelle version'}
       </button>
       <Feedback state={state} />
     </form>
@@ -347,14 +355,14 @@ export function UpdateStockForm({
       <input type="hidden" name="revision" value={stock?.revision ?? '0'} />
       <OperationFields state={state} operationKey={operationKey} />
       <label>
-        Mode{' '}
+        Disponibilité{' '}
         <select name="mode" defaultValue={state.values.mode ?? stock?.mode ?? 'BOUNDED'}>
-          <option>BOUNDED</option>
-          <option>UNLIMITED</option>
+          <option value="UNLIMITED">Illimitée</option>
+          <option value="BOUNDED">Quantité limitée</option>
         </select>
       </label>
       <label>
-        Stock restant{' '}
+        Quantité restante (si limitée){' '}
         <input
           name="remainingQuantity"
           inputMode="numeric"
@@ -387,15 +395,24 @@ export function ArchiveRewardForm({
   operationKey: string;
 }) {
   const [state, action, pending] = useActionState(archiveRewardAction, initial(operationKey));
+  const [confirmed, setConfirmed] = useState(false);
   return (
     <form className="danger-form" action={action} aria-label={`Archiver ${rewardName}`}>
-      <h3>Zone sensible</h3>
-      <p>L’archivage retire cette récompense du catalogue actif.</p>
+      <h3>Retirer cette récompense</h3>
+      <p>Vos clients ne pourront plus l’obtenir. Cette action est définitive.</p>
       <input type="hidden" name="tenantId" value={tenantId} />
       <input type="hidden" name="rewardId" value={rewardId} />
       <input type="hidden" name="revision" value={revision} />
       <OperationFields state={state} operationKey={operationKey} />
-      <button disabled={pending} type="submit">
+      <label>
+        <input
+          type="checkbox"
+          checked={confirmed}
+          onChange={(event) => setConfirmed(event.target.checked)}
+        />{' '}
+        Je confirme le retrait définitif
+      </label>
+      <button disabled={pending || !confirmed} type="submit">
         {pending ? 'Archivage…' : `Archiver ${rewardName}`}
       </button>
       <Feedback state={state} />

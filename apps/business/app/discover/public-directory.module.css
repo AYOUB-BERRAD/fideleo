@@ -148,8 +148,15 @@
   margin: 0;
   text-align: right;
 }
+.page nav a,
+.page footer a,
+.card h2 a,
+.card > a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
 .join {
-  display: inline-block;
   text-decoration: none;
   margin-top: 12px;
 }

@@ -38,7 +38,8 @@ import {
   Put,
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import { Pool } from 'pg';
+import type { Pool } from 'pg';
+import { apiPool } from './database-pool';
 import {
   AuthenticationError,
   CurrentIdentity,
@@ -59,7 +60,7 @@ export class WalletRemindersDependencies implements OnModuleDestroy {
 
   constructor() {
     const environment = parseApiEnvironment(process.env);
-    this.pool = new Pool({ connectionString: environment.DATABASE_URL });
+    this.pool = apiPool(environment);
     const repository = new PostgresWalletReminderSettingsRepository(this.pool);
     const now = () => new Date();
     this.getReminders = new GetWalletReminders({ repository, now });

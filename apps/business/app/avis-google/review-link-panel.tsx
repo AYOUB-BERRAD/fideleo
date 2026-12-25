@@ -3,6 +3,7 @@
 import { colors, spacing, typography } from '@fideleo/design-tokens';
 import { Button, EmptyState, Feedback, LoadingState, Surface } from '@fideleo/ui-web';
 import { useEffect, useState, type FormEvent } from 'react';
+import { NoBusinessState } from '../components/no-business-state';
 import type { OperationContext } from '../operations/operations-console';
 
 /** Lien d'avis Google par magasin, proposé de façon neutre sur la carte Wallet (FID-86). */
@@ -43,6 +44,7 @@ export function ReviewLinkPanel({
   transport?: ReviewLinkTransport;
 }) {
   const [managed, setManaged] = useState<OperationContext[] | null>(null);
+  const [noBusiness, setNoBusiness] = useState(false);
   const [selection, setSelection] = useState<{ tenantId: string; storeId: string } | null>(null);
   const [link, setLink] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
@@ -58,6 +60,7 @@ export function ReviewLinkPanel({
         const allowed = contexts.filter(
           (context) => context.role === 'OWNER' || context.role === 'MANAGER',
         );
+        setNoBusiness(contexts.length === 0);
         setManaged(allowed);
         const first = allowed[0];
         const store = first?.stores[0];
@@ -121,6 +124,7 @@ export function ReviewLinkPanel({
   }
 
   if (!managed) return <LoadingState title="Chargement de vos magasins" />;
+  if (noBusiness) return <NoBusinessState />;
   if (managed.length === 0)
     return (
       <EmptyState

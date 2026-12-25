@@ -1,7 +1,11 @@
 import { RecordActivity, type ActivityResult } from '@fideleo/application';
 import { parseApiEnvironment } from '@fideleo/config';
 import { parseRecordActivityRequest, type ActivityResponse } from '@fideleo/contracts';
-import { AsyncReliabilityError, PostgresActivityCommandGateway } from '@fideleo/database';
+import {
+  AsyncReliabilityError,
+  PostgresActivityCommandGateway,
+  readReadyReward,
+} from '@fideleo/database';
 import { ActivityError, LoyaltyLedgerError, StaffAccessError } from '@fideleo/domain';
 import {
   Body,
@@ -12,7 +16,8 @@ import {
   type OnModuleDestroy,
   Post,
 } from '@nestjs/common';
-import { Pool } from 'pg';
+import type { Pool } from 'pg';
+import { apiPool } from './database-pool';
 import { AuthenticationError, CurrentIdentity, type AuthenticatedIdentity } from './authentication';
 import { asValidationErrors, isUuid, problem, requestId } from './problem';
 import { mapAccessError, StaffAuthorization } from './staff-authorization';
@@ -22,6 +27,11 @@ export interface ActivityOperations {
     replayed: boolean;
     result: ActivityResult;
   }>;
+  /** Récompense accessible après le passage, pour prévenir le caissier (FID-99). */
+  readyReward?(
+    tenantId: string,
+    membershipId: string,
+  ): Promise<{ name: string; costUnits: bigint } | null>;
 }
 
 @Injectable()
@@ -31,12 +41,16 @@ export class ActivityDependencies implements OnModuleDestroy, ActivityOperations
 
   constructor() {
     const environment = parseApiEnvironment(process.env);
-    this.pool = new Pool({ connectionString: environment.DATABASE_URL });
+    this.pool = apiPool(environment);
     this.recordActivity = new RecordActivity(new PostgresActivityCommandGateway(this.pool));
   }
 
   execute(command: Parameters<RecordActivity['execute']>[0]) {
     return this.recordActivity.execute(command);
+  }
+
+  readyReward(tenantId: string, membershipId: string) {
+    return readReadyReward(this.pool, { tenantId, membershipId, now: new Date() });
   }
 
   async onModuleDestroy(): Promise<void> {
@@ -149,7 +163,16 @@ export class ActivitiesController {
             : null,
         currency: payload.source === 'POS' && payload.kind === 'PURCHASE' ? payload.currency : null,
       });
-      return result.result;
+      // Le passage est déjà enregistré : une panne de cette lecture ne doit jamais le faire échouer.
+      const reward = await this.activities
+        .readyReward?.(tenantId, payload.membershipId)
+        .catch(() => null);
+      return {
+        ...result.result,
+        ...(reward
+          ? { rewardReady: { name: reward.name, costUnits: reward.costUnits.toString() } }
+          : {}),
+      };
     } catch (error) {
       if (error instanceof StaffAccessError || error instanceof AuthenticationError) {
         return mapAccessError(error, currentRequestId);

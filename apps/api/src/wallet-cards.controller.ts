@@ -35,7 +35,8 @@ import {
   Post,
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import { Pool } from 'pg';
+import type { Pool } from 'pg';
+import { apiPool } from './database-pool';
 import {
   AuthenticationError,
   CurrentIdentity,
@@ -74,13 +75,15 @@ export class WalletCardDependencies implements WalletCardOperations, OnModuleDes
   private readonly resolveCard: ResolveWalletCard;
 
   constructor() {
-    this.pool = new Pool({ connectionString: parseApiEnvironment(process.env).DATABASE_URL });
+    const environment = parseApiEnvironment(process.env);
+    this.pool = apiPool(environment);
     const googleWallet = parseGoogleWalletEnvironment(process.env);
     const appleWallet = parsePassinstanceEnvironment(process.env);
     const dependencies = {
       repository: new PostgresWalletCardRepository(this.pool),
       newId: randomUUID,
       now: () => new Date(),
+      codeSecret: environment.WALLET_CARD_CODE_SECRET,
       googleWallet: googleWallet ? createGoogleWalletCardProvider(googleWallet, fetch) : null,
       appleWallet: appleWallet ? createPassinstanceCardProvider(appleWallet, fetch) : null,
     };

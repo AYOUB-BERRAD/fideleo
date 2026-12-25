@@ -57,6 +57,11 @@ async function bootstrap() {
   const context = await NestFactory.createApplicationContext(WorkerModule);
   const pool = new Pool({ connectionString: environment.DATABASE_WORKER_URL });
   const runtimePool = new Pool({ connectionString: environment.DATABASE_URL });
+  // Sans écouteur, une connexion inactive coupée par PostgreSQL arrête tout le processus (FID-99).
+  for (const connections of [pool, runtimePool])
+    connections.on('error', () => {
+      console.error(JSON.stringify({ code: 'DATABASE_POOL_CONNECTION_LOST', service: 'worker' }));
+    });
   const queue = new Queue<OutboxJobData>(OUTBOX_QUEUE_NAME, {
     connection: bullMqConnectionFromUrl(environment.REDIS_URL),
   });
@@ -213,7 +218,9 @@ async function bootstrap() {
   }
 }
 
-bootstrap().catch(() => {
-  console.error(JSON.stringify({ code: 'WORKER_FATAL', status: 'failed' }));
+bootstrap().catch((error: unknown) => {
+  // Type d'erreur seulement : un message peut contenir une adresse de connexion (FID-99).
+  const errorName = error instanceof Error ? error.name : 'unknown';
+  console.error(JSON.stringify({ code: 'WORKER_FATAL', status: 'failed', errorName }));
   process.exitCode = 1;
 });
