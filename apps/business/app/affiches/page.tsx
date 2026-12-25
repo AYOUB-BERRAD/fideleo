@@ -1,5 +1,6 @@
 import { withAuth } from '@workos-inc/authkit-nextjs';
 import { BusinessAppShell } from '../components/business-app-shell';
+import { NoBusinessState } from '../components/no-business-state';
 import { PageHeader } from '../components/page-header';
 import { loadPosterStores, publishHref, type PosterStore } from './_lib/posters';
 import styles from './affiches.module.css';
@@ -27,7 +28,7 @@ export default async function PostersPage() {
             Les magasins ne peuvent pas être chargés pour le moment. Réessayez dans un instant.
           </p>
         ) : stores.length === 0 ? (
-          <p className={styles.note}>Aucun magasin n’est encore rattaché à votre compte.</p>
+          <NoBusinessState />
         ) : (
           <ul className={styles.list}>
             {stores.map((store) => (

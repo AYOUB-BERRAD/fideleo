@@ -91,7 +91,7 @@ export class WalletCardSyncPoller {
     if (!provider) return { outcome: 'FAILED', code: 'WALLET_PROVIDER_NOT_CONFIGURED' };
 
     let content: WalletCardContent;
-    let cardRevoked = false;
+    let cardRevoked: boolean;
     try {
       const source = await this.repository.loadSource(claim, this.now());
       if (!source) return { outcome: 'FAILED', code: 'WALLET_CARD_SOURCE_MISSING' };

@@ -26,6 +26,9 @@ export function activationState(
   const age = now.getTime() - new Date(merchant.createdAt).getTime();
   if (merchant.activeMembers === 0) return age < activationGraceDays * day ? 'NEW' : 'NO_CUSTOMER';
   const last = merchant.lastActivityAt ? new Date(merchant.lastActivityAt).getTime() : null;
+  // Sans aucun passage, on compte depuis l'inscription : un commerce ouvert ce matin n'est pas endormi.
+  if (last === null && age < asleepAfterDays * day)
+    return age < activationGraceDays * day ? 'NEW' : 'ACTIVE';
   return last === null || now.getTime() - last >= asleepAfterDays * day ? 'ASLEEP' : 'ACTIVE';
 }
 

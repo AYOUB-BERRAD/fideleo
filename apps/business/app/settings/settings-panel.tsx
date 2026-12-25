@@ -10,6 +10,7 @@ import {
   Surface,
 } from '@fideleo/ui-web';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { NoBusinessState } from '../components/no-business-state';
 import {
   ownerContextsTransport,
   type OperationContext,
@@ -72,7 +73,7 @@ export function BusinessSettings({
         if (valid) return candidate;
         if (candidate) {
           localStorage.removeItem(preferenceKey);
-          setMessage('Votre accès à ce contexte a été retiré.');
+          setMessage('Votre accès à ce magasin a été retiré.');
         }
         if (response.contexts.length === 1 && response.contexts[0]!.stores.length === 1) {
           const only = {
@@ -117,12 +118,13 @@ export function BusinessSettings({
     ].filter((item): item is string => Boolean(item));
   }, [selectedStore]);
 
-  if (!contexts) return <LoadingState title="Chargement des paramètres accessibles" />;
+  if (!contexts) return <LoadingState title="Chargement de vos paramètres" />;
+  if (contexts.length === 0 && !message) return <NoBusinessState />;
   if (contexts.length === 0) {
     return (
       <ForbiddenState
         title="Paramètres indisponibles"
-        description={message || 'Aucun contexte Business actif ne vous est attribué.'}
+        description={message || 'Aucun commerce n’est rattaché à votre compte.'}
         action={<Button onClick={() => void load()}>Revérifier mes accès</Button>}
       />
     );
@@ -132,12 +134,9 @@ export function BusinessSettings({
     <div style={{ color: colors.textPrimary, display: 'grid', gap: spacing.lg }}>
       <Surface elevated>
         <h2 style={{ fontSize: typography.size.headingSmall, marginBlockStart: 0 }}>
-          Contexte de travail
+          Votre magasin
         </h2>
-        <p>
-          La sélection locale facilite la navigation. Les accès restent vérifiés par le serveur et
-          ne sont jamais accordés par ce navigateur.
-        </p>
+        <p>Le magasin choisi ici est proposé en premier dans vos autres écrans.</p>
         {message ? <Feedback tone="warning">{message}</Feedback> : null}
         <div style={{ display: 'grid', gap: spacing.md }}>
           <label>
@@ -189,23 +188,24 @@ export function BusinessSettings({
       {selectedContext && selectedStore ? (
         <Surface>
           <p className="page-header__eyebrow">Accès vérifié</p>
-          <h2>Contexte courant</h2>
+          <h2>Vos droits</h2>
           <p role="status">
             Enseigne : {selectedContext.tenantName} · Magasin : {selectedStore.storeName} · Rôle :{' '}
             {roleLabel(selectedContext.role)}
           </p>
           <p>
-            Capacités opérationnelles :{' '}
-            {capabilities.length > 0 ? capabilities.join(' · ') : 'Aucune dans ce magasin'}.
+            Vous pouvez :{' '}
+            {capabilities.length > 0 ? capabilities.join(' · ') : 'rien dans ce magasin'}.
           </p>
           <p>
-            Aucun contrôle Campaign, conservation arbitraire ou canal marketing n’est proposé ici.
+            Le consentement de vos clients se gère sur leur carte ; vous ne pouvez pas le modifier à
+            leur place.
           </p>
         </Surface>
       ) : (
         <EmptyState
-          title="Choisissez un contexte"
-          description="Seuls les tenants et magasins actifs autorisés par votre rôle sont proposés."
+          title="Choisissez votre magasin"
+          description="Seuls les magasins ouverts à votre rôle sont proposés."
         />
       )}
     </div>

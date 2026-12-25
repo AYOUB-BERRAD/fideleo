@@ -3,6 +3,7 @@
 import { colors, radii, spacing, typography } from '@fideleo/design-tokens';
 import { Button, EmptyState, Feedback, LoadingState, Surface } from '@fideleo/ui-web';
 import { useEffect, useState, type FormEvent } from 'react';
+import { NoBusinessState } from '../components/no-business-state';
 import type { OperationContext } from '../operations/operations-console';
 
 /** Relances Wallet automatiques (FID-88) : réglages, aperçu des textes, relances envoyées. */
@@ -93,6 +94,7 @@ export function RemindersPanel({
   transport?: RemindersTransport;
 }) {
   const [managed, setManaged] = useState<OperationContext[] | null>(null);
+  const [noBusiness, setNoBusiness] = useState(false);
   const [tenantId, setTenantId] = useState<string | null>(null);
   const [reminders, setReminders] = useState<WalletReminders | null>(null);
   const [draft, setDraft] = useState<ReminderSettings | null>(null);
@@ -109,6 +111,7 @@ export function RemindersPanel({
           (context) =>
             context.role === 'OWNER' || context.role === 'MANAGER' || context.role === 'MARKETING',
         );
+        setNoBusiness(contexts.length === 0);
         setManaged(allowed);
         setTenantId(allowed[0]?.tenantId ?? null);
       })
@@ -165,6 +168,7 @@ export function RemindersPanel({
   }
 
   if (!managed) return <LoadingState title="Chargement de vos commerces" />;
+  if (noBusiness) return <NoBusinessState />;
   if (managed.length === 0)
     return (
       <EmptyState

@@ -152,7 +152,7 @@ test('Owner completes the six-step responsive wizard with explicit publication',
   await component.getByLabel('Disponibilité du premier magasin').selectOption('BOUNDED');
   await component.getByLabel('Quantité disponible').fill('20');
   await component.getByRole('button', { name: 'Sauvegarder et continuer' }).click();
-  await expect(component.getByText(/Aucune invitation Staff réelle/u)).toBeVisible();
+  await expect(component.getByText(/un lien et un code suffisent/u)).toBeVisible();
   await component.getByLabel('Configurer l’équipe plus tard').check();
   await component.getByRole('button', { name: 'Sauvegarder et continuer' }).click();
   const publish = component.getByRole('button', { name: 'Publier mon programme' });
@@ -227,6 +227,6 @@ test('automatic context revalidation removes onboarding actions after Owner revo
   );
   await expect(component.getByRole('heading', { name: 'Enseigne' })).toBeVisible();
   authorized = false;
-  await expect(component.getByText('Onboarding réservé aux Owners')).toBeVisible();
+  await expect(component.getByText('Aucun commerce sur ce compte')).toBeVisible();
   await expect(component.getByRole('button', { name: 'Sauvegarder et continuer' })).toHaveCount(0);
 });

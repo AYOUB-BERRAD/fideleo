@@ -36,6 +36,8 @@ export interface PendingJoin {
  */
 export interface JoinPreferences {
   walletConsent: boolean;
+  /** Le client retire l'accord donné plus tôt (FID-99) : l'emporte sur la case d'accord. */
+  withdrawConsent?: boolean;
   birthday: { month: number; day: number } | null;
   /** Langue du texte de consentement réellement affiché (FID-90) ; absente = français. */
   language?: JoinLanguage;
@@ -45,7 +47,8 @@ const daysInMonth = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 
 /** Lit les champs du formulaire d'adhésion ; un anniversaire incomplet ou invalide est ignoré. */
 export function readJoinPreferences(form: FormData): JoinPreferences {
-  const walletConsent = form.get('wallet') === 'oui';
+  const withdrawConsent = form.get('retrait') === 'oui';
+  const walletConsent = !withdrawConsent && form.get('wallet') === 'oui';
   const month = Number(form.get('mois'));
   const day = Number(form.get('jour'));
   const valid =
@@ -58,6 +61,7 @@ export function readJoinPreferences(form: FormData): JoinPreferences {
   const language = form.get('langue');
   return {
     walletConsent,
+    ...(withdrawConsent ? { withdrawConsent } : {}),
     birthday: walletConsent && valid ? { month, day } : null,
     ...(language === 'ar' ? { language: 'ar' as const } : {}),
   };
@@ -72,6 +76,8 @@ export interface JoinedCard {
   /** Absent sur une carte émise avant FID-91. */
   appleWalletSaveUrl?: string | null;
   language?: JoinLanguage;
+  /** L'accord WALLET vient d'être retiré : la page le confirme. */
+  consentWithdrawn?: boolean;
 }
 
 /** Langue choisie sur le formulaire, si elle est connue. */

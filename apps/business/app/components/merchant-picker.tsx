@@ -1,9 +1,10 @@
 import type { MerchantSelection } from './merchant-context';
+import { NoBusinessState } from './no-business-state';
 
 /** Choix du commerce (FID-95) : une liste de noms, visible seulement s'il y en a plusieurs. */
 export function MerchantPicker({
   selection,
-  emptyMessage = 'Aucun commerce n’est rattaché à votre compte.',
+  emptyMessage,
 }: {
   selection: MerchantSelection;
   emptyMessage?: string;
@@ -15,7 +16,7 @@ export function MerchantPicker({
         Vos commerces ne peuvent pas être chargés pour le moment. Réessayez dans un instant.
       </p>
     );
-  if (merchants.length === 0) return <p>{emptyMessage}</p>;
+  if (merchants.length === 0) return emptyMessage ? <p>{emptyMessage}</p> : <NoBusinessState />;
   if (merchants.length === 1) return null;
   return (
     <form method="get" className="context-form">

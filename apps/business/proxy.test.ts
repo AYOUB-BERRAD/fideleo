@@ -8,6 +8,8 @@ const id = '11111111-1111-4111-8111-111111111111';
 const documents = [
   '/fideleo',
   '/fideleo/',
+  '/confidentialite',
+  '/conditions',
   '/robots.txt',
   '/sitemap.xml',
   '/favicon.svg',
@@ -53,6 +55,22 @@ describe('Integrated public site, directory and protected Business boundary', ()
       )?.status,
     ).toBe(200);
     expect(protect).not.toHaveBeenCalled();
+  });
+  it('slows down repeated activation attempts from one address only (FID-99)', async () => {
+    const attempt = (address: string) =>
+      proxy(
+        new NextRequest('https://example.test/caisse/api/activation', {
+          method: 'POST',
+          headers: { 'x-forwarded-for': address },
+        }),
+        event,
+      );
+    for (let index = 0; index < 20; index++)
+      expect((await attempt('203.0.113.7'))?.status).toBe(200);
+    const refused = await attempt('203.0.113.7');
+    expect(refused?.status).toBe(429);
+    expect(refused?.headers.get('retry-after')).toBe('60');
+    expect((await attempt('203.0.113.8'))?.status).toBe(200);
   });
   it.each(documents)('rejects mutations and Server Actions on public document %s', async (path) => {
     for (const method of ['POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']) {

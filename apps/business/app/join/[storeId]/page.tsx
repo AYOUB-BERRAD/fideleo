@@ -127,6 +127,10 @@ export default async function JoinPage({ params, searchParams }: Props) {
                 </select>
               </div>
               <p className={styles.optInNote}>{t.optInNote}</p>
+              <label className={styles.check}>
+                <input type="checkbox" name="retrait" value="oui" />
+                <span>{t.withdraw}</span>
+              </label>
             </fieldset>
             <button className={styles.primary} type="submit" name="avec" value="google">
               {t.google}
@@ -141,7 +145,7 @@ export default async function JoinPage({ params, searchParams }: Props) {
         )}
         <div className={styles.spacer} />
         <p className={styles.fine}>
-          {t.fine(name)} <a href="/fideleo#confidentialite">{t.privacy}</a>
+          {t.fine(name)} <a href="/confidentialite">{t.privacy}</a>
         </p>
         <div className={styles.brand} dir="ltr">
           fideleo<span>•</span>

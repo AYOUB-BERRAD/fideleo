@@ -52,7 +52,9 @@ describe('camera QR reader (FID-99)', () => {
     vi.stubGlobal(
       'BarcodeDetector',
       class {
-        static getSupportedFormats = async () => ['qr_code'];
+        static getSupportedFormats(): Promise<string[]> {
+          return Promise.resolve(['qr_code']);
+        }
         detect = async () => [{ rawValue: code }];
       },
     );
@@ -64,7 +66,9 @@ describe('camera QR reader (FID-99)', () => {
     [
       'when BarcodeDetector reads no QR format',
       class {
-        static getSupportedFormats = async () => [];
+        static getSupportedFormats(): Promise<string[]> {
+          return Promise.resolve([]);
+        }
       },
     ],
   ])('reads the QR in JavaScript %s', async (_label, detector) => {

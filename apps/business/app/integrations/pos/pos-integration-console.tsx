@@ -97,7 +97,7 @@ export function PosIntegrationConsole() {
       );
     } catch (error) {
       setDetail(null);
-      setMessage(error instanceof Error ? error.message : 'Diagnostics indisponibles.');
+      setMessage(error instanceof Error ? error.message : 'Suivi indisponible.');
     } finally {
       setDetailLoading(false);
     }
@@ -129,7 +129,7 @@ export function PosIntegrationConsole() {
         },
         body: JSON.stringify(body),
       });
-      setMessage('Mapping enregistré et événements concernés remis en file.');
+      setMessage('Lien enregistré. Les ventes en attente sont traitées de nouveau.');
       await loadDetail();
     } catch (e) {
       setMessage(e instanceof Error ? e.message : 'Erreur réseau.');
@@ -138,24 +138,24 @@ export function PosIntegrationConsole() {
     }
   };
 
-  if (contexts === null) return <LoadingState title="Chargement des intégrations POS" />;
+  if (contexts === null) return <LoadingState title="Chargement de vos logiciels de caisse" />;
   if (contexts.length === 0)
     return (
       <EmptyState
-        title="Aucune intégration accessible"
-        description="Un accès propriétaire actif est requis."
+        title="Réservé au propriétaire"
+        description="Seul le propriétaire relie un logiciel de caisse."
       />
     );
   return (
     <div style={{ display: 'grid', gap: spacing.lg }}>
       <Surface elevated>
-        <h2 style={{ fontSize: typography.size.headingSmall }}>Connexion et contexte</h2>
+        <h2 style={{ fontSize: typography.size.headingSmall }}>Votre logiciel de caisse</h2>
         <p>
-          Mapping contrôlé des références externes. Aucun secret, paiement ou fournisseur réel n’est
-          exposé.
+          Indiquez à Fideleo à quel magasin et à quel client correspondent les références de votre
+          logiciel. Aucun secret ni paiement ne passe par cet écran.
         </p>
         {message ? (
-          <Feedback tone={message.startsWith('Mapping enregistré') ? 'success' : 'error'}>
+          <Feedback tone={message.startsWith('Lien enregistré') ? 'success' : 'error'}>
             {message}
           </Feedback>
         ) : null}
@@ -181,7 +181,7 @@ export function PosIntegrationConsole() {
             </select>
           )}
         </FormField>
-        <FormField label="Connexion POS">
+        <FormField label="Logiciel de caisse">
           {(props) => (
             <select
               {...props}
@@ -205,8 +205,8 @@ export function PosIntegrationConsole() {
       {connectionsLoading ? <LoadingState title="Chargement des connexions" /> : null}
       {tenantId && !connectionsLoading && connections.length === 0 ? (
         <EmptyState
-          title="Aucune connexion POS"
-          description="Aucune connexion existante n’est disponible pour cette enseigne."
+          title="Aucun logiciel de caisse relié"
+          description="Vous n’en avez pas besoin pour utiliser Fideleo : la tablette ou le téléphone suffit. Contactez-nous pour relier un logiciel."
         />
       ) : null}
       {connectionId && context ? (
@@ -217,25 +217,25 @@ export function PosIntegrationConsole() {
               <h2>{currentConnection.name}</h2>
               <div className="screen-actions">
                 <span className="status-badge status-badge--success">
-                  {currentConnection.status}
+                  {currentConnection.status === 'ACTIVE' ? 'Active' : currentConnection.status}
                 </span>
                 <span className="status-badge status-badge--muted">
                   {currentConnection.providerKey}
                 </span>
               </div>
               <ul className="data-list">
-                <li>{currentConnection.storeMappingCount} mapping(s) magasin</li>
-                <li>{currentConnection.memberMappingCount} mapping(s) membre</li>
-                <li>{currentConnection.pendingCount} événement(s) en attente</li>
+                <li>{currentConnection.storeMappingCount} magasin(s) relié(s)</li>
+                <li>{currentConnection.memberMappingCount} client(s) relié(s)</li>
+                <li>{currentConnection.pendingCount} vente(s) en attente</li>
               </ul>
             </Surface>
           ) : null}
-          {detailLoading ? <LoadingState title="Chargement des mappings et diagnostics" /> : null}
+          {detailLoading ? <LoadingState title="Chargement des liens et du suivi" /> : null}
           <Surface>
             <p className="page-header__eyebrow">Correspondance</p>
-            <h2>Mapping magasin</h2>
+            <h2>Relier un magasin</h2>
             <TextField
-              label="Référence magasin externe"
+              label="Référence du magasin dans votre logiciel"
               value={externalStoreRef}
               onChange={(e) => setExternalStoreRef(e.target.value)}
             />
@@ -262,15 +262,15 @@ export function PosIntegrationConsole() {
               loading={pending}
               onClick={() => void save('store')}
             >
-              Enregistrer le mapping magasin
+              Relier le magasin
             </Button>
           </Surface>
           <Surface>
             <p className="page-header__eyebrow">Correspondance</p>
-            <h2>Mapping membre explicite</h2>
-            <p>Aucun rapprochement par email, téléphone ou nom n’est effectué.</p>
+            <h2>Relier un client</h2>
+            <p>Aucun rapprochement par email, téléphone ou nom n’est fait à votre place.</p>
             <TextField
-              label="Référence membre externe"
+              label="Référence du client dans votre logiciel"
               value={externalMemberRef}
               onChange={(e) => setExternalMemberRef(e.target.value)}
             />
@@ -281,7 +281,7 @@ export function PosIntegrationConsole() {
               </Feedback>
             ) : null}
             <TextField
-              label="Identifiant Membership validé"
+              label="Identifiant du client dans Fideleo"
               value={membershipId}
               onChange={(e) => setMembershipId(e.target.value)}
             />
@@ -290,12 +290,12 @@ export function PosIntegrationConsole() {
               loading={pending}
               onClick={() => void save('member')}
             >
-              Enregistrer le mapping membre
+              Relier le client
             </Button>
           </Surface>
           <Surface>
             <p className="page-header__eyebrow">Suivi</p>
-            <h2>Diagnostics</h2>
+            <h2>Dernières ventes reçues</h2>
             {detail?.diagnostics.length ? (
               <ul className="data-list">
                 {detail.diagnostics.map((d) => (
@@ -306,7 +306,7 @@ export function PosIntegrationConsole() {
                 ))}
               </ul>
             ) : (
-              <p>Aucun événement récent.</p>
+              <p>Aucune vente reçue récemment.</p>
             )}
           </Surface>
         </>

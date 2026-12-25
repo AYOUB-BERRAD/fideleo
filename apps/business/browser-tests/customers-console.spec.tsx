@@ -128,7 +128,7 @@ test('Cashier renders the minimal profile and never requests CRM sections', asyn
   });
   const component = await mount(<CustomersConsoleStory membershipId={member} />);
   await expect(component.getByText('Profil minimal pour les opérations.')).toBeVisible();
-  await expect(component.getByRole('heading', { name: 'Notes Staff' })).toHaveCount(0);
+  await expect(component.getByRole('heading', { name: 'Notes de l’équipe' })).toHaveCount(0);
   await expect(component.getByText('client@example.test')).toHaveCount(0);
   expect(requests.some((url) => /\/(notes|timeline)\?/u.test(url))).toBe(false);
 });

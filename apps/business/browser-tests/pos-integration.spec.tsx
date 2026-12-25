@@ -72,11 +72,11 @@ test('B22 maps only opaque references and exposes waiting diagnostics without se
   });
   const component = await mount(<PosIntegrationConsole />);
   await component.getByLabel('Enseigne').selectOption(tenantId);
-  await component.getByLabel('Connexion POS').selectOption(connectionId);
+  await component.getByLabel('Logiciel de caisse').selectOption(connectionId);
   await expect(component.getByText(/STORE_MAPPING_REQUIRED/u)).toBeVisible();
-  await component.getByLabel('Référence magasin externe').fill('pos-store');
+  await component.getByLabel('Référence du magasin dans votre logiciel').fill('pos-store');
   await component.getByLabel('Magasin Fideleo').selectOption(storeId);
-  await component.getByRole('button', { name: 'Enregistrer le mapping magasin' }).click();
+  await component.getByRole('button', { name: 'Relier le magasin' }).click();
   expect(requests[0]?.body).toContain('pos-store');
   expect(requests[0]?.ifMatch).toBeUndefined();
   await expect(component.getByText(/Aucun rapprochement par email/u)).toBeVisible();
@@ -109,8 +109,8 @@ test('B22 presents an honest empty state when a tenant has no POS connection', a
 
   const component = await mount(<PosIntegrationConsole />);
   await component.getByLabel('Enseigne').selectOption(tenantId);
-  await expect(component.getByText('Aucune connexion POS')).toBeVisible();
-  await expect(component.getByLabel('Connexion POS')).toHaveValue('');
+  await expect(component.getByText('Aucun logiciel de caisse relié')).toBeVisible();
+  await expect(component.getByLabel('Logiciel de caisse')).toHaveValue('');
 });
 
 test('B22 sends current versions for explicit Store and Member remaps and refreshes them', async ({
@@ -226,24 +226,24 @@ test('B22 sends current versions for explicit Store and Member remaps and refres
 
   const component = await mount(<PosIntegrationConsole />);
   await component.getByLabel('Enseigne').selectOption(tenantId);
-  await component.getByLabel('Connexion POS').selectOption(connectionId);
+  await component.getByLabel('Logiciel de caisse').selectOption(connectionId);
 
-  await component.getByLabel('Référence magasin externe').fill('pos-store');
+  await component.getByLabel('Référence du magasin dans votre logiciel').fill('pos-store');
   await expect(component.getByText(/Actuel : Store A · Version : 3/u)).toBeVisible();
   await component.getByLabel('Magasin Fideleo').selectOption(storeB);
-  await component.getByRole('button', { name: 'Enregistrer le mapping magasin' }).click();
+  await component.getByRole('button', { name: 'Relier le magasin' }).click();
   expect(storeRequests[0]).toMatchObject({ ifMatch: '"3"' });
   expect(storeRequests[0]?.body).toContain(storeB);
   await expect(component.getByText(/Actuel : Store B · Version : 4/u)).toBeVisible();
 
   await component.getByLabel('Magasin Fideleo').selectOption(storeA);
-  await component.getByRole('button', { name: 'Enregistrer le mapping magasin' }).click();
+  await component.getByRole('button', { name: 'Relier le magasin' }).click();
   expect(storeRequests[1]).toMatchObject({ ifMatch: '"4"' });
 
-  await component.getByLabel('Référence membre externe').fill('pos-member');
+  await component.getByLabel('Référence du client dans votre logiciel').fill('pos-member');
   await expect(component.getByText(/Actuel : Membership · Version : 6/u)).toBeVisible();
-  await component.getByLabel('Identifiant Membership validé').fill(membershipB);
-  await component.getByRole('button', { name: 'Enregistrer le mapping membre' }).click();
+  await component.getByLabel('Identifiant du client dans Fideleo').fill(membershipB);
+  await component.getByRole('button', { name: 'Relier le client' }).click();
   expect(memberRequests[0]).toMatchObject({ ifMatch: '"6"' });
   expect(memberRequests[0]?.body).toContain(membershipB);
   await expect(component.getByText(/Actuel : Membership · Version : 7/u)).toBeVisible();

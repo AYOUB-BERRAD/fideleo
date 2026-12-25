@@ -3,6 +3,7 @@
 import { colors, spacing, typography } from '@fideleo/design-tokens';
 import { EmptyState, Feedback, LoadingState, Surface } from '@fideleo/ui-web';
 import { useEffect, useMemo, useState } from 'react';
+import { NoBusinessState } from '../components/no-business-state';
 import type { OperationContext } from '../operations/operations-console';
 
 /** Tableau de bord des résultats mesurés (FID-87, ADR-019). Aucun gain estimé en dirhams. */
@@ -178,6 +179,7 @@ export function ResultsPanel({
   today?: () => string;
 }) {
   const [contexts, setContexts] = useState<OperationContext[] | null>(null);
+  const [noBusiness, setNoBusiness] = useState(false);
   const [tenantId, setTenantId] = useState('');
   const [scope, setScope] = useState('');
   const [preset, setPreset] = useState<(typeof presets)[number]['id']>('30');
@@ -192,6 +194,7 @@ export function ResultsPanel({
         const allowed = all.filter((context) =>
           ['OWNER', 'MANAGER', 'ANALYST'].includes(context.role),
         );
+        setNoBusiness(all.length === 0);
         setContexts(allowed);
         const first = allowed[0];
         if (first) {
@@ -242,6 +245,7 @@ export function ResultsPanel({
   }, [tenantId, scope, preset, today, transport]);
 
   if (!contexts) return <LoadingState title="Chargement de vos commerces" />;
+  if (noBusiness) return <NoBusinessState />;
   if (contexts.length === 0)
     return (
       <EmptyState

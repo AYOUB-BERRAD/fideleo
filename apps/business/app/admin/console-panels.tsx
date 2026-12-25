@@ -206,7 +206,7 @@ export function OverviewPanel({
     {
       label: 'Récompenses',
       value: String(overview.rewardGrantsLast30Days),
-      hint: 'débloquées en 30 jours',
+      hint: 'remises en 30 jours',
     },
   ];
   return (

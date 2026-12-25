@@ -36,7 +36,11 @@ export async function POST(request: Request) {
   response.cookies.set(
     TERMINAL_COOKIE,
     activated.credential,
-    terminalCookieOptions(new URL(request.url).protocol === 'https:'),
+    // Derrière le proxy TLS, l'application reçoit la requête en http (FID-99).
+    terminalCookieOptions(
+      new URL(request.url).protocol === 'https:' ||
+        request.headers.get('x-forwarded-proto') === 'https',
+    ),
   );
   return response;
 }

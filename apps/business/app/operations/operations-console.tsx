@@ -10,7 +10,7 @@ import {
   Surface,
   TextField,
 } from '@fideleo/ui-web';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   queueOfflineVisit,
   readOfflineVisits,
@@ -368,8 +368,11 @@ export function OperationsConsole({
   cameraFactory = createBrowserCameraSession,
   revalidationMs = 30_000,
   now = Date.now,
+  emptyState,
 }: {
   transport?: OperationsTransport;
+  /** Écran du compte sans commerce ; une caisse activée garde le message par défaut (FID-99). */
+  emptyState?: ReactNode;
   cameraFactory?: () => CameraSession;
   revalidationMs?: number;
   now?: () => number;
@@ -765,6 +768,7 @@ export function OperationsConsole({
 
   const tenantOptions = useMemo(() => contexts ?? [], [contexts]);
   if (!contexts) return <LoadingState title="Vérification de vos accès magasin" />;
+  if (contexts.length === 0 && !contextMessage && emptyState) return emptyState;
   if (contexts.length === 0)
     return (
       <ForbiddenState

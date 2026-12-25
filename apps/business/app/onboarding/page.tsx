@@ -10,7 +10,7 @@ export default function OnboardingPage() {
         <PageHeader
           eyebrow="Démarrage"
           title="Configurer mon enseigne"
-          description="Un parcours en six étapes, sauvegardé côté serveur. Rien n’est publié sans votre confirmation."
+          description="Six étapes, sauvegardées au fur et à mesure. Rien n’est publié sans votre confirmation."
           actions={
             <Link className="page-header__action" href="/">
               Reprendre plus tard

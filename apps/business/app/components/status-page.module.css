@@ -1,0 +1,53 @@
+.page {
+  min-height: 100dvh;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 32px 20px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 14px;
+  color: #10302e;
+  font-family: Inter, system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.55;
+}
+.page h1,
+.page p {
+  margin: 0;
+}
+.page h1 {
+  font-size: 28px;
+  line-height: 1.2;
+}
+.brand {
+  font-weight: 700;
+  color: #006d77;
+}
+.actions {
+  margin-top: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.actions a,
+.actions button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  box-sizing: border-box;
+  padding: 0 20px;
+  border: 1px solid #006d77;
+  border-radius: 12px;
+  background: #fff;
+  color: #006d77;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+.actions button {
+  background: #006d77;
+  color: #fff;
+}

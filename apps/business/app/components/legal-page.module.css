@@ -1,0 +1,35 @@
+.page {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 24px 20px 64px;
+  box-sizing: border-box;
+  color: #10302e;
+  font-family: Inter, system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.6;
+}
+.page a {
+  color: #006d77;
+}
+.page h1 {
+  margin: 24px 0 8px;
+  font-size: 30px;
+  line-height: 1.2;
+}
+.page h2 {
+  margin: 32px 0 8px;
+  font-size: 20px;
+}
+.page li {
+  margin-bottom: 6px;
+}
+.nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+}
+.nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}

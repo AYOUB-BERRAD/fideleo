@@ -327,6 +327,8 @@ export function PublicHome() {
           <a href="#experiences">Les expériences</a>
           <a href="/discover">Les commerces</a>
           <a href="#questions">Vos questions</a>
+          <a href="/confidentialite">Confidentialité</a>
+          <a href="/conditions">Conditions</a>
           <a href="/sign-in">Espace Business</a>
         </nav>
       </footer>

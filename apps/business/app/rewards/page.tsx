@@ -14,6 +14,7 @@ import {
   RewardPagination,
   UpdateStockForm,
   UpdateVersionForm,
+  unitLabel,
   type RewardProgramOption,
   type RewardStoreOption,
 } from './reward-forms';
@@ -53,6 +54,11 @@ interface RewardOptions {
 
 const apiBase = process.env.FIDELEO_API_URL ?? 'http://127.0.0.1:3001/v1';
 const pageSize = 10;
+const versionStatusLabels = {
+  DRAFT: 'Brouillon',
+  PUBLISHED: 'Publiée',
+  RETIRED: 'Ancienne',
+} as const;
 
 function catalogueUrl(cursor?: string): string {
   const query = new URLSearchParams({ limit: String(pageSize) });
@@ -116,8 +122,8 @@ export default async function RewardsPage({
       <div className="business-screen">
         <PageHeader
           eyebrow="Fidélité"
-          title="Rewards"
-          description="Créez vos avantages, maîtrisez leurs versions et ajustez les stocks par magasin."
+          title="Récompenses"
+          description="Ce que vos clients gagnent avec leur carte, et le stock de chaque magasin."
         />
         <MerchantPicker selection={selection} />
         {error ? (
@@ -163,7 +169,7 @@ export default async function RewardsPage({
                     <h2>{reward.name}</h2>
                   </div>
                   <StatusBadge tone={reward.status === 'ACTIVE' ? 'success' : 'muted'}>
-                    {reward.status}
+                    {reward.status === 'ACTIVE' ? 'Active' : 'Retirée'}
                   </StatusBadge>
                 </header>
                 <div className="reward-card__details">
@@ -181,9 +187,9 @@ export default async function RewardsPage({
                                   : 'muted'
                             }
                           >
-                            {version.status}
+                            {versionStatusLabels[version.status]}
                           </StatusBadge>{' '}
-                          v{version.version} · {version.costUnits} {version.unit}
+                          version {version.version} · {version.costUnits} {unitLabel(version.unit)}
                           <br />
                           {version.description} · Conditions :{' '}
                           {version.conditions.kind === 'ALWAYS'
@@ -196,7 +202,9 @@ export default async function RewardsPage({
                   <div>
                     <h3>Stocks</h3>
                     {reward.stocks.length === 0 ? (
-                      <p>Aucun stock configuré.</p>
+                      <p>
+                        Stock à définir : tant qu’il ne l’est pas, la récompense n’est pas remise.
+                      </p>
                     ) : (
                       <ul>
                         {reward.stocks.map((stock) => {

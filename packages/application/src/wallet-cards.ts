@@ -102,14 +102,14 @@ export class IssueWalletCard {
 
   /** Une carte émise avant ce secret, ou avec un ancien secret, ne correspond pas : elle est renouvelée. */
   private async reuse(customer: Customer, membershipId: string): Promise<CardRecord | null> {
-    const secret = this.dependencies.codeSecret;
-    if (!secret) return null;
+    const { codeSecret } = this.dependencies;
+    if (!codeSecret) return null;
     const active = await this.dependencies.repository.findActive({
       customerId: customer.id,
       membershipId,
     });
     if (!active) return null;
-    const code = deriveWalletCardCode(secret, active.id);
+    const code = deriveWalletCardCode(codeSecret, active.id);
     if (hashWalletCardCode(code) !== active.codeHash) return null;
     return {
       walletCardId: active.id,

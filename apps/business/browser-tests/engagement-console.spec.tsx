@@ -10,10 +10,10 @@ test('B11/B12 preserve DRAFT input after 422 and network failures', async ({ mou
   await expect(tier.getByLabel('Nom')).toHaveValue('Niveau conservé');
 
   const base = component.getByRole('heading', { name: 'Programme et gain de base' }).locator('..');
-  await base.getByLabel('Fuseau IANA').fill('Africa/Nouakchott');
-  await base.getByRole('button', { name: 'Enregistrer le DRAFT' }).click();
+  await base.getByLabel('Fuseau horaire').fill('Africa/Nouakchott');
+  await base.getByRole('button', { name: 'Enregistrer le brouillon' }).click();
   await expect(component.getByRole('alert')).toContainText('saisie est conservée');
-  await expect(base.getByLabel('Fuseau IANA')).toHaveValue('Africa/Nouakchott');
+  await expect(base.getByLabel('Fuseau horaire')).toHaveValue('Africa/Nouakchott');
 });
 
 for (const status of ['PUBLISHED', 'RETIRED'] as const) {
@@ -21,8 +21,8 @@ for (const status of ['PUBLISHED', 'RETIRED'] as const) {
     mount,
   }) => {
     const component = await mount(<EngagementConsoleStory status={status} />);
-    await expect(component.getByText('strictement en lecture seule')).toBeVisible();
-    await expect(component.getByLabel('Fuseau IANA')).toBeDisabled();
+    await expect(component.getByText('ne se modifie plus')).toBeVisible();
+    await expect(component.getByLabel('Fuseau horaire')).toBeDisabled();
     await expect(component.getByRole('button', { name: /Enregistrer/u })).toHaveCount(0);
     await expect(component.getByRole('button', { name: /Publier/u })).toHaveCount(0);
   });
@@ -35,9 +35,9 @@ test('publication sends the observed If-Match and keeps form input after 412', a
   const component = await mount(<EngagementConsoleStory behavior="PRECONDITION" />);
   await component.getByRole('group', { name: 'Niveau 1' }).getByLabel('Nom').fill('Or local');
   await component.getByRole('button', { name: 'Enregistrer les niveaux' }).click();
-  await component.getByRole('button', { name: 'Lancer la preview et la simulation' }).click();
+  await component.getByRole('button', { name: 'Lancer la simulation' }).click();
   await component.getByLabel(/Je confirme la publication/u).check();
-  await component.getByRole('button', { name: 'Publier cette ProgramVersion' }).click();
+  await component.getByRole('button', { name: 'Publier cette version' }).click();
   await expect(component.getByRole('alert')).toContainText('412');
   await expect(component.getByRole('group', { name: 'Niveau 1' }).getByLabel('Nom')).toHaveValue(
     'Or local',
@@ -48,12 +48,10 @@ test('publication sends the observed If-Match and keeps form input after 412', a
 
 test('rejects previews from different DRAFT revisions before publication', async ({ mount }) => {
   const component = await mount(<EngagementConsoleStory behavior="PREVIEW_REVISION_MISMATCH" />);
-  await component.getByRole('button', { name: 'Lancer la preview et la simulation' }).click();
-  await expect(component.getByRole('alert')).toContainText('DRAFT a changé');
+  await component.getByRole('button', { name: 'Lancer la simulation' }).click();
+  await expect(component.getByRole('alert')).toContainText('brouillon a changé');
   await component.getByLabel(/Je confirme la publication/u).check();
-  await expect(
-    component.getByRole('button', { name: 'Publier cette ProgramVersion' }),
-  ).toBeDisabled();
+  await expect(component.getByRole('button', { name: 'Publier cette version' })).toBeDisabled();
 });
 
 test('blocks publication while a configuration section is dirty', async ({ mount }) => {
@@ -61,25 +59,21 @@ test('blocks publication while a configuration section is dirty', async ({ mount
   await component.getByRole('group', { name: 'Niveau 1' }).getByLabel('Nom').fill('Non enregistré');
   await expect(component.getByText(/Enregistrez chaque section modifiée/u)).toBeVisible();
   await component.getByLabel(/Je confirme la publication/u).check();
-  await expect(
-    component.getByRole('button', { name: 'Publier cette ProgramVersion' }),
-  ).toBeDisabled();
+  await expect(component.getByRole('button', { name: 'Publier cette version' })).toBeDisabled();
 });
 
 test('locks a published version even when its follow-up reread is offline', async ({ mount }) => {
   const component = await mount(<EngagementConsoleStory behavior="PUBLISH_REREAD_OFFLINE" />);
-  await component.getByRole('button', { name: 'Lancer la preview et la simulation' }).click();
+  await component.getByRole('button', { name: 'Lancer la simulation' }).click();
   await component.getByLabel(/Je confirme la publication/u).check();
-  await component.getByRole('button', { name: 'Publier cette ProgramVersion' }).click();
-  await expect(component.getByText('PUBLISHED · v2')).toBeVisible();
+  await component.getByRole('button', { name: 'Publier cette version' }).click();
+  await expect(component.getByText('Publiée · version 2')).toBeVisible();
   await expect(component.getByText(/Version publiée et verrouillée/u)).toBeVisible();
-  await expect(component.getByRole('button', { name: 'Publier cette ProgramVersion' })).toHaveCount(
-    0,
-  );
-  await expect(component.getByRole('link', { name: 'v2 · PUBLISHED' })).toBeVisible();
-  await expect(component.getByRole('link', { name: 'v2 · DRAFT' })).toHaveCount(0);
+  await expect(component.getByRole('button', { name: 'Publier cette version' })).toHaveCount(0);
+  await expect(component.getByRole('link', { name: 'Version 2 · Publiée' })).toBeVisible();
+  await expect(component.getByRole('link', { name: 'Version 2 · Brouillon' })).toHaveCount(0);
   await expect(
-    component.getByRole('button', { name: 'Créer une nouvelle ProgramVersion DRAFT' }),
+    component.getByRole('button', { name: 'Préparer une nouvelle version' }),
   ).toBeVisible();
 });
 
@@ -88,14 +82,10 @@ test('requires a fresh simulation after a saved configuration change', async ({ 
   await component.getByRole('group', { name: 'Niveau 1' }).getByLabel('Nom').fill('Or local');
   await component.getByRole('button', { name: 'Enregistrer les niveaux' }).click();
   await component.getByLabel(/Je confirme la publication/u).check();
-  await expect(component.getByText(/simulation fraîches avant de publier/u)).toBeVisible();
-  await expect(
-    component.getByRole('button', { name: 'Publier cette ProgramVersion' }),
-  ).toBeDisabled();
-  await component.getByRole('button', { name: 'Lancer la preview et la simulation' }).click();
-  await expect(
-    component.getByRole('button', { name: 'Publier cette ProgramVersion' }),
-  ).toBeEnabled();
+  await expect(component.getByText(/nouvelle simulation avant de publier/u)).toBeVisible();
+  await expect(component.getByRole('button', { name: 'Publier cette version' })).toBeDisabled();
+  await component.getByRole('button', { name: 'Lancer la simulation' }).click();
+  await expect(component.getByRole('button', { name: 'Publier cette version' })).toBeEnabled();
 });
 
 test('synchronizes streak timezones and keeps them dirty after a program timezone change', async ({
@@ -103,21 +93,19 @@ test('synchronizes streak timezones and keeps them dirty after a program timezon
 }) => {
   const component = await mount(<EngagementConsoleStory behavior="SUCCESS" withStreak />);
   const base = component.getByRole('heading', { name: 'Programme et gain de base' }).locator('..');
-  const streak = component.getByRole('group', { name: 'Streak 1' });
-  await base.getByLabel('Fuseau IANA').fill('UTC');
-  await expect(streak.getByLabel('Fuseau IANA')).toHaveValue('UTC');
-  await base.getByRole('button', { name: 'Enregistrer le DRAFT' }).click();
+  const streak = component.getByRole('group', { name: 'Série 1' });
+  await base.getByLabel('Fuseau horaire').fill('UTC');
+  await expect(streak.getByLabel('Fuseau horaire')).toHaveValue('UTC');
+  await base.getByRole('button', { name: 'Enregistrer le brouillon' }).click();
   await expect(component.getByText(/Enregistrez chaque section modifiée/u)).toBeVisible();
   await component.getByLabel(/Je confirme la publication/u).check();
-  await expect(
-    component.getByRole('button', { name: 'Publier cette ProgramVersion' }),
-  ).toBeDisabled();
+  await expect(component.getByRole('button', { name: 'Publier cette version' })).toBeDisabled();
 });
 
 test('preserves every earning rule when saving base configuration', async ({ mount, page }) => {
   const component = await mount(<EngagementConsoleStory behavior="SUCCESS" withMultipleRules />);
-  await component.getByLabel('Fuseau IANA').fill('UTC');
-  await component.getByRole('button', { name: 'Enregistrer le DRAFT' }).click();
+  await component.getByLabel('Fuseau horaire').fill('UTC');
+  await component.getByRole('button', { name: 'Enregistrer le brouillon' }).click();
   const rules = await page.evaluate(
     () =>
       (
@@ -137,24 +125,24 @@ test('clears mode-bound RewardVersion benefits and requires their sections to be
 }) => {
   const component = await mount(<EngagementConsoleStory behavior="SUCCESS" withBenefits />);
   const tier = component.getByRole('group', { name: 'Niveau 1' });
-  const challenge = component.getByRole('group', { name: 'Challenge 1' });
-  await expect(tier.getByLabel('RewardVersion UUID')).not.toHaveValue('');
-  await expect(challenge.getByLabel('RewardVersion UUID optionnelle')).not.toHaveValue('');
+  const challenge = component.getByRole('group', { name: 'Défi 1' });
+  await expect(tier.getByLabel('Récompense offerte')).not.toHaveValue('');
+  await expect(challenge.getByLabel('Récompense offerte (facultatif)')).not.toHaveValue('');
   await component.getByLabel('Mode').selectOption('VISITS');
-  await expect(tier.getByLabel('RewardVersion UUID')).toHaveValue('');
-  await expect(challenge.getByLabel('RewardVersion UUID optionnelle')).toHaveValue('');
-  await expect(component.getByRole('status').filter({ hasText: 'RewardVersions' })).toBeVisible();
-  await component.getByRole('button', { name: 'Enregistrer le DRAFT' }).click();
-  await component.getByLabel(/Je confirme la publication/u).check();
+  await expect(tier.getByLabel('Récompense offerte')).toHaveValue('');
+  await expect(challenge.getByLabel('Récompense offerte (facultatif)')).toHaveValue('');
   await expect(
-    component.getByRole('button', { name: 'Publier cette ProgramVersion' }),
-  ).toBeDisabled();
+    component.getByRole('status').filter({ hasText: 'récompenses des niveaux' }),
+  ).toBeVisible();
+  await component.getByRole('button', { name: 'Enregistrer le brouillon' }).click();
+  await component.getByLabel(/Je confirme la publication/u).check();
+  await expect(component.getByRole('button', { name: 'Publier cette version' })).toBeDisabled();
 });
 
 test('validates base and rule payloads before the first mutation', async ({ mount, page }) => {
   const component = await mount(<EngagementConsoleStory behavior="COUNT" />);
-  await component.getByLabel('Points entiers par activité').fill('0');
-  await component.getByRole('button', { name: 'Enregistrer le DRAFT' }).click();
+  await component.getByLabel('Points par passage').fill('0');
+  await component.getByRole('button', { name: 'Enregistrer le brouillon' }).click();
   await expect(component.getByRole('alert')).toContainText('422');
   expect(await page.evaluate(() => window.engagementRequestCount)).toBe(0);
 });
@@ -165,7 +153,7 @@ test('validates an empty effective date before creating the first DRAFT', async 
 }) => {
   const component = await mount(<EngagementConsoleStory behavior="COUNT" withoutVersion />);
   await component.getByLabel('Prise d’effet').fill('');
-  await component.getByRole('button', { name: 'Créer le DRAFT' }).click();
+  await component.getByRole('button', { name: 'Créer le brouillon' }).click();
   await expect(component.getByRole('alert')).toContainText('422');
   await expect(component.getByRole('alert')).toContainText('prise d’effet');
   expect(await page.evaluate(() => window.engagementRequestCount)).toBe(0);
@@ -176,9 +164,9 @@ test('validates challenge dates before ISO conversion or network mutation', asyn
   page,
 }) => {
   const component = await mount(<EngagementConsoleStory behavior="COUNT" withBenefits />);
-  const challenge = component.getByRole('group', { name: 'Challenge 1' });
+  const challenge = component.getByRole('group', { name: 'Défi 1' });
   await challenge.getByLabel('Début').fill('');
-  await component.getByRole('button', { name: 'Enregistrer les challenges' }).click();
+  await component.getByRole('button', { name: 'Enregistrer les défis' }).click();
   await expect(component.getByRole('alert')).toContainText('422');
   await expect(component.getByRole('alert')).toContainText('dates de début et de fin');
   expect(await page.evaluate(() => window.engagementRequestCount)).toBe(0);
@@ -191,7 +179,7 @@ test('rejects invalid Reward expiry instead of serializing it as a perpetual ben
   const component = await mount(<EngagementConsoleStory behavior="COUNT" withBenefits />);
   await component
     .getByRole('group', { name: 'Niveau 1' })
-    .getByLabel('Expiration (jours)')
+    .getByLabel('Valable pendant (jours)')
     .fill('abc');
   await component.getByRole('button', { name: 'Enregistrer les niveaux' }).click();
   await expect(component.getByRole('alert')).toContainText('422');
@@ -199,10 +187,10 @@ test('rejects invalid Reward expiry instead of serializing it as a perpetual ben
   expect(await page.evaluate(() => window.engagementRequestCount)).toBe(0);
 
   await component
-    .getByRole('group', { name: 'Challenge 1' })
-    .getByLabel('Expiration Reward (jours)')
+    .getByRole('group', { name: 'Défi 1' })
+    .getByLabel('Valable pendant (jours)')
     .fill('Infinity');
-  await component.getByRole('button', { name: 'Enregistrer les challenges' }).click();
+  await component.getByRole('button', { name: 'Enregistrer les défis' }).click();
   await expect(component.getByRole('alert')).toContainText('422');
   await expect(component.getByRole('alert')).toContainText('nombre entier');
   expect(await page.evaluate(() => window.engagementRequestCount)).toBe(0);
@@ -213,17 +201,17 @@ test('invalidates stale previews and validates an empty simulation instant local
   page,
 }) => {
   const component = await mount(<EngagementConsoleStory behavior="SUCCESS" withBenefits />);
-  await component.getByRole('button', { name: 'Lancer la preview et la simulation' }).click();
+  await component.getByRole('button', { name: 'Lancer la simulation' }).click();
   await expect(component.getByRole('heading', { name: 'Gain de base', exact: true })).toBeVisible();
   expect(await page.evaluate(() => window.engagementRequestCount)).toBe(2);
 
-  await component.getByLabel('Instant métier occurred_at').fill('');
+  await component.getByLabel('Date et heure du passage').fill('');
   await expect(component.getByRole('heading', { name: 'Gain de base', exact: true })).toHaveCount(
     0,
   );
-  await component.getByRole('button', { name: 'Lancer la preview et la simulation' }).click();
+  await component.getByRole('button', { name: 'Lancer la simulation' }).click();
   await expect(component.getByRole('alert')).toContainText('422');
-  await expect(component.getByRole('alert')).toContainText('occurred_at');
+  await expect(component.getByRole('alert')).toContainText('date du passage');
   expect(await page.evaluate(() => window.engagementRequestCount)).toBe(2);
 });
 
@@ -231,7 +219,7 @@ test('controls are keyboard reachable and expose labelled errors', async ({ moun
   const component = await mount(<EngagementConsoleStory />);
   await component.getByLabel('Mode').focus();
   await page.keyboard.press('Tab');
-  await expect(component.getByLabel('Fuseau IANA')).toBeFocused();
+  await expect(component.getByLabel('Fuseau horaire')).toBeFocused();
   await component.getByRole('button', { name: 'Enregistrer les niveaux' }).click();
   await expect(component.getByRole('alert')).toBeVisible();
 });
@@ -262,12 +250,12 @@ test.describe('local datetime fields', () => {
       <EngagementConsoleStory behavior="SUCCESS" repeatedDst withBenefits />,
     );
     await expect(component.getByLabel('Prise d’effet')).toHaveValue('2026-10-25T02:30');
-    await expect(
-      component.getByRole('group', { name: 'Challenge 1' }).getByLabel('Début'),
-    ).toHaveValue('2026-10-25T02:30');
+    await expect(component.getByRole('group', { name: 'Défi 1' }).getByLabel('Début')).toHaveValue(
+      '2026-10-25T02:30',
+    );
 
-    await component.getByRole('button', { name: 'Enregistrer le DRAFT' }).click();
-    await component.getByRole('button', { name: 'Enregistrer les challenges' }).click();
+    await component.getByRole('button', { name: 'Enregistrer le brouillon' }).click();
+    await component.getByRole('button', { name: 'Enregistrer les défis' }).click();
 
     expect(
       await page.evaluate(
@@ -292,7 +280,7 @@ test.describe('local datetime fields', () => {
   }) => {
     const baseComponent = await mount(<EngagementConsoleStory behavior="COUNT" />);
     await baseComponent.getByLabel('Prise d’effet').fill('2026-03-29T02:30');
-    await baseComponent.getByRole('button', { name: 'Enregistrer le DRAFT' }).click();
+    await baseComponent.getByRole('button', { name: 'Enregistrer le brouillon' }).click();
     await expect(baseComponent.getByRole('alert')).toContainText('422');
     expect(await page.evaluate(() => window.engagementRequestCount)).toBe(0);
     await baseComponent.unmount();
@@ -301,10 +289,10 @@ test.describe('local datetime fields', () => {
       <EngagementConsoleStory behavior="COUNT" withBenefits />,
     );
     await challengeComponent
-      .getByRole('group', { name: 'Challenge 1' })
+      .getByRole('group', { name: 'Défi 1' })
       .getByLabel('Début')
       .fill('2026-03-29T02:30');
-    await challengeComponent.getByRole('button', { name: 'Enregistrer les challenges' }).click();
+    await challengeComponent.getByRole('button', { name: 'Enregistrer les défis' }).click();
     await expect(challengeComponent.getByRole('alert')).toContainText('422');
     expect(await page.evaluate(() => window.engagementRequestCount)).toBe(0);
     await challengeComponent.unmount();
@@ -312,10 +300,8 @@ test.describe('local datetime fields', () => {
     const simulationComponent = await mount(
       <EngagementConsoleStory behavior="COUNT" withBenefits />,
     );
-    await simulationComponent.getByLabel('Instant métier occurred_at').fill('2026-03-29T02:30');
-    await simulationComponent
-      .getByRole('button', { name: 'Lancer la preview et la simulation' })
-      .click();
+    await simulationComponent.getByLabel('Date et heure du passage').fill('2026-03-29T02:30');
+    await simulationComponent.getByRole('button', { name: 'Lancer la simulation' }).click();
     await expect(simulationComponent.getByRole('alert')).toContainText('422');
     expect(await page.evaluate(() => window.engagementRequestCount)).toBe(0);
   });

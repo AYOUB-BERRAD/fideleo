@@ -23,6 +23,13 @@ describe('merchant activation follow-up (FID-93)', () => {
     expect(activationState({ ...base, lastActivityAt: null }, now)).toBe('ASLEEP');
   });
 
+  it('does not flag a merchant that signed up a few days ago with its first customer (FID-99)', () => {
+    const base = { activeMembers: 1, lastActivityAt: null };
+    expect(activationState({ ...base, createdAt: daysAgo(0) }, now)).toBe('NEW');
+    expect(activationState({ ...base, createdAt: daysAgo(5) }, now)).toBe('ACTIVE');
+    expect(activationState({ ...base, createdAt: daysAgo(14) }, now)).toBe('ASLEEP');
+  });
+
   it('asks to follow up only merchants without customers or visits', () => {
     expect(
       ['NEW', 'NO_CUSTOMER', 'ASLEEP', 'ACTIVE'].map((state) => needsActivation(state as never)),

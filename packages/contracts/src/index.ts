@@ -108,6 +108,8 @@ export const weeklyHoursSchema = z
   })
   .strict();
 
+export type WeeklyHours = z.infer<typeof weeklyHoursSchema>;
+
 const timezoneSchema = z
   .string()
   .min(1)

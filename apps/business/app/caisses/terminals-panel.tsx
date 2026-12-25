@@ -3,6 +3,7 @@
 import { colors, spacing, typography } from '@fideleo/design-tokens';
 import { Button, EmptyState, Feedback, LoadingState, Surface } from '@fideleo/ui-web';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { NoBusinessState } from '../components/no-business-state';
 import type { OperationContext } from '../operations/operations-console';
 
 /** Gestion des caisses du propriétaire (FID-80, ADR-015). */
@@ -87,6 +88,7 @@ export function TerminalsPanel({
   origin?: string;
 }) {
   const [owned, setOwned] = useState<OperationContext[] | null>(null);
+  const [noBusiness, setNoBusiness] = useState(false);
   const [selection, setSelection] = useState<{ tenantId: string; storeId: string } | null>(null);
   const [terminals, setTerminals] = useState<StoreTerminalView[] | null>(null);
   const [label, setLabel] = useState('');
@@ -99,6 +101,7 @@ export function TerminalsPanel({
       .contexts()
       .then(({ contexts }) => {
         const owners = contexts.filter((context) => context.role === 'OWNER');
+        setNoBusiness(contexts.length === 0);
         setOwned(owners);
         const first = owners[0];
         const store = first?.stores[0];
@@ -157,6 +160,7 @@ export function TerminalsPanel({
   }
 
   if (!owned) return <LoadingState title="Chargement de vos magasins" />;
+  if (noBusiness) return <NoBusinessState />;
   if (owned.length === 0)
     return (
       <EmptyState

@@ -249,6 +249,34 @@ describe('join API calls', () => {
       'language',
     );
   });
+  it('withdraws an earlier consent, and says so when it could not (FID-99)', async () => {
+    const data = new FormData();
+    data.set('wallet', 'oui');
+    data.set('retrait', 'oui');
+    const preferences = readJoinPreferences(data);
+    expect(preferences).toEqual({ walletConsent: false, withdrawConsent: true, birthday: null });
+    const bodies: string[] = [];
+    let status = 200;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url.endsWith('/wallet-consent')) {
+          bodies.push(init?.body as string);
+          return Response.json({}, { status });
+        }
+        if (url.endsWith('/memberships'))
+          return Response.json({ membershipId, status: 'ACTIVE' }, { status: 201 });
+        return Response.json({ code: 'FDC1-' + 'A'.repeat(26) }, { status: 201 });
+      }),
+    );
+    const join = () => joinAndIssueCard('http://api/v1', tenantId, 'access', fetch, preferences);
+    expect((await join()).status).toBe('READY');
+    expect(bodies).toEqual([
+      JSON.stringify({ decision: 'DENIED', policyVersion: 'wallet-marketing-v1' }),
+    ]);
+    status = 503;
+    await expect(join()).rejects.toThrow('Wallet consent failed');
+  });
   it('records the Arabic consent text as its own version (FID-90)', async () => {
     const bodies: string[] = [];
     vi.stubGlobal(

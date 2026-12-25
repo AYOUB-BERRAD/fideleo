@@ -17,6 +17,7 @@ import {
   TextField,
 } from '@fideleo/ui-web';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { NoBusinessState } from '../components/no-business-state';
 import {
   ownerContextsTransport,
   type OperationContext,
@@ -139,10 +140,10 @@ function defaultDraft(value?: MerchantOnboardingDraft): MerchantOnboardingDraft 
     brand: value?.brand ?? { primaryColor: '#00838F' },
     store:
       value?.store ??
-      ({ name: '', code: '', timezone: 'Africa/Nouakchott', hours: closedHours } as const),
+      ({ name: '', code: '', timezone: 'Africa/Casablanca', hours: closedHours } as const),
     program: value?.program ?? {
       mode: 'POINTS',
-      timezone: 'Africa/Nouakchott',
+      timezone: 'Africa/Casablanca',
       pointsPerActivity: 10,
     },
     reward:
@@ -216,7 +217,7 @@ export function MerchantOnboardingWizard({
         }
         accept(result);
       } catch (error) {
-        setMessage(error instanceof Error ? error.message : 'Onboarding indisponible.');
+        setMessage(error instanceof Error ? error.message : 'Configuration indisponible.');
       } finally {
         setBusy(false);
       }
@@ -233,7 +234,7 @@ export function MerchantOnboardingWizard({
       setTenantId((current) => {
         if (current && !ownerContexts.some((item) => item.tenantId === current)) {
           setOnboarding(null);
-          setMessage('Votre accès Owner à cette enseigne a été retiré.');
+          setMessage('Vous n’êtes plus propriétaire de cette enseigne.');
           return '';
         }
         return current || (ownerContexts.length === 1 ? ownerContexts[0]!.tenantId : '');
@@ -241,7 +242,7 @@ export function MerchantOnboardingWizard({
     } catch {
       setAccessVerified(false);
       setContexts((current) => current ?? []);
-      setMessage('Impossible de vérifier vos accès Owner. Les mutations sont suspendues.');
+      setMessage('Impossible de vérifier vos droits. Les modifications sont suspendues.');
     }
   }, [contextTransport]);
 
@@ -287,7 +288,7 @@ export function MerchantOnboardingWizard({
       if (following !== step)
         current = await transport.save(tenantId, onboarding.id, current.etag, following, draft);
       accept(current);
-      setMessage('Étape sauvegardée sur le serveur. Vous pouvez reprendre sur un autre appareil.');
+      setMessage('Étape sauvegardée. Vous pouvez reprendre sur un autre appareil.');
     } catch (error) {
       setMessage(
         `${error instanceof Error ? error.message : 'Échec de sauvegarde.'} Vos saisies sont conservées.`,
@@ -306,7 +307,7 @@ export function MerchantOnboardingWizard({
       setMessage('Programme et premier avantage publiés. Votre configuration est active.');
     } catch (error) {
       setMessage(
-        `${error instanceof Error ? error.message : 'Publication interrompue.'} La reprise continuera au dernier checkpoint serveur.`,
+        `${error instanceof Error ? error.message : 'Publication interrompue.'} Réessayez : la publication reprendra où elle s’est arrêtée.`,
       );
     } finally {
       setBusy(false);
@@ -314,11 +315,12 @@ export function MerchantOnboardingWizard({
   };
 
   if (!contexts) return <LoadingState title="Vérification de vos enseignes" />;
+  if (accessVerified && contexts.length === 0) return <NoBusinessState />;
   if (owners.length === 0)
     return (
       <ForbiddenState
-        title="Onboarding réservé aux Owners"
-        description="Aucun tenant actif avec rôle Owner n’est disponible."
+        title="Réservé au propriétaire"
+        description="Aucun commerce dont vous êtes propriétaire n’est rattaché à ce compte."
       />
     );
 
@@ -354,7 +356,7 @@ export function MerchantOnboardingWizard({
               </li>
             ))}
           </ol>
-          {selected ? <p>Contexte Owner : {selected.tenantName}</p> : null}
+          {selected ? <p>Commerce : {selected.tenantName}</p> : null}
           {message ? (
             <Feedback
               tone={
@@ -368,7 +370,7 @@ export function MerchantOnboardingWizard({
           ) : null}
         </Surface>
 
-        {busy && !onboarding ? <LoadingState title="Reprise du brouillon serveur" /> : null}
+        {busy && !onboarding ? <LoadingState title="Chargement de votre configuration" /> : null}
         {onboarding?.status === 'COMPLETED' ? (
           <Surface>
             <p className="page-header__eyebrow">Publication terminée</p>
@@ -452,8 +454,8 @@ export function MerchantOnboardingWizard({
               </p>
               {preview ? (
                 <p>
-                  Gain vérifié par le serveur : {preview.units}{' '}
-                  {preview.mode === 'POINTS' ? 'points' : 'visite'} par activité.
+                  Gain : {preview.units} {preview.mode === 'POINTS' ? 'points' : 'visite'} par
+                  passage.
                 </p>
               ) : null}
             </div>
@@ -536,12 +538,12 @@ function StoreStep({ draft, setDraft, lockedCode }: StepProps & { lockedCode: bo
         label="Code magasin"
         required
         disabled={lockedCode}
-        hint={lockedCode ? 'Le code durable est verrouillé après création.' : undefined}
+        hint={lockedCode ? 'Le code ne change plus après la création.' : undefined}
         value={store.code}
         onChange={(event) => setDraft({ ...draft, store: { ...store, code: event.target.value } })}
       />
       <TextField
-        label="Fuseau horaire IANA"
+        label="Fuseau horaire"
         required
         value={store.timezone}
         onChange={(event) =>
@@ -574,7 +576,7 @@ function StoreStep({ draft, setDraft, lockedCode }: StepProps & { lockedCode: bo
           }}
         />
       </div>
-      <p>Sans plage complète, les jours concernés restent explicitement fermés.</p>
+      <p>Sans heure d’ouverture et de fermeture, ces jours sont affichés fermés.</p>
     </div>
   );
 }
@@ -609,7 +611,7 @@ function ProgramStep({
       </FormField>
       {program.mode === 'POINTS' ? (
         <TextField
-          label="Points gagnés par activité qualifiante"
+          label="Points gagnés par passage"
           required
           type="number"
           min={1}
@@ -622,7 +624,7 @@ function ProgramStep({
           }
         />
       ) : (
-        <p>Une activité qualifiante ajoute exactement une visite via le moteur Program.</p>
+        <p>Chaque passage ajoute une visite.</p>
       )}
       <TextField
         label="Fuseau du programme"
@@ -634,8 +636,7 @@ function ProgramStep({
       />
       {preview ? (
         <Feedback tone="information">
-          Preview serveur : {preview.units} {preview.mode === 'POINTS' ? 'points' : 'visite'} par
-          activité.
+          Aperçu : {preview.units} {preview.mode === 'POINTS' ? 'points' : 'visite'} par passage.
         </Feedback>
       ) : null}
     </div>
@@ -726,7 +727,7 @@ function RewardStep({ draft, setDraft, lockedName }: StepProps & { lockedName: b
           }
         />
       ) : (
-        <p>Aucune limite de quantité métier ne sera appliquée.</p>
+        <p>La récompense reste disponible sans limite.</p>
       )}
     </div>
   );
@@ -735,8 +736,8 @@ function TeamStep({ draft, setDraft }: StepProps) {
   return (
     <div>
       <Feedback tone="information">
-        Aucune invitation Staff réelle n’est disponible dans le socle actuel. Aucun e-mail ne sera
-        collecté ni aucune invitation simulée.
+        Pour vos employés, ouvrez une caisse depuis le menu « Caisses » : un lien et un code
+        suffisent, sans compte.
       </Feedback>
       <label>
         <input
@@ -778,7 +779,7 @@ function ReviewStep({
           ))}
         </ul>
       ) : (
-        <LoadingState title="Vérification serveur" />
+        <LoadingState title="Vérification" />
       )}
       <label>
         <input

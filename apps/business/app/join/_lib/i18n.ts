@@ -46,6 +46,8 @@ export interface JoinTexts {
   monthLabel: string;
   months: readonly string[];
   optInNote: string;
+  withdraw: string;
+  withdrawn: string;
   google: string;
   apple: string;
   email: string;
@@ -98,10 +100,13 @@ export const joinTexts: Record<JoinLanguage, JoinTexts> = {
     ],
     optInNote:
       'Gardé seulement avec ton accord, jamais montré au commerçant. Tu peux retirer ton accord à tout moment.',
+    withdraw: 'J’ai déjà donné mon accord et je veux le retirer.',
+    withdrawn: 'C’est noté : tu ne recevras plus les messages de ce commerçant sur ta carte.',
     google: 'Continuer avec Google',
     apple: 'Continuer avec Apple',
     email: 'Recevoir un code par e-mail',
-    fine: (merchant) => `Tes données restent chez ${merchant}. Aucune offre sans ton accord.`,
+    fine: (merchant) =>
+      `Tes données servent à gérer ta carte chez ${merchant}. Aucune offre sans ton accord.`,
     privacy: 'Confidentialité',
     welcome: 'bienvenue',
     readyTitle: ['Ta carte', 'est prête'],
@@ -150,10 +155,12 @@ export const joinTexts: Record<JoinLanguage, JoinTexts> = {
       'دجنبر',
     ],
     optInNote: 'لا نحتفظ به إلا بموافقتك، ولا يُعرض على التاجر أبدًا. يمكنك سحب موافقتك في أي وقت.',
+    withdraw: 'سبق أن وافقت وأريد سحب موافقتي.',
+    withdrawn: 'تم: لن تصلك بعد الآن رسائل هذا التاجر على بطاقتك.',
     google: 'المتابعة عبر Google',
     apple: 'المتابعة عبر Apple',
     email: 'استلام رمز عبر البريد الإلكتروني',
-    fine: (merchant) => `تبقى بياناتك لدى ${merchant}. لا عروض دون موافقتك.`,
+    fine: (merchant) => `تُستعمل بياناتك لإدارة بطاقتك لدى ${merchant}. لا عروض دون موافقتك.`,
     privacy: 'الخصوصية',
     welcome: 'مرحبًا',
     readyTitle: ['بطاقتك', 'جاهزة'],

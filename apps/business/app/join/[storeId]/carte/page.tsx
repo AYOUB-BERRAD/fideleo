@@ -54,6 +54,11 @@ export default async function JoinedCardPage({ params, searchParams }: Props) {
         {t.readyTitle[1]}
       </h1>
       <p className={styles.lead}>{t.readyLead}</p>
+      {card.consentWithdrawn ? (
+        <p className={styles.muted} role="status">
+          {t.withdrawn}
+        </p>
+      ) : null}
       <div className={styles.card}>
         <div className={styles.cardHead}>
           <span
