@@ -194,14 +194,22 @@ function DayHours({
   return (
     <fieldset style={{ display: 'grid', gap: spacing.sm }}>
       <legend>{label}</legend>
-      <label>
+      <label
+        style={{
+          alignItems: 'center',
+          display: 'flex',
+          flexDirection: 'row',
+          gap: spacing.sm,
+          minHeight: 44,
+        }}
+      >
         <input
           type="checkbox"
           checked={intervals.length > 0}
           onChange={(event) =>
             set(event.target.checked ? [{ opensAt: '09:00', closesAt: '19:00' }] : [])
           }
-        />{' '}
+        />
         Ouvert
       </label>
       {intervals.map((interval, index) => (
