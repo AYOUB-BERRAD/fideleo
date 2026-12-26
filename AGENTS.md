@@ -37,7 +37,7 @@ validation, risques et handoff. Éviter les journaux détaillés de conversation
 
 ## Qualité attendue
 
-Utiliser Node 24.19.0 et pnpm 10.34.5. Avant livraison, exécuter séquentiellement :
+Utiliser Node 24.24.0 et pnpm 10.34.5. Avant livraison, exécuter séquentiellement :
 
 ```bash
 pnpm install --frozen-lockfile

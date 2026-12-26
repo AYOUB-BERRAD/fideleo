@@ -172,8 +172,14 @@ export function isNetworkFailure(error: unknown): boolean {
   return error.status === 502 || error.status === 503 || error.status === 504;
 }
 
-function replayRejection(error: unknown): ReplayRejection | null {
-  return error instanceof OperationApiError && !isNetworkFailure(error)
+/**
+ * Une session à renouveler n'est pas un refus du passage : il reste en attente et part après la
+ * reconnexion (FID-102). Une caisse coupée reçoit un autre code et reste refusée.
+ */
+export function replayRejection(error: unknown): ReplayRejection | null {
+  return error instanceof OperationApiError &&
+    !isNetworkFailure(error) &&
+    error.code !== 'SESSION_EXPIRED'
     ? { status: error.status, code: error.code }
     : null;
 }

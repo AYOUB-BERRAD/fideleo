@@ -1564,7 +1564,17 @@ a {
   outline-offset: 3px;
 }
 .customer-console {
+  grid-template-columns: minmax(0, 1fr);
   min-width: 0;
+}
+/* Un tableau large défile dans son cadre, jamais la page entière (FID-102). */
+.table-scroll {
+  position: relative;
+  overflow-x: auto;
+}
+.table-scroll table {
+  min-width: 40rem;
+  overflow-wrap: normal;
 }
 .customer-console button {
   min-height: 44px;

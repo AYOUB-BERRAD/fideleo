@@ -6,10 +6,13 @@ export function StatusPage({
   title,
   text,
   action,
+  home = '/',
 }: {
   title: string;
   text: string;
   action?: ReactNode;
+  /** Page publique pour un visiteur sans session, que `/` renverrait à la connexion. */
+  home?: '/' | '/fideleo';
 }) {
   return (
     <main className={styles.page}>
@@ -20,7 +23,7 @@ export function StatusPage({
       <p>{text}</p>
       <div className={styles.actions}>
         {action}
-        <a href="/">Retour à l’accueil</a>
+        <a href={home}>Retour à l’accueil</a>
       </div>
     </main>
   );

@@ -14,6 +14,7 @@ const publicDocuments = new Set([
   '/fideleo',
   '/fideleo/',
   '/confidentialite',
+  '/connexion/interrompue',
   '/conditions',
   '/robots.txt',
   '/sitemap.xml',
@@ -61,6 +62,29 @@ function tooMany(request: NextRequest, path: string): NextResponse | null {
   );
 }
 
+/**
+ * Session absente ou expirée pendant le travail (FID-102) : un appel fait par une page ne peut pas
+ * suivre la redirection vers WorkOS et affichait « Failed to fetch ». Il reçoit un 401 lisible ;
+ * une vraie navigation garde la redirection vers la connexion.
+ */
+async function protectedRequest(
+  request: NextRequest,
+  event: NextFetchEvent,
+): Promise<Awaited<ReturnType<typeof protectedProxy>>> {
+  const response = await protectedProxy(request, event);
+  const pageCall =
+    /\/api(\/|$)/u.test(request.nextUrl.pathname) &&
+    request.headers.get('sec-fetch-mode') !== 'navigate';
+  if (!pageCall || !response || response.status < 300 || response.status >= 400) return response;
+  return NextResponse.json(
+    {
+      code: 'SESSION_EXPIRED',
+      detail: 'Votre session a expiré. Rechargez la page pour vous reconnecter.',
+    },
+    { status: 401, headers: { 'cache-control': 'no-store' } },
+  );
+}
+
 export default function proxy(request: NextRequest, event: NextFetchEvent) {
   const path = request.nextUrl.pathname;
   const read = request.method === 'GET' || request.method === 'HEAD';
@@ -91,7 +115,7 @@ export default function proxy(request: NextRequest, event: NextFetchEvent) {
     terminalCredential.test(request.cookies.get(terminalCookie)?.value ?? '');
   return publicPage || publicApi || terminalRoute
     ? NextResponse.next()
-    : protectedProxy(request, event);
+    : protectedRequest(request, event);
 }
 
 export const config = {

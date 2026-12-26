@@ -11,7 +11,7 @@ Lire docs/00-governance.md, docs/02-scope.md, docs/08-adrs.md et docs/12-handoff
 
 ## Démarrage du socle
 
-Node 24.19.0 et pnpm 10.34.5.
+Node 24.24.0 et pnpm 10.34.5.
 
 ```
 pnpm install --frozen-lockfile
