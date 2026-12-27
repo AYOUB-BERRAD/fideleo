@@ -107,6 +107,7 @@ describe('FID-40 Business operation context migration upgrade from 0024', () => 
         '0060_fid_88_wallet_birthdays.sql',
         '0061_fid_89_wallet_merchant_messages.sql',
         '0062_fid_99_production_readiness.sql',
+        '0063_fid_103_loyalty_account_deadlock.sql',
       ],
       pending: [],
     });

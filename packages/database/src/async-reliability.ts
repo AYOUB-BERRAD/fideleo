@@ -71,6 +71,13 @@ function postgresErrorCode(error: unknown): string | undefined {
     : undefined;
 }
 
+const commandAttempts = 3;
+
+/** PostgreSQL a annulé la transaction pour débloquer les autres : la rejouer est sûr (FID-103). */
+function isTransientConflict(error: unknown): boolean {
+  return ['40P01', '40001'].includes(postgresErrorCode(error) ?? '');
+}
+
 function mapReliabilityError(error: unknown): never {
   switch (postgresErrorCode(error)) {
     case 'P3101':
@@ -131,6 +138,18 @@ export class PostgresAsyncCommandExecutor {
   ) {}
 
   async execute<Result>(
+    input: ExecuteIdempotentCommandInput<Result>,
+  ): Promise<IdempotentCommandResult<Result>> {
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        return await this.executeOnce(input);
+      } catch (error) {
+        if (attempt >= commandAttempts || !isTransientConflict(error)) throw error;
+      }
+    }
+  }
+
+  private async executeOnce<Result>(
     input: ExecuteIdempotentCommandInput<Result>,
   ): Promise<IdempotentCommandResult<Result>> {
     const requestHash = canonicalRequestHash(input.validatedRequest);

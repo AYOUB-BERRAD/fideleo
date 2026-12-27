@@ -39,6 +39,7 @@ describe('PostgreSQL Activity earnings', () => {
   const memberClosed = randomUUID();
   const memberB = randomUUID();
   const memberLate = randomUUID();
+  const firstVisitMembers = Array.from({ length: 3 }, randomUUID);
   const rollbackMembers = Array.from({ length: 4 }, randomUUID);
   const programA = randomUUID();
   const versionA1 = randomUUID();
@@ -159,6 +160,7 @@ describe('PostgreSQL Activity earnings', () => {
       [memberClosed, tenantA, 'CLOSED'],
       [memberB, tenantB, 'ACTIVE'],
       [memberLate, tenantLate, 'ACTIVE'],
+      ...firstVisitMembers.map((id) => [id, tenantA, 'ACTIVE'] as const),
       ...rollbackMembers.map((id) => [id, tenantA, 'ACTIVE'] as const),
     ];
     for (const [membershipId, tenantId, status] of memberships) {
@@ -733,6 +735,34 @@ describe('PostgreSQL Activity earnings', () => {
     await expect(
       gateway.record(command({ occurredAt: new Date('2026-09-15T00:00:00.000Z') })),
     ).rejects.toMatchObject({ code: 'PROGRAM_VERSION_NOT_AVAILABLE' });
+  });
+
+  it('records simultaneous first visits of different Customers without a deadlock (FID-103)', async () => {
+    const waiting: Array<() => void> = [];
+    // Les deux transactions tiennent le programme avant de créer chacune leur compte.
+    const together = () =>
+      new Promise<void>((resolve) => {
+        waiting.push(resolve);
+        if (waiting.length === firstVisitMembers.length) waiting.forEach((release) => release());
+      });
+    let attempts = 0;
+    const counter = new PostgresActivityCommandGateway(
+      concurrencyPool,
+      undefined,
+      undefined,
+      async (point) => {
+        if (point !== 'after-activity') return;
+        attempts += 1;
+        if (attempts <= firstVisitMembers.length) await together();
+      },
+    );
+    const results = await Promise.all(
+      firstVisitMembers.map((membershipId) =>
+        counter.record(command({ membershipId, occurredAt: new Date() })),
+      ),
+    );
+    expect(results.map(({ replayed }) => replayed)).toEqual([false, false, false]);
+    expect(attempts).toBe(firstVisitMembers.length);
   });
 
   it('counts one counter visit per 10 minutes and survives a wrong device clock (FID-103)', async () => {
