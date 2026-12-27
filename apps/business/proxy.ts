@@ -50,6 +50,8 @@ const publicPosts = [
   { route: /^\/caisse\/api\/activation$/u, limiter: new RateLimiter(20) },
   { route: /^\/discover\/api\/search$/u, limiter: new RateLimiter(120) },
   { route: joinSignIn, limiter: new RateLimiter(120) },
+  // Création d'une enseigne : ouverte à tout compte connecté (FID-103).
+  { route: /^\/inscription\/api\/commerce$/u, limiter: new RateLimiter(20) },
 ];
 
 function tooMany(request: NextRequest, path: string): NextResponse | null {
@@ -72,10 +74,17 @@ async function protectedRequest(
   event: NextFetchEvent,
 ): Promise<Awaited<ReturnType<typeof protectedProxy>>> {
   const response = await protectedProxy(request, event);
+  const redirected = response && response.status >= 300 && response.status < 400;
+  // Un visiteur qui tape l'adresse du site voit la page publique, pas l'écran WorkOS (FID-103).
+  if (redirected && request.nextUrl.pathname === '/' && request.method === 'GET')
+    return NextResponse.redirect(new URL('/fideleo', request.nextUrl), {
+      status: 307,
+      headers: { 'cache-control': 'no-store' },
+    });
   const pageCall =
     /\/api(\/|$)/u.test(request.nextUrl.pathname) &&
     request.headers.get('sec-fetch-mode') !== 'navigate';
-  if (!pageCall || !response || response.status < 300 || response.status >= 400) return response;
+  if (!pageCall || !redirected) return response;
   return NextResponse.json(
     {
       code: 'SESSION_EXPIRED',

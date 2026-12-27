@@ -20,7 +20,9 @@ import {
   type OfflineVisit,
   type ReplayRejection,
 } from './_lib/offline-visits';
+import { fulfillmentRefusalMessage, visitRefusalMessage } from './_lib/operation-messages';
 import { createQrReader } from './_lib/qr-reader';
+import { createServerClock } from './_lib/server-clock';
 
 export interface OperationStore {
   storeId: string;
@@ -117,8 +119,11 @@ export class OperationApiError extends Error {
   }
 }
 
+const serverClock = createServerClock();
+
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, { ...init, cache: 'no-store' });
+  serverClock.observe(response.headers.get('date'));
   const payload = (await response.json().catch(() => null)) as
     | (T & { code?: string; detail?: string })
     | null;
@@ -373,7 +378,7 @@ export function OperationsConsole({
   transport = browserOperationsTransport,
   cameraFactory = createBrowserCameraSession,
   revalidationMs = 30_000,
-  now = Date.now,
+  now = serverClock.now,
   emptyState,
 }: {
   transport?: OperationsTransport;
@@ -690,7 +695,11 @@ export function OperationsConsole({
       else setQrResolution(null);
       activityIntent.current = createActivityIntent(now);
     } catch (error) {
-      setActivityMessage('Résultat incertain. Réessayez avec la même opération.');
+      const refusal =
+        error instanceof OperationApiError ? visitRefusalMessage(error.status, error.code) : null;
+      setActivityMessage(refusal ?? 'Résultat incertain. Réessayez avec la même opération.');
+      // Refus certain : la prochaine tentative est une nouvelle opération.
+      if (refusal) activityIntent.current = null;
       if (error instanceof OperationApiError && [401, 403].includes(error.status))
         void loadContexts();
     } finally {
@@ -721,7 +730,12 @@ export function OperationsConsole({
       setNonce('');
       fulfillmentKey.current = operationId();
     } catch (error) {
-      setFulfillmentMessage('Validation incertaine. Réessayez avec le même code.');
+      const refusal =
+        error instanceof OperationApiError
+          ? fulfillmentRefusalMessage(error.status, error.code)
+          : null;
+      setFulfillmentMessage(refusal ?? 'Validation incertaine. Réessayez avec le même code.');
+      if (refusal) fulfillmentKey.current = operationId();
       if (error instanceof OperationApiError && [401, 403].includes(error.status))
         void loadContexts();
     } finally {

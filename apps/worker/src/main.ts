@@ -47,7 +47,11 @@ import { PosInboxPoller } from './pos-inbox-poller';
 import { TierReevaluationPoller } from './tier-reevaluation-poller';
 import { WalletCardSyncPoller } from './wallet-card-sync-poller';
 import { WalletReminderPoller } from './wallet-reminder-poller';
-import { observeWorkerIteration, workerObservationLog } from './worker-observability';
+import {
+  failureDelayMs,
+  observeWorkerIteration,
+  workerObservationLog,
+} from './worker-observability';
 
 @Module({})
 class WorkerModule {}
@@ -55,8 +59,10 @@ class WorkerModule {}
 async function bootstrap() {
   const environment = parseWorkerEnvironment(process.env);
   const context = await NestFactory.createApplicationContext(WorkerModule);
-  const pool = new Pool({ connectionString: environment.DATABASE_WORKER_URL });
-  const runtimePool = new Pool({ connectionString: environment.DATABASE_URL });
+  // Une base injoignable ou une requête bloquée échoue au lieu de figer le worker (FID-103).
+  const limits = { connectionTimeoutMillis: 10_000, statement_timeout: 120_000 };
+  const pool = new Pool({ connectionString: environment.DATABASE_WORKER_URL, ...limits });
+  const runtimePool = new Pool({ connectionString: environment.DATABASE_URL, ...limits });
   // Sans écouteur, une connexion inactive coupée par PostgreSQL arrête tout le processus (FID-99).
   for (const connections of [pool, runtimePool])
     connections.on('error', () => {
@@ -148,10 +154,22 @@ async function bootstrap() {
   const observations = new PostgresWorkerObservabilityRepository(pool);
   const instanceId = randomUUID();
   let sequence = 0;
+  let failures = 0;
   let stopping = false;
+  let wake: (() => void) | undefined;
   const stop = () => {
     stopping = true;
+    wake?.();
   };
+  const pause = (delayMs: number) =>
+    new Promise<void>((resolve) => {
+      if (stopping) return resolve();
+      const timer = setTimeout(resolve, delayMs);
+      wake = () => {
+        clearTimeout(timer);
+        resolve();
+      };
+    });
   process.once('SIGINT', stop);
   process.once('SIGTERM', stop);
   try {
@@ -195,17 +213,22 @@ async function bootstrap() {
       const log = workerObservationLog({ operationId, sequence, observation });
       if (observation.status === 'FAILED') console.error(JSON.stringify(log));
       else if (log.processed !== 0) console.info(JSON.stringify(log));
-      if (observation.status === 'FAILED') throw new Error('WORKER_ITERATION_FAILED');
+      if (observation.status === 'FAILED') {
+        failures += 1;
+        const delayMs = failureDelayMs(failures);
+        // Panne durable : le processus s'arrête et repart avec des connexions neuves.
+        if (delayMs === null) throw new Error('WORKER_ITERATION_FAILED');
+        await pause(delayMs);
+        continue;
+      }
+      failures = 0;
       if (Object.values(observation.componentMetrics).every(({ processed }) => processed === 0)) {
-        await new Promise((resolve) =>
-          setTimeout(
-            resolve,
-            Math.min(
-              environment.OUTBOX_POLL_MS,
-              environment.EXPIRATION_POLL_MS,
-              environment.POS_INBOX_POLL_MS,
-              environment.TIER_REEVALUATION_POLL_MS,
-            ),
+        await pause(
+          Math.min(
+            environment.OUTBOX_POLL_MS,
+            environment.EXPIRATION_POLL_MS,
+            environment.POS_INBOX_POLL_MS,
+            environment.TIER_REEVALUATION_POLL_MS,
           ),
         );
       }

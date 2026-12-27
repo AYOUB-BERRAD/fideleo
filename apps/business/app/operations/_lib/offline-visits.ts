@@ -123,6 +123,8 @@ export function failureMessage(rejection: ReplayRejection | 'EXPIRED' | 'NOT_ACT
   if (rejection === 'EXPIRED') return 'Gardé plus de 24 heures : passage non envoyé.';
   if (rejection === 'NOT_ACTIVE') return 'Carte sans fidélité active : aucun gain.';
   if (rejection.code === 'QR_TOKEN_INVALID') return 'Carte inconnue ou révoquée pour ce commerce.';
+  if (rejection.code === 'ACTIVITY_VISIT_TOO_SOON')
+    return 'Déjà compté : un autre passage de ce client à moins de 10 minutes.';
   if (rejection.status === 401 || rejection.status === 403)
     return 'Accès retiré pour ce magasin : passage refusé.';
   return 'Passage refusé par le serveur.';

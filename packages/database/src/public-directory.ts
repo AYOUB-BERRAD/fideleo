@@ -8,7 +8,7 @@ import {
   type PublicDirectoryPage,
   type PublicStore,
 } from '@fideleo/contracts';
-import { withTenantTransaction } from './tenant-context';
+import { rollback, withTenantTransaction } from './tenant-context';
 function mapped(error: unknown): never {
   if (error instanceof DirectoryError) throw error;
   const code =
@@ -101,6 +101,7 @@ export class PostgresPublicDirectoryRepository {
       }
     }
     const client = await this.pool.connect();
+    let broken: Error | undefined;
     try {
       await client.query('BEGIN');
       await client.query("SET LOCAL statement_timeout='5s'");
@@ -142,10 +143,10 @@ export class PostgresPublicDirectoryRepository {
             : null,
       };
     } catch (error) {
-      await client.query('ROLLBACK');
+      broken = await rollback(client);
       return mapped(error);
     } finally {
-      client.release();
+      client.release(broken);
     }
   }
   async get(storeId: string): Promise<PublicStore> {

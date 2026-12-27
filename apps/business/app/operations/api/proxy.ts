@@ -2,6 +2,7 @@ import { withAuth } from '@workos-inc/authkit-nextjs';
 import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
 import { isTerminalCredential, TERMINAL_COOKIE } from '../../caisse/_lib/terminal';
+import { apiFetch } from '../../_lib/api-fetch';
 
 const apiBase = process.env.FIDELEO_API_URL ?? 'http://127.0.0.1:3001/v1';
 
@@ -14,7 +15,7 @@ export async function operationApiRequest(
   const accessToken = isTerminalCredential(terminal)
     ? terminal
     : (await withAuth({ ensureSignedIn: true })).accessToken;
-  const response = await fetch(`${apiBase}${path}`, {
+  const response = await apiFetch(`${apiBase}${path}`, {
     ...init,
     headers: { ...init.headers, authorization: `Bearer ${accessToken}` },
     cache: 'no-store',
@@ -29,7 +30,7 @@ export async function operationApiRequest(
 }
 
 export async function jsonBody(request: Request): Promise<Record<string, unknown>> {
-  const value = (await request.json()) as unknown;
+  const value = (await request.json().catch(() => null)) as unknown;
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
   return value as Record<string, unknown>;
 }

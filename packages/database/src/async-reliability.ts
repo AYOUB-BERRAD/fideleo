@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { parseDomainEvent, type DomainEvent } from '@fideleo/contracts';
 import type { Pool, PoolClient } from 'pg';
-import { withTenantTransaction } from './tenant-context';
+import { rollback, withTenantTransaction } from './tenant-context';
 
 export type JsonValue =
   | null
@@ -367,6 +367,7 @@ export async function consumeEventOnce(
     throw new AsyncReliabilityError('CONSUMER_UNKNOWN', 'The event consumer is not registered.');
   }
   const client = await workerPool.connect();
+  let broken: Error | undefined;
   const receiptToken = randomUUID();
   const now = input.now ?? new Date();
   try {
@@ -409,10 +410,10 @@ export async function consumeEventOnce(
     await client.query('COMMIT');
     return { alreadyProcessed: row.already_processed, event };
   } catch (error) {
-    await client.query('ROLLBACK');
+    broken = await rollback(client);
     if (error instanceof AsyncReliabilityError) throw error;
     return mapReliabilityError(error);
   } finally {
-    client.release();
+    client.release(broken);
   }
 }

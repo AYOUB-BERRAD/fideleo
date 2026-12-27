@@ -10,7 +10,7 @@ import {
 import { Reflector } from '@nestjs/core';
 import { WorkOS } from '@workos-inc/node';
 import type { FastifyRequest } from 'fastify';
-import { createRemoteJWKSet, jwtVerify, type JWTPayload } from 'jose';
+import { createRemoteJWKSet, errors, jwtVerify, type JWTPayload } from 'jose';
 import { problem, requestId } from './problem';
 
 export interface AuthenticatedIdentity {
@@ -78,6 +78,15 @@ function verifiesClient(payload: JWTPayload, clientId: string): boolean {
   if (payload.client_id === clientId) return true;
   if (typeof payload.aud === 'string') return payload.aud === clientId;
   return Array.isArray(payload.aud) && payload.aud.includes(clientId);
+}
+
+/**
+ * Les clés publiques de WorkOS n'ont pas pu être lues (réseau, délai, réponse illisible) : le jeton
+ * n'est ni bon ni mauvais. Le dire invalide ferait refuser les passages hors ligne (FID-103).
+ */
+function isKeySourceFailure(error: unknown): boolean {
+  if (!(error instanceof errors.JOSEError)) return true;
+  return ['ERR_JWKS_TIMEOUT', 'ERR_JWKS_INVALID', 'ERR_JOSE_GENERIC'].includes(error.code);
 }
 
 export class WorkOsSessionAuthenticator implements SessionAuthenticator {
@@ -150,6 +159,7 @@ export class WorkOsSessionAuthenticator implements SessionAuthenticator {
             ];
     let payload: JWTPayload | undefined;
     let matchedAudience: Exclude<SessionAudience, 'either'> | undefined;
+    let keySourceFailed = false;
     for (const allowed of allowedClients) {
       try {
         const candidate = await this.verifyToken(match[1], allowed.clientId);
@@ -158,11 +168,18 @@ export class WorkOsSessionAuthenticator implements SessionAuthenticator {
           matchedAudience = allowed.audience;
           break;
         }
-      } catch {
+      } catch (error) {
         // A distinct WorkOS application can expose a distinct JWKS URL; try the next allowed ID.
+        keySourceFailed ||= isKeySourceFailure(error);
       }
     }
     if (!payload || !matchedAudience) {
+      if (keySourceFailed) {
+        throw new AuthenticationError(
+          'IDENTITY_PROVIDER_UNAVAILABLE',
+          'WorkOS AuthKit signing keys are unavailable.',
+        );
+      }
       throw new AuthenticationError('SESSION_INVALID', 'The WorkOS AuthKit session is invalid.');
     }
     if (

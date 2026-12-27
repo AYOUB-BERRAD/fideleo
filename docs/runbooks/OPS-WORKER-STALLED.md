@@ -13,6 +13,9 @@ Les codes exploitables sont :
 - `WORKER_HEARTBEAT_MISSING` : aucun worker n'a encore écrit d'observation ;
 - `WORKER_HEALTH_UNAVAILABLE` : l'API ne peut pas lire l'état opérationnel PostgreSQL.
 
+Un échec isolé est réessayé après 1 à 15 secondes, sans arrêter les autres tâches. Dix échecs de suite
+arrêtent le processus (`WORKER_FATAL`) : le superviseur le relance avec des connexions neuves.
+
 La fenêtre locale par défaut est `WORKER_HEARTBEAT_MAX_AGE_MS=120000`. C'est un réglage technique,
 pas un SLA accepté. Le fournisseur d'alertes et le routage d'astreinte restent à décider avec
 l'hébergement.

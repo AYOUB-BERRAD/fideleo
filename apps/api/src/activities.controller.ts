@@ -6,7 +6,12 @@ import {
   PostgresActivityCommandGateway,
   readReadyReward,
 } from '@fideleo/database';
-import { ActivityError, LoyaltyLedgerError, StaffAccessError } from '@fideleo/domain';
+import {
+  ActivityError,
+  counterVisitPolicy,
+  LoyaltyLedgerError,
+  StaffAccessError,
+} from '@fideleo/domain';
 import {
   Body,
   Controller,
@@ -42,7 +47,15 @@ export class ActivityDependencies implements OnModuleDestroy, ActivityOperations
   constructor() {
     const environment = parseApiEnvironment(process.env);
     this.pool = apiPool(environment);
-    this.recordActivity = new RecordActivity(new PostgresActivityCommandGateway(this.pool));
+    this.recordActivity = new RecordActivity(
+      new PostgresActivityCommandGateway(
+        this.pool,
+        undefined,
+        undefined,
+        undefined,
+        counterVisitPolicy,
+      ),
+    );
   }
 
   execute(command: Parameters<RecordActivity['execute']>[0]) {

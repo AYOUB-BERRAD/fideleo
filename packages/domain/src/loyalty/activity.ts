@@ -65,10 +65,43 @@ export interface ActivityCommandGateway {
   ): Promise<{ unit: LoyaltyUnit; earnedQuantity: string }>;
 }
 
+/** Bornes d'un passage saisi en caisse (ADR-023 §7). */
+export interface CounterVisitPolicy {
+  /** Un même client ne gagne qu'une fois dans ce délai et ce magasin. */
+  duplicateWindowMs: number;
+  /** Ancienneté maximale : un passage gardé hors ligne vit 24 heures, plus une marge d'envoi. */
+  maximumAgeMs: number;
+  /** Avance d'horloge tolérée : au-delà, l'heure de l'appareil n'a plus de sens. */
+  maximumClockLeadMs: number;
+}
+
+export const counterVisitPolicy: CounterVisitPolicy = {
+  duplicateWindowMs: 10 * 60_000,
+  maximumAgeMs: 25 * 60 * 60_000,
+  maximumClockLeadMs: 24 * 60 * 60_000,
+};
+
+/**
+ * Heure retenue pour un passage en caisse. Une tablette en avance ne doit pas empêcher de
+ * travailler : le passage prend alors l'heure de réception du serveur.
+ */
+export function counterVisitOccurredAt(
+  occurredAt: Date,
+  receivedAt: Date,
+  policy: CounterVisitPolicy,
+): Date {
+  const age = receivedAt.getTime() - occurredAt.getTime();
+  if (Number.isNaN(age) || age > policy.maximumAgeMs || -age > policy.maximumClockLeadMs) {
+    return invalid('The visit time is too far from the server time.');
+  }
+  return age < 0 ? new Date(receivedAt) : occurredAt;
+}
+
 export type ActivityErrorCode =
   | 'ACTIVITY_INVALID'
   | 'ACTIVITY_MEMBERSHIP_NOT_ELIGIBLE'
   | 'ACTIVITY_SOURCE_CONFLICT'
+  | 'ACTIVITY_VISIT_TOO_SOON'
   | 'PROGRAM_VERSION_NOT_AVAILABLE'
   | 'STORE_NOT_OPERATIONAL';
 

@@ -41,7 +41,7 @@ suffit pas, il faut aussi `ALTER ROLE … PASSWORD` dans PostgreSQL.
 
 1. `docker compose --env-file .env -f compose.yaml ps` : tout est `Up`, `migrate` est terminé.
 2. `https://<domaine>/status` répond 200 avec `"status":"ok"`.
-3. `https://<domaine>/fideleo`, `/confidentialite` et `/conditions` s'affichent.
+3. `https://<domaine>/` sans connexion mène à `/fideleo` ; `/fideleo`, `/confidentialite` et `/conditions` s'affichent.
 4. Sur `/fideleo`, « Connexion » mène le compte opérateur à `/admin` et un commerçant à son espace.
 5. Un commerce de test s'inscrit, un téléphone reçoit la carte, la caisse la scanne, la carte change.
 
@@ -88,8 +88,8 @@ restaurer la sauvegarde faite juste avant.
 
 - Une sonde externe appelle `https://<domaine>/status` chaque minute et prévient si la réponse n'est
   pas 200. Diagnostic : [OPS-WORKER-STALLED](OPS-WORKER-STALLED.md).
-- Le worker s'arrête à la première erreur et Docker le relance ; des relances en boucle se voient
-  dans `/status` et dans `docker compose … logs worker`.
+- Une tâche du worker en échec est réessayée après 1 à 15 secondes sans arrêter les autres. Après dix
+  échecs de suite, le worker s'arrête et Docker le relance ; `/status` répond 503 pendant ce temps.
 - `docker compose … logs api` : une erreur inattendue porte le code `API_UNEXPECTED_ERROR` et le numéro
   de requête renvoyé à l'utilisateur.
 

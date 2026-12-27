@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import type { RecordActivityCommand } from '@fideleo/domain';
+import { counterVisitPolicy, type RecordActivityCommand } from '@fideleo/domain';
 import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PostgresActivityCommandGateway, type ActivityFailurePoint } from './activities';
+import { PostgresLoyaltyAdjustmentCommandGateway } from './loyalty-adjustments';
 import { withCustomerTenantTransaction, withTenantTransaction } from './tenant-context';
 
 const runtimeUrl =
@@ -732,6 +733,78 @@ describe('PostgreSQL Activity earnings', () => {
     await expect(
       gateway.record(command({ occurredAt: new Date('2026-09-15T00:00:00.000Z') })),
     ).rejects.toMatchObject({ code: 'PROGRAM_VERSION_NOT_AVAILABLE' });
+  });
+
+  it('counts one counter visit per 10 minutes and survives a wrong device clock (FID-103)', async () => {
+    // Après les autres passages de ce fichier, enregistrés à l'heure réelle.
+    const start = Date.now() + 24 * 60 * 60_000;
+    const minute = 60_000;
+    let clock = start;
+    const counter = new PostgresActivityCommandGateway(
+      concurrencyPool,
+      () => new Date(clock),
+      undefined,
+      undefined,
+      counterVisitPolicy,
+    );
+    const visit = (occurredAt: number, overrides: Partial<RecordActivityCommand> = {}) =>
+      command({
+        membershipId: memberIdempotency,
+        occurredAt: new Date(occurredAt),
+        ...overrides,
+      });
+
+    // Deux caisses appuient en même temps : un seul gain.
+    const pair = await Promise.allSettled([
+      counter.record(visit(start)),
+      counter.record(visit(start)),
+    ]);
+    const accepted = pair.flatMap((entry) => (entry.status === 'fulfilled' ? [entry.value] : []));
+    expect(accepted, JSON.stringify(pair)).toHaveLength(1);
+    expect(pair.find((entry) => entry.status === 'rejected')).toMatchObject({
+      reason: { code: 'ACTIVITY_VISIT_TOO_SOON' },
+    });
+    clock = start + 9 * minute;
+    await expect(counter.record(visit(clock))).rejects.toMatchObject({
+      code: 'ACTIVITY_VISIT_TOO_SOON',
+    });
+    // Un passage annulé par un Manager ne bloque pas le bon passage.
+    await new PostgresLoyaltyAdjustmentCommandGateway(
+      concurrencyPool,
+      () => new Date(clock),
+    ).record({
+      tenantId: tenantA,
+      idempotencyKey: randomUUID(),
+      requestId: randomUUID(),
+      actorRef,
+      activityId: accepted[0]!.result.activityId,
+      kind: 'CORRECTION',
+      sourceRef: `${prefix}:correction`,
+      quantity: BigInt(accepted[0]!.result.earnedQuantity),
+      reason: 'Erreur de saisie',
+    });
+    await expect(counter.record(visit(clock))).resolves.toMatchObject({ replayed: false });
+
+    // Tablette en avance d'une heure : passage accepté à l'heure du serveur, et rejouable.
+    clock = start + 30 * minute;
+    const ahead = visit(clock + 60 * minute);
+    const recorded = await counter.record(ahead);
+    expect(recorded.result.occurredAt).toBe(new Date(clock).toISOString());
+    await expect(counter.record(ahead)).resolves.toEqual({ ...recorded, replayed: true });
+    await expect(counter.record({ ...ahead, idempotencyKey: randomUUID() })).resolves.toEqual({
+      ...recorded,
+      replayed: true,
+    });
+
+    // Passage gardé hors ligne : accepté le lendemain, refusé au-delà.
+    clock = start + 24 * 60 * minute;
+    await expect(counter.record(visit(start - 30 * minute))).resolves.toMatchObject({
+      replayed: false,
+    });
+    for (const occurredAt of [clock - 26 * 60 * minute, clock + 25 * 60 * minute])
+      await expect(counter.record(visit(occurredAt))).rejects.toMatchObject({
+        code: 'ACTIVITY_INVALID',
+      });
   });
 
   it('enforces Activity RLS, composite FKs, immutability and pool cleanup after rollback', async () => {

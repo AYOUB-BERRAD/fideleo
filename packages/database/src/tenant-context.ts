@@ -2,6 +2,19 @@ import type { Pool, PoolClient } from 'pg';
 
 export type TenantDatabaseOperation<T> = (client: PoolClient) => Promise<T>;
 
+/**
+ * Annule la transaction en cours (FID-103). Si ROLLBACK échoue, la connexion est cassée : l'erreur est
+ * renvoyée pour que `release` la ferme au lieu de la rendre au pool, et l'erreur d'origine reste vue.
+ */
+export async function rollback(client: PoolClient): Promise<Error | undefined> {
+  try {
+    await client.query('ROLLBACK');
+    return undefined;
+  } catch (error) {
+    return error instanceof Error ? error : new Error('ROLLBACK failed.');
+  }
+}
+
 interface DatabasePrincipalContext {
   tenantId?: string;
   customerId?: string;
@@ -14,6 +27,7 @@ async function withPrincipalTransaction<T>(
   snapshot = false,
 ): Promise<T> {
   const client = await pool.connect();
+  let broken: Error | undefined;
   try {
     await client.query(snapshot ? 'BEGIN ISOLATION LEVEL REPEATABLE READ' : 'BEGIN');
     if (context.tenantId !== undefined) {
@@ -26,10 +40,10 @@ async function withPrincipalTransaction<T>(
     await client.query('COMMIT');
     return result;
   } catch (error) {
-    await client.query('ROLLBACK');
+    broken = await rollback(client);
     throw error;
   } finally {
-    client.release();
+    client.release(broken);
   }
 }
 

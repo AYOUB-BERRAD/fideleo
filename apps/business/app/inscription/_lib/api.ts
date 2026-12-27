@@ -1,4 +1,5 @@
 import { withAuth } from '@workos-inc/authkit-nextjs';
+import { apiFetch } from '../../_lib/api-fetch';
 
 const apiBase = process.env.FIDELEO_API_URL ?? 'http://127.0.0.1:3001/v1';
 
@@ -23,7 +24,7 @@ export async function signupApi<T>(
   init: { method?: string; tenantId?: string; ifMatch?: string; body?: unknown } = {},
 ): Promise<ApiResult<T>> {
   const { accessToken } = await withAuth({ ensureSignedIn: true });
-  const response = await fetch(`${apiBase}${path}`, {
+  const response = await apiFetch(`${apiBase}${path}`, {
     method: init.method ?? 'GET',
     headers: {
       authorization: `Bearer ${accessToken}`,

@@ -26,6 +26,9 @@ export function apiPool(
       connectionString: environment.DATABASE_URL,
       max: environment.DATABASE_POOL_MAX,
       connectionTimeoutMillis: 10_000,
+      // Une requête bloquée ou une transaction oubliée ne garde pas sa connexion (FID-103).
+      statement_timeout: 30_000,
+      idle_in_transaction_session_timeout: 60_000,
     });
     // Sans écouteur, une connexion inactive coupée par PostgreSQL arrête tout le processus.
     pool.on('error', () => {

@@ -1,4 +1,5 @@
 import type { WorkOsEnvironment } from '@fideleo/config';
+import { errors } from 'jose';
 import { describe, expect, it, vi } from 'vitest';
 import {
   AuthenticationError,
@@ -127,6 +128,28 @@ describe('WorkOS AuthKit session adapter', () => {
     expect(staffClient.listSessions).not.toHaveBeenCalled();
     expect(customerClient.listSessions).toHaveBeenCalledWith('customer-1', { limit: 100 });
     expect(customerClient.revokeSession).toHaveBeenCalledWith({ sessionId: 'customer-session-1' });
+  });
+
+  it('tells an unreachable WorkOS key source from an invalid token (FID-103)', async () => {
+    const outcome = (failure: Error) =>
+      new WorkOsSessionAuthenticator(environment, {
+        sessions: adapter({}).client,
+        verifyToken: vi.fn().mockRejectedValue(failure),
+      }).authenticate('Bearer token', 'either');
+    for (const failure of [
+      new TypeError('fetch failed'),
+      new errors.JWKSTimeout(),
+      new errors.JOSEError('Expected 200 OK from the JSON Web Key Set HTTP response'),
+    ])
+      await expect(outcome(failure)).rejects.toMatchObject({
+        code: 'IDENTITY_PROVIDER_UNAVAILABLE',
+      });
+    for (const failure of [
+      new errors.JWSSignatureVerificationFailed(),
+      new errors.JWKSNoMatchingKey(),
+      new errors.JWSInvalid('Invalid Compact JWS'),
+    ])
+      await expect(outcome(failure)).rejects.toMatchObject({ code: 'SESSION_INVALID' });
   });
 
   it('rejects an explicitly expired JWT payload', async () => {

@@ -50,6 +50,13 @@ describe('Activity earnings API', () => {
     };
   }
 
+  // Chaque passage est à plus de 10 minutes du précédent et date de moins de 24 heures (ADR-023 §7).
+  let visitTime = Date.now() - 20 * 60 * 60_000;
+  function nextVisitTime(): string {
+    visitTime += 11 * 60_000;
+    return new Date(visitTime).toISOString();
+  }
+
   function staffPayload(overrides: Record<string, unknown> = {}) {
     return {
       source: 'STAFF',
@@ -57,7 +64,7 @@ describe('Activity earnings API', () => {
       sourceRef: `${prefix}:${randomUUID()}`,
       membershipId: memberActive,
       storeId: storeA,
-      occurredAt: '2026-09-16T10:00:00.000Z',
+      occurredAt: nextVisitTime(),
       ...overrides,
     };
   }
@@ -335,9 +342,24 @@ describe('Activity earnings API', () => {
     expect(second.json()).toEqual(first.json());
   });
 
+  it('refuses a second visit of the same Membership within 10 minutes (FID-103)', async () => {
+    const send = (occurredAt: string) =>
+      server.inject({
+        method: 'POST',
+        url: '/v1/business/activities',
+        headers: headers('CASHIER'),
+        payload: staffPayload({ occurredAt }),
+      });
+    const first = nextVisitTime();
+    expect((await send(first)).statusCode).toBe(201);
+    const repeated = await send(new Date(Date.parse(first) + 5 * 60_000).toISOString());
+    expect(repeated.statusCode).toBe(409);
+    expect(repeated.json()).toMatchObject({ code: 'ACTIVITY_VISIT_TOO_SOON' });
+  });
+
   it('replays a lost Staff visit response when operation key and occurredAt stay unchanged', async () => {
     const operationKey = randomUUID();
-    const occurredAt = '2026-09-16T10:45:00.123Z';
+    const occurredAt = nextVisitTime();
     const sourceRef = `staff-operation:${operationKey}`;
     const payload = staffPayload({ sourceRef, occurredAt });
     const request = () =>
