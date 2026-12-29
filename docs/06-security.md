@@ -33,7 +33,7 @@ memberships, rôles, permissions et scopes magasins restent relus dans PostgreSQ
 WorkOS n'accorde directement une permission métier Fideleo.
 
 FID-32 applique une exception stricte à toute capacité Owner générale : `loyalty.adjust` appartient
-à `MANAGER` et, depuis FID-104 (avenant ADR-006, proposé), à `OWNER`. CASHIER, MARKETING et ANALYST
+à `MANAGER` et, depuis FID-104 (avenant ADR-006, accepté), à `OWNER`. CASHIER, MARKETING et ANALYST
 sont refusés, une caisse activée par lien aussi. Le magasin n’est jamais
 fourni par le body : il est relu depuis l’Activity historique, puis vérifié dans le scope du Manager.
 La suspension ultérieure de la Membership Customer ou du magasin source n’empêche pas la correction
