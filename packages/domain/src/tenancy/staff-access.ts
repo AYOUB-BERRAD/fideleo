@@ -34,7 +34,8 @@ export const staffPermissions = [
 export type StaffPermission = (typeof staffPermissions)[number];
 
 const permissionsByRole: Record<StaffRole, ReadonlySet<StaffPermission>> = {
-  OWNER: new Set(staffPermissions.filter((permission) => permission !== 'loyalty.adjust')),
+  // FID-104 : le propriétaire corrige aussi un passage saisi par erreur (avenant ADR-006).
+  OWNER: new Set(staffPermissions),
   MANAGER: new Set([
     'stores.read',
     'stores.manage',

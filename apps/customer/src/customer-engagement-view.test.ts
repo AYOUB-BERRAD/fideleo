@@ -122,7 +122,7 @@ describe('Customer engagement presentation', () => {
       'Terminé',
       expect.stringMatching(/^Terminé · Complété/u),
     ]);
-    expect(models[3]?.warning).toContain('droit Reward révoqué');
+    expect(models[3]?.warning).toContain('récompense retirée avant remise');
   });
 
   it('presents daily/weekly streaks, breaks and current/historical pending reviews', () => {
@@ -186,7 +186,7 @@ describe('Customer engagement presentation', () => {
     expect(model.deadline).toContain(
       formatCustomerDate('2026-11-01T23:00:00Z', 'ar', 'Europe/Paris'),
     );
-    expect(model.reviews[0]).toContain('PENDING');
+    expect(model.reviews[0]).toContain('قيد التحقق');
     expect(model.reviewCountLabel).toContain('25');
     expect(model.reviewCountLabel).toContain('1 تفاصيل');
     expect(historicalStreakReviews(view, 'ar')).toHaveLength(1);

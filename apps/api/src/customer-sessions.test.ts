@@ -92,7 +92,9 @@ describe('WorkOS Customer adapter', () => {
     'refuses an %s without returning provider details',
     async () => {
       const client = workOsClient();
-      client.authenticateWithCode.mockRejectedValue(new Error('provider rejection'));
+      client.authenticateWithCode.mockRejectedValue(
+        Object.assign(new Error('provider rejection'), { status: 400 }),
+      );
       const provider = new WorkOsCustomerIdentityProvider('client_customer', 'server-key', {
         createClient: () => client,
       });
@@ -104,6 +106,30 @@ describe('WorkOS Customer adapter', () => {
       );
     },
   );
+
+  it.each([
+    ['réseau coupé', new Error('fetch failed')],
+    ['panne', Object.assign(new Error('down'), { status: 503 })],
+    ['quota', Object.assign(new Error('slow'), { status: 429 })],
+    ['clé d’API refusée', Object.assign(new Error('key'), { status: 401 })],
+  ])('never reports a session as invalid during a provider outage (%s)', async (_name, error) => {
+    const client = workOsClient();
+    client.authenticateWithCode.mockRejectedValue(error);
+    client.authenticateWithRefreshToken.mockRejectedValue(error);
+    const provider = new WorkOsCustomerIdentityProvider('client_customer', 'server-key', {
+      createClient: () => client,
+    });
+    await expect(provider.refresh('refresh')).rejects.toMatchObject({
+      code: 'IDENTITY_PROVIDER_UNAVAILABLE',
+    });
+    await expect(provider.exchangeCode('code', 'v'.repeat(64))).rejects.toMatchObject({
+      code: 'IDENTITY_PROVIDER_UNAVAILABLE',
+    });
+    client.authenticateWithRefreshToken.mockRejectedValue(
+      Object.assign(new Error('invalid_grant'), { status: 400 }),
+    );
+    await expect(provider.refresh('refresh')).rejects.toMatchObject({ code: 'SESSION_INVALID' });
+  });
 
   it('refuses an unverified provider coordinate', async () => {
     const client = workOsClient();

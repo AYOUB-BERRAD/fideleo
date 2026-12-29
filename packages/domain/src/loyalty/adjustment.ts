@@ -42,7 +42,26 @@ export interface LoyaltyAdjustmentResult {
   debt: string;
 }
 
+/** Gain accepté d'une adhésion, avec ce qui peut encore en être annulé (FID-104). */
+export interface CorrectableActivity {
+  activityId: string;
+  kind: 'VISIT' | 'PURCHASE';
+  source: 'STAFF' | 'POS';
+  storeId: string;
+  storeName: string;
+  occurredAt: Date;
+  unit: LoyaltyUnit;
+  earnedQuantity: string;
+  remainingQuantity: string;
+}
+
 export interface LoyaltyAdjustmentCommandGateway {
+  /** `storeIds` nul : tous les magasins. `null` en retour : adhésion absente de ce commerce. */
+  listCorrectableActivities(
+    tenantId: string,
+    membershipId: string,
+    storeIds: readonly string[] | null,
+  ): Promise<readonly CorrectableActivity[] | null>;
   findActivityStore(tenantId: string, activityId: string): Promise<string | null>;
   record(
     command: RecordLoyaltyAdjustmentCommand,

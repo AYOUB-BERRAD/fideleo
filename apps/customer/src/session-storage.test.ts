@@ -7,10 +7,20 @@ const secureStore = vi.hoisted(() => ({
     vi.fn<(key: string, value: string, options: { keychainAccessible: number }) => Promise<void>>(),
 }));
 
-vi.mock('expo-secure-store', () => ({
-  ...secureStore,
-  WHEN_UNLOCKED_THIS_DEVICE_ONLY: 1,
-}));
+// Même contrôle que la vraie bibliothèque : elle refuse toute clé avec un autre caractère.
+vi.mock('expo-secure-store', () => {
+  const checked = (key: string) => {
+    if (!/^[\w.-]+$/u.test(key)) throw new Error('Invalid key provided to SecureStore.');
+    return key;
+  };
+  return {
+    deleteItemAsync: async (key: string) => secureStore.deleteItemAsync(checked(key)),
+    getItemAsync: async (key: string) => secureStore.getItemAsync(checked(key)),
+    setItemAsync: async (key: string, value: string, options: { keychainAccessible: number }) =>
+      secureStore.setItemAsync(checked(key), value, options),
+    WHEN_UNLOCKED_THIS_DEVICE_ONLY: 1,
+  };
+});
 
 import {
   ExpoSecureCustomerAuthorizationStorage,
@@ -99,7 +109,7 @@ describe('Expo pending Redemption intention storage', () => {
       idempotencyKey: '10000000-0000-4000-8000-000000000006',
       createdAt: '2026-09-20T12:00:00.000Z',
     };
-    const key = `fideleo.customer.redemption-intent.v1:${intent.customerId}:${intent.membershipId}`;
+    const key = `fideleo.customer.redemption-intent.v1.${intent.customerId}.${intent.membershipId}`;
     secureStore.setItemAsync.mockResolvedValue(undefined);
     secureStore.getItemAsync.mockResolvedValue(JSON.stringify(intent));
     secureStore.deleteItemAsync.mockResolvedValue(undefined);

@@ -14,6 +14,20 @@ export const Pressable = primitive('Pressable');
 export const Text = primitive('Text');
 export const TextInput = primitive('TextInput');
 export const View = primitive('View');
+export const ScrollView = primitive('ScrollView');
+export const KeyboardAvoidingView = primitive('KeyboardAvoidingView');
+export const SafeAreaProvider = primitive('SafeAreaProvider');
+export const SafeAreaView = primitive('SafeAreaView');
+export const Platform = { OS: 'android' as string };
+const backListeners = new Set<() => boolean>();
+export const BackHandler = {
+  addEventListener: (_event: string, listener: () => boolean) => {
+    backListeners.add(listener);
+    return { remove: () => void backListeners.delete(listener) };
+  },
+  /** Test seulement : appui sur le bouton retour. `false` : Android quitte l'application. */
+  press: () => [...backListeners].reverse().some((listener) => listener()),
+};
 export const Linking = {
   getInitialURL: async () => null,
   addEventListener: () => ({ remove() {} }),

@@ -7,6 +7,7 @@ import {
   LoyaltyAdjustmentError,
   reconstituteActivityReversal,
   type ActivityReversal,
+  type CorrectableActivity,
   type LoyaltyAdjustmentCommandGateway,
   type LoyaltyAdjustmentResult,
   type LoyaltyUnit,
@@ -163,6 +164,56 @@ export class PostgresLoyaltyAdjustmentCommandGateway implements LoyaltyAdjustmen
     ) => Promise<void>,
   ) {
     this.executor = new PostgresAsyncCommandExecutor(pool, now, uuid);
+  }
+
+  listCorrectableActivities(
+    tenantId: string,
+    membershipId: string,
+    storeIds: readonly string[] | null,
+  ): Promise<readonly CorrectableActivity[] | null> {
+    return withTenantTransaction(this.pool, tenantId, async (client) => {
+      const member = await client.query(`SELECT 1 FROM membership WHERE id = $1`, [membershipId]);
+      if (member.rows.length === 0) return null;
+      const found = await client.query<{
+        id: string;
+        kind: CorrectableActivity['kind'];
+        source: CorrectableActivity['source'];
+        store_id: string;
+        store_name: string;
+        occurred_at: Date;
+        unit: LoyaltyUnit;
+        earned_quantity: string;
+        remaining_quantity: string;
+      }>(
+        `SELECT activity.id, activity.kind, activity.source, activity.store_id,
+                store.name AS store_name, activity.occurred_at, activity.unit,
+                activity.earned_quantity::text AS earned_quantity,
+                (activity.earned_quantity - COALESCE(reversed.quantity, 0))::text
+                  AS remaining_quantity
+         FROM activity
+         JOIN store ON store.tenant_id = activity.tenant_id AND store.id = activity.store_id
+         LEFT JOIN LATERAL (
+           SELECT sum(reversal.quantity) AS quantity FROM activity_reversal reversal
+           WHERE reversal.tenant_id = activity.tenant_id AND reversal.activity_id = activity.id
+         ) reversed ON true
+         WHERE activity.membership_id = $1 AND activity.status = 'ACCEPTED'
+           AND ($2::uuid[] IS NULL OR activity.store_id = ANY($2::uuid[]))
+         ORDER BY activity.occurred_at DESC, activity.id DESC
+         LIMIT 20`,
+        [membershipId, storeIds],
+      );
+      return found.rows.map((row) => ({
+        activityId: row.id,
+        kind: row.kind,
+        source: row.source,
+        storeId: row.store_id,
+        storeName: row.store_name,
+        occurredAt: row.occurred_at,
+        unit: row.unit,
+        earnedQuantity: row.earned_quantity,
+        remainingQuantity: row.remaining_quantity,
+      }));
+    });
   }
 
   findActivityStore(tenantId: string, activityId: string): Promise<string | null> {

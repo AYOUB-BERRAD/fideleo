@@ -119,7 +119,7 @@ même contenu rejoue l'Activity existante, contenu incompatible produit `ACTIVIT
 Le POS V1 n'est ni un paiement ni une intégration fournisseur complète et n'effectue aucun FX.
 
 `POST /v1/business/loyalty-adjustments` exige bearer Staff, `X-Tenant-Id`, `Idempotency-Key` et la
-permission Manager-only `loyalty.adjust`. Le body strict contient uniquement `activityId`,
+permission `loyalty.adjust` (Owner et Manager). Le body strict contient uniquement `activityId`,
 `kind=RETURN|CORRECTION`, `sourceRef`, `quantity` décimale bigint positive et `reason` obligatoire
 (1–500 caractères, trim, sans contrôle). Le magasin vient de l’Activity `ACCEPTED`; aucun `storeId`
 libre n’est accepté. La réponse contient `adjustmentId`, `activityId`, `kind`, `unit`, `quantity`,
@@ -130,6 +130,10 @@ Une même source et un contenu identique rejouent le résultat sans nouveau déb
 différent retourne `ADJUSTMENT_SOURCE_CONFLICT`. Une même clé HTTP avec un autre body retourne
 `IDEMPOTENCY_KEY_REUSED`. La borne cumulée retourne `RETURN_QUANTITY_EXCEEDS_SOURCE`. L’événement
 atomique est `loyalty.adjusted` v1 et omet le motif libre.
+
+`GET /v1/business/memberships/{membershipId}/activities` (FID-104) liste les 20 derniers gains d'une
+adhésion avec `remainingQuantity`, ce qui peut encore être annulé. Même permission ; un Manager limité
+à certains magasins ne voit que les leurs.
 
 ## Codes et erreurs
 200 lecture/modification ; 201 création ; 202 travail asynchrone avec operationId ; 204 suppression autorisée d’un brouillon ; 400 format ; 401 session ; 403 permission ; 404 ressource absente ou hors scope ; 409 conflit métier ; 412 version ; 422 validation sémantique ; 429 quota avec Retry-After ; 503 dépendance indisponible.

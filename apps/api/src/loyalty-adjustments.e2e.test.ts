@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { correctableActivityListSchema } from '@fideleo/contracts';
 import {
   PostgresActivityCommandGateway,
   PostgresLoyaltyHoldGateway,
@@ -255,8 +256,56 @@ describe('Loyalty adjustments API', () => {
     });
   });
 
-  it.each(['OWNER', 'CASHIER', 'MARKETING', 'ANALYST'] as const)(
-    'refuses %s because adjustment is Manager-only',
+  it('lets the OWNER find and cancel a mistaken gain in any store (FID-104)', async () => {
+    const list = () =>
+      server.inject({
+        method: 'GET',
+        url: `/v1/business/memberships/${memberA}/activities`,
+        headers: headers('OWNER'),
+      });
+    const before = await list();
+    expect(before.statusCode).toBe(200);
+    const items = correctableActivityListSchema.parse(before.json()).items;
+    expect(items).toHaveLength(4);
+    expect(items.find((item) => item.activityId === activityOutside)).toMatchObject({
+      storeName: `${prefix}-outside`,
+      earnedQuantity: '7',
+      remainingQuantity: '7',
+    });
+    const cancelled = await server.inject({
+      method: 'POST',
+      url: '/v1/business/loyalty-adjustments',
+      headers: headers('OWNER'),
+      payload: payload(activityOutside, { kind: 'CORRECTION', quantity: '2' }),
+    });
+    expect(cancelled.statusCode).toBe(201);
+    expect(
+      correctableActivityListSchema
+        .parse((await list()).json())
+        .items.find((item) => item.activityId === activityOutside),
+    ).toMatchObject({ earnedQuantity: '7', remainingQuantity: '5' });
+  });
+
+  it('scopes the correctable gains to the stores, roles and tenant of the caller', async () => {
+    const read = (role: (typeof roles)[number], membershipId: string) =>
+      server.inject({
+        method: 'GET',
+        url: `/v1/business/memberships/${membershipId}/activities`,
+        headers: headers(role),
+      });
+    const manager = correctableActivityListSchema.parse((await read('MANAGER', memberA)).json());
+    expect(manager.items.map((item) => item.activityId)).not.toContain(activityOutside);
+    expect(manager.items).toHaveLength(3);
+    for (const role of ['CASHIER', 'MARKETING', 'ANALYST'] as const)
+      expect((await read(role, memberA)).statusCode).toBe(403);
+    const foreign = await read('OWNER', memberB);
+    expect(foreign.statusCode).toBe(404);
+    expect(foreign.json()).toMatchObject({ code: 'MEMBERSHIP_NOT_FOUND' });
+    expect((await read('OWNER', 'x')).statusCode).toBe(422);
+  });
+
+  it.each(['CASHIER', 'MARKETING', 'ANALYST'] as const)(
+    'refuses %s because adjustment belongs to Owner and Manager',
     async (role) => {
       const response = await server.inject({
         method: 'POST',

@@ -13,6 +13,25 @@ export type CustomerScreen =
   | 'profile-consents'
   | 'notifications';
 
+const parents: Record<CustomerScreen, CustomerScreen | null> = {
+  home: null,
+  loyalty: 'home',
+  engagement: 'loyalty',
+  history: 'loyalty',
+  rewards: 'loyalty',
+  qr: 'home',
+  discover: 'home',
+  join: 'discover',
+  profile: 'home',
+  'profile-consents': 'profile',
+  notifications: 'profile',
+};
+
+/** Écran affiché par le bouton retour d'Android, ou `null` pour quitter l'application. */
+export function parentScreen(screen: CustomerScreen): CustomerScreen | null {
+  return parents[screen];
+}
+
 export function mergeMembershipPage(
   current: MembershipList | null,
   page: MembershipList,

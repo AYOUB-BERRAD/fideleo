@@ -97,6 +97,7 @@ import {
   type ActivityOperations,
 } from './activities.controller';
 import {
+  CorrectableActivitiesController,
   LoyaltyAdjustmentDependencies,
   type LoyaltyAdjustmentOperations,
   LoyaltyAdjustmentsController,
@@ -271,6 +272,7 @@ export class AppModule {
         ProgramsController,
         ActivitiesController,
         LoyaltyAdjustmentsController,
+        CorrectableActivitiesController,
         BusinessRewardsController,
         CustomerRewardsController,
         CustomerRewardGrantsController,

@@ -393,6 +393,8 @@ Retourner :
 
 ## État durable livré
 
+> Depuis FID-104, `loyalty.adjust` appartient aussi à l'Owner (avenant ADR-006, proposé).
+
 - Migration unique `0015_fid_32_returns_corrections_debt.sql` : `activity_reversal` contient
   `id`, `tenant_id`, `activity_id`, `account_id`, `ledger_entry_id`, `kind`, `source_ref`,
   `quantity`, `reason`, `actor_ref`, `occurred_at` et `recorded_at`. Les FKs sont composites et

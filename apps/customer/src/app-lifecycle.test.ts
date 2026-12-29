@@ -1,7 +1,7 @@
 import React from 'react';
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { Linking } from 'react-native';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { BackHandler, Linking } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
 import type * as CustomerApiModule from './api';
 
@@ -416,7 +416,7 @@ describe('C10 mounted customer lifecycle', () => {
       void button(renderer.root, 'Se déconnecter').props.onPress();
     });
     expect(contains(renderer, 'Droit Customer A')).toBe(false);
-    expect(contains(renderer, 'Se connecter avec AuthKit')).toBe(true);
+    expect(contains(renderer, 'Se connecter')).toBe(true);
 
     harness.api.memberships.mockResolvedValue({ items: [], nextCursor: null });
     harness.api.merchants.mockResolvedValue({ items: [], nextCursor: null });
@@ -427,6 +427,42 @@ describe('C10 mounted customer lifecycle', () => {
     expect(contains(renderer, 'b@example.com')).toBe(true);
     expect(contains(renderer, 'Droit Customer A')).toBe(false);
     expect(contains(renderer, membershipA.tenantId)).toBe(false);
+  });
+
+  it('keeps the customer signed in without network and restores the session on retry', async () => {
+    harness.sessions.restore.mockRejectedValueOnce(new TypeError('Network request failed'));
+    const renderer = await mount();
+    await vi.waitFor(() => expect(contains(renderer, 'Pas de réponse du serveur')).toBe(true));
+    expect(contains(renderer, 'Se connecter')).toBe(false);
+    await press(renderer.root, 'Réessayer');
+    await vi.waitFor(() => expect(contains(renderer, 'a@example.com')).toBe(true));
+    expect(harness.sessions.logout).not.toHaveBeenCalled();
+  });
+
+  it('shows the cards even when the merchant directory is unavailable', async () => {
+    harness.api.merchants.mockRejectedValue(new Error('directory unavailable'));
+    const renderer = await mount();
+    await vi.waitFor(() => expect(contains(renderer, 'Vos fidélités sont à jour.')).toBe(true));
+    expect(contains(renderer, 'Impossible de charger vos fidélités')).toBe(false);
+  });
+
+  it('goes up one screen with the Android back button and leaves only from home', async () => {
+    const back = () => {
+      let handled = false;
+      act(() => {
+        handled = (BackHandler as unknown as { press(): boolean }).press();
+      });
+      return handled;
+    };
+    const renderer = await mount();
+    await loadMemberships(renderer);
+    await select(renderer, membershipA);
+    await press(renderer.root, 'Voir l’historique');
+    expect(back()).toBe(true);
+    expect(contains(renderer, 'Voir l’historique')).toBe(true);
+    expect(back()).toBe(true);
+    expect(contains(renderer, 'Voir l’historique')).toBe(false);
+    expect(back()).toBe(false);
   });
 
   it('shows C06 server position and paginates C07 with adjustment provenance', async () => {
@@ -481,10 +517,10 @@ describe('C10 mounted customer lifecycle', () => {
     const renderer = await mount();
     await loadMemberships(renderer);
     await select(renderer, membershipA);
-    await vi.waitFor(() =>
-      expect(containsText(renderer.root, 'Solde serveur : -20 points')).toBe(true),
+    await vi.waitFor(() => expect(containsText(renderer.root, 'Solde : -20 points')).toBe(true));
+    expect(containsText(renderer.root, 'À combler par vos prochains passages : 20 points')).toBe(
+      true,
     );
-    expect(containsText(renderer.root, 'Dette fidélité : 20 points')).toBe(true);
     await press(renderer.root, 'Voir l’historique');
     expect(containsText(renderer.root, 'Retour de l’activité')).toBe(true);
     expect(containsText(renderer.root, 'Source : activité achat')).toBe(true);
@@ -534,8 +570,8 @@ describe('C10 mounted customer lifecycle', () => {
     await select(renderer, membershipA);
     await press(renderer.root, 'Mes réservations');
     await press(renderer.root, 'Retour à ma fidélité');
-    expect(containsText(renderer.root, 'Solde serveur : 85 points')).toBe(true);
-    expect(containsText(renderer.root, 'Solde serveur : 70 points')).toBe(false);
+    expect(containsText(renderer.root, 'Solde : 85 points')).toBe(true);
+    expect(containsText(renderer.root, 'Solde : 70 points')).toBe(false);
   });
 
   it('hides a stale position after fulfillment until the Loyalty refresh succeeds', async () => {
@@ -556,23 +592,18 @@ describe('C10 mounted customer lifecycle', () => {
     await select(renderer, membershipA);
 
     await press(renderer.root, 'Mes réservations');
-    expect(containsText(renderer.root, 'État serveur : FULFILLED')).toBe(true);
-    expect(containsText(renderer.root, 'Réservation à jour. Position fidélité à actualiser.')).toBe(
+    expect(containsText(renderer.root, 'Réservation remise')).toBe(true);
+    expect(containsText(renderer.root, 'Réservation à jour. Solde à actualiser.')).toBe(true);
+    await press(renderer.root, 'Retour à ma fidélité');
+    expect(containsText(renderer.root, 'Solde : 100 points')).toBe(false);
+    expect(containsText(renderer.root, 'Votre solde a peut-être changé. Actualisez-le.')).toBe(
       true,
     );
-    await press(renderer.root, 'Retour à ma fidélité');
-    expect(containsText(renderer.root, 'Solde serveur : 100 points')).toBe(false);
-    expect(
-      containsText(
-        renderer.root,
-        'Votre réservation est à jour, mais votre position fidélité doit être actualisée.',
-      ),
-    ).toBe(true);
 
-    await press(renderer.root, 'Actualiser depuis le serveur');
-    expect(containsText(renderer.root, 'Solde serveur : 85 points')).toBe(true);
-    expect(containsText(renderer.root, 'Solde serveur : 70 points')).toBe(false);
-    expect(contains(renderer, 'position fidélité doit être actualisée')).toBe(false);
+    await press(renderer.root, 'Actualiser');
+    expect(containsText(renderer.root, 'Solde : 85 points')).toBe(true);
+    expect(containsText(renderer.root, 'Solde : 70 points')).toBe(false);
+    expect(contains(renderer, 'solde a peut-être changé')).toBe(false);
   });
 
   it('does not present pre-reservation availability after the Loyalty refresh fails', async () => {
@@ -607,9 +638,9 @@ describe('C10 mounted customer lifecycle', () => {
     await press(renderer.root, 'Retour à ma fidélité');
 
     expect(containsText(renderer.root, 'Disponible : 100 points')).toBe(false);
-    expect(contains(renderer, 'position fidélité doit être actualisée')).toBe(true);
-    await press(renderer.root, 'Actualiser depuis le serveur');
-    expect(containsText(renderer.root, 'Solde serveur : 100 points')).toBe(true);
+    expect(contains(renderer, 'solde a peut-être changé')).toBe(true);
+    await press(renderer.root, 'Actualiser');
+    expect(containsText(renderer.root, 'Solde : 100 points')).toBe(true);
     expect(containsText(renderer.root, 'Disponible : 70 points')).toBe(true);
     expect(containsText(renderer.root, 'Réservé : 30 points')).toBe(true);
   });
@@ -630,19 +661,17 @@ describe('C10 mounted customer lifecycle', () => {
     await select(renderer, membershipA);
     await press(renderer.root, 'Mes réservations');
     await press(renderer.root, 'Retour à ma fidélité');
-    expect(contains(renderer, 'position fidélité doit être actualisée')).toBe(true);
+    expect(contains(renderer, 'solde a peut-être changé')).toBe(true);
 
-    await startPress(renderer.root, 'Actualiser depuis le serveur');
+    await startPress(renderer.root, 'Actualiser');
     await press(renderer.root, 'Retour à l’accueil');
     await select(renderer, membershipB);
-    await vi.waitFor(() =>
-      expect(containsText(renderer.root, 'Solde serveur : 222 points')).toBe(true),
-    );
+    await vi.waitFor(() => expect(containsText(renderer.root, 'Solde : 222 points')).toBe(true));
     await act(async () => lateA.resolve(loyaltyResponse(membershipA.membershipId, '111')));
 
-    expect(containsText(renderer.root, 'Solde serveur : 222 points')).toBe(true);
-    expect(containsText(renderer.root, 'Solde serveur : 111 points')).toBe(false);
-    expect(contains(renderer, 'position fidélité doit être actualisée')).toBe(false);
+    expect(containsText(renderer.root, 'Solde : 222 points')).toBe(true);
+    expect(containsText(renderer.root, 'Solde : 111 points')).toBe(false);
+    expect(contains(renderer, 'solde a peut-être changé')).toBe(false);
   });
 
   it('ignores a late C06 response after switching from Membership A to B', async () => {
@@ -655,15 +684,16 @@ describe('C10 mounted customer lifecycle', () => {
     await select(renderer, membershipA);
     await press(renderer.root, 'Retour à l’accueil');
     await select(renderer, membershipB);
-    await vi.waitFor(() =>
-      expect(containsText(renderer.root, 'Solde serveur : 222 points')).toBe(true),
-    );
+    await vi.waitFor(() => expect(containsText(renderer.root, 'Solde : 222 points')).toBe(true));
     await act(async () => oldA.resolve(loyaltyResponse(membershipA.membershipId, '111')));
-    expect(containsText(renderer.root, 'Solde serveur : 222 points')).toBe(true);
-    expect(containsText(renderer.root, 'Solde serveur : 111 points')).toBe(false);
+    expect(containsText(renderer.root, 'Solde : 222 points')).toBe(true);
+    expect(containsText(renderer.root, 'Solde : 111 points')).toBe(false);
   });
 
   it('reuses one durable reservation intention after a lost response', async () => {
+    // Le moteur du téléphone (Hermes) ne fournit pas `crypto.randomUUID`.
+    vi.stubGlobal('crypto', {});
+    onTestFinished(() => void vi.unstubAllGlobals());
     const item = {
       ...reward('Café réservable', '30000000-0000-4000-8000-000000000001'),
       stores: [
@@ -688,7 +718,7 @@ describe('C10 mounted customer lifecycle', () => {
     await press(renderer.root, 'Afficher les récompenses');
     await press(renderer.root, 'Réserver chez Centre');
     expect(contains(renderer, 'Réservation confirmée')).toBe(false);
-    expect(containsText(renderer.root, 'Réservation incertaine ou refusée')).toBe(true);
+    expect(containsText(renderer.root, 'Réservation non confirmée ou refusée')).toBe(true);
     await press(renderer.root, 'Réserver chez Centre');
     expect(harness.api.reserve).toHaveBeenCalledTimes(2);
     const first = harness.api.reserve.mock.calls[0]!;
@@ -741,8 +771,8 @@ describe('C10 mounted customer lifecycle', () => {
     expect(containsText(renderer.root, 'Code de remise : 0123456789abcdefghijklmnopqrstuv')).toBe(
       true,
     );
-    await press(renderer.root, 'Actualiser l’état serveur');
-    expect(containsText(renderer.root, 'État serveur : FULFILLED')).toBe(true);
+    await press(renderer.root, 'Actualiser la réservation');
+    expect(containsText(renderer.root, 'Réservation remise')).toBe(true);
     expect(containsText(renderer.root, 'Avantage remis')).toBe(true);
     expect(contains(renderer, 'Code de remise :')).toBe(false);
   });
@@ -793,8 +823,8 @@ describe('C10 mounted customer lifecycle', () => {
     const second = await mount();
     await loadMemberships(second);
     await select(second, membershipA);
-    expect(contains(second, 'Une réservation incertaine peut être reprise')).toBe(true);
-    await press(second.root, 'Reprendre la réservation incertaine');
+    expect(contains(second, 'Une réservation non confirmée peut être reprise')).toBe(true);
+    await press(second.root, 'Reprendre la réservation');
     const replay = harness.api.reserve.mock.calls[1]!;
     expect(replay[2]).toEqual(firstRequest[2]);
     expect(replay[3]).toBe(firstRequest[3]);
@@ -849,7 +879,7 @@ describe('C10 mounted customer lifecycle', () => {
     await press(renderer.root, 'Mes avantages');
     await press(renderer.root, 'Choisir un magasin pour ce droit');
     await vi.waitFor(() =>
-      expect(containsText(renderer.root, 'Version 1 · 100 POINTS')).toBe(true),
+      expect(containsText(renderer.root, 'Version 1 · 100 points')).toBe(true),
     );
     expect(containsText(renderer.root, 'Description historique V1')).toBe(true);
     expect(containsText(renderer.root, 'Conditions historiques V1')).toBe(true);
@@ -863,9 +893,9 @@ describe('C10 mounted customer lifecycle', () => {
       grantId: historicalGrant.grantId,
     });
     expect(containsText(renderer.root, 'Conditions historiques V1')).toBe(true);
-    expect(contains(renderer, 'Réservation incertaine')).toBe(true);
+    expect(contains(renderer, 'Réservation non confirmée')).toBe(true);
 
-    await press(renderer.root, 'Abandonner l’intention incertaine');
+    await press(renderer.root, 'Ne pas reprendre');
     await press(renderer.root, 'Revenir au catalogue sans droit');
     expect(containsText(renderer.root, 'Version 2')).toBe(true);
     expect(containsText(renderer.root, 'Description courante V2')).toBe(true);
@@ -1253,7 +1283,7 @@ describe('C10 mounted customer lifecycle', () => {
     harness.sessions.accessToken.mockResolvedValue(null);
 
     await press(renderer.root, 'Mon QR');
-    await vi.waitFor(() => expect(contains(renderer, 'Se connecter avec AuthKit')).toBe(true));
+    await vi.waitFor(() => expect(contains(renderer, 'Se connecter')).toBe(true));
     expect(contains(renderer, 'Votre session a expiré')).toBe(true);
     expect(contains(renderer, 'Enseigne A')).toBe(false);
   });
@@ -1271,7 +1301,9 @@ describe('C10 mounted customer lifecycle', () => {
       'DENIED',
       'email-marketing-v1',
     );
-    await vi.waitFor(() => expect(containsText(first.root, 'État serveur : Désactivé')).toBe(true));
+    await vi.waitFor(() =>
+      expect(containsText(first.root, 'E-mails de l’enseigne : Désactivé')).toBe(true),
+    );
     await act(async () => first.unmount());
 
     harness.api.consents.mockResolvedValue({
@@ -1289,7 +1321,7 @@ describe('C10 mounted customer lifecycle', () => {
     await press(reconnected.root, 'Profil');
     await press(reconnected.root, 'Gérer les préférences de Enseigne A');
     await vi.waitFor(() =>
-      expect(containsText(reconnected.root, 'État serveur : Désactivé')).toBe(true),
+      expect(containsText(reconnected.root, 'E-mails de l’enseigne : Désactivé')).toBe(true),
     );
     await press(reconnected.root, 'Retour au profil');
     expect(containsText(reconnected.root, 'Adhésion : Active')).toBe(true);
@@ -1314,7 +1346,9 @@ describe('C10 mounted customer lifecycle', () => {
     await press(renderer.root, 'Retour au profil');
     await press(renderer.root, 'Gérer les préférences de Enseigne B');
     await flush();
-    await vi.waitFor(() => expect(containsText(renderer.root, 'État serveur : Activé')).toBe(true));
+    await vi.waitFor(() =>
+      expect(containsText(renderer.root, 'E-mails de l’enseigne : Activé')).toBe(true),
+    );
     await act(async () =>
       slowA.resolve({
         items: [
@@ -1327,8 +1361,8 @@ describe('C10 mounted customer lifecycle', () => {
         ],
       }),
     );
-    expect(containsText(renderer.root, 'État serveur : Activé')).toBe(true);
-    expect(containsText(renderer.root, 'État serveur : Désactivé')).toBe(false);
+    expect(containsText(renderer.root, 'E-mails de l’enseigne : Activé')).toBe(true);
+    expect(containsText(renderer.root, 'E-mails de l’enseigne : Désactivé')).toBe(false);
   });
 
   it('reloads a changed policy and requires another explicit consent action', async () => {
@@ -1481,7 +1515,7 @@ describe('C10 mounted customer lifecycle', () => {
     await act(async () => renderer.update(React.createElement(App)));
     await act(async () => old.resolve(null));
     expect(contains(renderer, 'b@example.com')).toBe(true);
-    expect(contains(renderer, 'Se connecter avec AuthKit')).toBe(false);
+    expect(contains(renderer, 'Se connecter')).toBe(false);
     expect(harness.api.publicDirectory).not.toHaveBeenCalled();
   });
   it('an obsolete DISCOVER confirmation token cannot sign out the next Customer', async () => {
@@ -1499,7 +1533,7 @@ describe('C10 mounted customer lifecycle', () => {
     await act(async () => renderer.update(React.createElement(App)));
     await act(async () => old.resolve(null));
     expect(contains(renderer, 'b@example.com')).toBe(true);
-    expect(contains(renderer, 'Se connecter avec AuthKit')).toBe(false);
+    expect(contains(renderer, 'Se connecter')).toBe(false);
     expect(harness.api.join).not.toHaveBeenCalled();
   });
 
@@ -1530,7 +1564,7 @@ describe('C10 mounted customer lifecycle', () => {
     await vi.waitFor(() =>
       expect(contains(renderer, 'Contenu indisponible ou non autorisé.')).toBe(true),
     );
-    expect(contains(renderer, 'Solde serveur')).toBe(false);
+    expect(contains(renderer, 'Solde')).toBe(false);
     expect(harness.api.loyalty).toHaveBeenCalledWith(
       'access-token',
       '90000000-0000-4000-8000-000000000099',
@@ -1571,7 +1605,7 @@ describe('C10 mounted customer lifecycle', () => {
     await press(renderer.root, 'Préparer la fermeture');
     expect(harness.api.closeAccount).not.toHaveBeenCalled();
     await press(renderer.root, 'Confirmer la fermeture du compte');
-    await vi.waitFor(() => expect(contains(renderer, 'Se connecter avec AuthKit')).toBe(true));
+    await vi.waitFor(() => expect(contains(renderer, 'Se connecter')).toBe(true));
     expect(harness.api.closeAccount).toHaveBeenCalledTimes(1);
     expect(harness.sessions.logout).toHaveBeenCalledTimes(1);
   });
@@ -1593,12 +1627,12 @@ describe('C10 mounted customer lifecycle', () => {
       expect(containsText(renderer.root, 'Impossible de vérifier l’état du compte')).toBe(true),
     );
     expect(contains(renderer, 'a@example.com')).toBe(true);
-    expect(contains(renderer, 'Se connecter avec AuthKit')).toBe(false);
+    expect(contains(renderer, 'Se connecter')).toBe(false);
     expect(harness.sessions.logout).not.toHaveBeenCalled();
     expect(button(renderer.root, 'Confirmer la fermeture du compte')).toBeDefined();
 
     await press(renderer.root, 'Confirmer la fermeture du compte');
-    await vi.waitFor(() => expect(contains(renderer, 'Se connecter avec AuthKit')).toBe(true));
+    await vi.waitFor(() => expect(contains(renderer, 'Se connecter')).toBe(true));
     expect(harness.api.closeAccount).toHaveBeenCalledTimes(2);
     expect(harness.sessions.logout).toHaveBeenCalledTimes(1);
   });
@@ -1616,7 +1650,7 @@ describe('C10 mounted customer lifecycle', () => {
     await press(renderer.root, 'Préparer la fermeture');
     await press(renderer.root, 'Confirmer la fermeture du compte');
 
-    await vi.waitFor(() => expect(contains(renderer, 'Se connecter avec AuthKit')).toBe(true));
+    await vi.waitFor(() => expect(contains(renderer, 'Se connecter')).toBe(true));
     expect(contains(renderer, 'a@example.com')).toBe(false);
     expect(harness.authorizations.clear).toHaveBeenCalled();
   });
@@ -1632,7 +1666,7 @@ describe('C10 mounted customer lifecycle', () => {
     await press(renderer.root, 'Notifications');
     await act(async () => closure.resolve());
 
-    await vi.waitFor(() => expect(contains(renderer, 'Se connecter avec AuthKit')).toBe(true));
+    await vi.waitFor(() => expect(contains(renderer, 'Se connecter')).toBe(true));
     expect(harness.sessions.logout).toHaveBeenCalledTimes(1);
     expect(contains(renderer, 'a@example.com')).toBe(false);
   });
@@ -1653,7 +1687,7 @@ describe('C10 mounted customer lifecycle', () => {
     await act(async () => closureA.resolve());
 
     expect(contains(renderer, 'b@example.com')).toBe(true);
-    expect(contains(renderer, 'Se connecter avec AuthKit')).toBe(false);
+    expect(contains(renderer, 'Se connecter')).toBe(false);
     expect(harness.sessions.logout).not.toHaveBeenCalled();
   });
 
@@ -1702,7 +1736,7 @@ describe('C10 mounted customer lifecycle', () => {
     });
     expect(harness.api.eraseAccount).toHaveBeenCalledTimes(1);
     await act(async () => pending.resolve());
-    await vi.waitFor(() => expect(contains(renderer, 'Se connecter avec AuthKit')).toBe(true));
+    await vi.waitFor(() => expect(contains(renderer, 'Se connecter')).toBe(true));
   });
 });
 

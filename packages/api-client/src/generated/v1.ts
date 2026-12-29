@@ -103,9 +103,29 @@ export interface paths {
     put?: never;
     /**
      * Compense un gain historique par un retour ou une correction
-     * @description Réservé au rôle MANAGER avec loyalty.adjust et le scope du magasin figé par l'Activity. Commit activity_reversal, DEBIT ledger et loyalty.adjusted dans une transaction PostgreSQL unique. La dette est dérivée du solde signé et available ne devient jamais négatif.
+     * @description Réservé aux rôles OWNER et MANAGER avec loyalty.adjust et le scope du magasin figé par l'Activity. Commit activity_reversal, DEBIT ledger et loyalty.adjusted dans une transaction PostgreSQL unique. La dette est dérivée du solde signé et available ne devient jamais négatif.
      */
     post: operations['recordBusinessLoyaltyAdjustment'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/business/memberships/{membershipId}/activities': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Liste les 20 derniers gains d'une adhésion et ce qui peut encore en être annulé (FID-104)
+     * @description Réservé aux rôles OWNER et MANAGER avec loyalty.adjust. Un Manager limité à certains magasins ne voit que leurs gains. remainingQuantity vaut 0 quand le gain est entièrement compensé.
+     */
+    get: operations['listBusinessCorrectableActivities'];
+    put?: never;
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -2974,6 +2994,24 @@ export interface components {
     ConsentPolicyList: {
       items: components['schemas']['ConsentPolicy'][];
     };
+    CorrectableActivityList: {
+      items: {
+        /** Format: uuid */
+        activityId: string;
+        earnedQuantity: string;
+        /** @enum {string} */
+        kind: 'VISIT' | 'PURCHASE';
+        /** Format: date-time */
+        occurredAt: string;
+        remainingQuantity: string;
+        /** @enum {string} */
+        source: 'STAFF' | 'POS';
+        /** Format: uuid */
+        storeId: string;
+        storeName: string;
+        unit: components['schemas']['ProgramMode'];
+      }[];
+    };
     CounterRedemptionRequest: {
       /** Format: uuid */
       resolutionId: string;
@@ -5598,6 +5636,7 @@ export interface operations {
           'application/problem+json': components['schemas']['Problem'];
         };
       };
+      503: components['responses']['IdentityProviderProblem'];
     };
   };
   requestCustomerRecovery: {
@@ -5670,6 +5709,7 @@ export interface operations {
           'application/problem+json': components['schemas']['Problem'];
         };
       };
+      503: components['responses']['IdentityProviderProblem'];
     };
   };
   revokeCurrentStaffSession: {
@@ -5790,6 +5830,52 @@ export interface operations {
         };
       };
       /** @description Ajustement ou en-têtes invalides */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      503: components['responses']['IdentityProviderProblem'];
+    };
+  };
+  listBusinessCorrectableActivities: {
+    parameters: {
+      query?: never;
+      header: {
+        /** @description Tenant sélectionné par le client; jamais une preuve d'autorisation. StaffUser, StaffMembership, tenant ACTIVE et la permission requise par l'opération sont relus côté serveur. */
+        'X-Tenant-Id': components['parameters']['BusinessTenantId'];
+      };
+      path: {
+        membershipId: components['parameters']['MembershipId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Gains du plus récent au plus ancien */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CorrectableActivityList'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['AuthorizationProblem'];
+      /** @description Adhésion absente du commerce */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Identifiants invalides */
       422: {
         headers: {
           [name: string]: unknown;

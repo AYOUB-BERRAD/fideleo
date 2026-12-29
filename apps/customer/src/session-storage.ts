@@ -118,8 +118,10 @@ export class ExpoSecureCustomerAuthorizationStorage implements CustomerAuthoriza
   }
 }
 
+// SecureStore n'accepte que lettres, chiffres, « . », « - » et « _ » : un « : » refusait toute
+// réservation sur un vrai téléphone (FID-104).
 function redemptionIntentStorageKey(customerId: string, membershipId: string): string {
-  return `${redemptionIntentKeyPrefix}:${customerId}:${membershipId}`;
+  return `${redemptionIntentKeyPrefix}.${customerId}.${membershipId}`;
 }
 
 function parsedRedemptionIntent(value: string): PendingRedemptionIntent | null {
