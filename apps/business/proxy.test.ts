@@ -181,6 +181,18 @@ describe('Integrated public site, directory and protected Business boundary', ()
     expect((await call('/horaires', 'cors'))?.status).toBe(307);
     expect((await call('/horaires/api', 'navigate'))?.status).toBe(307);
   });
+  it('shows the public page at the root to a visitor without session (FID-103)', async () => {
+    protect.mockReturnValue(Response.redirect('https://auth.example.test/', 307));
+    const visitor = await proxy(new NextRequest('https://example.test/'), event);
+    expect(visitor?.status).toBe(307);
+    expect(visitor?.headers.get('location')).toBe('https://example.test/fideleo');
+    expect(visitor?.headers.get('cache-control')).toBe('no-store');
+    // Une page précise garde la connexion : le commerçant revient où il voulait aller.
+    const deep = await proxy(new NextRequest('https://example.test/caisses'), event);
+    expect(deep?.headers.get('location')).toBe('https://auth.example.test/');
+    protect.mockReturnValue(new Response(null, { status: 200 }));
+    expect((await proxy(new NextRequest('https://example.test/'), event))?.status).toBe(200);
+  });
   it('lets the join form start the customer sign-in without a Staff session (FID-88)', async () => {
     const request = new NextRequest(`https://example.test/join/${id}/sign-in`, {
       method: 'POST',

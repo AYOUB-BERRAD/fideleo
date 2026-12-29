@@ -4,7 +4,9 @@ import {
   ActivityError,
   type ActivityCommandGateway,
   type ActivityResult,
+  type CounterVisitPolicy,
   calculateProgramEarning,
+  counterVisitOccurredAt,
   createAcceptedActivity,
   createLedgerEntry,
   createLoyaltyAccount,
@@ -133,7 +135,11 @@ function sameSourceContent(existing: Activity, command: RecordActivityCommand): 
     existing.kind === command.kind &&
     existing.source === command.source &&
     existing.sourceRef === command.sourceRef &&
-    existing.occurredAt.getTime() === command.occurredAt.getTime() &&
+    (existing.occurredAt.getTime() === command.occurredAt.getTime() ||
+      // Tablette en avance : le passage a pris l'heure de réception (ADR-023 §7).
+      (existing.source === 'STAFF' &&
+        existing.occurredAt.getTime() === existing.receivedAt.getTime() &&
+        command.occurredAt > existing.receivedAt)) &&
     existing.observedMinor === command.observedMinor &&
     existing.currency === command.currency
   );
@@ -269,6 +275,8 @@ export class PostgresActivityCommandGateway implements ActivityCommandGateway {
       point: ActivityFailurePoint,
       client: PoolClient,
     ) => Promise<void>,
+    /** Règles des passages en caisse, appliquées par l'API (ADR-023 §7). */
+    private readonly visitPolicy?: CounterVisitPolicy,
   ) {
     this.executor = new PostgresAsyncCommandExecutor(pool, now, uuid);
   }
@@ -287,6 +295,40 @@ export class PostgresActivityCommandGateway implements ActivityCommandGateway {
       );
     }
     return activityResponseSchema.parse(await replayFrom(row.idempotency_record_id, row.id));
+  }
+
+  /** Le verrou de la Membership est déjà pris : deux caisses ne peuvent pas passer ensemble. */
+  private async refuseRepeatedVisit(
+    client: PoolClient,
+    command: RecordActivityCommand,
+    occurredAt: Date,
+    windowMs: number,
+  ): Promise<void> {
+    const repeated = await client.query(
+      `SELECT 1 FROM activity
+       WHERE activity.tenant_id = $1 AND activity.membership_id = $2 AND activity.store_id = $3
+         AND activity.source = 'STAFF'
+         AND activity.occurred_at > $4::timestamptz - $5::interval
+         AND activity.occurred_at < $4::timestamptz + $5::interval
+         AND NOT EXISTS (
+           SELECT 1 FROM activity_reversal reversal
+           WHERE reversal.tenant_id = activity.tenant_id AND reversal.activity_id = activity.id
+         )
+       LIMIT 1`,
+      [
+        command.tenantId,
+        command.membershipId,
+        command.storeId,
+        occurredAt,
+        `${windowMs} milliseconds`,
+      ],
+    );
+    if (repeated.rows.length > 0) {
+      throw new ActivityError(
+        'ACTIVITY_VISIT_TOO_SOON',
+        'A visit was already recorded for this Membership in this Store a few minutes ago.',
+      );
+    }
   }
 
   async record(
@@ -326,12 +368,22 @@ export class PostgresActivityCommandGateway implements ActivityCommandGateway {
         const replay = await this.replayExisting(context.client, command, context.replayFrom);
         if (replay) return replay;
 
-        const snapshot = await findPublishedSnapshot(context.client, command.occurredAt);
+        const receivedAt = this.now();
+        let occurredAt = command.occurredAt;
+        if (this.visitPolicy && command.source === 'STAFF') {
+          occurredAt = counterVisitOccurredAt(occurredAt, receivedAt, this.visitPolicy);
+          await this.refuseRepeatedVisit(
+            context.client,
+            command,
+            occurredAt,
+            this.visitPolicy.duplicateWindowMs,
+          );
+        }
+        const snapshot = await findPublishedSnapshot(context.client, occurredAt);
         const earning = calculateProgramEarning(snapshot);
         if (!Number.isSafeInteger(earning.units) || earning.units <= 0) {
           throw new ActivityError('ACTIVITY_INVALID', 'Activity gain must be a positive integer.');
         }
-        const receivedAt = this.now();
         const activity = createAcceptedActivity({
           id: this.uuid(),
           tenantId: command.tenantId,
@@ -341,7 +393,7 @@ export class PostgresActivityCommandGateway implements ActivityCommandGateway {
           kind: command.kind,
           source: command.source,
           sourceRef: command.sourceRef,
-          occurredAt: command.occurredAt,
+          occurredAt,
           receivedAt,
           observedMinor: command.observedMinor,
           currency: command.currency,

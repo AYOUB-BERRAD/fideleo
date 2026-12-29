@@ -1,5 +1,6 @@
 import { withAuth } from '@workos-inc/authkit-nextjs';
 import { NextResponse } from 'next/server';
+import { apiFetch } from '../../../_lib/api-fetch';
 
 const apiBase = process.env.FIDELEO_API_URL ?? 'http://127.0.0.1:3001/v1';
 const segment = /^[a-z0-9-]{1,40}$/u;
@@ -27,7 +28,7 @@ async function relay(request: Request, context: Context): Promise<NextResponse> 
     );
   }
   const { accessToken } = await withAuth({ ensureSignedIn: true });
-  const response = await fetch(`${apiBase}/platform/${path.join('/')}`, {
+  const response = await apiFetch(`${apiBase}/platform/${path.join('/')}`, {
     method: request.method,
     headers: {
       authorization: `Bearer ${accessToken}`,

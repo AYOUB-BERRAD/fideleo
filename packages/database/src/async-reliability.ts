@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { parseDomainEvent, type DomainEvent } from '@fideleo/contracts';
 import type { Pool, PoolClient } from 'pg';
-import { withTenantTransaction } from './tenant-context';
+import { rollback, withTenantTransaction } from './tenant-context';
 
 export type JsonValue =
   | null
@@ -71,6 +71,13 @@ function postgresErrorCode(error: unknown): string | undefined {
     : undefined;
 }
 
+const commandAttempts = 3;
+
+/** PostgreSQL a annulé la transaction pour débloquer les autres : la rejouer est sûr (FID-103). */
+function isTransientConflict(error: unknown): boolean {
+  return ['40P01', '40001'].includes(postgresErrorCode(error) ?? '');
+}
+
 function mapReliabilityError(error: unknown): never {
   switch (postgresErrorCode(error)) {
     case 'P3101':
@@ -131,6 +138,18 @@ export class PostgresAsyncCommandExecutor {
   ) {}
 
   async execute<Result>(
+    input: ExecuteIdempotentCommandInput<Result>,
+  ): Promise<IdempotentCommandResult<Result>> {
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        return await this.executeOnce(input);
+      } catch (error) {
+        if (attempt >= commandAttempts || !isTransientConflict(error)) throw error;
+      }
+    }
+  }
+
+  private async executeOnce<Result>(
     input: ExecuteIdempotentCommandInput<Result>,
   ): Promise<IdempotentCommandResult<Result>> {
     const requestHash = canonicalRequestHash(input.validatedRequest);
@@ -367,6 +386,7 @@ export async function consumeEventOnce(
     throw new AsyncReliabilityError('CONSUMER_UNKNOWN', 'The event consumer is not registered.');
   }
   const client = await workerPool.connect();
+  let broken: Error | undefined;
   const receiptToken = randomUUID();
   const now = input.now ?? new Date();
   try {
@@ -409,10 +429,10 @@ export async function consumeEventOnce(
     await client.query('COMMIT');
     return { alreadyProcessed: row.already_processed, event };
   } catch (error) {
-    await client.query('ROLLBACK');
+    broken = await rollback(client);
     if (error instanceof AsyncReliabilityError) throw error;
     return mapReliabilityError(error);
   } finally {
-    client.release();
+    client.release(broken);
   }
 }

@@ -59,6 +59,18 @@ export async function observeWorkerIteration(
     : { status: 'RUNNING', failedComponent: null, failureCode: null, componentMetrics };
 }
 
+/** Échecs de suite avant de laisser le superviseur relancer le processus. */
+const maximumConsecutiveFailures = 10;
+
+/**
+ * Attente après un passage en échec (FID-103) : 1, 2, 4, 8 puis 15 secondes. Une tâche en panne ne
+ * coupe plus les autres. `null` : trop d'échecs de suite, le processus doit s'arrêter.
+ */
+export function failureDelayMs(consecutiveFailures: number): number | null {
+  if (consecutiveFailures >= maximumConsecutiveFailures) return null;
+  return Math.min(15_000, 1_000 * 2 ** (consecutiveFailures - 1));
+}
+
 export function workerObservationLog(input: {
   operationId: string;
   sequence: number;

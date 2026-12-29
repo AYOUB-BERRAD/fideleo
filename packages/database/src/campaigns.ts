@@ -10,7 +10,7 @@ import {
   type SaveCampaign,
   type SegmentDefinition,
 } from '@fideleo/contracts';
-import { withTenantTransaction, withTenantSnapshotTransaction } from './tenant-context';
+import { rollback, withTenantTransaction, withTenantSnapshotTransaction } from './tenant-context';
 import { authorizeSegmentDefinition, readSegmentAudience } from './segments';
 interface Row {
   id: string;
@@ -256,6 +256,7 @@ export class PostgresCampaignPreparationProcessor implements CampaignPreparation
     for (const row of due.rows) {
       // A separate transaction from discovery. READ COMMITTED is enforced by the SQL routine.
       const client = await this.pool.connect();
+      let broken: Error | undefined;
       try {
         await client.query('BEGIN ISOLATION LEVEL READ COMMITTED');
         await bounded(client);
@@ -266,13 +267,13 @@ export class PostgresCampaignPreparationProcessor implements CampaignPreparation
         await client.query('COMMIT');
         if (result.rows[0]!.prepared) prepared++;
       } catch (error) {
-        await client.query('ROLLBACK');
+        broken = await rollback(client);
         const code =
           typeof error === 'object' && error !== null && 'code' in error ? String(error.code) : '';
         if (!['40P01', '40001', '55P03', '57014'].includes(code)) throw error;
         // Durable SCHEDULED state survives a transient failure and is retried by the next poll.
       } finally {
-        client.release();
+        client.release(broken);
       }
     }
     return { claimed: prepared, prepared };

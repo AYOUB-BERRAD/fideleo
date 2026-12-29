@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { observeWorkerIteration, workerObservationLog } from './worker-observability';
+import {
+  failureDelayMs,
+  observeWorkerIteration,
+  workerObservationLog,
+} from './worker-observability';
 
 const operations = (override: Partial<Parameters<typeof observeWorkerIteration>[0]> = {}) => ({
   outbox: async () => 1,
@@ -24,6 +28,18 @@ describe('worker observability', () => {
         pos_inbox: { durationMs: 0, processed: 2 },
       },
     });
+  });
+
+  it('waits longer after each failure, then lets the supervisor restart (FID-103)', () => {
+    expect([1, 2, 3, 4, 5, 9, 10].map(failureDelayMs)).toEqual([
+      1_000,
+      2_000,
+      4_000,
+      8_000,
+      15_000,
+      15_000,
+      null,
+    ]);
   });
 
   it('reduces failures to a fixed component code and never retains the error', async () => {

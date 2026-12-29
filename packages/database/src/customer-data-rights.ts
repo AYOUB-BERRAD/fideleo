@@ -20,7 +20,7 @@ import {
   type MembershipStatus,
 } from '@fideleo/domain';
 import type { Pool, PoolClient } from 'pg';
-import { withCustomerTransaction } from './tenant-context';
+import { rollback, withCustomerTransaction } from './tenant-context';
 
 interface CustomerRow {
   id: string;
@@ -259,6 +259,7 @@ export class PostgresCustomerErasureJournalRepository implements CustomerErasure
   ): Promise<CustomerErasureReplayResult> {
     const value = reconstituteCustomerErasureTombstone(tombstone);
     const client = await this.pool.connect();
+    let broken: Error | undefined;
     try {
       await client.query('BEGIN');
       const customer = await client.query('SELECT id FROM customer WHERE id = $1 FOR UPDATE', [
@@ -310,10 +311,10 @@ export class PostgresCustomerErasureJournalRepository implements CustomerErasure
       await client.query('COMMIT');
       return { customerId: value.customerId, kind: 'APPLIED' };
     } catch (error) {
-      await client.query('ROLLBACK');
+      broken = await rollback(client);
       throw error;
     } finally {
-      client.release();
+      client.release(broken);
     }
   }
 }
@@ -356,6 +357,7 @@ export class PostgresCustomerErasureRecoveryRepository implements CustomerErasur
     }) => Promise<void>,
   ): Promise<'APPLIED' | 'NOT_PENDING'> {
     const client = await this.pool.connect();
+    let broken: Error | undefined;
     try {
       await client.query('BEGIN');
       await client.query(`SELECT set_config('app.customer_id', $1, true)`, [input.customerId]);
@@ -408,10 +410,10 @@ export class PostgresCustomerErasureRecoveryRepository implements CustomerErasur
       await client.query('COMMIT');
       return 'APPLIED';
     } catch (error) {
-      await client.query('ROLLBACK');
+      broken = await rollback(client);
       throw error;
     } finally {
-      client.release();
+      client.release(broken);
     }
   }
 
