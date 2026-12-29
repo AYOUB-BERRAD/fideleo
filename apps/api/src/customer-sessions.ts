@@ -92,6 +92,18 @@ function isProviderNotFound(error: unknown): boolean {
   );
 }
 
+/**
+ * Refus certain de WorkOS (code ou session périmés). Une panne, un quota ou une clé d'API refusée ne
+ * prouvent rien sur la session : le client doit rester connecté (FID-104).
+ */
+function isProviderRefusal(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null || !('status' in error)) return false;
+  const { status } = error;
+  return (
+    typeof status === 'number' && status >= 400 && status < 500 && ![401, 408, 429].includes(status)
+  );
+}
+
 export class WorkOsCustomerIdentityProvider implements CustomerIdentityProvider {
   private readonly authenticationClient: WorkOsCustomerAuthenticationClient;
   private readonly managementClient: WorkOsCustomerManagementClient;
@@ -156,6 +168,12 @@ export class WorkOsCustomerIdentityProvider implements CustomerIdentityProvider 
       );
     } catch (error) {
       if (error instanceof AuthenticationError) throw error;
+      if (!isProviderRefusal(error)) {
+        throw new AuthenticationError(
+          'IDENTITY_PROVIDER_UNAVAILABLE',
+          'WorkOS customer authentication is temporarily unavailable.',
+        );
+      }
       throw new AuthenticationError(
         'SESSION_INVALID',
         'The authorization code or PKCE verifier is invalid or expired.',
@@ -173,6 +191,12 @@ export class WorkOsCustomerIdentityProvider implements CustomerIdentityProvider 
       );
     } catch (error) {
       if (error instanceof AuthenticationError) throw error;
+      if (!isProviderRefusal(error)) {
+        throw new AuthenticationError(
+          'IDENTITY_PROVIDER_UNAVAILABLE',
+          'WorkOS customer authentication is temporarily unavailable.',
+        );
+      }
       throw new AuthenticationError(
         'SESSION_INVALID',
         'The refresh session is invalid or expired.',

@@ -54,11 +54,18 @@ const timeline: Customer360Timeline = {
 };
 const notes: CustomerNotePage = { items: [], nextCursor: null, asOf: at };
 
+// Les passages à corriger ont leur propre route (FID-104) : absents sauf dans leurs tests.
+const customersApi = /\/customers\/api(?!\/corrections)/u;
+const correctionsApi = '**/customers/api/corrections**';
+test.beforeEach(({ page }) =>
+  page.route(correctionsApi, (route) => route.fulfill({ status: 403, json: {} })),
+);
+
 test('B06 loads, searches, handles empty results and opens B07 using keyboard', async ({
   page,
   mount,
 }) => {
-  await page.route('**/customers/api**', async (route) => {
+  await page.route(customersApi, async (route) => {
     const url = route.request().url();
     const body = url.includes('/customer-360')
       ? detail
@@ -77,7 +84,7 @@ test('B06 loads, searches, handles empty results and opens B07 using keyboard', 
   ).toBeVisible();
   await component.getByRole('button', { name: 'Consulter client@example.test' }).focus();
   await page.keyboard.press('Enter');
-  await expect(component.getByRole('heading', { name: 'Customer 360' })).toBeFocused();
+  await expect(component.getByRole('heading', { name: 'Fiche client' })).toBeFocused();
   await expect(component.getByText('80', { exact: true })).toBeVisible();
   await expect(component.getByRole('heading', { name: 'Historique des niveaux' })).toBeVisible();
   await expect(component.getByText(/Bronze · depuis le/u)).toBeVisible();
@@ -90,7 +97,7 @@ test('B06 loads, searches, handles empty results and opens B07 using keyboard', 
 
 test('B06 shows forbidden and allows a retry after network failure', async ({ page, mount }) => {
   let calls = 0;
-  await page.route('**/customers/api**', async (route) => {
+  await page.route(customersApi, async (route) => {
     calls++;
     if (calls === 1) await route.fulfill({ status: 403, json: {} });
     else if (calls === 2) await route.abort();
@@ -111,7 +118,7 @@ test('Cashier renders the minimal profile and never requests CRM sections', asyn
   mount,
 }) => {
   const requests: string[] = [];
-  await page.route('**/customers/api**', async (route) => {
+  await page.route(customersApi, async (route) => {
     requests.push(route.request().url());
     await route.fulfill({
       json: route.request().url().includes('/customer-360')
@@ -138,7 +145,7 @@ test('B07 explains stale freshness, paginates the timeline and has no debit/remi
   mount,
 }) => {
   let receivedCursor = '';
-  await page.route('**/customers/api**', async (route) => {
+  await page.route(customersApi, async (route) => {
     const url = new URL(route.request().url());
     let body: unknown = list;
     if (url.pathname.endsWith('customer-360'))
@@ -176,7 +183,7 @@ test('note errors preserve input, disable concurrent submits and recover', async
   mount,
 }) => {
   let mutations = 0;
-  await page.route('**/customers/api**', async (route) => {
+  await page.route(customersApi, async (route) => {
     const request = route.request();
     const url = request.url();
     if (request.method() === 'POST' && url.includes('/notes')) {
@@ -224,7 +231,7 @@ test('note errors preserve input, disable concurrent submits and recover', async
 });
 
 test('closed Customer never renders a note mutation form', async ({ page, mount }) => {
-  await page.route('**/customers/api**', async (route) => {
+  await page.route(customersApi, async (route) => {
     const url = route.request().url();
     await route.fulfill({
       json: url.includes('/customer-360')
@@ -247,7 +254,7 @@ test('returning from a closed Customer reloads the list without redisplaying cac
 }) => {
   let closed = false;
   let listReads = 0;
-  await page.route('**/customers/api**', async (route) => {
+  await page.route(customersApi, async (route) => {
     const url = route.request().url();
     if (url.includes('/customer-360')) {
       closed = true;
@@ -279,7 +286,7 @@ test('B07 does not label an open assignment current while its projection awaits 
   mount,
 }) => {
   let pending = true;
-  await page.route('**/customers/api**', async (route) => {
+  await page.route(customersApi, async (route) => {
     const url = new URL(route.request().url());
     let body: unknown = notes;
     if (url.pathname.endsWith('customer-360'))
@@ -322,7 +329,7 @@ test('B06 sends email and cursor only in the POST body and keeps URLs free of co
   mount,
 }) => {
   const requests: Array<{ url: string; method: string; body: unknown }> = [];
-  await page.route('**/customers/api**', async (route) => {
+  await page.route(customersApi, async (route) => {
     requests.push({
       url: route.request().url(),
       method: route.request().method(),
@@ -349,7 +356,7 @@ test('B07 restricted Manager can request minimal export while Cashier capability
   mount,
 }) => {
   let allowed = true;
-  await page.route('**/customers/api**', (route) =>
+  await page.route(customersApi, (route) =>
     route.fulfill({
       json: {
         ...detail,
@@ -372,4 +379,116 @@ test('B07 restricted Manager can request minimal export while Cashier capability
   const cashier = await mount(<CustomersConsoleStory membershipId={member} />);
   await expect(cashier.getByText(/Profil minimal pour les opérations/u)).toBeVisible();
   await expect(cashier.getByRole('link', { name: 'Préparer un export minimal' })).toHaveCount(0);
+});
+
+type Page = Parameters<Parameters<typeof test>[2]>[0]['page'];
+const gain = {
+  activityId: '44444444-4444-4444-8444-444444444444',
+  kind: 'VISIT',
+  source: 'STAFF',
+  storeId: '55555555-5555-4555-8555-555555555555',
+  storeName: 'Café Atlas',
+  occurredAt: at,
+  unit: 'VISITS',
+  earnedQuantity: '1',
+  remainingQuantity: '1',
+};
+type PageRoute = Parameters<Parameters<Page['route']>[1]>[0];
+const readDetail = async (route: PageRoute) => {
+  const url = route.request().url();
+  await route.fulfill({
+    json: url.includes('/customer-360') ? detail : url.includes('/timeline') ? timeline : notes,
+  });
+};
+
+test('the owner cancels a mistaken visit once, after a confirmation (FID-104)', async ({
+  page,
+  mount,
+}) => {
+  let remaining = '1';
+  const sent: unknown[] = [];
+  await page.route(customersApi, readDetail);
+  await page.route(correctionsApi, async (route) => {
+    if (route.request().method() === 'GET') {
+      await route.fulfill({
+        json: {
+          items: [
+            { ...gain, remainingQuantity: remaining },
+            { ...gain, activityId: member, source: 'POS', kind: 'PURCHASE' },
+          ],
+        },
+      });
+      return;
+    }
+    sent.push(route.request().postDataJSON());
+    remaining = '0';
+    await route.fulfill({
+      status: 201,
+      json: { unit: 'VISITS', quantity: '1', balance: '3', available: '3', debt: '0' },
+    });
+  });
+  const component = await mount(<CustomersConsoleStory membershipId={member} />);
+  const section = component.getByRole('region', { name: 'Derniers passages' });
+  await expect(section.getByText('À annuler depuis le logiciel de caisse.')).toBeVisible();
+  await section.getByRole('button', { name: /^Annuler ce passage/u }).click();
+  expect(sent).toHaveLength(0);
+  await section.getByRole('button', { name: 'Garder ce passage' }).click();
+  await section.getByRole('button', { name: /^Annuler ce passage/u }).click();
+  await section.getByLabel('Motif').selectOption('Mauvais client');
+  await section
+    .getByRole('button', { name: 'Confirmer : retirer 1 passage' })
+    .evaluate((button: HTMLButtonElement) => {
+      button.click();
+      button.click();
+    });
+  await expect(section.getByRole('status')).toHaveText(
+    'Annulé : 1 passage. Nouveau solde : 3 passages.',
+  );
+  await expect(section.getByText(/· Annulé$/u)).toBeVisible();
+  await expect(section.getByRole('button', { name: /^Annuler ce passage/u })).toHaveCount(0);
+  expect(sent).toEqual([
+    {
+      tenantId: '11111111-1111-4111-8111-111111111111',
+      activityId: gain.activityId,
+      quantity: '1',
+      reason: 'Mauvais client',
+    },
+  ]);
+});
+
+test('a refused or lost cancellation is explained and the list is read again', async ({
+  page,
+  mount,
+}) => {
+  let attempt = 0;
+  await page.route(customersApi, readDetail);
+  await page.route(correctionsApi, async (route) => {
+    if (route.request().method() === 'GET') {
+      await route.fulfill({ json: { items: [gain] } });
+      return;
+    }
+    attempt++;
+    if (attempt === 1)
+      await route.fulfill({ status: 409, json: { code: 'LOYALTY_FIFO_ACTIVE_HOLD_CONFLICT' } });
+    else if (attempt === 2) await route.fulfill({ status: 503, json: {} });
+    else
+      await route.fulfill({
+        status: 201,
+        json: { unit: 'POINTS', quantity: '10', balance: '-4', available: '0', debt: '4' },
+      });
+  });
+  const component = await mount(<CustomersConsoleStory membershipId={member} />);
+  const section = component.getByRole('region', { name: 'Derniers passages' });
+  const cancel = async () => {
+    await section.getByRole('button', { name: /^Annuler ce passage/u }).click();
+    await section.getByRole('button', { name: /^Confirmer/u }).click();
+  };
+  await cancel();
+  await expect(section.getByRole('alert')).toContainText(
+    'Une récompense de ce client est réservée',
+  );
+  await cancel();
+  await expect(section.getByRole('alert')).toContainText('Résultat incertain');
+  await cancel();
+  await expect(section.getByRole('status')).toContainText('combleront d’abord 4 points');
 });

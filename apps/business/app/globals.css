@@ -1543,6 +1543,25 @@ a {
   grid-template-columns: 1fr 1fr;
   max-width: 32rem;
 }
+.visit-corrections {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.visit-corrections li {
+  padding-block: 0.75rem;
+  border-top: 1px solid var(--color-border, #d3e0dd);
+}
+.visit-corrections p {
+  margin: 0 0 0.5rem;
+}
+.visit-corrections__confirm {
+  display: grid;
+  gap: 0.5rem;
+  max-width: 28rem;
+}
 .customer-freshness {
   font-size: 0.875rem;
 }

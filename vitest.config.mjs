@@ -7,6 +7,12 @@ export default defineConfig({
       '@fideleo/ui-native': fileURLToPath(
         new URL('./packages/ui-native/src/index.tsx', import.meta.url),
       ),
+      'expo-crypto': fileURLToPath(
+        new URL('./apps/customer/src/expo-crypto-test-stub.ts', import.meta.url),
+      ),
+      'react-native-safe-area-context': fileURLToPath(
+        new URL('./apps/customer/src/react-native-test-stub.ts', import.meta.url),
+      ),
       'react-native': fileURLToPath(
         new URL('./apps/customer/src/react-native-test-stub.ts', import.meta.url),
       ),

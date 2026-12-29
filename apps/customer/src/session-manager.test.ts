@@ -205,9 +205,50 @@ describe('Customer mobile session', () => {
   it('clears unusable material when refresh is rejected', async () => {
     const { api, manager, session, storage } = fixture('2026-09-14T11:59:59.000Z');
     storage.value = session;
-    vi.mocked(api.refresh).mockRejectedValue(new Error('expired'));
+    vi.mocked(api.refresh).mockRejectedValue(new CustomerApiError('SESSION_INVALID', 'expired'));
     await expect(manager.restore()).resolves.toBeNull();
     expect(storage.value).toBeNull();
+  });
+
+  it.each([
+    ['sans réseau', new TypeError('Network request failed')],
+    ['serveur en panne', new CustomerApiError('NETWORK_ERROR', 'bad gateway')],
+    ['WorkOS en panne', new CustomerApiError('IDENTITY_PROVIDER_UNAVAILABLE', 'down')],
+  ])('keeps the customer signed in when the app opens %s', async (_label, error) => {
+    const valid = fixture();
+    valid.storage.value = valid.session;
+    vi.mocked(valid.api.current).mockRejectedValueOnce(error);
+    await expect(valid.manager.restore()).rejects.toBe(error);
+    expect(valid.storage.value).toEqual(valid.session);
+    await expect(valid.manager.restore()).resolves.toMatchObject({ customer });
+
+    const expired = fixture();
+    expired.storage.value = expiredSessionA;
+    vi.mocked(expired.api.refresh).mockRejectedValueOnce(error).mockRejectedValueOnce(error);
+    await expect(expired.manager.restore()).rejects.toBe(error);
+    await expect(expired.manager.accessToken()).rejects.toBe(error);
+    expect(expired.storage.value).toEqual(expiredSessionA);
+    await expect(expired.manager.accessToken()).resolves.toBe('refreshed-value');
+  });
+
+  it('renews once for simultaneous requests because a refresh token is single-use', async () => {
+    const { api, manager, storage } = fixture();
+    storage.value = expiredSessionA;
+    await expect(Promise.all([manager.accessToken(), manager.accessToken()])).resolves.toEqual([
+      'refreshed-value',
+      'refreshed-value',
+    ]);
+    expect(api.refresh).toHaveBeenCalledOnce();
+  });
+
+  it('renews a token refused by the server although the phone clock says it is valid', async () => {
+    const { api, manager, session, storage } = fixture();
+    storage.value = session;
+    vi.mocked(api.current).mockRejectedValueOnce(
+      new CustomerApiError('AUTHENTICATION_REQUIRED', 'expired'),
+    );
+    await expect(manager.restore()).resolves.toMatchObject({ customer });
+    expect(storage.value?.accessToken).toBe('refreshed-value');
   });
 
   it('does not let a successful stale access-token refresh replace a newer login', async () => {

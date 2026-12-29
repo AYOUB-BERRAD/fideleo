@@ -31,6 +31,7 @@ describe('RecordLoyaltyAdjustment', () => {
       debt: '5',
     };
     const gateway: LoyaltyAdjustmentCommandGateway = {
+      listCorrectableActivities: vi.fn().mockResolvedValue([]),
       findActivityStore: vi.fn().mockResolvedValue('00000000-0000-4000-8000-000000000007'),
       record: vi.fn().mockResolvedValue({ replayed: false, result }),
     };
@@ -39,6 +40,12 @@ describe('RecordLoyaltyAdjustment', () => {
     await expect(useCase.findActivityStore(command.tenantId, command.activityId)).resolves.toBe(
       '00000000-0000-4000-8000-000000000007',
     );
+    await expect(
+      useCase.listCorrectableActivities(command.tenantId, 'member', ['store']),
+    ).resolves.toEqual([]);
+    expect(gateway.listCorrectableActivities).toHaveBeenCalledWith(command.tenantId, 'member', [
+      'store',
+    ]);
     await expect(useCase.execute(command)).resolves.toEqual({ replayed: false, result });
     expect(gateway.record).toHaveBeenCalledWith(command);
   });

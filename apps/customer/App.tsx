@@ -10,8 +10,20 @@ import {
   LoadingState,
   TextField,
 } from '@fideleo/ui-native';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Button, FlatList, Linking, Text, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import * as Crypto from 'expo-crypto';
+import {
+  BackHandler,
+  Button,
+  FlatList,
+  KeyboardAvoidingView,
+  Linking,
+  Platform,
+  ScrollView,
+  Text,
+  View,
+} from 'react-native';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import QRCode from 'react-native-qrcode-svg';
 import {
   GeneratedCustomerApi,
@@ -52,11 +64,13 @@ import {
 import {
   mergeMembershipPage,
   mergeMerchantPage,
+  parentScreen,
   qrTokenIsUsable,
   type CustomerScreen,
 } from './src/customer-home-view';
 import { readCustomerAuthConfig, type CustomerAuthConfig } from './src/config';
 import { createCustomerRedirectUri, validateAuthorizationCallback } from './src/oauth';
+import { serverNow } from './src/server-clock';
 import { CustomerSessionManager } from './src/session-manager';
 import {
   CustomerRequestContext,
@@ -97,8 +111,56 @@ type PendingDeepLink = {
   destination: FideleoDeepLink;
 };
 
+/** Au plus 500 enseignes lues pour retrouver les noms : l'accueil ne parcourt pas tout l'annuaire. */
+const MERCHANT_PAGES_MAXIMUM = 10;
+
 function conditionsLabel(conditions: CustomerRewardList['items'][number]['conditions']): string {
   return conditions.kind === 'ALWAYS' ? 'toujours' : conditions.summary;
+}
+
+/** Écran sans liste : défile sur un petit téléphone et laisse le clavier ouvert au premier appui. */
+function Screen({
+  accessibilityLabel,
+  centered = false,
+  children,
+  direction,
+}: {
+  accessibilityLabel?: string;
+  centered?: boolean;
+  children: ReactNode;
+  direction?: 'ltr' | 'rtl';
+}) {
+  return (
+    <KeyboardAvoidingView
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      style={{ backgroundColor: colors.background, direction, flex: 1 }}
+    >
+      <ScrollView
+        accessibilityLabel={accessibilityLabel}
+        contentContainerStyle={{
+          flexGrow: 1,
+          gap: spacing.md,
+          justifyContent: centered ? 'center' : 'flex-start',
+          padding: spacing.xl,
+        }}
+        keyboardShouldPersistTaps="handled"
+      >
+        {children}
+      </ScrollView>
+    </KeyboardAvoidingView>
+  );
+}
+
+const redemptionStateLabels: Record<string, string> = {
+  RESERVED: 'réservée, à retirer en magasin',
+  FULFILLED: 'remise',
+  CANCELLED: 'annulée',
+  EXPIRED: 'expirée',
+};
+
+function redemptionStateLabel(item: CustomerRedemptionList['items'][number]): string {
+  const state = redemptionState(item);
+  return redemptionStateLabels[state] ?? state;
 }
 
 function redemptionState(item: CustomerRedemptionList['items'][number]) {
@@ -112,6 +174,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
   );
   const direction = customerDirection(locale);
   const [session, setSession] = useState<CustomerSession | null>(null);
+  const [restoration, setRestoration] = useState<'PENDING' | 'DONE' | 'FAILED'>('PENDING');
   const [email, setEmail] = useState('');
   const [message, setMessage] = useState('Chargement de la session…');
   const [membershipPage, setMembershipPage] = useState<MembershipList | null>(null);
@@ -124,7 +187,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
     CustomerMerchantList['items'][number] | null
   >(null);
   const [qrToken, setQrToken] = useState<CustomerQrToken | null>(null);
-  const [clock, setClock] = useState(() => Date.now());
+  const [clock, setClock] = useState(serverNow);
   const [screen, setScreen] = useState<CustomerScreen>('home');
   const [selectedMembership, setSelectedMembership] = useState('');
   const [catalogue, setCatalogue] = useState<CustomerRewardList | null>(null);
@@ -229,6 +292,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
         setPendingDeepLink(null);
       }
       activeCustomerId.current = nextCustomerId;
+      setRestoration('DONE');
       identityRequest.current += 1;
       customerContext.current.changeCustomer(nextCustomerId);
       resetBusinessState();
@@ -238,17 +302,43 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
     [resetBusinessState],
   );
 
-  useEffect(() => {
+  const restoreSession = useCallback(() => {
     const requestId = identityRequest.current + 1;
     identityRequest.current = requestId;
-    void sessions.restore().then((restored) => {
-      if (identityRequest.current !== requestId) return;
-      replaceSession(restored, restored ? 'Session active.' : 'Connectez-vous avec AuthKit.');
-    });
+    setRestoration('PENDING');
+    setMessage('Chargement de la session…');
+    void sessions.restore().then(
+      (restored) => {
+        if (identityRequest.current !== requestId) return;
+        replaceSession(
+          restored,
+          restored ? 'Vous êtes connecté.' : 'Connectez-vous pour retrouver vos cartes.',
+        );
+      },
+      () => {
+        // Sans réponse du serveur, la session reste sur l'appareil : on propose de réessayer.
+        if (identityRequest.current !== requestId) return;
+        setRestoration('FAILED');
+        setMessage('Pas de réponse du serveur. Vous restez connecté sur ce téléphone.');
+      },
+    );
     return () => {
       if (identityRequest.current === requestId) identityRequest.current += 1;
     };
   }, [replaceSession, sessions]);
+
+  useEffect(() => restoreSession(), [restoreSession]);
+
+  // Le bouton retour d'Android remonte d'un écran ; il ne quitte l'application que depuis l'accueil.
+  useEffect(() => {
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      const parent = session ? parentScreen(screen) : null;
+      if (!parent) return false;
+      setScreen(parent);
+      return true;
+    });
+    return () => subscription.remove();
+  }, [screen, session]);
 
   useEffect(() => {
     let active = true;
@@ -310,14 +400,14 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
       } catch {
         await authorizations.clear().catch(() => undefined);
         if (identityRequest.current !== requestId) return;
-        replaceSession(null, 'Connexion refusée. Recommencez depuis AuthKit.');
+        replaceSession(null, 'Connexion refusée. Recommencez.');
       }
     })();
   }, [authorizations, replaceSession, result, sessions]);
 
   const signIn = async () => {
     if (!request?.codeVerifier || !request.state) {
-      setMessage('La demande AuthKit sécurisée est indisponible.');
+      setMessage('La connexion n’est pas prête. Réessayez dans un instant.');
       return;
     }
     try {
@@ -329,7 +419,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
       await promptAsync();
     } catch {
       await authorizations.clear().catch(() => undefined);
-      setMessage('Impossible d’ouvrir AuthKit.');
+      setMessage('Impossible d’ouvrir la page de connexion.');
     }
   };
 
@@ -347,7 +437,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
   const recover = async () => {
     try {
       await api.recover({ email });
-      setMessage('Si ce compte existe, WorkOS enverra les instructions de récupération.');
+      setMessage('Si ce compte existe, vous recevrez un e-mail pour le récupérer.');
     } catch {
       setMessage('La récupération est momentanément indisponible.');
     }
@@ -372,6 +462,31 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
     return true;
   };
 
+  const loadMerchantNames = useCallback(
+    async (accessToken: string, page: MembershipList, requestToken: CustomerRequestToken) => {
+      const required = new Set(page.items.map((membership) => membership.tenantId));
+      const seenCursors = new Set<string>();
+      let cursor: string | undefined;
+      for (let read = 0; read < MERCHANT_PAGES_MAXIMUM && required.size > 0; read += 1) {
+        const directoryPage = await api.merchants(accessToken, '', cursor);
+        if (!customerContext.current.isCurrent(requestToken)) return;
+        const found = directoryPage.items.filter((merchant) => required.delete(merchant.tenantId));
+        if (found.length > 0) {
+          setMembershipMerchants((current) => [
+            ...current.filter(
+              (known) => !found.some((merchant) => merchant.tenantId === known.tenantId),
+            ),
+            ...found,
+          ]);
+        }
+        if (!directoryPage.nextCursor || seenCursors.has(directoryPage.nextCursor)) return;
+        seenCursors.add(directoryPage.nextCursor);
+        cursor = directoryPage.nextCursor;
+      }
+    },
+    [api],
+  );
+
   const loadMemberships = useCallback(
     async (cursor?: string) => {
       const requestToken = startRequest('memberships');
@@ -384,37 +499,19 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
         if (!customerContext.current.isCurrent(requestToken)) return;
         const page = await api.memberships(accessToken, cursor);
         if (!customerContext.current.isCurrent(requestToken)) return;
-        const requiredTenantIds = new Set(page.items.map((membership) => membership.tenantId));
-        const metadata: CustomerMerchantList['items'] = [];
-        const seenCursors = new Set<string>();
-        let merchantCursor: string | undefined;
-        while (requiredTenantIds.size > 0) {
-          const directoryPage = await api.merchants(accessToken, '', merchantCursor);
-          if (!customerContext.current.isCurrent(requestToken)) return;
-          for (const merchant of directoryPage.items) {
-            if (requiredTenantIds.delete(merchant.tenantId)) metadata.push(merchant);
-          }
-          if (!directoryPage.nextCursor) break;
-          if (seenCursors.has(directoryPage.nextCursor)) {
-            throw new Error('Merchant directory cursor repeated.');
-          }
-          seenCursors.add(directoryPage.nextCursor);
-          merchantCursor = directoryPage.nextCursor;
-        }
-        if (!customerContext.current.isCurrent(requestToken)) return;
         setMembershipPage((current) => mergeMembershipPage(current, page, Boolean(cursor)));
-        setMembershipMerchants((current) => [
-          ...current.filter(
-            (known) => !metadata.some((merchant) => merchant.tenantId === known.tenantId),
-          ),
-          ...metadata,
-        ]);
         if (!cursor) loadedCustomer.current = requestToken.customerId;
         setMessage(
           page.items.length === 0 && !cursor
             ? "Vous n'avez encore aucune fidélité."
             : 'Vos fidélités sont à jour.',
         );
+        // Le nom des enseignes vient ensuite : son échec ne doit pas cacher les cartes du client.
+        try {
+          await loadMerchantNames(accessToken, page, requestToken);
+        } catch {
+          /* Les enseignes gardent un nom provisoire jusqu'à la prochaine actualisation. */
+        }
       } catch {
         if (!customerContext.current.isCurrent(requestToken)) return;
         setMessage('Impossible de charger vos fidélités. Réessayez.');
@@ -422,7 +519,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
         if (customerContext.current.isCurrent(requestToken)) setLoading(null);
       }
     },
-    [api, replaceSession, sessions, startRequest],
+    [api, loadMerchantNames, replaceSession, sessions, startRequest],
   );
 
   useEffect(() => {
@@ -432,8 +529,8 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
 
   useEffect(() => {
     if (screen !== 'qr' || !qrToken) return;
-    setClock(Date.now());
-    const interval = setInterval(() => setClock(Date.now()), 1_000);
+    setClock(serverNow());
+    const interval = setInterval(() => setClock(serverNow()), 1_000);
     return () => clearInterval(interval);
   }, [qrToken, screen]);
 
@@ -473,7 +570,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
       const issued = await api.issueQrToken(accessToken);
       if (!customerContext.current.isCurrent(requestToken)) return;
       setQrToken(issued);
-      setClock(Date.now());
+      setClock(serverNow());
       setMessage('Votre code sécurisé est prêt.');
     } catch {
       if (!customerContext.current.isCurrent(requestToken)) return;
@@ -486,7 +583,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
 
   const openQr = () => {
     setScreen('qr');
-    if (!qrTokenIsUsable(qrToken, Date.now())) void issueQrToken();
+    if (!qrTokenIsUsable(qrToken, serverNow())) void issueQrToken();
   };
 
   const openProfile = () => {
@@ -557,8 +654,8 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
       });
       setMessage(
         decision === 'DENIED'
-          ? 'Communications marketing désactivées par le serveur.'
-          : 'Communications marketing activées par le serveur.',
+          ? 'E-mails de l’enseigne désactivés.'
+          : 'E-mails de l’enseigne activés.',
       );
     } catch (error) {
       if (!customerContext.current.isCurrent(requestToken)) return;
@@ -605,7 +702,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
       const exported = await api.downloadExport(accessToken, grant.exportId);
       if (!customerContext.current.isCurrent(requestToken)) return;
       setCustomerExport(exported);
-      setMessage('Votre export authentifié est prêt sur cet appareil.');
+      setMessage('Votre export est prêt.');
     } catch {
       if (customerContext.current.isCurrent(requestToken)) {
         setMessage('L’export est indisponible ou a expiré. Réessayez.');
@@ -895,11 +992,11 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
         if (!customerContext.current.isCurrent(requestToken)) return;
       }
       if (!loyaltyWasRefreshed) {
-        setMessage('Réservation à jour. Position fidélité à actualiser.');
+        setMessage('Réservation à jour. Solde à actualiser.');
       } else {
         setMessage(
           recovered
-            ? `Intention retrouvée avec l’état serveur ${recovered.status}.`
+            ? `Réservation ${redemptionStateLabel(recovered)}.`
             : page.items.length === 0 && !cursor
               ? 'Aucune réservation.'
               : 'Réservations à jour.',
@@ -927,7 +1024,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
       if (!customerContext.current.isCurrent(requestToken)) return;
       setLoyalty((current) => mergeLoyaltyHistory(current, page, Boolean(cursor)));
       markLoyaltyFreshness(requestToken, 'CURRENT');
-      if (announce) setMessage('Votre position fidélité est à jour.');
+      if (announce) setMessage('Votre solde est à jour.');
     } catch {
       if (!customerContext.current.isCurrent(requestToken)) return;
       markLoyaltyFreshness(requestToken, 'REFRESH_REQUIRED');
@@ -987,7 +1084,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
         pendingIntent.grantId === grantId;
       if (pendingIntent && !sameContent) {
         setMessage(
-          'Une autre réservation reste incertaine. Reprenez-la ou abandonnez-la explicitement.',
+          'Une autre réservation n’est pas confirmée. Reprenez-la ou abandonnez-la d’abord.',
         );
         return;
       }
@@ -997,8 +1094,8 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
         rewardVersionId,
         storeId,
         grantId,
-        intentKey: globalThis.crypto.randomUUID(),
-        idempotencyKey: globalThis.crypto.randomUUID(),
+        intentKey: Crypto.randomUUID(),
+        idempotencyKey: Crypto.randomUUID(),
         createdAt: new Date().toISOString(),
       };
       if (!pendingIntent) {
@@ -1024,9 +1121,9 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
       markLoyaltyFreshness(requestToken, 'REFRESH_REQUIRED');
       setPendingIntent(null);
       setMessage(
-        redemptionState(reserved) === 'RESERVED' && Date.parse(reserved.expiresAt) > Date.now()
-          ? `Réservation confirmée jusqu’au ${new Date(reserved.expiresAt).toLocaleString()}.`
-          : `Réservation retrouvée avec l’état serveur ${redemptionState(reserved)}.`,
+        redemptionState(reserved) === 'RESERVED' && Date.parse(reserved.expiresAt) > serverNow()
+          ? `Réservation confirmée jusqu’au ${formatCustomerDate(reserved.expiresAt, locale)}.`
+          : `Réservation ${redemptionStateLabel(reserved)}.`,
       );
       await loadRedemptions();
     } catch {
@@ -1034,7 +1131,9 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
         if (reservationWasSubmitted) {
           markLoyaltyFreshness(requestToken, 'REFRESH_REQUIRED');
         }
-        setMessage('Réservation incertaine ou refusée. La même intention sera rejouée.');
+        setMessage(
+          'Réservation non confirmée ou refusée. Vous pouvez la reprendre sans risque de doublon.',
+        );
       }
     } finally {
       if (customerContext.current.isCurrent(requestToken)) setLoading(null);
@@ -1048,7 +1147,9 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
       await redemptionIntentStorage.clear(session.customer.id, selectedMembership);
       if (!customerContext.current.isCurrent(requestToken)) return;
       setPendingIntent(null);
-      setMessage('Intention incertaine abandonnée. Une nouvelle réservation peut être créée.');
+      setMessage(
+        'Reprise abandonnée. Si la réservation avait abouti, elle figure dans « Mes réservations ».',
+      );
     } finally {
       if (customerContext.current.isCurrent(requestToken)) setLoading(null);
     }
@@ -1107,8 +1208,10 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
       if (!customerContext.current.isCurrent(requestToken)) return;
       setPendingIntent(restored);
       if (restored) {
-        setMessage('Une réservation incertaine peut être reprise avec son intention d’origine.');
+        setMessage('Une réservation non confirmée peut être reprise.');
       }
+    } catch {
+      // Stockage sécurisé illisible : la fidélité reste consultable.
     } finally {
       if (customerContext.current.isCurrent(requestToken)) {
         setLoading(null);
@@ -1220,7 +1323,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
         setDeepLinkMessage('');
         markLoyaltyFreshness(requestToken, 'CURRENT');
         setScreen('loyalty');
-        setMessage('Contenu autorisé chargé depuis le serveur.');
+        setMessage('Votre fidélité est à jour.');
       } catch {
         if (!customerContext.current.isCurrent(requestToken)) return;
         customerContext.current.selectMembership('');
@@ -1394,7 +1497,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
               </Text>
               <Card elevated>
                 <View style={{ gap: spacing.sm }}>
-                  <Text accessibilityRole="header">Compte Customer</Text>
+                  <Text accessibilityRole="header">Mon compte</Text>
                   <Text>{session.customer.verifiedEmail}</Text>
                   <Text>Adresse e-mail vérifiée</Text>
                   <Text>
@@ -1468,10 +1571,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
               <Card elevated>
                 <View style={{ gap: spacing.sm }}>
                   <Text accessibilityRole="header">Mes données</Text>
-                  <Text>
-                    L’export reste authentifié et n’ouvre aucun lien externe contenant votre
-                    session.
-                  </Text>
+                  <Text>Une copie de vos données, préparée pour vous seul.</Text>
                   <DesignButton
                     label="Demander mon export"
                     loading={loading === 'data-rights'}
@@ -1493,18 +1593,16 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
               <Card>
                 <View style={{ gap: spacing.sm }}>
                   <Text accessibilityRole="header">Fermer mon compte</Text>
-                  <Text>
-                    Les relations historiques nécessaires à l’intégrité ne sont pas supprimées.
-                  </Text>
+                  <Text>L’historique des passages est conservé pour les enseignes.</Text>
                   {lifecycleConfirmation === 'CLOSURE' ? (
                     <>
                       <Feedback tone="warning">
-                        Confirmez la fermeture. Aucun succès ne sera affiché avant la réponse
-                        serveur.
+                        Confirmez la fermeture : vous ne pourrez plus utiliser vos cartes de
+                        fidélité.
                       </Feedback>
                       <DesignButton
                         label="Confirmer la fermeture du compte"
-                        accessibilityHint="Ferme le compte et supprime les credentials locaux après confirmation serveur"
+                        accessibilityHint="Ferme votre compte et vous déconnecte de ce téléphone"
                         variant="danger"
                         disabled={lifecyclePending !== null && lifecyclePending !== 'CLOSURE'}
                         loading={lifecyclePending === 'CLOSURE'}
@@ -1524,16 +1622,16 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
               <Card>
                 <View style={{ gap: spacing.sm }}>
                   <Text accessibilityRole="header">Effacer mes données personnelles</Text>
-                  <Text>Cette désidentification est irréversible.</Text>
+                  <Text>Cet effacement est irréversible.</Text>
                   {lifecycleConfirmation === 'ERASURE' ? (
                     <>
                       <Feedback tone="error">
-                        Confirmation forte requise. Cette action ne peut pas être lancée par un deep
-                        link.
+                        Vos données personnelles seront effacées pour toujours. Vos cartes ne
+                        pourront pas être récupérées.
                       </Feedback>
                       <DesignButton
                         label="Confirmer l’effacement irréversible"
-                        accessibilityHint="Désidentifie les données personnelles après confirmation serveur"
+                        accessibilityHint="Efface vos données personnelles"
                         variant="danger"
                         disabled={lifecyclePending !== null && lifecyclePending !== 'ERASURE'}
                         loading={lifecyclePending === 'ERASURE'}
@@ -1578,16 +1676,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
     const policy = consentPolicies?.items.find((item) => item.channel === 'EMAIL');
     const consent = currentConsents?.items.find((item) => item.channel === 'EMAIL');
     return (
-      <View
-        accessibilityLabel={`Préférences marketing ${merchantName}`}
-        style={{
-          backgroundColor: colors.background,
-          direction,
-          flex: 1,
-          gap: spacing.md,
-          padding: spacing.xl,
-        }}
-      >
+      <Screen accessibilityLabel={`Préférences marketing ${merchantName}`} direction={direction}>
         <Text accessibilityRole="header" style={{ fontSize: typography.size.heading }}>
           {merchantName}
         </Text>
@@ -1599,7 +1688,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
               <Text accessibilityRole="header">{translate(locale, 'marketingEmail')}</Text>
               <Text>{policy.text}</Text>
               <Text accessibilityRole="text">
-                État serveur :{' '}
+                E-mails de l’enseigne :{' '}
                 {consent?.decision === 'GRANTED'
                   ? translate(locale, 'enabled')
                   : translate(locale, 'disabled')}
@@ -1644,7 +1733,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
         )}
         <Feedback tone={message.includes('changé') ? 'warning' : 'information'}>{message}</Feedback>
         <DesignButton label="Retour au profil" variant="secondary" onPress={openProfile} />
-      </View>
+      </Screen>
     );
   }
 
@@ -1656,15 +1745,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
           ? translate(locale, 'permissionDenied')
           : translate(locale, 'permissionUndetermined');
     return (
-      <View
-        style={{
-          backgroundColor: colors.background,
-          direction,
-          flex: 1,
-          gap: spacing.md,
-          padding: spacing.xl,
-        }}
-      >
+      <Screen direction={direction}>
         <Text accessibilityRole="header" style={{ fontSize: typography.size.heading }}>
           {translate(locale, 'notificationsTitle')}
         </Text>
@@ -1689,7 +1770,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
           description="Aucune campagne ni notification marketing n’est activée dans cette version."
         />
         <DesignButton label="Retour au profil" variant="secondary" onPress={openProfile} />
-      </View>
+      </Screen>
     );
   }
 
@@ -1726,19 +1807,17 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
                   </Text>
                   {loyalty.membershipStatus !== 'ACTIVE' || loyalty.programStatus !== 'ACTIVE' ? (
                     <Feedback tone="warning">
-                      Cette fidélité n’est pas active. Son historique reste consultable, mais aucune
-                      disponibilité opérationnelle n’est présumée.
+                      Cette fidélité n’est pas active. Son historique reste consultable.
                     </Feedback>
                   ) : null}
                   {loyaltyRefreshRequired ? (
                     <Card elevated>
                       <View style={{ gap: spacing.sm }}>
                         <Feedback tone="warning">
-                          Votre réservation est à jour, mais votre position fidélité doit être
-                          actualisée.
+                          Votre solde a peut-être changé. Actualisez-le.
                         </Feedback>
                         <DesignButton
-                          label="Actualiser depuis le serveur"
+                          label="Actualiser"
                           loading={loading === 'loyalty'}
                           onPress={() => void loadLoyalty(selectedMembership)}
                         />
@@ -1748,7 +1827,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
                     <Card elevated>
                       <View style={{ gap: spacing.sm }}>
                         <Text>
-                          Solde serveur : {loyalty.balance} {loyaltyUnitLabel(loyalty.unit)}
+                          Solde : {loyalty.balance} {loyaltyUnitLabel(loyalty.unit)}
                         </Text>
                         <Text>
                           Disponible : {loyalty.available} {loyaltyUnitLabel(loyalty.unit)}
@@ -1758,8 +1837,8 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
                         </Text>
                         {loyalty.debt !== '0' ? (
                           <Feedback tone="warning">
-                            Dette fidélité : {loyalty.debt} {loyaltyUnitLabel(loyalty.unit)}.
-                            Disponible : 0.
+                            À combler par vos prochains passages : {loyalty.debt}{' '}
+                            {loyaltyUnitLabel(loyalty.unit)}. Disponible : 0.
                           </Feedback>
                         ) : null}
                       </View>
@@ -1769,10 +1848,10 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
                     <Card>
                       <View style={{ gap: spacing.sm }}>
                         <Feedback tone="warning">
-                          Une réservation incertaine peut être reprise avec son intention d’origine.
+                          Une réservation non confirmée peut être reprise.
                         </Feedback>
                         <DesignButton
-                          label="Reprendre la réservation incertaine"
+                          label="Reprendre la réservation"
                           disabled={loading !== null}
                           onPress={() =>
                             void reserve(
@@ -1783,7 +1862,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
                           }
                         />
                         <DesignButton
-                          label="Abandonner l’intention incertaine"
+                          label="Ne pas reprendre"
                           variant="secondary"
                           disabled={loading !== null}
                           onPress={() => void abandonPendingIntent()}
@@ -1837,7 +1916,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
             <View style={{ gap: spacing.sm, paddingTop: spacing.md }}>
               {loyalty && !loyaltyRefreshRequired ? (
                 <DesignButton
-                  label="Actualiser depuis le serveur"
+                  label="Actualiser"
                   variant="secondary"
                   loading={loading === 'loyalty'}
                   onPress={() => void loadLoyalty(selectedMembership)}
@@ -2044,7 +2123,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
               <Text accessibilityRole="header" style={{ fontSize: typography.size.heading }}>
                 Historique
               </Text>
-              <Text>Ordre et dates fournis par le serveur.</Text>
+              <Text>Du plus récent au plus ancien.</Text>
             </View>
           }
           ListEmptyComponent={
@@ -2063,11 +2142,11 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
                 <Text>
                   {item.quantity} {unit}
                 </Text>
-                <Text>{new Date(item.occurredAt).toLocaleString()}</Text>
+                <Text>{formatCustomerDate(item.occurredAt, locale)}</Text>
                 {item.source.kind === 'ADJUSTMENT' ? (
                   <Text>
                     Source : activité {item.source.activityKind === 'PURCHASE' ? 'achat' : 'visite'}{' '}
-                    du {new Date(item.source.activityOccurredAt).toLocaleString()} · quantité
+                    du {formatCustomerDate(item.source.activityOccurredAt, locale)} · quantité
                     initiale {item.source.originalQuantity}.
                   </Text>
                 ) : null}
@@ -2100,15 +2179,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
   if (session && screen === 'qr') {
     const usable = qrTokenIsUsable(qrToken, clock);
     return (
-      <View
-        style={{
-          backgroundColor: colors.background,
-          flex: 1,
-          gap: spacing.lg,
-          justifyContent: 'center',
-          padding: spacing.xl,
-        }}
-      >
+      <Screen centered>
         <Text
           accessibilityRole="header"
           style={{ color: colors.textPrimary, fontSize: typography.size.heading }}
@@ -2161,7 +2232,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
           variant="secondary"
           onPress={() => setScreen('home')}
         />
-      </View>
+      </Screen>
     );
   }
 
@@ -2275,14 +2346,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
 
   if (session && screen === 'join' && selectedMerchant) {
     return (
-      <View
-        style={{
-          backgroundColor: colors.background,
-          flex: 1,
-          gap: spacing.lg,
-          padding: spacing.xl,
-        }}
-      >
+      <Screen>
         <Text
           accessibilityRole="header"
           style={{ color: colors.textPrimary, fontSize: typography.size.heading }}
@@ -2322,7 +2386,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
           variant="secondary"
           onPress={() => setScreen('discover')}
         />
-      </View>
+      </Screen>
     );
   }
 
@@ -2331,7 +2395,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
       {session ? (
         <FlatList<CustomerContent>
           testID="customer-content-list"
-          accessibilityLabel="Catalogue et droits du Customer"
+          accessibilityLabel="Récompenses et réservations"
           style={{ flex: 1 }}
           contentContainerStyle={{ gap: 12, padding: 24 }}
           data={content}
@@ -2380,9 +2444,9 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
                   />
                   {pendingIntent ? (
                     <>
-                      <Text>Une réservation incertaine est enregistrée sur cet appareil.</Text>
+                      <Text>Une réservation n’est pas confirmée.</Text>
                       <Button
-                        title="Reprendre la réservation incertaine"
+                        title="Reprendre la réservation"
                         disabled={loading !== null}
                         onPress={() =>
                           void reserve(
@@ -2393,7 +2457,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
                         }
                       />
                       <Button
-                        title="Abandonner l’intention incertaine"
+                        title="Ne pas reprendre"
                         disabled={loading !== null}
                         onPress={() => void abandonPendingIntent()}
                       />
@@ -2404,7 +2468,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
                       <Text>Droit sélectionné : {selectedGrant.name}</Text>
                       <Text>
                         Version {selectedGrant.rewardVersion} · {selectedGrant.costUnits}{' '}
-                        {selectedGrant.unit}
+                        {loyaltyUnitLabel(selectedGrant.unit)}
                       </Text>
                       <Text>{selectedGrant.description}</Text>
                       <Text>
@@ -2433,7 +2497,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
           }
           renderItem={({ item: entry }) =>
             entry.kind === 'reward' ? (
-              <View accessible accessibilityLabel={`Récompense ${entry.item.name}`}>
+              <View style={{ gap: spacing.sm }}>
                 <Text accessibilityRole="header">{entry.item.name}</Text>
                 <Text>
                   {selectedGrant?.rewardId === entry.item.rewardId
@@ -2445,8 +2509,8 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
                     ? selectedGrant.costUnits
                     : entry.item.costUnits}{' '}
                   {selectedGrant?.rewardId === entry.item.rewardId
-                    ? selectedGrant.unit
-                    : entry.item.unit}
+                    ? loyaltyUnitLabel(selectedGrant.unit)
+                    : loyaltyUnitLabel(entry.item.unit)}
                 </Text>
                 <Text>
                   Version{' '}
@@ -2501,11 +2565,12 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
                 ))}
               </View>
             ) : entry.kind === 'benefit' ? (
-              <View accessible accessibilityLabel={`Droit ${entry.item.name}`}>
+              <View style={{ gap: spacing.sm }}>
                 <Text accessibilityRole="header">{entry.item.name}</Text>
                 <Text>{entry.item.description}</Text>
                 <Text>
-                  Version {entry.item.rewardVersion} · {entry.item.costUnits} {entry.item.unit}
+                  Version {entry.item.rewardVersion} · {entry.item.costUnits}{' '}
+                  {loyaltyUnitLabel(entry.item.unit)}
                 </Text>
                 <Text>
                   Conditions :{' '}
@@ -2513,15 +2578,15 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
                     ? 'toujours'
                     : entry.item.conditions.summary}
                 </Text>
-                <Text>Attribué le {new Date(entry.item.grantedAt).toLocaleString()}</Text>
+                <Text>Attribué le {formatCustomerDate(entry.item.grantedAt, locale)}</Text>
                 <Text>
                   {entry.item.expiresAt
-                    ? `Échéance ${new Date(entry.item.expiresAt).toLocaleString()}`
+                    ? `Échéance ${formatCustomerDate(entry.item.expiresAt, locale)}`
                     : 'Sans échéance'}
                 </Text>
                 <Text>{rewardGrantValidityLabel(entry.item.validity)}</Text>
                 {entry.item.consumed ? <Text>Droit déjà utilisé</Text> : null}
-                <Text>La validité ne garantit ni le stock ni une future réservation.</Text>
+                <Text>Sous réserve du stock en magasin.</Text>
                 {entry.item.validity === 'VALID' && entry.item.consumed !== true ? (
                   <Button
                     title="Choisir un magasin pour ce droit"
@@ -2536,13 +2601,14 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
                 ) : null}
               </View>
             ) : (
-              <View accessible accessibilityLabel={`Réservation ${entry.item.rewardName}`}>
+              <View style={{ gap: spacing.sm }}>
                 <Text accessibilityRole="header">{entry.item.rewardName}</Text>
                 <Text>
-                  {entry.item.storeName} · {entry.item.costUnits} {entry.item.unit}
+                  {entry.item.storeName} · {entry.item.costUnits}{' '}
+                  {loyaltyUnitLabel(entry.item.unit)}
                 </Text>
-                <Text>État serveur : {redemptionState(entry.item)}</Text>
-                <Text>Échéance : {new Date(entry.item.expiresAt).toLocaleString()}</Text>
+                <Text>Réservation {redemptionStateLabel(entry.item)}</Text>
+                <Text>Échéance : {formatCustomerDate(entry.item.expiresAt, locale)}</Text>
                 {redemptionState(entry.item) === 'RESERVED' && entry.item.fulfillmentNonce ? (
                   <Text selectable>Code de remise : {entry.item.fulfillmentNonce}</Text>
                 ) : null}
@@ -2550,7 +2616,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
                   <Text>
                     Avantage remis
                     {entry.item.fulfilledAt
-                      ? ` le ${new Date(entry.item.fulfilledAt).toLocaleString()}`
+                      ? ` le ${formatCustomerDate(entry.item.fulfilledAt, locale)}`
                       : ''}
                     .
                   </Text>
@@ -2563,7 +2629,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
                   />
                 ) : null}
                 <Button
-                  title="Actualiser l’état serveur"
+                  title="Actualiser la réservation"
                   disabled={loading !== null}
                   onPress={() => void loadRedemptions()}
                 />
@@ -2588,20 +2654,11 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
               ) : null}
               <Button title="Se déconnecter" onPress={() => void signOut()} />
               <Text>{message}</Text>
-              <Text>Retour d’authentification : {redirectUri}</Text>
             </View>
           }
         />
       ) : (
-        <View
-          style={{
-            backgroundColor: colors.background,
-            flex: 1,
-            justifyContent: 'center',
-            gap: spacing.md,
-            padding: spacing.xl,
-          }}
-        >
+        <Screen centered>
           <Text
             accessibilityRole="header"
             style={{ color: colors.textPrimary, fontSize: typography.size.display }}
@@ -2611,25 +2668,40 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
           <Text style={{ color: colors.textSecondary }}>
             Retrouvez toutes vos fidélités sans mélanger les enseignes.
           </Text>
-          <DesignButton
-            label="Se connecter avec AuthKit"
-            disabled={!request}
-            onPress={() => void signIn()}
-          />
-          <TextField
-            label="Adresse email de récupération"
-            autoCapitalize="none"
-            keyboardType="email-address"
-            onChangeText={setEmail}
-            placeholder="email@example.com"
-            value={email}
-          />
-          <DesignButton
-            label="Récupérer mon compte"
-            variant="secondary"
-            disabled={!email}
-            onPress={() => void recover()}
-          />
+          {restoration === 'PENDING' ? (
+            <LoadingState title="Ouverture de Fideleo" />
+          ) : restoration === 'FAILED' ? (
+            <>
+              <DesignButton label="Réessayer" onPress={() => void restoreSession()} />
+              <DesignButton
+                label="Utiliser un autre compte"
+                variant="secondary"
+                onPress={() => void signOut()}
+              />
+            </>
+          ) : (
+            <>
+              <DesignButton
+                label="Se connecter"
+                disabled={!request}
+                onPress={() => void signIn()}
+              />
+              <TextField
+                label="Adresse email de récupération"
+                autoCapitalize="none"
+                keyboardType="email-address"
+                onChangeText={setEmail}
+                placeholder="email@example.com"
+                value={email}
+              />
+              <DesignButton
+                label="Récupérer mon compte"
+                variant="secondary"
+                disabled={!email}
+                onPress={() => void recover()}
+              />
+            </>
+          )}
           <Feedback
             tone={
               message.includes('refusée') || message.includes('Impossible')
@@ -2639,13 +2711,24 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
           >
             {message}
           </Feedback>
-        </View>
+        </Screen>
       )}
     </View>
   );
 }
 
 export default function App() {
+  // Les bords (encoche, barre d'état, barre de gestes) ne recouvrent jamais le contenu.
+  return (
+    <SafeAreaProvider>
+      <SafeAreaView style={{ backgroundColor: colors.background, flex: 1 }}>
+        <CustomerApp />
+      </SafeAreaView>
+    </SafeAreaProvider>
+  );
+}
+
+function CustomerApp() {
   try {
     const config = readCustomerAuthConfig({
       EXPO_PUBLIC_API_URL: process.env.EXPO_PUBLIC_API_URL,
@@ -2658,7 +2741,7 @@ export default function App() {
       <View style={{ flex: 1, justifyContent: 'center', padding: spacing.xl }}>
         <ErrorState
           title="Application indisponible"
-          description="La configuration publique Customer AuthKit est requise."
+          description="Cette version de l’application n’est pas configurée."
         />
       </View>
     );

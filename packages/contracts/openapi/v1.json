@@ -461,6 +461,7 @@
             }
           },
           "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "503": { "$ref": "#/components/responses/IdentityProviderProblem" },
           "422": {
             "description": "Code ou verifier mal formé",
             "x-fideleo-error-codes": ["VALIDATION_FAILED"],
@@ -505,6 +506,7 @@
             }
           },
           "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "503": { "$ref": "#/components/responses/IdentityProviderProblem" },
           "422": {
             "description": "Refresh token mal formé",
             "x-fideleo-error-codes": ["VALIDATION_FAILED"],
@@ -2938,6 +2940,47 @@
         }
       }
     },
+    "/business/memberships/{membershipId}/activities": {
+      "get": {
+        "operationId": "listBusinessCorrectableActivities",
+        "summary": "Liste les 20 derniers gains d'une adhésion et ce qui peut encore en être annulé (FID-104)",
+        "description": "Réservé aux rôles OWNER et MANAGER avec loyalty.adjust. Un Manager limité à certains magasins ne voit que leurs gains. remainingQuantity vaut 0 quand le gain est entièrement compensé.",
+        "security": [{ "workOsBearer": [] }],
+        "x-fideleo-audience": "staff",
+        "x-fideleo-permission": "loyalty.adjust",
+        "parameters": [
+          { "$ref": "#/components/parameters/BusinessTenantId" },
+          { "$ref": "#/components/parameters/MembershipId" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Gains du plus récent au plus ancien",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CorrectableActivityList" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "403": { "$ref": "#/components/responses/AuthorizationProblem" },
+          "404": {
+            "description": "Adhésion absente du commerce",
+            "x-fideleo-error-codes": ["MEMBERSHIP_NOT_FOUND"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "422": {
+            "description": "Identifiants invalides",
+            "x-fideleo-error-codes": ["VALIDATION_FAILED"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "503": { "$ref": "#/components/responses/IdentityProviderProblem" }
+        }
+      }
+    },
     "/business/activities": {
       "post": {
         "operationId": "recordBusinessActivity",
@@ -2995,7 +3038,7 @@
       "post": {
         "operationId": "recordBusinessLoyaltyAdjustment",
         "summary": "Compense un gain historique par un retour ou une correction",
-        "description": "Réservé au rôle MANAGER avec loyalty.adjust et le scope du magasin figé par l'Activity. Commit activity_reversal, DEBIT ledger et loyalty.adjusted dans une transaction PostgreSQL unique. La dette est dérivée du solde signé et available ne devient jamais négatif.",
+        "description": "Réservé aux rôles OWNER et MANAGER avec loyalty.adjust et le scope du magasin figé par l'Activity. Commit activity_reversal, DEBIT ledger et loyalty.adjusted dans une transaction PostgreSQL unique. La dette est dérivée du solde signé et available ne devient jamais négatif.",
         "security": [{ "workOsBearer": [] }],
         "parameters": [
           { "$ref": "#/components/parameters/BusinessTenantId" },
@@ -10985,6 +11028,43 @@
             "description": "Quantité métier positive bornée au bigint PostgreSQL; le DEBIT ledger porte son opposé signé"
           },
           "reason": { "type": "string", "minLength": 1, "maxLength": 500 }
+        },
+        "additionalProperties": false
+      },
+      "CorrectableActivityList": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "type": "object",
+              "required": [
+                "activityId",
+                "kind",
+                "source",
+                "storeId",
+                "storeName",
+                "occurredAt",
+                "unit",
+                "earnedQuantity",
+                "remainingQuantity"
+              ],
+              "properties": {
+                "activityId": { "type": "string", "format": "uuid" },
+                "kind": { "type": "string", "enum": ["VISIT", "PURCHASE"] },
+                "source": { "type": "string", "enum": ["STAFF", "POS"] },
+                "storeId": { "type": "string", "format": "uuid" },
+                "storeName": { "type": "string" },
+                "occurredAt": { "type": "string", "format": "date-time" },
+                "unit": { "$ref": "#/components/schemas/ProgramMode" },
+                "earnedQuantity": { "type": "string", "pattern": "^[1-9][0-9]*$" },
+                "remainingQuantity": { "type": "string", "pattern": "^(0|[1-9][0-9]*)$" }
+              },
+              "additionalProperties": false
+            }
+          }
         },
         "additionalProperties": false
       },

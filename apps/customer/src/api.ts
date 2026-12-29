@@ -3,6 +3,7 @@ import {
   type components,
   type FideleoApiClient,
 } from '@fideleo/api-client';
+import { customerFetch } from './customer-fetch';
 
 export type CustomerAuthentication = components['schemas']['CustomerAuthentication'];
 export type CustomerSession = components['schemas']['CustomerSession'];
@@ -59,7 +60,7 @@ export class GeneratedCustomerApi implements CustomerApi {
   private readonly client: FideleoApiClient;
 
   constructor(baseUrl: string) {
-    this.client = createFideleoApiClient({ baseUrl });
+    this.client = createFideleoApiClient({ baseUrl, fetch: customerFetch });
   }
 
   async exchange(
@@ -109,7 +110,7 @@ export class GeneratedCustomerApi implements CustomerApi {
     cursor?: string,
   ): Promise<CustomerMerchantList> {
     const { data, error } = await this.client.GET('/me/merchants', {
-      params: { query: { query, ...(cursor ? { cursor } : {}) } },
+      params: { query: { query, limit: 50, ...(cursor ? { cursor } : {}) } },
       headers: { authorization: `Bearer ${accessToken}` },
     });
     return successful(data, error, 'Customer merchant discovery');

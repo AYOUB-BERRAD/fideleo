@@ -1819,6 +1819,29 @@ export const loyaltyAdjustmentResponseSchema = z
   .strict();
 export type LoyaltyAdjustmentResponse = z.infer<typeof loyaltyAdjustmentResponseSchema>;
 
+export const correctableActivityListSchema = z
+  .object({
+    items: z
+      .array(
+        z
+          .object({
+            activityId: z.guid(),
+            kind: z.enum(['VISIT', 'PURCHASE']),
+            source: z.enum(['STAFF', 'POS']),
+            storeId: z.guid(),
+            storeName: z.string(),
+            occurredAt: z.iso.datetime(),
+            unit: programModeSchema,
+            earnedQuantity: positiveDecimalIntegerSchema,
+            remainingQuantity: nonNegativeDecimalIntegerSchema,
+          })
+          .strict(),
+      )
+      .max(20),
+  })
+  .strict();
+export type CorrectableActivityList = z.infer<typeof correctableActivityListSchema>;
+
 export function parseLoyaltyAdjustmentRequest(value: unknown): LoyaltyAdjustmentRequest {
   return loyaltyAdjustmentRequestSchema.parse(value);
 }

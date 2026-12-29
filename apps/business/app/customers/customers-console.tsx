@@ -7,6 +7,7 @@ import type {
   CustomerNotePage,
 } from '@fideleo/contracts';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { VisitCorrections } from './visit-corrections';
 
 async function read<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, { ...init, cache: 'no-store' });
@@ -217,6 +218,7 @@ function CustomerDetail({
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [reload, setReload] = useState(0);
+  const refreshing = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const base = `/customers/api/${encodeURIComponent(membershipId)}`;
   const query = `tenantId=${encodeURIComponent(tenantId)}`;
@@ -228,7 +230,9 @@ function CustomerDetail({
     setNotes(null);
     setError('');
     setBusy(true);
-    heading.current?.focus();
+    // Après une annulation, le résultat reste lu là où il s'affiche.
+    if (!refreshing.current) heading.current?.focus();
+    refreshing.current = false;
     void (async () => {
       try {
         const result = await read<Customer360Detail>(`${base}/customer-360?${query}`);
@@ -295,7 +299,7 @@ function CustomerDetail({
         Actualiser la fiche
       </button>
       <h2 ref={heading} tabIndex={-1}>
-        Customer 360
+        Fiche client
       </h2>
       {busy ? <p role="status">Chargement de la fiche…</p> : null}
       {error ? (
@@ -304,6 +308,14 @@ function CustomerDetail({
           <button onClick={() => setReload((value) => value + 1)}>Recharger la fiche</button>
         </>
       ) : null}
+      <VisitCorrections
+        tenantId={tenantId}
+        membershipId={membershipId}
+        onCorrected={() => {
+          refreshing.current = true;
+          setReload((value) => value + 1);
+        }}
+      />
       {detail ? (
         <>
           <section>

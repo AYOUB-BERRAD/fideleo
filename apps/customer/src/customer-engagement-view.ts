@@ -25,7 +25,7 @@ export function customerTierViewModel(
     benefits:
       tier.current?.benefits.map(
         (benefit) =>
-          `${translate(locale, 'rewardBenefit')} ${benefit.rewardVersionId}${
+          `${translate(locale, 'rewardBenefit')}${
             benefit.expiresAfterDays === null
               ? ` ${translate(locale, 'noConfiguredExpiry')}`
               : ` ${translate(locale, 'validFor')} ${benefit.expiresAfterDays} ${translate(locale, 'days')}`
@@ -84,9 +84,7 @@ export function customerChallengeViewModels(
           item.bonusUnits !== '0'
             ? `${translate(locale, 'plannedBonus')} : ${item.bonusUnits} ${translate(locale, 'units')}`
             : null,
-          item.rewardVersionId
-            ? `${translate(locale, 'plannedReward')} : ${item.rewardVersionId}`
-            : null,
+          item.rewardVersionId ? translate(locale, 'plannedReward') : null,
         ]
           .filter(Boolean)
           .join(' · ') || translate(locale, 'noConfiguredBonus'),

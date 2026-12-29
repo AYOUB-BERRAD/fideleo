@@ -400,6 +400,8 @@ export function OperationsConsole({
   const [activityResult, setActivityResult] = useState<ActivityResult | null>(null);
   /** Passage déjà enregistré pour la lecture en cours : elle ne sert plus qu'au retrait (FID-99). */
   const [visitRecorded, setVisitRecorded] = useState(false);
+  /** Fiche du client dont le passage vient d'être enregistré, pour l'annuler (FID-104). */
+  const [correctionHref, setCorrectionHref] = useState<string | null>(null);
   const [nonce, setNonce] = useState('');
   const [fulfillmentPending, setFulfillmentPending] = useState(false);
   const [fulfillmentMessage, setFulfillmentMessage] = useState('');
@@ -688,6 +690,11 @@ export function OperationsConsole({
         ...intent,
       });
       setActivityResult(result);
+      setCorrectionHref(
+        selectedContext && ['OWNER', 'MANAGER'].includes(selectedContext.role)
+          ? `/customers?tenantId=${selection.tenantId}&membershipId=${qrResolution.membershipId}`
+          : null,
+      );
       setActivityMessage('Passage enregistré. La carte du client est mise à jour.');
       setQrMessage('');
       // Récompense atteinte : la lecture reste ouverte pour la remettre sans rescanner la carte.
@@ -962,6 +969,11 @@ export function OperationsConsole({
                   Ajouté : {activityResult.earnedQuantity}{' '}
                   {activityResult.unit === 'POINTS' ? 'points' : 'passage(s)'} · Total :{' '}
                   {activityResult.balance}
+                </p>
+              ) : null}
+              {activityResult && correctionHref ? (
+                <p>
+                  Erreur de saisie ? <a href={correctionHref}>Annuler depuis la fiche du client</a>
                 </p>
               ) : null}
               {activityResult?.rewardReady ? (
