@@ -111,7 +111,7 @@ dépense, hold, expiration ou reconstruction n'est ajouté par FID-33.
 décimale bigint strictement positive et une `currency` ISO-4217 reconnue. La réponse sérialise gain
 et balance en chaînes décimales, expose la ProgramVersion figée et aucune PII Customer. Un second
 passage `STAFF` de la même Membership dans le même store à moins de 10 minutes répond 409
-`ACTIVITY_VISIT_TOO_SOON` (ADR-023 §7, proposé).
+`ACTIVITY_VISIT_TOO_SOON` (ADR-023 §7).
 
 Une même clé et un DTO canonique identique rejouent la réponse; une autre valeur produit
 `IDEMPOTENCY_KEY_REUSED`. Indépendamment, `(tenant,source,sourceRef)` survit aux nouvelles clés :
