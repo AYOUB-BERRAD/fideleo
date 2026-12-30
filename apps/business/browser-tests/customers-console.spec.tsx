@@ -95,6 +95,32 @@ test('B06 loads, searches, handles empty results and opens B07 using keyboard', 
   await expect(component.getByText('Aucun client ne correspond à votre recherche.')).toBeVisible();
 });
 
+test('the search fields sit under their labels, on one row on a computer (FID-105)', async ({
+  page,
+  mount,
+}) => {
+  await page.route(customersApi, (route) => route.fulfill({ json: list }));
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const component = await mount(
+    <div className="business-screen">
+      <CustomersConsoleStory />
+    </div>,
+  );
+  const box = async (locator: ReturnType<typeof component.getByLabel>) =>
+    (await locator.boundingBox())!;
+  const label = await box(component.getByText(/Recherche exacte/u));
+  const search = await box(component.getByLabel(/Recherche exacte/u));
+  const status = await box(component.getByLabel('Statut'));
+  const button = await box(component.getByRole('button', { name: 'Rechercher', exact: true }));
+  expect(Math.abs(search.x - label.x)).toBeLessThan(2);
+  expect(Math.abs(search.y - status.y)).toBeLessThan(2);
+  expect(Math.abs(search.y + search.height - (button.y + button.height))).toBeLessThan(4);
+  await page.setViewportSize({ width: 390, height: 800 });
+  const narrow = await box(component.getByLabel('Statut'));
+  expect(narrow.y).toBeGreaterThan(search.y + search.height);
+  expect(narrow.x + narrow.width).toBeLessThanOrEqual(390);
+});
+
 test('B06 shows forbidden and allows a retry after network failure', async ({ page, mount }) => {
   let calls = 0;
   await page.route(customersApi, async (route) => {

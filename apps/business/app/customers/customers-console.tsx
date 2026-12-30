@@ -118,27 +118,29 @@ export function CustomersConsole({
           event.preventDefault();
           void load();
         }}
-        className="context-form"
+        className="console-filters"
       >
-        <label htmlFor="customer-search">
+        <label>
           Recherche exacte{' '}
           {list?.access === 'MINIMAL'
             ? 'par identifiant d’adhésion'
             : 'par email ou identifiant d’adhésion'}
+          <input
+            id="customer-search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            maxLength={254}
+          />
         </label>
-        <input
-          id="customer-search"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          maxLength={254}
-        />
-        <label htmlFor="customer-status">Statut</label>
-        <select id="customer-status" value={status} onChange={(e) => setStatus(e.target.value)}>
-          <option value="">Tous</option>
-          <option value="ACTIVE">Active</option>
-          <option value="SUSPENDED">Suspendue</option>
-          <option value="CLOSED">Fermée</option>
-        </select>
+        <label>
+          Statut
+          <select id="customer-status" value={status} onChange={(e) => setStatus(e.target.value)}>
+            <option value="">Tous</option>
+            <option value="ACTIVE">Active</option>
+            <option value="SUSPENDED">Suspendue</option>
+            <option value="CLOSED">Fermée</option>
+          </select>
+        </label>
         <button disabled={busy} type="submit">
           Rechercher
         </button>
