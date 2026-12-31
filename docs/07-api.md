@@ -431,7 +431,7 @@ traduction arabe (`localizedHeader`, `localizedBody`, `localizedLabel`, `localiz
 null tant qu'Apple Wallet n'est pas configuré) : lien https chez Passinstance pour ajouter la carte
 à Apple Wallet. Aucun autre endpoint ne change.
 
-## FID-107 — liste de clients à inviter (ADR-025, proposé)
+## FID-107 — liste de clients à inviter (ADR-025, accepté)
 
 Staff, `memberships.manage`, accès « tous magasins » (propriétaire, managers).
 `GET /tenants/{tenantId}/customer-contacts?status=PENDING|INVITED|OPTED_OUT&cursor=` : `enabled`,
