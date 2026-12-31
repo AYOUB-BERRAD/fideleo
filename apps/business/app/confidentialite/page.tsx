@@ -20,6 +20,13 @@ export default function PrivacyPage() {
         <li>Votre anniversaire (jour et mois, jamais l’année), seulement si vous le donnez.</li>
         <li>Vos accords et vos retraits d’accord, avec leur date.</li>
       </ul>
+      <h2>Si un commerce vous a invité</h2>
+      <p>
+        Un commerce peut enregistrer le nom et le numéro de ses propres clients pour les inviter à
+        prendre leur carte. Il envoie lui-même le message. Ces données sont supprimées après 90
+        jours. Répondez STOP pour ne plus être invité : le commerce garde alors seulement votre
+        numéro, pour ne plus vous écrire.
+      </p>
       <h2>À quoi cela sert</h2>
       <ul>
         <li>Faire fonctionner votre carte : compter vos passages et remettre vos récompenses.</li>

@@ -1,0 +1,155 @@
+/* Inviter mes clients (FID-107), kit Essaouira. */
+.panel,
+.card {
+  display: grid;
+  gap: 16px;
+  min-inline-size: 0;
+}
+.card {
+  padding: 20px;
+  border: 1px solid #d3e0dd;
+  border-radius: 16px;
+  background: #fff;
+}
+.card h2,
+.card p {
+  margin: 0;
+}
+.hint {
+  color: #3d5557;
+  font-size: 14px;
+  max-inline-size: 68ch;
+}
+.field {
+  display: grid;
+  gap: 6px;
+  font-weight: 600;
+  min-inline-size: 0;
+}
+.field input,
+.field select,
+.field textarea {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-block-size: 44px;
+  padding: 10px 12px;
+  border: 1px solid #b7ccca;
+  border-radius: 10px;
+  background: #fff;
+  font: inherit;
+  font-weight: 400;
+}
+.columns {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+}
+.preview,
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.preview li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding-block: 6px;
+  border-block-end: 1px solid #d3e0dd;
+}
+.panel .check {
+  font-size: inherit;
+  font-weight: 400;
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+.check input {
+  flex-shrink: 0;
+  inline-size: 22px;
+  block-size: 22px;
+  min-block-size: 22px;
+}
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+/* .panel et la classe console-plain écartent les styles généraux de .business-screen. */
+.panel .tabs button {
+  min-block-size: 44px;
+  padding-inline: 16px;
+  border: 1px solid #b7ccca;
+  border-radius: 999px;
+  background: #fff;
+  color: #04191b;
+  font: inherit;
+  cursor: pointer;
+}
+.panel .tabs button[aria-pressed='true'] {
+  border-color: #04191b;
+  background: #04191b;
+  color: #fff;
+}
+.list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding-block: 12px;
+  border-block-end: 1px solid #d3e0dd;
+}
+.person > strong {
+  justify-self: start;
+}
+.person {
+  display: grid;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.person > span {
+  color: #3d5557;
+  font-size: 14px;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.invite {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 44px;
+  padding-inline: 18px;
+  border-radius: 999px;
+  background: #00838f;
+  color: #fff;
+  font-weight: 600;
+  text-decoration: none;
+}
+.panel .link {
+  min-block-size: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #006d77;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.panel .tabs button:not([aria-pressed='true']):hover {
+  background: #f2f7f4;
+}
+.panel .link:hover {
+  background: none;
+  color: #04191b;
+}
+.invite:focus-visible,
+.link:focus-visible,
+.tabs button:focus-visible {
+  outline: 3px solid #00838f;
+  outline-offset: 2px;
+}

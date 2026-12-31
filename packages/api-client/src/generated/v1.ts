@@ -1885,6 +1885,74 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/tenants/{tenantId}/customer-contacts': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Contacts importés à inviter, par statut (FID-107)
+     * @description Audience Staff. Requiert memberships.manage avec un accès tous magasins. 50 contacts par page, dans l’ordre du fichier.
+     */
+    get: operations['listCustomerContacts'];
+    put?: never;
+    post?: never;
+    /**
+     * Supprime tous les contacts importés, sauf les oppositions (FID-107)
+     * @description Audience Staff. Requiert memberships.manage avec un accès tous magasins. Une opposition est gardée sans nom.
+     */
+    delete: operations['clearCustomerContacts'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/tenants/{tenantId}/customer-contacts/{contactId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /**
+     * Supprime un contact importé (FID-107)
+     * @description Audience Staff. Requiert memberships.manage avec un accès tous magasins. Une opposition ne se supprime pas.
+     */
+    delete: operations['deleteCustomerContact'];
+    options?: never;
+    head?: never;
+    /**
+     * Note une invitation envoyée ou un refus (FID-107)
+     * @description Audience Staff. Requiert memberships.manage avec un accès tous magasins. OPTED_OUT est définitif et efface le nom.
+     */
+    patch: operations['updateCustomerContact'];
+    trace?: never;
+  };
+  '/tenants/{tenantId}/customer-contacts/imports': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Importe une liste de clients à inviter (FID-107)
+     * @description Audience Staff. Requiert memberships.manage avec un accès tous magasins. 500 contacts par demande, 5 000 par commerce, supprimés après 90 jours. Ne crée ni Customer, ni Membership, ni consentement. Exige l’attestation affichée au commerçant.
+     */
+    post: operations['importCustomerContacts'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/tenants/{tenantId}/directory': {
     parameters: {
       query?: never;
@@ -2527,6 +2595,9 @@ export interface components {
       | 'BIRTHDAY_CONSENT_REQUIRED'
       | 'WALLET_MESSAGE_TOO_SOON'
       | 'WALLET_MESSAGE_NO_AUDIENCE'
+      | 'CUSTOMER_IMPORT_DISABLED'
+      | 'CUSTOMER_CONTACT_LIMIT_REACHED'
+      | 'CUSTOMER_CONTACT_NOT_FOUND'
       | 'ONBOARDING_ALREADY_COMPLETED'
       | 'ONBOARDING_NOT_FOUND'
       | 'ONBOARDING_NOT_READY'
@@ -3338,6 +3409,49 @@ export interface components {
     CustomerCodeExchangeRequest: {
       code: string;
       codeVerifier: string;
+    };
+    CustomerContact: {
+      /** Format: date-time */
+      expiresAt: string | null;
+      /** Format: uuid */
+      id: string;
+      /** Format: date-time */
+      importedAt: string;
+      /** Format: date-time */
+      invitedAt: string | null;
+      name: string | null;
+      phone: string;
+      status: components['schemas']['CustomerContactStatus'];
+    };
+    CustomerContactImportRequest: {
+      /** @enum {string} */
+      attestationVersion: 'customer-import-v1';
+      contacts: {
+        name: string | null;
+        phone: string;
+      }[];
+    };
+    CustomerContactImportResult: {
+      added: number;
+      alreadyKnown: number;
+      optedOut: number;
+    };
+    CustomerContacts: {
+      counts: {
+        invited: number;
+        optedOut: number;
+        pending: number;
+      };
+      enabled: boolean;
+      items: components['schemas']['CustomerContact'][];
+      nextCursor: string | null;
+      /** Format: uuid */
+      tenantId: string;
+    };
+    /** @enum {string} */
+    CustomerContactStatus: 'PENDING' | 'INVITED' | 'OPTED_OUT';
+    CustomerContactUpdateRequest: {
+      status: components['schemas']['CustomerContactStatus'];
     };
     CustomerDataExport: {
       customer: {
@@ -10402,6 +10516,221 @@ export interface operations {
       412: components['responses']['CrmProblem412'];
       422: components['responses']['CrmProblem422'];
       503: components['responses']['CrmProblem503'];
+    };
+  };
+  listCustomerContacts: {
+    parameters: {
+      query?: {
+        cursor?: string;
+        status?: 'PENDING' | 'INVITED' | 'OPTED_OUT';
+      };
+      header?: never;
+      path: {
+        tenantId: components['parameters']['TenantId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Page de contacts */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CustomerContacts'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['AuthorizationProblem'];
+      /** @description Demande invalide */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      503: components['responses']['IdentityProviderProblem'];
+    };
+  };
+  clearCustomerContacts: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tenantId: components['parameters']['TenantId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Contacts supprimés */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['AuthorizationProblem'];
+      /** @description Demande invalide */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      503: components['responses']['IdentityProviderProblem'];
+    };
+  };
+  deleteCustomerContact: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        contactId: string;
+        tenantId: components['parameters']['TenantId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Contact supprimé */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['AuthorizationProblem'];
+      /** @description Contact inconnu, expiré ou opposé */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Demande invalide */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      503: components['responses']['IdentityProviderProblem'];
+    };
+  };
+  updateCustomerContact: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        contactId: string;
+        tenantId: components['parameters']['TenantId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CustomerContactUpdateRequest'];
+      };
+    };
+    responses: {
+      /** @description Contact mis à jour */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CustomerContact'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['AuthorizationProblem'];
+      /** @description Contact inconnu, expiré ou opposé */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Import fermé sur ce serveur */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Demande invalide */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      503: components['responses']['IdentityProviderProblem'];
+    };
+  };
+  importCustomerContacts: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tenantId: components['parameters']['TenantId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CustomerContactImportRequest'];
+      };
+    };
+    responses: {
+      /** @description Bilan de l’import */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CustomerContactImportResult'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['AuthorizationProblem'];
+      /** @description Import fermé sur ce serveur ou plafond de contacts atteint */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Demande invalide */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      503: components['responses']['IdentityProviderProblem'];
     };
   };
   readDirectorySettings: {

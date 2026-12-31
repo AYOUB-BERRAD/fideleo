@@ -18,7 +18,8 @@ un hébergeur.
   contient le seul compte opérateur et y exiger la double vérification. Se reconnecter et vérifier
   que le code est bien demandé, y compris par Google.
 - Google Wallet : accès en publication accordé.
-- Pages légales relues, déclaration CNDP faite.
+- Pages légales relues, déclaration CNDP faite. Garder `CUSTOMER_IMPORT_ENABLED=false` tant qu'elle ne
+  couvre pas l'import de listes de clients (ADR-025).
 
 ## 2. Première installation
 

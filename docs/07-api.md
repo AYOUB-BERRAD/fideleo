@@ -436,3 +436,16 @@ Wallet et les messages `addMessage` portent une seconde traduction, sous le code
 `POST /me/memberships/{membershipId}/wallet-card` renvoie en plus `appleWalletSaveUrl` (facultatif,
 null tant qu'Apple Wallet n'est pas configuré) : lien https chez Passinstance pour ajouter la carte
 à Apple Wallet. Aucun autre endpoint ne change.
+
+## FID-107 — liste de clients à inviter (ADR-025, accepté)
+
+Staff, `memberships.manage`, accès « tous magasins » (propriétaire, managers).
+`GET /tenants/{tenantId}/customer-contacts?status=PENDING|INVITED|OPTED_OUT&cursor=` : `enabled`,
+`counts`, 50 contacts par page dans l'ordre du fichier. `POST …/customer-contacts/imports` (corps strict
+`{ attestationVersion, contacts: [{ name, phone }] }`, 500 au plus) : 201 avec `added`, `alreadyKnown`,
+`optedOut` ; un numéro déjà connu n'est jamais ajouté deux fois. `PATCH …/customer-contacts/{contactId}`
+(`{ status }`) : `OPTED_OUT` est définitif et efface le nom. `DELETE …/{contactId}` et `DELETE
+…/customer-contacts` : 204, les refus sont gardés. Erreurs : 409 `CUSTOMER_IMPORT_DISABLED` (import et
+invitations fermés, valeur par défaut), 409 `CUSTOMER_CONTACT_LIMIT_REACHED` (5 000 par commerce), 404
+`CUSTOMER_CONTACT_NOT_FOUND`, 422 `VALIDATION_FAILED`. Aucun envoi par Fideleo ; suppression après 90
+jours par le worker.

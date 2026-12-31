@@ -12,6 +12,7 @@ import {
 import {
   PostgresCrmExportProcessor,
   PostgresCampaignPreparationProcessor,
+  PostgresCustomerContactPurger,
   PostgresEmailDeliveryRepository,
   PostgresLoyaltyExpirationProcessor,
   PostgresOutboxDeliveryRepository,
@@ -40,6 +41,7 @@ import {
   type WalletCardProvider,
   type WalletCardProviderKind,
 } from '@fideleo/domain';
+import { CustomerContactPurgePoller } from './customer-contact-purge-poller';
 import { EmailDeliveryPoller } from './communications-delivery-poller';
 import { LoyaltyExpirationPoller } from './expiration-poller';
 import { RedemptionExpirationPoller } from './redemption-expiration-poller';
@@ -151,6 +153,8 @@ async function bootstrap() {
     winbackScanMs: 15 * 60_000,
     winbackBatchSize: 500,
   });
+  // FID-107 : contacts importés supprimés après 90 jours (ADR-025).
+  const contactPurge = new CustomerContactPurgePoller(new PostgresCustomerContactPurger(pool));
   const observations = new PostgresWorkerObservabilityRepository(pool);
   const instanceId = randomUUID();
   let sequence = 0;
@@ -186,7 +190,10 @@ async function bootstrap() {
           const reminders = await walletReminders.processOnce();
           if (reminders.claimed !== 0 || reminders.enqueued !== 0)
             console.info(JSON.stringify({ code: 'WALLET_REMINDER_ITERATION', ...reminders }));
-          return dispatched.claimed + wallet.claimed + reminders.claimed;
+          const purgedContacts = await contactPurge.processOnce();
+          if (purgedContacts !== 0)
+            console.info(JSON.stringify({ code: 'CUSTOMER_CONTACTS_PURGED', purgedContacts }));
+          return dispatched.claimed + wallet.claimed + reminders.claimed + purgedContacts;
         },
         loyalty_expiration: async () => (await expirationPoller.processOnce()).claimedAccounts,
         redemption_expiration: async () => (await redemptionExpirationPoller.processOnce()).claimed,

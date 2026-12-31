@@ -72,6 +72,14 @@ const apiEnvironmentSchema = commonEnvironmentSchema.extend({
         .filter((subject) => subject.length > 0),
     )
     .pipe(z.array(z.string().regex(/^user_[A-Za-z0-9]{10,64}$/u)).max(20)),
+  /**
+   * FID-107 (ADR-025) : import d'une liste de clients et invitations. Fermé par défaut, à ouvrir
+   * seulement quand la déclaration CNDP couvre ce traitement.
+   */
+  CUSTOMER_IMPORT_ENABLED: z
+    .enum(['true', 'false', ''])
+    .default('false')
+    .transform((value) => value === 'true'),
 });
 
 const migrationEnvironmentSchema = z.object({
