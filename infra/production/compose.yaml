@@ -93,6 +93,7 @@ services:
       WORKOS_CUSTOMER_CLIENT_ID: ${WORKOS_CUSTOMER_CLIENT_ID:?}
       WORKOS_AUTHKIT_ISSUER: ${WORKOS_AUTHKIT_ISSUER:-https://api.workos.com}
       FIDELEO_PLATFORM_OPERATORS: ${FIDELEO_PLATFORM_OPERATORS:-}
+      CUSTOMER_IMPORT_ENABLED: ${CUSTOMER_IMPORT_ENABLED:-false}
     depends_on:
       migrate: { condition: service_completed_successfully }
       redis: { condition: service_healthy }

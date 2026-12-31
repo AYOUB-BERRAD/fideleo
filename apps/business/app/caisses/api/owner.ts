@@ -20,7 +20,8 @@ export async function ownerApiRequest(path: string, init: RequestInit = {}): Pro
     headers: { ...init.headers, authorization: `Bearer ${accessToken}` },
     cache: 'no-store',
   });
-  return new NextResponse(await response.text(), {
+  // Une réponse 204 n'accepte aucun corps, même vide.
+  return new NextResponse(response.status === 204 ? null : await response.text(), {
     status: response.status,
     headers: {
       'content-type': response.headers.get('content-type') ?? 'application/json',

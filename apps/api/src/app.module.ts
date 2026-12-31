@@ -73,6 +73,10 @@ import {
   WalletRemindersDependencies,
 } from './wallet-reminders.controller';
 import {
+  CustomerContactsController,
+  CustomerContactsDependencies,
+} from './customer-contacts.controller';
+import {
   StoreTerminalActivationsController,
   StoreTerminalAwareSessionAuthenticator,
   StoreTerminalDependencies,
@@ -267,6 +271,7 @@ export class AppModule {
         BusinessResultsController,
         WalletRemindersController,
         WalletMerchantMessagesController,
+        CustomerContactsController,
         TenantsController,
         StoresController,
         ProgramsController,
@@ -309,6 +314,7 @@ export class AppModule {
         PlatformDependencies,
         BusinessResultsDependencies,
         WalletRemindersDependencies,
+        CustomerContactsDependencies,
         StoreDependencies,
         StaffAuthorization,
         BusinessOperationContextDependencies,

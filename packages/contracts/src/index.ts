@@ -22,6 +22,7 @@ export * from './store-terminals';
 export * from './merchant-signup';
 export * from './platform';
 export * from './wallet-cards';
+export * from './customer-contacts';
 const hexColorSchema = z
   .string()
   .regex(/^#[0-9a-fA-F]{6}$/u)
@@ -1939,6 +1940,9 @@ export const apiErrorCodeValues = [
   'BIRTHDAY_CONSENT_REQUIRED',
   'WALLET_MESSAGE_TOO_SOON',
   'WALLET_MESSAGE_NO_AUDIENCE',
+  'CUSTOMER_IMPORT_DISABLED',
+  'CUSTOMER_CONTACT_LIMIT_REACHED',
+  'CUSTOMER_CONTACT_NOT_FOUND',
   'ONBOARDING_ALREADY_COMPLETED',
   'ONBOARDING_NOT_FOUND',
   'ONBOARDING_NOT_READY',
@@ -2125,6 +2129,9 @@ export const apiErrorStatuses = {
   BIRTHDAY_CONSENT_REQUIRED: [409],
   WALLET_MESSAGE_TOO_SOON: [409],
   WALLET_MESSAGE_NO_AUDIENCE: [409],
+  CUSTOMER_IMPORT_DISABLED: [409],
+  CUSTOMER_CONTACT_LIMIT_REACHED: [409],
+  CUSTOMER_CONTACT_NOT_FOUND: [404],
   ONBOARDING_ALREADY_COMPLETED: [409],
   ONBOARDING_NOT_FOUND: [404],
   ONBOARDING_NOT_READY: [409],

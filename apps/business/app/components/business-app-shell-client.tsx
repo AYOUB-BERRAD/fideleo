@@ -49,6 +49,7 @@ const navigation: Navigation = [
     label: 'Fidélité',
     items: [
       { href: '/rewards', label: 'Récompenses', icon: 'rewards' },
+      { href: '/invitations', label: 'Inviter mes clients', icon: 'customers' },
       { href: '/relances', label: 'Relances', icon: 'engagement' },
       { href: '/messages', label: 'Message aux clients', icon: 'engagement' },
       { href: '/avis-google', label: 'Avis Google', icon: 'customers' },

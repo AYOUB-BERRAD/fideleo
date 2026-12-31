@@ -34,6 +34,10 @@ export {
   type SetBirthdayResult,
 } from './wallet-reminders';
 export { PostgresMembershipRepository } from './memberships';
+export {
+  PostgresCustomerContactPurger,
+  PostgresCustomerContactRepository,
+} from './customer-contacts';
 export { PostgresCustomerMerchantDirectoryRepository } from './customer-merchants';
 export { PostgresCustomerLoyaltyHistoryRepository } from './customer-loyalty';
 export { PostgresConsentRepository } from './consents';
