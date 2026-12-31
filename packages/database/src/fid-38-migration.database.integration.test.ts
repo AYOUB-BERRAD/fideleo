@@ -111,6 +111,7 @@ describe('FID-38 Customer merchant directory migration upgrade from 0022', () =>
         '0061_fid_89_wallet_merchant_messages.sql',
         '0062_fid_99_production_readiness.sql',
         '0063_fid_103_loyalty_account_deadlock.sql',
+        '0064_fid_107_customer_contact_import.sql',
       ],
       pending: [],
     });

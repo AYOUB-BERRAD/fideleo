@@ -51,8 +51,8 @@ describe('FID-49 additive migration', () => {
             );
           }
           const result = await runMigrations(owner, directory);
-          expect(result.applied).toHaveLength(upgrade ? 19 : 63);
-          expect(result.applied.at(-1)).toBe('0063_fid_103_loyalty_account_deadlock.sql');
+          expect(result.applied).toHaveLength(upgrade ? 20 : 64);
+          expect(result.applied.at(-1)).toBe('0064_fid_107_customer_contact_import.sql');
           expect(await runMigrations(owner, directory)).toEqual({ applied: [], pending: [] });
           expect(await runMigrations(owner, directory, false)).toEqual({
             applied: [],
@@ -84,7 +84,7 @@ describe('FID-49 additive migration', () => {
             expect(
               (
                 await owner.query(
-                  "SELECT oid::regprocedure::text AS name,md5(pg_get_functiondef(oid)) AS digest FROM pg_proc WHERE pronamespace='public'::regnamespace AND prokind='f' AND proname<>'fideleo_ensure_loyalty_account' AND proname NOT LIKE 'fideleo%campaign%' AND proname NOT LIKE 'fideleo%email%' AND proname NOT LIKE 'fideleo%wallet_card%' AND proname NOT LIKE 'fideleo%terminal%' AND proname NOT LIKE 'fideleo%merchant_signup%' AND proname NOT LIKE 'fideleo_platform%' AND proname NOT LIKE 'fideleo%withdrawal%' AND proname NOT LIKE 'fideleo_business_results%' AND proname NOT LIKE 'fideleo%birthday%' AND proname NOT LIKE 'fideleo_wallet_consent%' AND proname NOT LIKE 'fideleo%merchant_message%' AND proname NOT IN ('fideleo_record_worker_observation','fideleo_worker_operational_health') ORDER BY oid::regprocedure::text",
+                  "SELECT oid::regprocedure::text AS name,md5(pg_get_functiondef(oid)) AS digest FROM pg_proc WHERE pronamespace='public'::regnamespace AND prokind='f' AND proname<>'fideleo_ensure_loyalty_account' AND proname NOT LIKE 'fideleo%campaign%' AND proname NOT LIKE 'fideleo%email%' AND proname NOT LIKE 'fideleo%wallet_card%' AND proname NOT LIKE 'fideleo%terminal%' AND proname NOT LIKE 'fideleo%merchant_signup%' AND proname NOT LIKE 'fideleo_platform%' AND proname NOT LIKE 'fideleo%withdrawal%' AND proname NOT LIKE 'fideleo_business_results%' AND proname NOT LIKE 'fideleo%birthday%' AND proname NOT LIKE 'fideleo_wallet_consent%' AND proname NOT LIKE 'fideleo%merchant_message%' AND proname NOT LIKE 'fideleo%customer_contact%' AND proname NOT IN ('fideleo_record_worker_observation','fideleo_worker_operational_health') ORDER BY oid::regprocedure::text",
                 )
               ).rows,
             ).toEqual(functions);

@@ -31,3 +31,4 @@ export * from './passinstance/card-provider';
 export * from './platform-console';
 export * from './business-results';
 export * from './wallet-reminders';
+export * from './customer-contacts';

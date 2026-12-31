@@ -74,8 +74,8 @@ describe('FID-46 additive migration', () => {
             }
           }
           const result = await runMigrations(owner, directory);
-          expect(result.applied.at(-1)).toBe('0063_fid_103_loyalty_account_deadlock.sql');
-          if (upgrade) expect(result.applied).toHaveLength(63 - upgrade);
+          expect(result.applied.at(-1)).toBe('0064_fid_107_customer_contact_import.sql');
+          if (upgrade) expect(result.applied).toHaveLength(64 - upgrade);
           if (previousTimelineDefinition) {
             expect(
               (

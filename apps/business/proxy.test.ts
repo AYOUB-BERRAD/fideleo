@@ -144,6 +144,12 @@ describe('Integrated public site, directory and protected Business boundary', ()
     ['GET', '/messages'],
     ['GET', '/messages/api'],
     ['POST', '/messages/api'],
+    // FID-107 : liste de clients à inviter derrière la session du commerçant.
+    ['GET', '/invitations'],
+    ['GET', '/invitations/api'],
+    ['POST', '/invitations/api'],
+    ['PATCH', '/invitations/api'],
+    ['DELETE', '/invitations/api'],
     // FID-92 : affiches QR derrière la session du commerçant.
     ['GET', '/affiches'],
     ['GET', '/affiches/11111111-1111-4111-8111-111111111111'],
@@ -232,6 +238,7 @@ describe('Integrated public site, directory and protected Business boundary', ()
     ['GET', '/resultats/api', terminalCookie],
     ['PUT', '/relances/api', terminalCookie],
     ['POST', '/messages/api', terminalCookie],
+    ['GET', '/invitations/api', terminalCookie],
     ['GET', '/operations/api/contexts', 'fideleo_terminal=not-a-credential'],
     ['POST', '/operations/api/qr', ''],
     ['PUT', '/operations/api/qr', terminalCookie],
