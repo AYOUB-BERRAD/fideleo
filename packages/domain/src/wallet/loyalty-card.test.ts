@@ -115,6 +115,26 @@ describe('buildWalletCardContent', () => {
     });
   });
 
+  it('carries the darija texts next to the Arabic ones (FID-106)', () => {
+    expect(buildWalletCardContent(source).darija).toEqual({
+      balanceLabel: 'الطوابع',
+      nextRewardLabel: 'Café offert · الطوابع اللي باقيين: 3',
+      nextRewardName: 'Café offert',
+      reviewLabel: 'عطينا رأيك على Google',
+    });
+    expect(buildWalletCardContent({ ...source, availableUnits: 12n }).darija.nextRewardLabel).toBe(
+      'Café offert: واجد',
+    );
+    expect(
+      buildWalletCardContent({
+        ...source,
+        mode: 'POINTS',
+        availableUnits: 1250n,
+        nextReward: { name: 'Dessert', costUnits: 1251n },
+      }).darija,
+    ).toMatchObject({ balanceLabel: 'النقط', nextRewardLabel: 'Dessert · النقط اللي باقيين: 1' });
+  });
+
   it('omits the QR on updates, where the raw code is no longer known', () => {
     expect(buildWalletCardContent({ ...source, cardCode: null }).barcode).toBeNull();
   });

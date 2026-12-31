@@ -425,6 +425,12 @@ version `wallet-marketing-v1-ar` (texte arabe du même consentement WALLET) : la
 texte réellement affiché. Les objets Google Wallet et les messages `addMessage` portent une
 traduction arabe (`localizedHeader`, `localizedBody`, `localizedLabel`, `localizedDescription`).
 
+## FID-106 — pages client et carte Wallet en darija (ADR-024, proposé)
+
+Aucun endpoint nouveau. `PUT /me/memberships/{membershipId}/wallet-consent` accepte en plus la
+version `wallet-marketing-v1-ary` (texte darija du même consentement WALLET). Les objets Google
+Wallet et les messages `addMessage` portent une seconde traduction, sous le code `ar-MA`.
+
 ## FID-91 — carte Apple Wallet via Passinstance (ADR-014 §9, accepté)
 
 `POST /me/memberships/{membershipId}/wallet-card` renvoie en plus `appleWalletSaveUrl` (facultatif,

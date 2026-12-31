@@ -120,6 +120,8 @@ export interface WalletCardContent {
    * affiche ; les noms saisis par le commerçant (commerce, récompense) restent tels quels.
    */
   arabic: WalletCardArabicTexts;
+  /** Darija en lettres arabes (FID-106, ADR-024), pour un téléphone réglé en arabe (Maroc). */
+  darija: WalletCardArabicTexts;
 }
 
 export interface WalletCardArabicTexts {
@@ -130,17 +132,22 @@ export interface WalletCardArabicTexts {
   reviewLabel: string;
 }
 
-/** Textes fixes de la carte, en français puis en arabe (FID-90). */
+/** Textes fixes de la carte, en français, arabe (FID-90) et darija (FID-106). */
 export const walletCardLabels = Object.freeze({
-  stamps: { fr: 'Carte', ar: 'البطاقة' },
-  nextReward: { fr: 'Prochaine récompense', ar: 'المكافأة القادمة' },
-  withdrawalCode: { fr: 'Code de retrait', ar: 'رمز الاستلام' },
-  noWithdrawal: { fr: 'Pas de récompense à retirer', ar: 'لا توجد مكافأة للاستلام' },
+  stamps: { fr: 'Carte', ar: 'البطاقة', ary: 'الكارط' },
+  nextReward: { fr: 'Prochaine récompense', ar: 'المكافأة القادمة', ary: 'الكادو الجاي' },
+  withdrawalCode: { fr: 'Code de retrait', ar: 'رمز الاستلام', ary: 'كود الكادو' },
+  noWithdrawal: {
+    fr: 'Pas de récompense à retirer',
+    ar: 'لا توجد مكافأة للاستلام',
+    ary: 'ما كاين حتى كادو دابا',
+  },
 });
 
 /** Texte du lien d'avis : une invitation, sans promesse ni contrepartie (RG-13). */
 export const walletCardReviewLabel = 'Donner votre avis sur Google';
 export const walletCardReviewLabelArabic = 'شارك رأيك على Google';
+export const walletCardReviewLabelDarija = 'عطينا رأيك على Google';
 
 function invalid(message: string): never {
   throw new WalletCardError('WALLET_CARD_INVALID', message);
@@ -251,6 +258,7 @@ export function buildWalletCardContent(source: WalletCardSource): WalletCardCont
   let rewardAvailable = false;
   let nextRewardLabel: string | null = null;
   let nextRewardLabelArabic: string | null = null;
+  let nextRewardLabelDarija: string | null = null;
   let rewardName: string | null = null;
   if (reward !== null) {
     rewardName = text(reward.name, 'nextReward.name', 120);
@@ -274,6 +282,12 @@ export function buildWalletCardContent(source: WalletCardSource): WalletCardCont
         ? `${rewardName}: متاحة`
         : `${rewardName} · ${
             source.mode === 'VISITS' ? 'الطوابع المتبقية' : 'النقاط المتبقية'
+          }: ${formatUnits(missing)}`;
+    nextRewardLabelDarija =
+      missing <= 0n
+        ? `${rewardName}: واجد`
+        : `${rewardName} · ${
+            source.mode === 'VISITS' ? 'الطوابع اللي باقيين' : 'النقط اللي باقيين'
           }: ${formatUnits(missing)}`;
   }
 
@@ -315,6 +329,12 @@ export function buildWalletCardContent(source: WalletCardSource): WalletCardCont
       nextRewardName: rewardName,
       reviewLabel: walletCardReviewLabelArabic,
     },
+    darija: {
+      balanceLabel: source.mode === 'VISITS' ? 'الطوابع' : 'النقط',
+      nextRewardLabel: nextRewardLabelDarija,
+      nextRewardName: rewardName,
+      reviewLabel: walletCardReviewLabelDarija,
+    },
   };
 }
 
@@ -343,6 +363,8 @@ export interface WalletCardNotifyCommand {
     body: string;
     /** Version arabe, affichée par un téléphone réglé en arabe (FID-90). */
     arabic?: { header: string; body: string };
+    /** Version darija, pour un téléphone réglé en arabe (Maroc) (FID-106). */
+    darija?: { header: string; body: string };
     displayFrom: Date;
     displayUntil: Date;
   };

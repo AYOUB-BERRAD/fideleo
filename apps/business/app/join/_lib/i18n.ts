@@ -1,12 +1,14 @@
 /**
- * Langue des pages client (FID-90, ADR-022) : français ou arabe. Le choix explicite (`?langue=`)
- * l'emporte ; sinon la première langue du navigateur ; sinon le français.
+ * Langue des pages client (FID-90, ADR-022 ; darija : FID-106, ADR-024) : français, darija
+ * (`ary`, code ISO 639-3 de l'arabe marocain, en lettres arabes) ou arabe standard. Le choix
+ * explicite (`?langue=`) l'emporte ; sinon la première langue du navigateur (arabe du Maroc =
+ * darija) ; sinon le français.
  */
-export const joinLanguages = ['fr', 'ar'] as const;
+export const joinLanguages = ['fr', 'ary', 'ar'] as const;
 export type JoinLanguage = (typeof joinLanguages)[number];
 
 export function isJoinLanguage(value: unknown): value is JoinLanguage {
-  return value === 'fr' || value === 'ar';
+  return (joinLanguages as readonly unknown[]).includes(value);
 }
 
 export function pickJoinLanguage(
@@ -15,23 +17,46 @@ export function pickJoinLanguage(
 ): JoinLanguage {
   if (isJoinLanguage(requested)) return requested;
   const first = acceptLanguage?.split(',')[0]?.trim().toLowerCase() ?? '';
+  if (first === 'ary' || first.startsWith('ary-') || first === 'ar-ma') return 'ary';
   return first === 'ar' || first.startsWith('ar-') ? 'ar' : 'fr';
 }
 
 /** Ajoute la langue au chemin quand ce n'est pas le français (le défaut). */
 export function withJoinLanguage(path: string, language: JoinLanguage | undefined): string {
-  if (language !== 'ar') return path;
-  return `${path}${path.includes('?') ? '&' : '?'}langue=ar`;
+  if (!language || language === 'fr') return path;
+  return `${path}${path.includes('?') ? '&' : '?'}langue=${language}`;
 }
 
 /** Version du texte de consentement WALLET réellement affiché, enregistrée comme preuve. */
 export function walletConsentVersion(language: JoinLanguage | undefined): string {
-  return language === 'ar' ? 'wallet-marketing-v1-ar' : 'wallet-marketing-v1';
+  return language && language !== 'fr' ? `wallet-marketing-v1-${language}` : 'wallet-marketing-v1';
 }
+
+/** Nom de chaque langue, écrit dans cette langue (boutons de changement). */
+export const joinLanguageNames: Record<JoinLanguage, string> = {
+  fr: 'Français',
+  ary: 'الدارجة',
+  ar: 'العربية',
+};
+
+// Noms des mois en usage au Maroc, communs à la darija et à l'arabe.
+const moroccanMonths = [
+  'يناير',
+  'فبراير',
+  'مارس',
+  'أبريل',
+  'ماي',
+  'يونيو',
+  'يوليوز',
+  'غشت',
+  'شتنبر',
+  'أكتوبر',
+  'نونبر',
+  'دجنبر',
+] as const;
 
 export interface JoinTexts {
   direction: 'ltr' | 'rtl';
-  switchLabel: string;
   thisMerchant: string;
   tagline: string;
   title: (merchant: string) => string[];
@@ -66,7 +91,6 @@ export interface JoinTexts {
 export const joinTexts: Record<JoinLanguage, JoinTexts> = {
   fr: {
     direction: 'ltr',
-    switchLabel: 'العربية',
     thisMerchant: 'ce commerce',
     tagline: 'sans appli, en quelques secondes',
     title: (merchant) => ['Ta carte', 'fidélité', merchant],
@@ -119,9 +143,47 @@ export const joinTexts: Record<JoinLanguage, JoinTexts> = {
       'L’ajout au Wallet arrive bientôt. En attendant, garde ce code : le caissier peut le saisir.',
     appleSoon: 'Apple Wallet : bientôt disponible.',
   },
+  ary: {
+    direction: 'rtl',
+    thisMerchant: 'هاد المحل',
+    tagline: 'بلا تطبيق، فشي ثواني',
+    title: (merchant) => ['الكارط', 'ديال الوفاء', merchant],
+    lead: 'تسجّل باش تصاوب الكارط ديالك. غادي تلقاها فأي تيليفون.',
+    errors: {
+      connexion: 'الدخول تلغى ولا سالا الوقت ديالو. تقدر تعاود تجرّب.',
+      indisponible: 'الخدمة واقفة دابا. عاود جرّب من بعد شوية.',
+      ferme: 'هاد المحل ما كيقبلش كارطات جداد دابا.',
+    },
+    optional: 'ماشي ضروري',
+    walletConsent:
+      'كنقبل توصلني على الكارط ديالي فـ Wallet الميساجات ديال هاد المحل، ومنها ميساج فعيد الميلاد ديالي.',
+    birthday: 'عيد الميلاد ديالي',
+    day: 'النهار',
+    month: 'الشهر',
+    dayLabel: 'نهار عيد الميلاد ديالي',
+    monthLabel: 'شهر عيد الميلاد ديالي',
+    months: moroccanMonths,
+    optInNote:
+      'كنحتافظو بيه غير إلا وافقتي، وعمرو ما كيبان لمول المحل. تقدر ترجع فالموافقة ديالك فأي وقت.',
+    withdraw: 'كنت وافقت من قبل وبغيت نحيّد الموافقة ديالي.',
+    withdrawn: 'صافي: ما غاديش يبقاو يوصلوك الميساجات ديال هاد المحل على الكارط ديالك.',
+    google: 'كمّل بـ Google',
+    apple: 'كمّل بـ Apple',
+    email: 'صيفطو ليا كود فالإيميل',
+    fine: (merchant) =>
+      `المعلومات ديالك كنستعملوها باش نسيّرو الكارط ديالك عند ${merchant}. حتى عرض ما غادي يوصلك بلا موافقتك.`,
+    privacy: 'الخصوصية',
+    welcome: 'مرحبا بيك',
+    readyTitle: ['الكارط ديالك', 'واجدة'],
+    readyLead: 'زيدها فالتيليفون ديالك. ورّيها فلاكيس كل مرة تجي، واخا ما يكونش عندك الأنترنيت.',
+    cardCode: 'كود الكارط',
+    addGoogle: 'زيدها فـ Google Wallet',
+    addApple: 'زيدها فـ Apple Wallet',
+    walletSoon: 'قريب غادي تقدر تزيدها فـ Wallet. دابا احتافظ بهاد الكود: مول لاكيس يقدر يدخّلو.',
+    appleSoon: 'Apple Wallet: قريب.',
+  },
   ar: {
     direction: 'rtl',
-    switchLabel: 'Français',
     thisMerchant: 'هذا المتجر',
     tagline: 'بدون تطبيق، في ثوانٍ',
     title: (merchant) => ['بطاقة', 'الوفاء', merchant],
@@ -139,21 +201,7 @@ export const joinTexts: Record<JoinLanguage, JoinTexts> = {
     month: 'الشهر',
     dayLabel: 'يوم عيد ميلادي',
     monthLabel: 'شهر عيد ميلادي',
-    // Noms des mois en usage au Maroc.
-    months: [
-      'يناير',
-      'فبراير',
-      'مارس',
-      'أبريل',
-      'ماي',
-      'يونيو',
-      'يوليوز',
-      'غشت',
-      'شتنبر',
-      'أكتوبر',
-      'نونبر',
-      'دجنبر',
-    ],
+    months: moroccanMonths,
     optInNote: 'لا نحتفظ به إلا بموافقتك، ولا يُعرض على التاجر أبدًا. يمكنك سحب موافقتك في أي وقت.',
     withdraw: 'سبق أن وافقت وأريد سحب موافقتي.',
     withdrawn: 'تم: لن تصلك بعد الآن رسائل هذا التاجر على بطاقتك.',

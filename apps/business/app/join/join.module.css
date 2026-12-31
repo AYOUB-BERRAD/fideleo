@@ -16,7 +16,7 @@
   font-family: Inter, system-ui, sans-serif;
   position: relative;
 }
-/* Arabe (FID-90) : Cairo, comme le kit ; pas de capitales ni d'écriture manuscrite latine. */
+/* Arabe (FID-90) et darija (FID-106) : Cairo, comme le kit ; pas de capitales ni d'écriture manuscrite latine. */
 .screen[dir='rtl'] {
   font-family: Cairo, Tahoma, sans-serif;
 }
@@ -32,11 +32,15 @@
   padding: 2px 14px 4px;
   transform: rotate(3deg);
 }
-.language {
+.languages {
   position: absolute;
   top: 14px;
   inset-inline-end: 14px;
   z-index: 1;
+  display: flex;
+  gap: 6px;
+}
+.language {
   min-height: 32px;
   display: inline-flex;
   align-items: center;
@@ -48,6 +52,7 @@
   font-weight: 600;
   text-decoration: none;
 }
+.language:lang(ary),
 .language:lang(ar) {
   font-family: Cairo, Tahoma, sans-serif;
 }
@@ -61,7 +66,8 @@
 .hero {
   background: var(--turquoise);
   color: #fff;
-  padding: 20px 20px 28px;
+  /* Les boutons de langue (FID-106) occupent le haut : un nom long ne passe pas dessous. */
+  padding: 58px 20px 28px;
   display: flex;
   flex-direction: column;
   gap: 18px;

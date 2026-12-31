@@ -4,6 +4,7 @@ import { fetchJoinStore, isStoreId, type JoinStore } from '../_lib/api';
 import { readJoinConfig } from '../_lib/config';
 import { joinTexts, pickJoinLanguage, withJoinLanguage } from '../_lib/i18n';
 import { ExclusiveChoices } from '../exclusive-choices';
+import { LanguageSwitch } from '../language-switch';
 import { monogram } from '../_lib/monogram';
 import styles from '../join.module.css';
 
@@ -43,15 +44,13 @@ export default async function JoinPage({ params, searchParams }: Props) {
       ? t.errors[errorKey as keyof typeof t.errors]
       : undefined;
   const name = store?.tenantName ?? t.thisMerchant;
-  const other = language === 'ar' ? 'fr' : 'ar';
-  const switchHref = `/join/${storeId}?langue=${other}${errorKey ? `&erreur=${encodeURIComponent(errorKey)}` : ''}`;
+  const switchHref = (other: string) =>
+    `/join/${storeId}?langue=${other}${errorKey ? `&erreur=${encodeURIComponent(errorKey)}` : ''}`;
   const title = t.title(store?.tenantName ?? '');
 
   return (
     <main className={styles.screen} lang={language} dir={t.direction}>
-      <a className={styles.language} href={switchHref} lang={other} hrefLang={other}>
-        {t.switchLabel}
-      </a>
+      <LanguageSwitch current={language} href={switchHref} />
       <header className={styles.hero}>
         <div className={styles.merchant}>
           <div className={styles.monogram} aria-hidden="true">
