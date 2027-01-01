@@ -12,8 +12,9 @@ import {
  * Adaptateur Apple Wallet via Passinstance (FID-91, ADR-014 §9).
  *
  * Passinstance signe et héberge la carte Apple (.pkpass) et envoie les mises à jour aux
- * téléphones. Fideleo crée ou met à jour la carte par son identifiant externe `card-<uuid>`, avec
- * un modèle préparé dans le studio Passinstance qui lit les attributs ci-dessous. Aucune donnée
+ * téléphones. Fideleo cherche la carte par son identifiant externe `card-<uuid>`, la modifie si elle
+ * existe et la crée sinon, avec un modèle du studio Passinstance qui lit les attributs ci-dessous.
+ * L'API refuse (422) toute propriété inconnue : n'envoyer que les champs documentés. Aucune donnée
  * de contact du client n'est envoyée. La clé d'API n'apparaît dans aucune erreur.
  */
 
@@ -75,7 +76,8 @@ export class PassinstanceCardProvider implements WalletCardProvider {
       holderName: content.holderDisplayName ?? '',
       balanceLabel: content.balanceLabel,
       balanceLabelAr: content.arabic.balanceLabel,
-      balance: content.balanceValue,
+      // `balance` est un nom réservé par Passinstance (solde prépayé) : ne pas l'utiliser.
+      balanceValue: content.balanceValue,
       stamps,
       stampsLabel: walletCardLabels.stamps.fr,
       stampsLabelAr: walletCardLabels.stamps.ar,
@@ -94,24 +96,12 @@ export class PassinstanceCardProvider implements WalletCardProvider {
     };
   }
 
-  /** Corps de création ou de mise à jour. Le QR n'est envoyé que s'il est connu (émission). */
-  passBody(content: WalletCardContent): Record<string, unknown> {
+  /** Affichage de la carte : champs acceptés à la création comme à la modification. */
+  updateBody(content: WalletCardContent): Record<string, unknown> {
     return {
-      templateId: this.config.templateId,
-      externalId: content.cardId,
-      organizationName: content.merchantName,
       backgroundColor: content.brandColor,
       foregroundColor: '#FFFFFF',
-      labelColor: '#FFFFFF',
       attributes: this.attributes(content),
-      ...(content.barcode
-        ? {
-            barcode: {
-              value: content.barcode.value,
-              alternativeText: content.barcode.alternateText,
-            },
-          }
-        : {}),
       // Notification « à proximité » (FID-84) : Apple accepte jusqu'à 10 positions.
       locations: content.storeLocations.map(({ latitude, longitude }) => ({
         latitude,
@@ -120,33 +110,58 @@ export class PassinstanceCardProvider implements WalletCardProvider {
     };
   }
 
-  /** Mise à jour partielle : affichage seulement, jamais le QR ni le modèle. */
-  updateBody(content: WalletCardContent): Record<string, unknown> {
-    const { templateId, externalId, barcode, ...display } = this.passBody(content);
-    void templateId;
-    void externalId;
-    void barcode;
-    return display;
+  /** Corps de création : l'affichage, le modèle, l'identifiant externe et le QR. */
+  createBody(
+    content: WalletCardContent,
+    barcode: NonNullable<WalletCardContent['barcode']>,
+  ): Record<string, unknown> {
+    const display = this.updateBody(content);
+    return {
+      ...display,
+      templateId: this.config.templateId,
+      externalId: content.cardId,
+      organizationName: content.merchantName,
+      labelColor: '#FFFFFF',
+      attributes: { ...this.attributes(content), qrText: barcode.alternateText },
+      barcodeValue: barcode.value,
+      barcodeAltText: barcode.alternateText,
+    };
   }
 
+  /**
+   * Lien d'ajout. L'upsert de Passinstance n'accepte ni QR ni couleurs : on cherche donc la carte,
+   * on la modifie si elle existe (nouveau scan de l'affiche), on la crée sinon.
+   */
   async saveLink(command: WalletCardCommand): Promise<WalletCardSaveLinkResult> {
     const { content } = command;
     if (content.state !== 'ACTIVE') return { outcome: 'REJECTED', code: 'WALLET_CARD_INACTIVE' };
     if (!content.barcode) return { outcome: 'REJECTED', code: 'WALLET_CARD_CODE_MISSING' };
     let response;
+    let data: Record<string, unknown>;
     try {
-      response = await this.request(
-        'POST',
-        '/passes/upsert-by-external-id',
-        this.passBody(content),
-      );
+      const found = await this.find(content.cardId);
+      if (found.status === 404) {
+        response = await this.request('POST', '/passes', this.createBody(content, content.barcode));
+        data = payload(response.body);
+      } else {
+        if (found.status < 200 || found.status >= 300)
+          return { outcome: 'REJECTED', code: `PASSINSTANCE_HTTP_${found.status}` };
+        const existing = payload(found.body);
+        if (typeof existing.id !== 'string' && typeof existing.id !== 'number')
+          return { outcome: 'REJECTED', code: 'PASSINSTANCE_PASS_ID_MISSING' };
+        response = await this.request(
+          'PATCH',
+          `/passes/${encodeURIComponent(String(existing.id))}`,
+          this.updateBody(content),
+        );
+        data = { ...existing, ...payload(response.body) };
+      }
     } catch {
       return { outcome: 'REJECTED', code: 'WALLET_TRANSPORT_FAILED' };
     }
     if (response.status < 200 || response.status >= 300)
       return { outcome: 'REJECTED', code: `PASSINSTANCE_HTTP_${response.status}` };
-    const data = payload(response.body);
-    const url = [data.appleWalletUrl, data.publicDownloadUrl].find(
+    const url = [data.passAccessUrl, data.downloadURL].find(
       (candidate): candidate is string =>
         typeof candidate === 'string' && saveUrlPattern.test(candidate),
     );
@@ -162,10 +177,7 @@ export class PassinstanceCardProvider implements WalletCardProvider {
   async upsert(command: WalletCardCommand): Promise<WalletCardUpsertResult> {
     const { content } = command;
     try {
-      const found = await this.request(
-        'GET',
-        `/passes/by-external-id/${encodeURIComponent(content.cardId)}`,
-      );
+      const found = await this.find(content.cardId);
       if (found.status === 404)
         return content.state === 'ACTIVE'
           ? { outcome: 'REJECTED', retryable: false, code: 'WALLET_CARD_NOT_ISSUED' }
@@ -191,6 +203,10 @@ export class PassinstanceCardProvider implements WalletCardProvider {
   async notify(_command: WalletCardNotifyCommand): Promise<WalletCardUpsertResult> {
     void _command;
     return { outcome: 'REJECTED', retryable: false, code: 'WALLET_PROVIDER_NOT_SUPPORTED' };
+  }
+
+  private find(cardId: string): Promise<{ status: number; body: unknown }> {
+    return this.request('GET', `/passes/by-external-id/${encodeURIComponent(cardId)}`);
   }
 
   private async request(

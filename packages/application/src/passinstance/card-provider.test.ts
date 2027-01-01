@@ -53,14 +53,14 @@ function recorder(responses: ({ status: number; body?: unknown } | Error)[]) {
 describe('PassinstanceCardProvider (FID-91)', () => {
   it('creates the Apple card with its QR and returns the add-to-Wallet link', async () => {
     const { calls, fetch } = recorder([
+      { status: 404 },
       {
-        status: 200,
+        status: 201,
         body: {
           success: true,
           data: {
             id: 'pass_1',
-            appleWalletUrl: 'https://passinstance.com/d/abc123',
-            googleWalletUrl: 'https://pay.google.com/gp/v/save/x',
+            passAccessUrl: 'https://passinstance.com/d/abc123',
           },
         },
       },
@@ -71,9 +71,9 @@ describe('PassinstanceCardProvider (FID-91)', () => {
       outcome: 'READY',
       url: 'https://passinstance.com/d/abc123',
     });
-    expect(calls).toHaveLength(1);
-    expect(calls[0]).toMatchObject({
-      url: 'https://api.passinstance.com/api/v1/passes/upsert-by-external-id',
+    expect(calls.map((call) => call.method)).toEqual(['GET', 'POST']);
+    expect(calls[1]).toMatchObject({
+      url: 'https://api.passinstance.com/api/v1/passes',
       method: 'POST',
       headers: { 'x-api-key': apiKey, 'content-type': 'application/json' },
       body: {
@@ -81,10 +81,11 @@ describe('PassinstanceCardProvider (FID-91)', () => {
         externalId: content.cardId,
         organizationName: 'Café Atlas',
         backgroundColor: '#00838F',
-        barcode: { value: code, alternativeText: code },
+        barcodeValue: code,
+        barcodeAltText: code,
         locations: [{ latitude: 31.63, longitude: -8 }],
         attributes: {
-          balance: '3',
+          balanceValue: '3',
           balanceLabel: 'Tampons',
           balanceLabelAr: 'الطوابع',
           nextReward: 'Café offert : encore 2 tampons',
@@ -95,12 +96,13 @@ describe('PassinstanceCardProvider (FID-91)', () => {
       },
     });
     // Aucune donnée de contact du client.
-    expect(JSON.stringify(calls[0]?.body)).not.toMatch(/@|email|phone|téléphone/iu);
+    expect(JSON.stringify(calls[1]?.body)).not.toMatch(/@|email|phone|téléphone/iu);
   });
 
   it('refuses a link outside Passinstance, an inactive card and a card without QR', async () => {
     const elsewhere = recorder([
-      { status: 201, body: { data: { appleWalletUrl: 'https://evil.example/pass' } } },
+      { status: 404 },
+      { status: 201, body: { data: { passAccessUrl: 'https://evil.example/pass' } } },
     ]);
     const content = buildWalletCardContent(source);
     await expect(
@@ -129,6 +131,21 @@ describe('PassinstanceCardProvider (FID-91)', () => {
     ).resolves.toEqual({ outcome: 'REJECTED', code: 'WALLET_TRANSPORT_FAILED' });
   });
 
+  it('reuses the card when the customer scans the poster again', async () => {
+    const { calls, fetch } = recorder([
+      {
+        status: 200,
+        body: { data: { id: 'pass_1', passAccessUrl: 'https://passinstance.com/d/abc123' } },
+      },
+      { status: 200, body: { data: { id: 'pass_1' } } },
+    ]);
+    const content = buildWalletCardContent(source);
+    await expect(
+      new PassinstanceCardProvider(config, fetch).saveLink({ content, revision: 1n }),
+    ).resolves.toEqual({ outcome: 'READY', url: 'https://passinstance.com/d/abc123' });
+    expect(calls.map((call) => call.method)).toEqual(['GET', 'PATCH']);
+  });
+
   it('updates the existing Apple card without touching the QR or creating one', async () => {
     const { calls, fetch } = recorder([
       { status: 200, body: { data: { id: 'pass_1' } } },
@@ -142,10 +159,15 @@ describe('PassinstanceCardProvider (FID-91)', () => {
       `GET https://api.passinstance.com/api/v1/passes/by-external-id/${content.cardId}`,
       'PATCH https://api.passinstance.com/api/v1/passes/pass_1',
     ]);
-    expect(calls[1]?.body).not.toHaveProperty('barcode');
-    expect(calls[1]?.body).not.toHaveProperty('templateId');
+    // Passinstance refuse (422) les propriétés qu'il ne documente pas pour PATCH.
+    expect(Object.keys(calls[1]?.body as object).sort()).toEqual([
+      'attributes',
+      'backgroundColor',
+      'foregroundColor',
+      'locations',
+    ]);
     expect(calls[1]?.body).toMatchObject({
-      attributes: { balance: '5', nextReward: 'Café offert : disponible' },
+      attributes: { balanceValue: '5', nextReward: 'Café offert : disponible' },
     });
 
     const missing = recorder([{ status: 404 }]);
