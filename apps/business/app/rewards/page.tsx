@@ -14,10 +14,10 @@ import {
   RewardPagination,
   UpdateStockForm,
   UpdateVersionForm,
-  unitLabel,
   type RewardProgramOption,
   type RewardStoreOption,
 } from './reward-forms';
+import { unitLabel } from './unit-label';
 
 interface RewardList {
   items: Array<{

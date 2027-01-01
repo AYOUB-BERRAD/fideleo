@@ -10,6 +10,7 @@ import {
   updateRewardVersionAction,
   type RewardFormState,
 } from './actions';
+import { unitLabel } from './unit-label';
 
 export interface RewardProgramOption {
   id: string;
@@ -62,11 +63,6 @@ export function RewardPagination({
       {nextCursor ? <a href={href(nextCursor, [...trail, cursor ?? ''])}>Page suivante</a> : null}
     </nav>
   );
-}
-
-/** Nom courant de l'unité d'un programme. */
-export function unitLabel(unit: 'POINTS' | 'VISITS'): string {
-  return unit === 'POINTS' ? 'points' : 'visites';
 }
 
 function initial(operationKey: string): RewardFormState {
