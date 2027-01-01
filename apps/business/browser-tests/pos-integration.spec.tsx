@@ -232,18 +232,21 @@ test('B22 sends current versions for explicit Store and Member remaps and refres
   await expect(component.getByText(/Actuel : Store A · Version : 3/u)).toBeVisible();
   await component.getByLabel('Magasin Fideleoo').selectOption(storeB);
   await component.getByRole('button', { name: 'Relier le magasin' }).click();
+  await expect.poll(() => storeRequests.length).toBe(1);
   expect(storeRequests[0]).toMatchObject({ ifMatch: '"3"' });
   expect(storeRequests[0]?.body).toContain(storeB);
   await expect(component.getByText(/Actuel : Store B · Version : 4/u)).toBeVisible();
 
   await component.getByLabel('Magasin Fideleoo').selectOption(storeA);
   await component.getByRole('button', { name: 'Relier le magasin' }).click();
+  await expect.poll(() => storeRequests.length).toBe(2);
   expect(storeRequests[1]).toMatchObject({ ifMatch: '"4"' });
 
   await component.getByLabel('Référence du client dans ton logiciel').fill('pos-member');
   await expect(component.getByText(/Actuel : Membership · Version : 6/u)).toBeVisible();
   await component.getByLabel('Identifiant du client dans Fideleoo').fill(membershipB);
   await component.getByRole('button', { name: 'Relier le client' }).click();
+  await expect.poll(() => memberRequests.length).toBe(1);
   expect(memberRequests[0]).toMatchObject({ ifMatch: '"6"' });
   expect(memberRequests[0]?.body).toContain(membershipB);
   await expect(component.getByText(/Actuel : Membership · Version : 7/u)).toBeVisible();
