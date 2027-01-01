@@ -94,7 +94,7 @@ async function start(
     tenantId: store.tenantId,
     tenantName: store.tenantName,
     ...(preferences ? { preferences } : {}),
-    ...(language === 'ar' ? { language } : {}),
+    ...(language && language !== 'fr' ? { language } : {}),
   };
   const response = NextResponse.redirect(authorizationUrl(config, provider, pkce), 303);
   response.cookies.set(

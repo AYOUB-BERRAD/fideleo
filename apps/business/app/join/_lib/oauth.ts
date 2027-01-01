@@ -58,12 +58,12 @@ export function readJoinPreferences(form: FormData): JoinPreferences {
     Number.isInteger(day) &&
     day >= 1 &&
     day <= daysInMonth[month - 1]!;
-  const language = form.get('langue');
+  const language = readJoinLanguage(form);
   return {
     walletConsent,
     ...(withdrawConsent ? { withdrawConsent } : {}),
     birthday: walletConsent && valid ? { month, day } : null,
-    ...(language === 'ar' ? { language: 'ar' as const } : {}),
+    ...(language && language !== 'fr' ? { language } : {}),
   };
 }
 

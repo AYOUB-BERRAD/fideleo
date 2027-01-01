@@ -42,6 +42,17 @@ describe('marketing consent decisions', () => {
     );
   });
 
+  it('accepts the darija WALLET text as its own version (FID-106)', () => {
+    expect(currentConsentPolicy('WALLET', 'wallet-marketing-v1-ary')).toEqual({
+      channel: 'WALLET',
+      version: 'wallet-marketing-v1-ary',
+      text: 'كنقبل توصلني على الكارط ديالي فـ Wallet الميساجات ديال هاد المحل، ومنها ميساج فعيد الميلاد ديالي.',
+    });
+    expect(() => currentConsentPolicy('EMAIL', 'wallet-marketing-v1-ary')).toThrowError(
+      expect.objectContaining({ code: 'CONSENT_POLICY_VERSION_MISMATCH' }),
+    );
+  });
+
   it('reconstitutes an explicit append-only decision with auditable text and sequence', () => {
     const decision = reconstituteConsentDecision({
       id: '318d3f88-9349-4d8e-aee4-d1514c1431e8',

@@ -100,19 +100,35 @@ describe('GoogleWalletCardProvider', () => {
       loyaltyPoints: {
         localizedLabel: {
           defaultValue: { language: 'fr', value: 'Tampons' },
-          translatedValues: [{ language: 'ar', value: 'الطوابع' }],
+          translatedValues: [
+            { language: 'ar', value: 'الطوابع' },
+            { language: 'ar-MA', value: 'الطوابع' },
+          ],
         },
       },
       textModulesData: [
-        { localizedHeader: { translatedValues: [{ language: 'ar', value: 'البطاقة' }] } },
         {
-          localizedBody: {
-            translatedValues: [{ language: 'ar', value: 'Café offert · الطوابع المتبقية: 2' }],
+          localizedHeader: {
+            translatedValues: [
+              { language: 'ar', value: 'البطاقة' },
+              { language: 'ar-MA', value: 'الكارط' },
+            ],
           },
         },
         {
           localizedBody: {
-            translatedValues: [{ language: 'ar', value: 'لا توجد مكافأة للاستلام' }],
+            translatedValues: [
+              { language: 'ar', value: 'Café offert · الطوابع المتبقية: 2' },
+              { language: 'ar-MA', value: 'Café offert · الطوابع اللي باقيين: 2' },
+            ],
+          },
+        },
+        {
+          localizedBody: {
+            translatedValues: [
+              { language: 'ar', value: 'لا توجد مكافأة للاستلام' },
+              { language: 'ar-MA', value: 'ما كاين حتى كادو دابا' },
+            ],
           },
         },
       ],
@@ -181,7 +197,10 @@ describe('GoogleWalletCardProvider', () => {
           description: 'Donner votre avis sur Google',
           localizedDescription: {
             defaultValue: { language: 'fr', value: 'Donner votre avis sur Google' },
-            translatedValues: [{ language: 'ar', value: 'شارك رأيك على Google' }],
+            translatedValues: [
+              { language: 'ar', value: 'شارك رأيك على Google' },
+              { language: 'ar-MA', value: 'عطينا رأيك على Google' },
+            ],
           },
         },
       ],
@@ -248,7 +267,10 @@ describe('GoogleWalletCardProvider', () => {
       header: 'Code de retrait',
       localizedHeader: {
         defaultValue: { language: 'fr', value: 'Code de retrait' },
-        translatedValues: [{ language: 'ar', value: 'رمز الاستلام' }],
+        translatedValues: [
+          { language: 'ar', value: 'رمز الاستلام' },
+          { language: 'ar-MA', value: 'كود الكادو' },
+        ],
       },
       body: '0427',
     });
@@ -411,17 +433,27 @@ describe('GoogleWalletCardProvider', () => {
     const translated = new RecordingTransport([200]);
     await new GoogleWalletCardProvider(config, translated).notify({
       content,
-      message: { ...message, arabic: { header: 'مرحبًا بك في Café Atlas', body: 'بطاقتك جاهزة.' } },
+      message: {
+        ...message,
+        arabic: { header: 'مرحبًا بك في Café Atlas', body: 'بطاقتك جاهزة.' },
+        darija: { header: 'مرحبا بيك عند Café Atlas', body: 'الكارط ديالك واجدة.' },
+      },
     });
     expect(translated.calls[0]?.body.message).toMatchObject({
       header: 'Bienvenue chez Café Atlas',
       localizedHeader: {
         defaultValue: { language: 'fr', value: 'Bienvenue chez Café Atlas' },
-        translatedValues: [{ language: 'ar', value: 'مرحبًا بك في Café Atlas' }],
+        translatedValues: [
+          { language: 'ar', value: 'مرحبًا بك في Café Atlas' },
+          { language: 'ar-MA', value: 'مرحبا بيك عند Café Atlas' },
+        ],
       },
       localizedBody: {
         defaultValue: { language: 'fr', value: 'Votre carte est prête.' },
-        translatedValues: [{ language: 'ar', value: 'بطاقتك جاهزة.' }],
+        translatedValues: [
+          { language: 'ar', value: 'بطاقتك جاهزة.' },
+          { language: 'ar-MA', value: 'الكارط ديالك واجدة.' },
+        ],
       },
     });
 

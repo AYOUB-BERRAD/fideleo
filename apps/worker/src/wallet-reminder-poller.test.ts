@@ -120,6 +120,10 @@ describe('WalletReminderPoller (FID-88)', () => {
           header: 'مرحبًا بك في Café Relance',
           body: 'بطاقتك جاهزة. أظهرها في كل زيارة لجمع الطوابع.',
         },
+        darija: {
+          header: 'مرحبا بيك عند Café Relance',
+          body: 'الكارط ديالك واجدة. ورّيها كل مرة تجي باش تجمع الطوابع.',
+        },
         displayFrom: fixedNow,
         displayUntil: new Date('2026-12-24T10:00:00.000Z'),
       },

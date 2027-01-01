@@ -118,6 +118,37 @@ describe('Wallet reminder texts (FID-88)', () => {
     ).toBe('مرّ وقت على زيارتك الأخيرة! بطاقتك في انتظارك (النقاط: 120).');
   });
 
+  it('adds the darija version of every default text (FID-106)', () => {
+    const content = buildWalletCardContent(source);
+    expect(renderWalletReminder('WELCOME', content).darija).toEqual({
+      header: 'مرحبا بيك عند Café Atlas',
+      body: 'الكارط ديالك واجدة. ورّيها كل مرة تجي باش تجمع الطوابع.',
+    });
+    expect(
+      renderWalletReminder(
+        'REWARD_READY',
+        buildWalletCardContent({ ...source, availableUnits: 10n, withdrawalCode: '0427' }),
+      ).darija,
+    ).toEqual({
+      header: 'الكادو ديالك واجد',
+      body: 'Café offert كيتسناك عند Café Atlas. عطي كود الكادو فلاكيس.',
+    });
+    expect(renderWalletReminder('WINBACK', content).darija).toEqual({
+      header: 'توحشناك عند Café Atlas',
+      body: 'هادي مدة ما جيتي! الكارط ديالك كتسناك (الطوابع: 7/10).',
+    });
+    expect(renderWalletReminder('BIRTHDAY', content).darija).toEqual({
+      header: 'عيد ميلاد سعيد!',
+      body: 'الفرقة ديال Café Atlas كاملة كتمنى ليك عيد ميلاد سعيد.',
+    });
+    expect(
+      renderWalletReminder(
+        'WINBACK',
+        buildWalletCardContent({ ...source, mode: 'POINTS', availableUnits: 120n }),
+      ).darija?.body,
+    ).toBe('هادي مدة ما جيتي! الكارط ديالك كتسناك (النقط: 120).');
+  });
+
   it('never exceeds the header and body limits', () => {
     const content = buildWalletCardContent({ ...source, merchantName: 'M'.repeat(120) });
     const message = renderWalletReminder('WINBACK', content);

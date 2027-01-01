@@ -87,7 +87,7 @@ const policies: Record<ConsentChannel, ConsentPolicy> = {
 };
 
 /**
- * Traductions affichées au client (FID-90, ADR-022) : même portée que la politique d'origine,
+ * Traductions affichées au client (FID-90, ADR-022 ; darija : FID-106, ADR-024) : même portée que la politique d'origine,
  * mais une version distincte, pour que la preuve garde le texte réellement lu.
  */
 const translatedPolicies: readonly ConsentPolicy[] = [
@@ -95,6 +95,11 @@ const translatedPolicies: readonly ConsentPolicy[] = [
     channel: 'WALLET',
     version: 'wallet-marketing-v1-ar',
     text: 'أوافق على تلقي رسائل هذا التاجر على بطاقتي في Wallet، ومنها رسالة بمناسبة عيد ميلادي.',
+  },
+  {
+    channel: 'WALLET',
+    version: 'wallet-marketing-v1-ary',
+    text: 'كنقبل توصلني على الكارط ديالي فـ Wallet الميساجات ديال هاد المحل، ومنها ميساج فعيد الميلاد ديالي.',
   },
 ];
 

@@ -11,13 +11,27 @@ import {
 
 /**
  * Texte français par défaut, avec sa traduction arabe (FID-90, ADR-022) : Google affiche celle
- * qui correspond à la langue du téléphone.
+ * qui correspond à la langue du téléphone. La darija (FID-106, ADR-024) part sous `ar-MA`, arabe
+ * du Maroc : les téléphones ne proposent pas toujours la darija comme langue. Les autres réglages
+ * arabes gardent l'arabe standard.
  */
-function localized(french: string, arabic: string | null): Record<string, unknown> {
+function localized(
+  french: string,
+  arabic: string | null | undefined,
+  darija: string | null | undefined,
+): Record<string, unknown> {
+  const translatedValues = [
+    ...(arabic ? [{ language: 'ar', value: arabic }] : []),
+    ...(darija ? [{ language: 'ar-MA', value: darija }] : []),
+  ];
   return {
     defaultValue: { language: 'fr', value: french },
-    ...(arabic ? { translatedValues: [{ language: 'ar', value: arabic }] } : {}),
+    ...(translatedValues.length > 0 ? { translatedValues } : {}),
   };
+}
+
+function localizedLabel({ fr, ar, ary }: { fr: string; ar: string; ary: string }) {
+  return localized(fr, ar, ary);
 }
 
 /**
@@ -119,14 +133,14 @@ export class GoogleWalletCardProvider implements WalletCardProvider {
   }
 
   loyaltyObject(content: WalletCardContent): Record<string, unknown> {
-    const { arabic } = content;
+    const { arabic, darija } = content;
     const textModulesData = [
       ...(content.stamps
         ? [
             {
               id: 'stamps',
               header: walletCardLabels.stamps.fr,
-              localizedHeader: localized(walletCardLabels.stamps.fr, walletCardLabels.stamps.ar),
+              localizedHeader: localizedLabel(walletCardLabels.stamps),
               body: `${'●'.repeat(content.stamps.filled)}${'○'.repeat(
                 content.stamps.total - content.stamps.filled,
               )}`,
@@ -138,12 +152,13 @@ export class GoogleWalletCardProvider implements WalletCardProvider {
             {
               id: 'next_reward',
               header: walletCardLabels.nextReward.fr,
-              localizedHeader: localized(
-                walletCardLabels.nextReward.fr,
-                walletCardLabels.nextReward.ar,
-              ),
+              localizedHeader: localizedLabel(walletCardLabels.nextReward),
               body: content.nextRewardLabel,
-              localizedBody: localized(content.nextRewardLabel, arabic.nextRewardLabel),
+              localizedBody: localized(
+                content.nextRewardLabel,
+                arabic.nextRewardLabel,
+                darija.nextRewardLabel,
+              ),
             },
           ]
         : []),
@@ -151,18 +166,12 @@ export class GoogleWalletCardProvider implements WalletCardProvider {
       {
         id: 'withdrawal_code',
         header: walletCardLabels.withdrawalCode.fr,
-        localizedHeader: localized(
-          walletCardLabels.withdrawalCode.fr,
-          walletCardLabels.withdrawalCode.ar,
-        ),
+        localizedHeader: localizedLabel(walletCardLabels.withdrawalCode),
         body: content.withdrawalCode ?? walletCardLabels.noWithdrawal.fr,
         ...(content.withdrawalCode
           ? {}
           : {
-              localizedBody: localized(
-                walletCardLabels.noWithdrawal.fr,
-                walletCardLabels.noWithdrawal.ar,
-              ),
+              localizedBody: localizedLabel(walletCardLabels.noWithdrawal),
             }),
       },
     ];
@@ -173,7 +182,7 @@ export class GoogleWalletCardProvider implements WalletCardProvider {
       ...(content.holderDisplayName ? { accountName: content.holderDisplayName } : {}),
       loyaltyPoints: {
         label: content.balanceLabel,
-        localizedLabel: localized(content.balanceLabel, arabic.balanceLabel),
+        localizedLabel: localized(content.balanceLabel, arabic.balanceLabel, darija.balanceLabel),
         balance: { string: content.balanceValue },
       },
       // Sans code connu (mise à jour), le QR déjà enregistré chez Google reste inchangé.
@@ -202,7 +211,11 @@ export class GoogleWalletCardProvider implements WalletCardProvider {
                 id: 'google_review',
                 uri: content.reviewLink.uri,
                 description: content.reviewLink.label,
-                localizedDescription: localized(content.reviewLink.label, arabic.reviewLabel),
+                localizedDescription: localized(
+                  content.reviewLink.label,
+                  arabic.reviewLabel,
+                  darija.reviewLabel,
+                ),
               },
             ]
           : [],
@@ -356,10 +369,18 @@ export class GoogleWalletCardProvider implements WalletCardProvider {
             id: message.id,
             header: message.header,
             body: message.body,
-            ...(message.arabic
+            ...(message.arabic || message.darija
               ? {
-                  localizedHeader: localized(message.header, message.arabic.header),
-                  localizedBody: localized(message.body, message.arabic.body),
+                  localizedHeader: localized(
+                    message.header,
+                    message.arabic?.header,
+                    message.darija?.header,
+                  ),
+                  localizedBody: localized(
+                    message.body,
+                    message.arabic?.body,
+                    message.darija?.body,
+                  ),
                 }
               : {}),
             messageType: 'TEXT_AND_NOTIFY',

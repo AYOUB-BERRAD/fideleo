@@ -66,7 +66,7 @@ export async function GET(request: Request) {
     code: outcome.code,
     googleWalletSaveUrl: outcome.googleWalletSaveUrl,
     appleWalletSaveUrl: outcome.appleWalletSaveUrl,
-    ...(pending.language === 'ar' ? { language: pending.language } : {}),
+    ...(pending.language && pending.language !== 'fr' ? { language: pending.language } : {}),
     ...(pending.preferences?.withdrawConsent ? { consentWithdrawn: true } : {}),
   };
   const response = redirectTo(`/join/${pending.storeId}/carte`);
