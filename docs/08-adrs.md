@@ -27,7 +27,7 @@ Chaque ADR a un statut explicite. Les ADR acceptés reflètent la demande utilis
 | ADR-021 | Message du commerçant sur la carte Wallet | Accepté — décision ayoub du 19 décembre 2026 |
 | ADR-022 | Pages client et carte Wallet en arabe | Accepté — décision ayoub du 19 décembre 2026 |
 | ADR-023 | Caisse hors ligne : passages gardés puis envoyés | Accepté — décision ayoub du 20 décembre 2026 |
-| ADR-024 | Pages client et carte Wallet en darija | Proposé — validation ayoub |
+| ADR-024 | Pages client et carte Wallet en darija | Accepté — décision ayoub du 1er janvier 2027 |
 | ADR-025 | Import d'une liste de clients et invitations par le commerçant | Accepté — décision ayoub du 31 décembre 2026 |
 
 Source Confluence : https://qliktable.atlassian.net/wiki/spaces/FID/pages/3473409
