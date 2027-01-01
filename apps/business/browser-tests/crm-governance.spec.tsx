@@ -53,7 +53,7 @@ test('B23 prepares asynchronously with idempotent retry and downloads only a rea
   await component.getByRole('button', { name: 'Préparer l’export minimal' }).click();
   await expect(component.getByRole('alert')).toBeVisible();
   await component.getByRole('button', { name: 'Préparer l’export minimal' }).click();
-  expect(keys[0]).toBe(keys[1]);
+  await expect.poll(() => keys[1]).toBe(keys[0]);
   await expect(component.getByRole('cell', { name: 'Prêt', exact: true })).toBeVisible();
   const downloaded = page.waitForEvent('download');
   await component.getByRole('button', { name: /Télécharger l’export/u }).click();

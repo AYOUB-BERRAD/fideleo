@@ -77,7 +77,7 @@ test('B22 maps only opaque references and exposes waiting diagnostics without se
   await component.getByLabel('Référence du magasin dans ton logiciel').fill('pos-store');
   await component.getByLabel('Magasin Fideleoo').selectOption(storeId);
   await component.getByRole('button', { name: 'Relier le magasin' }).click();
-  expect(requests[0]?.body).toContain('pos-store');
+  await expect.poll(() => requests[0]?.body).toContain('pos-store');
   expect(requests[0]?.ifMatch).toBeUndefined();
   await expect(component.getByText(/Aucun rapprochement par email/u)).toBeVisible();
   await expect(component.getByText(/secret/i)).toContainText('Aucun secret');
