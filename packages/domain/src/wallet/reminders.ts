@@ -160,6 +160,8 @@ export interface WalletReminderMessage {
    * message du commerçant, envoyé tel qu'il l'a écrit.
    */
   arabic?: { header: string; body: string };
+  /** Version darija (FID-106, ADR-024), pour un téléphone réglé en arabe (Maroc). */
+  darija?: { header: string; body: string };
 }
 
 const maximumHeaderLength = 60;
@@ -211,6 +213,37 @@ function arabicReminder(
   };
 }
 
+function darijaReminder(
+  kind: WalletReminderKind,
+  content: WalletCardContent,
+): { header: string; body: string } {
+  const merchant = content.merchantName;
+  if (kind === 'WELCOME')
+    return {
+      header: `مرحبا بيك عند ${merchant}`,
+      body: `الكارط ديالك واجدة. ورّيها كل مرة تجي باش تجمع ${
+        content.mode === 'VISITS' ? 'الطوابع' : 'النقط'
+      }.`,
+    };
+  if (kind === 'REWARD_READY')
+    return {
+      header: 'الكادو ديالك واجد',
+      body: `${content.darija.nextRewardName ?? 'الكادو ديالك'} كيتسناك عند ${merchant}. عطي كود الكادو فلاكيس.`,
+    };
+  if (kind === 'BIRTHDAY')
+    return {
+      header: 'عيد ميلاد سعيد!',
+      body: `الفرقة ديال ${merchant} كاملة كتمنى ليك عيد ميلاد سعيد.`,
+    };
+  const balance = content.stamps
+    ? `${content.stamps.filled}/${content.stamps.total}`
+    : content.balanceValue;
+  return {
+    header: `توحشناك عند ${merchant}`,
+    body: `هادي مدة ما جيتي! الكارط ديالك كتسناك (${content.darija.balanceLabel}: ${balance}).`,
+  };
+}
+
 /**
  * Textes par défaut (validés par ayoub le 17/12). Neutres : aucune offre, aucune
  * promesse ; ils ne parlent que de la carte du client.
@@ -246,12 +279,17 @@ export function renderWalletReminder(
     };
   }
   const arabic = arabicReminder(kind, content);
+  const darija = darijaReminder(kind, content);
   return {
     header: shorten(message.header, maximumHeaderLength),
     body: shorten(message.body, maximumBodyLength),
     arabic: {
       header: shorten(arabic.header, maximumHeaderLength),
       body: shorten(arabic.body, maximumBodyLength),
+    },
+    darija: {
+      header: shorten(darija.header, maximumHeaderLength),
+      body: shorten(darija.body, maximumBodyLength),
     },
   };
 }
