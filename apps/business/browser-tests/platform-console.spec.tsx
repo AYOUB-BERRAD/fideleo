@@ -96,7 +96,7 @@ const catalog: PlatformCatalogResponse = {
       monthlyPriceMad: 199,
       maxCustomers: null,
       maxStores: 1,
-      features: ['Clients illimités', 'Relances WhatsApp', 'Tableau de bord complet'],
+      features: ['Clients illimités', 'Toutes les fonctions', 'Prix par point de vente'],
       status: 'PUBLISHED',
       version: 2,
       updatedAt: at,

@@ -117,6 +117,7 @@ describe('FID-56 POS webhook inbox migration', () => {
         '0062_fid_99_production_readiness.sql',
         '0063_fid_103_loyalty_account_deadlock.sql',
         '0064_fid_107_customer_contact_import.sql',
+        '0065_fid_112_published_prices.sql',
       ],
       pending: [],
     });
@@ -173,7 +174,7 @@ describe('FID-56 POS webhook inbox migration', () => {
   it('migrates a fresh database from 0001 through current migrations and reruns cleanly', async () => {
     const result = await runMigrations(freshPool, migrationsDirectory);
     expect(result.applied.at(0)).toBe('0001_l0_baseline.sql');
-    expect(result.applied.at(-1)).toBe('0064_fid_107_customer_contact_import.sql');
+    expect(result.applied.at(-1)).toBe('0065_fid_112_published_prices.sql');
     expect(result.pending).toEqual([]);
     expect(await runMigrations(freshPool, migrationsDirectory)).toEqual({
       applied: [],
