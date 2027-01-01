@@ -13,7 +13,7 @@ interface StorePayload {
 
 const messages: Record<string, string> = {
   STORE_VERSION_CONFLICT:
-    'Les horaires viennent d’être modifiés ailleurs. Rechargez la page avant de recommencer.',
+    'Les horaires viennent d’être modifiés ailleurs. Recharge la page avant de recommencer.',
   STORE_NOT_FOUND: 'Magasin introuvable.',
   TENANT_NOT_OPERATIONAL: 'Le commerce est suspendu.',
 };

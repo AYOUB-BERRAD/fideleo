@@ -117,7 +117,7 @@ export function StoreHoursPanel({
   }
 
   const notice = message ? <Feedback tone={message.tone}>{message.text}</Feedback> : null;
-  if (!contexts) return notice ?? <LoadingState title="Chargement de vos magasins" />;
+  if (!contexts) return notice ?? <LoadingState title="Chargement de tes magasins" />;
   if (contexts.length === 0) return <NoBusinessState />;
   const managed = contexts.filter(canManage);
   if (managed.length === 0)

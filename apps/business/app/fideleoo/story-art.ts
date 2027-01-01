@@ -73,8 +73,8 @@ const logo = (
   g.font = `${size}px Anton`;
   g.textAlign = 'left';
   g.fillStyle = ink;
-  g.fillText('fideleo', x, y);
-  const w = g.measureText('fideleo').width;
+  g.fillText('fideleoo', x, y);
+  const w = g.measureText('fideleoo').width;
   g.fillStyle = dot;
   g.beginPath();
   g.arc(x + w + size * 0.2, y - size * 0.3, size * 0.15, 0, 7);

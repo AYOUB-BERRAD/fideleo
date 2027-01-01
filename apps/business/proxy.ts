@@ -11,8 +11,8 @@ const protectedProxy = authkitProxy({
 });
 
 const publicDocuments = new Set([
-  '/fideleo',
-  '/fideleo/',
+  '/fideleoo',
+  '/fideleoo/',
   '/confidentialite',
   '/connexion/interrompue',
   '/conditions',
@@ -23,7 +23,7 @@ const publicDocuments = new Set([
   '/logo-carte.png',
 ]);
 // Pages par métier du site public (FID-108) ; un nom inconnu reçoit la page 404 publique.
-const tradePage = /^\/fideleo\/[a-z-]{1,40}\/?$/u;
+const tradePage = /^\/fideleoo\/[a-z-]{1,40}\/?$/u;
 const uuid = '[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}';
 const directoryPage = new RegExp(`^/discover/(stores|merchants)/${uuid}/?$`, 'i');
 const directoryStoreApi = new RegExp(`^/discover/api/stores/${uuid}$`, 'i');
@@ -61,7 +61,7 @@ function tooMany(request: NextRequest, path: string): NextResponse | null {
   const rule = publicPosts.find(({ route }) => route.test(path));
   if (!rule || rule.limiter.accept(clientAddress(request.headers), Date.now())) return null;
   return NextResponse.json(
-    { code: 'RATE_LIMITED', detail: 'Trop de demandes. Réessayez dans une minute.' },
+    { code: 'RATE_LIMITED', detail: 'Trop de demandes. Réessaie dans une minute.' },
     { status: 429, headers: { 'retry-after': '60', 'cache-control': 'no-store' } },
   );
 }
@@ -79,7 +79,7 @@ async function protectedRequest(
   const redirected = response && response.status >= 300 && response.status < 400;
   // Un visiteur qui tape l'adresse du site voit la page publique, pas l'écran WorkOS (FID-103).
   if (redirected && request.nextUrl.pathname === '/' && request.method === 'GET')
-    return NextResponse.redirect(new URL('/fideleo', request.nextUrl), {
+    return NextResponse.redirect(new URL('/fideleoo', request.nextUrl), {
       status: 307,
       headers: { 'cache-control': 'no-store' },
     });
@@ -90,7 +90,7 @@ async function protectedRequest(
   return NextResponse.json(
     {
       code: 'SESSION_EXPIRED',
-      detail: 'Votre session a expiré. Rechargez la page pour vous reconnecter.',
+      detail: 'Ta session a expiré. Recharge la page pour te reconnecter.',
     },
     { status: 401, headers: { 'cache-control': 'no-store' } },
   );

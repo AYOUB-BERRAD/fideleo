@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 
-export const publicSitePath = '/fideleo';
-export const publicSiteTitle = 'Fideleo — La fidélité des commerces au Maroc';
+export const publicSitePath = '/fideleoo';
+export const publicSiteTitle = 'Fideleoo — La fidélité des commerces au Maroc';
 export const publicSiteDescription =
   'La carte de fidélité dans le téléphone de tes clients, sans appli. Tampons ou points, scan en caisse, récompenses et relances pour les commerces au Maroc.';
 
@@ -23,7 +23,7 @@ export function publicSiteOrigin(value?: string): URL | null {
   return url;
 }
 
-/** Numéro WhatsApp de Fideleo (chiffres, indicatif compris). Absent ou invalide : aucun lien. */
+/** Numéro WhatsApp de Fideleoo (chiffres, indicatif compris). Absent ou invalide : aucun lien. */
 export function whatsappContactUrl(value?: string): string | null {
   // Un numéro marocain écrit « 06… » ou « 07… » devient international.
   const digits = (value ?? '').replace(/[\s+.\-()]/gu, '').replace(/^0(?=[67]\d{8}$)/u, '212');
@@ -50,7 +50,7 @@ export function publicSiteMetadata(
       description,
       locale: 'fr_MA',
       type: 'website',
-      siteName: 'Fideleo',
+      siteName: 'Fideleoo',
       ...(origin ? { url: new URL(path, origin) } : {}),
     },
     twitter: { card: 'summary', title, description },

@@ -1,7 +1,7 @@
 import type { PublicOffersResponse } from '@fideleo/contracts';
-import { PublicHome } from '../app/fideleo/public-home';
-import { TradePage } from '../app/fideleo/trade-page';
-import { findTrade } from '../app/fideleo/trades';
+import { PublicHome } from '../app/fideleoo/public-home';
+import { TradePage } from '../app/fideleoo/trade-page';
+import { findTrade } from '../app/fideleoo/trades';
 
 const offers: PublicOffersResponse = {
   offers: [

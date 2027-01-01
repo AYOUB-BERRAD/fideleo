@@ -38,7 +38,7 @@ test('camera denial keeps the manual secure-code path usable', async ({ mount, p
   const component = await mount(<CameraDeniedStory />);
   await component.getByRole('button', { name: 'Scanner le QR client' }).click();
   await expect(
-    component.getByText('Accès caméra refusé. Collez le code sécurisé ci-dessous.'),
+    component.getByText('Accès caméra refusé. Colle le code sécurisé ci-dessous.'),
   ).toBeVisible();
   await component.getByLabel('Code sécurisé du client').fill('opaque-customer-token');
   await component.getByRole('button', { name: 'Identifier le client' }).click();
@@ -72,7 +72,7 @@ test('double click records one visit and a lost response retries the same durabl
     button.click();
   });
   await expect(
-    component.getByText('Résultat incertain. Réessayez avec la même opération.'),
+    component.getByText('Résultat incertain. Réessaie avec la même opération.'),
   ).toBeVisible();
   expect(await page.evaluate(() => window.operationKeys)).toHaveLength(1);
   await component.getByRole('button', { name: 'Enregistrer une visite' }).click();
@@ -116,7 +116,7 @@ test('fulfillment keeps its operation key after an uncertain response and confir
   await component.getByLabel('Code de remise').fill('0123456789abcdefghijklmnopqrstuv');
   await component.getByRole('button', { name: 'Valider la remise' }).click();
   await expect(
-    component.getByText('Validation incertaine. Réessayez avec le même code.'),
+    component.getByText('Validation incertaine. Réessaie avec le même code.'),
   ).toBeVisible();
   await component.getByRole('button', { name: 'Valider la remise' }).click();
   await expect(component.getByText('Récompense remise.')).toBeVisible();
@@ -144,7 +144,7 @@ test('automatic revalidation removes revoked access and a removed store scope wi
   await page.evaluate(() => {
     window.operationAccess = 'OTHER_STORE';
   });
-  await expect(component.getByText('Votre accès à ce magasin a été retiré.')).toBeVisible();
+  await expect(component.getByText('Ton accès à ce magasin a été retiré.')).toBeVisible();
   await expect(component.getByRole('button', { name: 'Scanner le QR client' })).toHaveCount(0);
 });
 
@@ -153,7 +153,7 @@ test('maps an invalid or consumed QR to one generic safe message', async ({ moun
   await component.getByLabel('Code sécurisé du client').fill('opaque-customer-token');
   await component.getByRole('button', { name: 'Identifier le client' }).click();
   await expect(
-    component.getByText('Ce code n’est plus valide. Demandez au client de le renouveler.'),
+    component.getByText('Ce code n’est plus valide. Demande au client de le renouveler.'),
   ).toBeVisible();
   await expect(component.getByText('hidden detail')).toHaveCount(0);
 });

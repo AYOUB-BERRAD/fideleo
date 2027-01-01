@@ -20,7 +20,7 @@ export function decodeContactFile(bytes: Uint8Array): string {
   const signature = [...bytes.slice(0, 4)].map((byte) => byte.toString(16).padStart(2, '0'));
   if (['504b0304', 'd0cf11e0'].includes(signature.join('')))
     throw new ContactFileError(
-      'Un classeur Excel ne peut pas être lu directement. Copiez les cellules et collez-les ci-dessous, ou enregistrez le fichier au format CSV.',
+      'Un classeur Excel ne peut pas être lu directement. Copie les cellules et colle-les ci-dessous, ou enregistre le fichier au format CSV.',
     );
   if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder('utf-16le').decode(bytes);
   try {

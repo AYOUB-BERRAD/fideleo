@@ -2,6 +2,7 @@
 
 ## Baseline du 13 septembre 2026
 Responsable produit et décisions : Mahir jusqu'au 15 décembre 2026, puis ayoub, propriétaire du dépôt `AYOUB-BERRAD/fideleo` depuis cette date. Réalisation assistée par Codex et Claude. Aucune affectation automatique à une équipe historique de QlikTable.
+Nom public : « Fideleoo », domaine prévu `fideleoo.ma` (décision d'ayoub du 1er janvier 2027, FID-113). « Fideleo » reste le nom technique du dépôt, des paquets et de la documentation.
 Cette baseline formalise la demande courante, prioritaire sur toute conversation antérieure. Les décisions utilisateur sont acceptées ; les choix complémentaires sont des ADR proposés, explicitement identifiés. Un document publié n’équivaut pas à une validation de toutes les propositions.
 
 ## Audit effectué avant création

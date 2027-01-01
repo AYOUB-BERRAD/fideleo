@@ -27,19 +27,19 @@ async function read<T>(url: string, init?: RequestInit): Promise<T> {
 function message(error: unknown) {
   if (error instanceof RequestError) {
     if (error.status === 403)
-      return 'Accès interdit pour votre rôle ou votre périmètre. Rechargez vos accès.';
+      return 'Accès interdit pour ton rôle ou ton périmètre. Recharge tes accès.';
     if (error.code === 'SEGMENT_PREVIEW_CHANGED')
-      return 'Les résultats ont changé. Relancez la prévisualisation.';
+      return 'Les résultats ont changé. Relance la prévisualisation.';
     if (error.status === 412)
-      return 'Une autre personne a modifié ce segment. Votre saisie est conservée ; rechargez la version avant de réessayer.';
-    if (error.status === 409) return 'Ce nom de segment existe déjà. Choisissez un autre nom.';
+      return 'Une autre personne a modifié ce segment. Ta saisie est conservée ; recharge la version avant de réessayer.';
+    if (error.status === 409) return 'Ce nom de segment existe déjà. Choisis un autre nom.';
     if (error.status === 404) return 'Segment introuvable ou devenu inaccessible.';
     if (error.status === 422)
-      return 'Vérifiez les critères, dates, fenêtres et magasins sélectionnés.';
+      return 'Vérifie les critères, dates, fenêtres et magasins sélectionnés.';
     if (error.status === 503)
-      return 'Prévisualisation indisponible. Réessayez avec un périmètre plus précis.';
+      return 'Prévisualisation indisponible. Réessaie avec un périmètre plus précis.';
   }
-  return 'Connexion indisponible. Votre saisie est conservée ; réessayez.';
+  return 'Connexion indisponible. Ta saisie est conservée ; réessaie.';
 }
 const empty: SegmentDefinition = { version: 1, storeIds: null, rules: [] };
 const date = (value: string) => new Date(value).toLocaleString('fr-FR');
@@ -606,7 +606,7 @@ export function SegmentsConsole({ tenantId }: { tenantId: string }) {
           <section className="segment-panel" aria-label="Segments enregistrés">
             <h2>Segments enregistrés</h2>
             {!list?.items.length ? (
-              <p>Aucun segment visible dans votre périmètre.</p>
+              <p>Aucun segment visible dans ton périmètre.</p>
             ) : (
               <ul>
                 {list.items.map((item) => (

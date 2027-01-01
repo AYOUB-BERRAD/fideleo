@@ -90,7 +90,7 @@ export default async function JoinedCardPage({ params, searchParams }: Props) {
       ) : null}
       {card.appleWalletSaveUrl ? null : <p className={styles.muted}>{t.appleSoon}</p>}
       <div className={styles.brand} dir="ltr">
-        fideleo<span>•</span>
+        fideleoo<span>•</span>
       </div>
     </main>
   );

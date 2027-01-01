@@ -61,7 +61,7 @@ export async function fulfillRedemptionAction(
     };
   } catch {
     return {
-      error: 'Validation incertaine. Réessayez avec le même code et la même intention.',
+      error: 'Validation incertaine. Réessaie avec le même code et la même intention.',
       success: null,
       values: preserved,
     };

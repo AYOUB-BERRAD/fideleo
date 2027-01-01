@@ -189,7 +189,7 @@ function StoreComparison({ stores }: { stores: BusinessAnalyticsView['stores'] }
           color: colors.textSecondary,
         }}
       >
-        Un client venu dans deux magasins compte dans chacun : n’additionnez pas les lignes.
+        Un client venu dans deux magasins compte dans chacun : n’additionne pas les lignes.
       </p>
     </Surface>
   );
@@ -369,13 +369,13 @@ export function ResultsPanel({
     };
   }, [tenantId, scope, preset, today, transport]);
 
-  if (!contexts) return <LoadingState title="Chargement de vos commerces" />;
+  if (!contexts) return <LoadingState title="Chargement de tes commerces" />;
   if (noBusiness) return <NoBusinessState />;
   if (contexts.length === 0)
     return (
       <EmptyState
         title="Réservé au propriétaire, aux managers et aux analystes"
-        description={message || 'Votre rôle ne donne pas accès aux résultats.'}
+        description={message || 'Ton rôle ne donne pas accès aux résultats.'}
       />
     );
 
@@ -552,7 +552,7 @@ export function ResultsPanel({
               new Date(results.asOf),
             )}{' '}
             · jours de {dayLabel(results.from)} à {dayLabel(results.to)} (fuseau {results.timezone}
-            ). Ces chiffres sont mesurés, pas estimés : Fideleo n’affiche aucun gain en dirhams
+            ). Ces chiffres sont mesurés, pas estimés : Fideleoo n’affiche aucun gain en dirhams
             qu’il ne peut pas vérifier. Un passage annulé ne compte pas. Le retour à 30 jours ne
             porte que sur des clients dont les 30 jours sont écoulés.
           </p>

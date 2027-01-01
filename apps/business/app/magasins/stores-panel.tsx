@@ -74,7 +74,7 @@ export function StoresPanel({
     return failure ? (
       <Feedback tone="warning">{failure}</Feedback>
     ) : (
-      <LoadingState title="Chargement de vos magasins" />
+      <LoadingState title="Chargement de tes magasins" />
     );
   if (contexts.length === 0) return <NoBusinessState />;
   const owned = contexts.filter((item) => item.role === 'OWNER');

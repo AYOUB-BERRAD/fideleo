@@ -23,7 +23,7 @@ export default async function DirectorySettingsPage({
         <PageHeader
           eyebrow="Découverte"
           title="Annuaire public"
-          description="Choisissez les informations publiques de votre enseigne et de vos magasins."
+          description="Choisis les informations publiques de ton enseigne et de tes magasins."
         />
         <MerchantPicker
           selection={selection}

@@ -32,18 +32,18 @@ class RequestError extends Error {
   constructor(readonly status: number) {
     super(
       status === 403 || status === 401
-        ? 'Votre accès a changé. Rechargez votre session.'
+        ? 'Ton accès a changé. Recharge ta session.'
         : status === 410
-          ? 'Cet export a expiré. Préparez une nouvelle demande.'
+          ? 'Cet export a expiré. Prépare une nouvelle demande.'
           : status === 404
             ? 'Cette ressource n’est plus accessible.'
             : status === 412
-              ? 'Le segment a changé. Rechargez sa version avant de l’exporter.'
+              ? 'Le segment a changé. Recharge sa version avant de l’exporter.'
               : status === 422
                 ? 'La demande dépasse les limites ou contient un champ invalide.'
                 : status === 409
                   ? 'Cet export n’est pas prêt ou la demande a changé.'
-                  : 'Connexion indisponible. Réessayez.',
+                  : 'Connexion indisponible. Réessaie.',
     );
   }
 }
@@ -132,7 +132,7 @@ export function CrmGovernanceConsole({
       });
       if (current === generation.current) {
         requestKey.current = null;
-        setNotice('Demande enregistrée. Actualisez pour suivre sa préparation.');
+        setNotice('Demande enregistrée. Actualise pour suivre sa préparation.');
         await load();
       }
     } catch (cause) {
@@ -229,7 +229,7 @@ export function CrmGovernanceConsole({
               </button>
             </div>
           ) : (
-            <p>Ouvrez une fiche client ou un segment enregistré pour préparer une extraction.</p>
+            <p>Ouvre une fiche client ou un segment enregistré pour préparer une extraction.</p>
           )}
           <h2>Exports</h2>
           {jobs.length === 0 ? (
@@ -255,7 +255,7 @@ export function CrmGovernanceConsole({
                         {statusLabel[item.status]}
                         {item.status === 'FAILED' && (
                           <p>
-                            Préparez une nouvelle demande après vérification de votre accès et de la
+                            Prépare une nouvelle demande après vérification de ton accès et de la
                             sélection.
                           </p>
                         )}

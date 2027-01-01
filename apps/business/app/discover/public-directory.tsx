@@ -80,7 +80,7 @@ function StoreCard({
         Rejoindre et recevoir ma carte
       </a>
       <small>
-        Sans appli : la carte s’ajoute à votre téléphone. Rien n’est créé avant votre connexion.
+        Sans appli : la carte s’ajoute à ton téléphone. Rien n’est créé avant ta connexion.
       </small>
     </article>
   );
@@ -119,7 +119,7 @@ export function PublicDirectory({ tenantId, storeId }: { tenantId?: string; stor
         throw new Error(
           response.status === 404
             ? 'Cette fiche n’est plus publiée.'
-            : 'L’annuaire est momentanément indisponible. Réessayez.',
+            : 'L’annuaire est momentanément indisponible. Réessaie.',
         );
       const data = await response.json();
       const next = storeId
@@ -186,9 +186,9 @@ export function PublicDirectory({ tenantId, storeId }: { tenantId?: string; stor
   }
   function locate() {
     const current = ++geoGeneration.current;
-    setGeoMessage('Votre navigateur va demander votre accord.');
+    setGeoMessage('Ton navigateur va demander ton accord.');
     if (!navigator.geolocation) {
-      setGeoMessage('Localisation indisponible. Recherchez par ville ou catégorie.');
+      setGeoMessage('Localisation indisponible. Recherche par ville ou catégorie.');
       return;
     }
     navigator.geolocation.getCurrentPosition(
@@ -218,22 +218,22 @@ export function PublicDirectory({ tenantId, storeId }: { tenantId?: string; stor
   return (
     <main className={styles.page}>
       <nav>
-        <a href="/fideleo" className={styles.brand}>
-          Fideleo
+        <a href="/fideleoo" className={styles.brand}>
+          Fideleoo
         </a>
         <span>Des commerces à découvrir, des fidélités à choisir.</span>
         <a href="/discover">Tous les commerces</a>
       </nav>
       <header>
-        <p className={styles.eyebrow}>Le réseau Fideleo</p>
+        <p className={styles.eyebrow}>Le réseau Fideleoo</p>
         <h1>
           {storeId
-            ? 'Votre prochain commerce'
+            ? 'Ton prochain commerce'
             : tenantId
               ? (page?.items[0]?.tenantName ?? 'Les magasins de cette enseigne')
-              : 'Découvrez les commerces près de vous'}
+              : 'Découvre les commerces près de toi'}
         </h1>
-        <p>Consultez les enseignes et leurs programmes librement, sans créer de compte.</p>
+        <p>Consulte les enseignes et leurs programmes librement, sans créer de compte.</p>
       </header>
       {!storeId && (
         <form
@@ -269,8 +269,7 @@ export function PublicDirectory({ tenantId, storeId }: { tenantId?: string; stor
       {!storeId && (
         <section className={styles.location} aria-label="Recherche à proximité">
           <p>
-            Votre position est utilisée uniquement après votre accord, pour cette recherche sur
-            Fideleo.
+            Ta position est utilisée uniquement après ton accord, pour cette recherche sur Fideleoo.
           </p>
           <label>
             Rayon

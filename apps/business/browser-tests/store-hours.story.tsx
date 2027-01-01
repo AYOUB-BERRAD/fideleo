@@ -41,7 +41,7 @@ export function StoreHoursStory({ conflict = false }: { conflict?: boolean }) {
     read: async () => ({ hours: closed, version: '1' }),
     save: async (input) => {
       window.storeHoursSaves = [...(window.storeHoursSaves ?? []), input.hours];
-      if (conflict) throw new Error('Ces horaires ont changé entre-temps. Rechargez la page.');
+      if (conflict) throw new Error('Ces horaires ont changé entre-temps. Recharge la page.');
       return { hours: input.hours, version: '2' };
     },
   };

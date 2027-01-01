@@ -14,11 +14,11 @@ function invalid(): NextResponse {
 }
 
 const messages: Record<string, string> = {
-  VALIDATION_FAILED: 'La demande est invalide. Rechargez la page et réessayez.',
+  VALIDATION_FAILED: 'La demande est invalide. Recharge la page et réessaie.',
   CUSTOMER_IMPORT_DISABLED: 'L’import et les invitations ne sont pas encore ouverts.',
   CUSTOMER_CONTACT_LIMIT_REACHED:
-    'Votre liste est pleine : 5 000 contacts au plus. Supprimez les anciens avant d’en ajouter.',
-  CUSTOMER_CONTACT_NOT_FOUND: 'Ce contact n’est plus dans votre liste.',
+    'Ta liste est pleine : 5 000 contacts au plus. Supprime les anciens avant d’en ajouter.',
+  CUSTOMER_CONTACT_NOT_FOUND: 'Ce contact n’est plus dans ta liste.',
   STAFF_ACCESS_DENIED: 'Réservé au propriétaire et aux managers du commerce.',
   STAFF_SCOPE_REQUIRED: 'Réservé aux accès à tous les magasins du commerce.',
 };
@@ -31,7 +31,7 @@ async function forward(response: Response): Promise<NextResponse> {
     return NextResponse.json(payload, { status: response.status, headers });
   const code = typeof payload?.code === 'string' ? payload.code : 'UNAVAILABLE';
   return NextResponse.json(
-    { code, detail: messages[code] ?? 'La liste est indisponible. Réessayez dans un instant.' },
+    { code, detail: messages[code] ?? 'La liste est indisponible. Réessaie dans un instant.' },
     { status: response.ok ? 502 : response.status, headers },
   );
 }

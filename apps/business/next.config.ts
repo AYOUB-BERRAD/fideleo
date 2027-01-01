@@ -26,6 +26,11 @@ const nextConfig: NextConfig = {
   outputFileTracingRoot: path.join(import.meta.dirname, '../..'),
   poweredByHeader: false,
   headers: async () => [{ source: '/:path*', headers: securityHeaders }],
+  // L'ancienne adresse du site public, avant le passage au nom Fideleoo (FID-113).
+  redirects: async () => [
+    { source: '/fideleo', destination: '/fideleoo', permanent: true },
+    { source: '/fideleo/:metier', destination: '/fideleoo/:metier', permanent: true },
+  ],
   // Next's CLI capture loses tsc stdout under Node 24.19.0 in this environment.
   experimental: { useTypeScriptCli: false },
 };

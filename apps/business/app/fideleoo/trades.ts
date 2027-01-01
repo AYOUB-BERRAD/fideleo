@@ -259,5 +259,5 @@ export function findTrade(slug: string): Trade | undefined {
 }
 
 export function tradePath(trade: Trade): string {
-  return `/fideleo/${trade.slug}`;
+  return `/fideleoo/${trade.slug}`;
 }

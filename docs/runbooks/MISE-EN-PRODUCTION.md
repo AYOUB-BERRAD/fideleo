@@ -1,4 +1,4 @@
-# Mise en production de Fideleo
+# Mise en production de Fideleoo
 
 Pour un serveur Linux (ADR-012) : 2 processeurs, 4 Go de mémoire, 40 Go de disque,
 Docker avec Compose, Git, OpenSSL et Node 24. Ports ouverts : 22 (administration), 80 et 443.
@@ -42,8 +42,8 @@ suffit pas, il faut aussi `ALTER ROLE … PASSWORD` dans PostgreSQL.
 
 1. `docker compose --env-file .env -f compose.yaml ps` : tout est `Up`, `migrate` est terminé.
 2. `https://<domaine>/status` répond 200 avec `"status":"ok"`.
-3. `https://<domaine>/` sans connexion mène à `/fideleo` ; `/fideleo`, `/confidentialite` et `/conditions` s'affichent.
-4. Sur `/fideleo`, « Connexion » mène le compte opérateur à `/admin` et un commerçant à son espace.
+3. `https://<domaine>/` sans connexion mène à `/fideleoo` ; `/fideleoo`, `/confidentialite` et `/conditions` s'affichent.
+4. Sur `/fideleoo`, « Connexion » mène le compte opérateur à `/admin` et un commerçant à son espace.
 5. Un commerce de test s'inscrit, un téléphone reçoit la carte, la caisse la scanne, la carte change.
 
 ## 4. Sauvegarde

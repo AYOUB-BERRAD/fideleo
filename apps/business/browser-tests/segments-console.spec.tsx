@@ -131,8 +131,8 @@ test('412 keeps draft and sends If-Match; reload404 purges forbidden definition'
   await expect(component.getByLabel('Accordé', { exact: true })).not.toBeChecked();
   await component.getByLabel('Nom du segment').fill('Mon brouillon');
   await component.getByRole('button', { name: 'Enregistrer une nouvelle version' }).click();
-  expect(match).toBe('"1"');
-  await expect(component.getByRole('alert')).toContainText('Votre saisie est conservée');
+  await expect.poll(() => match).toBe('"1"');
+  await expect(component.getByRole('alert')).toContainText('Ta saisie est conservée');
   await expect(component.getByLabel('Nom du segment')).toHaveValue('Mon brouillon');
   await component.getByRole('button', { name: 'Recharger la version 1' }).click();
   await expect(component.getByRole('alert')).toContainText('inaccessible');

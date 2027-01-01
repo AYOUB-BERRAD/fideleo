@@ -23,11 +23,11 @@ export function correctionRefusal(status: number, code: string): string | null {
     case 'RETURN_QUANTITY_EXCEEDS_SOURCE':
       return 'Ce passage a déjà été annulé. La liste est à jour.';
     case 'LOYALTY_FIFO_ACTIVE_HOLD_CONFLICT':
-      return 'Une récompense de ce client est réservée. Remettez-la ou attendez la fin de la réservation, puis recommencez.';
+      return 'Une récompense de ce client est réservée. Remets-la ou attends la fin de la réservation, puis recommence.';
     case 'SESSION_EXPIRED':
-      return 'Votre session a expiré. Rechargez la page puis reconnectez-vous.';
+      return 'Ta session a expiré. Recharge la page puis reconnecte-toi.';
   }
-  if (status === 403) return 'Votre rôle ne permet pas d’annuler ce passage.';
+  if (status === 403) return 'Ton rôle ne permet pas d’annuler ce passage.';
   if (status >= 400 && status < 500 && status !== 429)
     return 'Annulation refusée. Rien n’a été modifié.';
   return null;
@@ -123,13 +123,13 @@ export function VisitCorrections({
           tone: 'alert',
           text:
             correctionRefusal(response.status, body.code ?? '') ??
-            'Résultat incertain. Vérifiez la liste avant de recommencer.',
+            'Résultat incertain. Vérifie la liste avant de recommencer.',
         });
       }
     } catch {
       setFeedback({
         tone: 'alert',
-        text: 'Pas de réponse du serveur. Vérifiez la liste avant de recommencer.',
+        text: 'Pas de réponse du serveur. Vérifie la liste avant de recommencer.',
       });
     } finally {
       inFlight.current = false;

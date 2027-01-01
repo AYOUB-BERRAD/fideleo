@@ -234,7 +234,7 @@ export function MerchantOnboardingWizard({
       setTenantId((current) => {
         if (current && !ownerContexts.some((item) => item.tenantId === current)) {
           setOnboarding(null);
-          setMessage('Vous n’êtes plus propriétaire de cette enseigne.');
+          setMessage('Tu n’es plus propriétaire de cette enseigne.');
           return '';
         }
         return current || (ownerContexts.length === 1 ? ownerContexts[0]!.tenantId : '');
@@ -242,7 +242,7 @@ export function MerchantOnboardingWizard({
     } catch {
       setAccessVerified(false);
       setContexts((current) => current ?? []);
-      setMessage('Impossible de vérifier vos droits. Les modifications sont suspendues.');
+      setMessage('Impossible de vérifier tes droits. Les modifications sont suspendues.');
     }
   }, [contextTransport]);
 
@@ -288,10 +288,10 @@ export function MerchantOnboardingWizard({
       if (following !== step)
         current = await transport.save(tenantId, onboarding.id, current.etag, following, draft);
       accept(current);
-      setMessage('Étape sauvegardée. Vous pouvez reprendre sur un autre appareil.');
+      setMessage('Étape sauvegardée. Tu peux reprendre sur un autre appareil.');
     } catch (error) {
       setMessage(
-        `${error instanceof Error ? error.message : 'Échec de sauvegarde.'} Vos saisies sont conservées.`,
+        `${error instanceof Error ? error.message : 'Échec de sauvegarde.'} Tes saisies sont conservées.`,
       );
     } finally {
       setBusy(false);
@@ -304,23 +304,23 @@ export function MerchantOnboardingWizard({
     setMessage('');
     try {
       accept(await transport.publish(tenantId, onboarding.id, etag));
-      setMessage('Programme et premier avantage publiés. Votre configuration est active.');
+      setMessage('Programme et premier avantage publiés. Ta configuration est active.');
     } catch (error) {
       setMessage(
-        `${error instanceof Error ? error.message : 'Publication interrompue.'} Réessayez : la publication reprendra où elle s’est arrêtée.`,
+        `${error instanceof Error ? error.message : 'Publication interrompue.'} Réessaie : la publication reprendra où elle s’est arrêtée.`,
       );
     } finally {
       setBusy(false);
     }
   };
 
-  if (!contexts) return <LoadingState title="Vérification de vos enseignes" />;
+  if (!contexts) return <LoadingState title="Vérification de tes enseignes" />;
   if (accessVerified && contexts.length === 0) return <NoBusinessState />;
   if (owners.length === 0)
     return (
       <ForbiddenState
         title="Réservé au propriétaire"
-        description="Aucun commerce dont vous êtes propriétaire n’est rattaché à ce compte."
+        description="Aucun commerce dont tu es propriétaire n’est rattaché à ce compte."
       />
     );
 
@@ -330,7 +330,7 @@ export function MerchantOnboardingWizard({
         <Surface elevated>
           <p className="page-header__eyebrow">Progression</p>
           <h2 style={{ fontSize: typography.size.headingSmall, marginBlockStart: 0 }}>
-            Votre configuration
+            Ta configuration
           </h2>
           <FormField label="Enseigne" required>
             {(props) => (
@@ -370,7 +370,7 @@ export function MerchantOnboardingWizard({
           ) : null}
         </Surface>
 
-        {busy && !onboarding ? <LoadingState title="Chargement de votre configuration" /> : null}
+        {busy && !onboarding ? <LoadingState title="Chargement de ta configuration" /> : null}
         {onboarding?.status === 'COMPLETED' ? (
           <Surface>
             <p className="page-header__eyebrow">Publication terminée</p>
@@ -446,8 +446,8 @@ export function MerchantOnboardingWizard({
                 padding: spacing.lg,
               }}
             >
-              <strong>{selected?.tenantName ?? 'Votre enseigne'}</strong>
-              <p>{draft.store?.name || 'Votre premier magasin'}</p>
+              <strong>{selected?.tenantName ?? 'Ton enseigne'}</strong>
+              <p>{draft.store?.name || 'Ton premier magasin'}</p>
               <p>
                 {draft.program?.mode === 'VISITS' ? 'Fidélité en visites' : 'Fidélité en points'} ·{' '}
                 {draft.reward?.name || 'Premier avantage'}
@@ -736,7 +736,7 @@ function TeamStep({ draft, setDraft }: StepProps) {
   return (
     <div>
       <Feedback tone="information">
-        Pour vos employés, ouvrez une caisse depuis le menu « Caisses » : un lien et un code
+        Pour tes employés, ouvre une caisse depuis le menu « Caisses » : un lien et un code
         suffisent, sans compte.
       </Feedback>
       <label>

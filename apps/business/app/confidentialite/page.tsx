@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { LegalPage } from '../components/legal-page';
 import { readLegalOperator } from '../_lib/legal';
 
-export const metadata: Metadata = { title: 'Confidentialité · Fideleo' };
+export const metadata: Metadata = { title: 'Confidentialité · Fideleoo' };
 // Les coordonnées viennent de l'environnement du serveur, pas de la compilation.
 export const dynamic = 'force-dynamic';
 
@@ -10,7 +10,7 @@ export default function PrivacyPage() {
   return (
     <LegalPage title="Confidentialité" operator={readLegalOperator()}>
       <p>
-        Fideleo gère les cartes de fidélité de commerces indépendants. Cette page dit quelles
+        Fideleoo gère les cartes de fidélité de commerces indépendants. Cette page dit quelles
         données sont utilisées, pourquoi, et comment garder la main dessus.
       </p>
       <h2>Ce qui est enregistré</h2>
@@ -58,7 +58,7 @@ export default function PrivacyPage() {
       </ul>
       <h2>Cookies</h2>
       <p>
-        Fideleo n’utilise que les cookies nécessaires à la connexion, à l’adhésion et à la caisse.
+        Fideleoo n’utilise que les cookies nécessaires à la connexion, à l’adhésion et à la caisse.
         Il n’y a ni publicité ni mesure d’audience.
       </p>
     </LegalPage>

@@ -16,7 +16,7 @@ const saved: Campaign = {
   id,
   name: 'Invitation',
   channel: 'EMAIL',
-  content: { subject: 'Bonjour', body: 'Passez nous voir.' },
+  content: { subject: 'Bonjour', body: 'Passe nous voir.' },
   segmentId: id,
   segmentVersion: 1,
   scheduledAt: '2026-10-06T12:00:00.000Z',
@@ -339,7 +339,7 @@ test.describe('B14 local scheduling across DST', () => {
     );
     await component.getByLabel('Message', { exact: true }).fill('Contenu corrigé');
     await component.getByRole('button', { name: 'Enregistrer le brouillon' }).click();
-    expect(submitted?.scheduledAt).toBe(laterOccurrence.scheduledAt);
+    await expect.poll(() => submitted?.scheduledAt).toBe(laterOccurrence.scheduledAt);
   });
 
   test('rejects a nonexistent spring-forward local time before preview', async ({

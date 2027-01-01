@@ -55,7 +55,7 @@ describe('Customer list reading (FID-107)', () => {
     expect(decodeContactFile(new TextEncoder().encode('Zoé'))).toBe('Zoé');
     expect(decodeContactFile(new Uint8Array([0x5a, 0x6f, 0xe9]))).toBe('Zoé');
     expect(decodeContactFile(new Uint8Array([0xff, 0xfe, 0x5a, 0, 0x6f, 0, 0xe9, 0]))).toBe('Zoé');
-    expect(() => decodeContactFile(new Uint8Array([0x50, 0x4b, 3, 4]))).toThrow(/collez-les/u);
+    expect(() => decodeContactFile(new Uint8Array([0x50, 0x4b, 3, 4]))).toThrow(/colle-les/u);
     expect(() => decodeContactFile(new Uint8Array(contactFileLimit + 1))).toThrow(ContactFileError);
   });
 

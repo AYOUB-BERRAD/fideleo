@@ -10,7 +10,7 @@ export default function OperationsPage() {
         <PageHeader
           eyebrow="Au quotidien"
           title="Poste de caisse"
-          description="Scannez la carte du client, enregistrez son passage et remettez sa récompense."
+          description="Scanne la carte du client, enregistre son passage et remets sa récompense."
         />
         <OperationsConsole emptyState={<NoBusinessState />} />
       </div>

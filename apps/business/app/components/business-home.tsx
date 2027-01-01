@@ -12,50 +12,50 @@ const spaces: Array<{
   {
     href: '/operations',
     title: 'Poste de caisse',
-    description: 'Scannez la carte d’un client, enregistrez son passage, remettez sa récompense.',
+    description: 'Scanne la carte d’un client, enregistre son passage, remets sa récompense.',
     icon: 'operations',
   },
   {
     href: '/resultats',
     title: 'Résultats',
-    description: 'Suivez vos passages, clients actifs, retours et récompenses remises.',
+    description: 'Suis tes passages, clients actifs, retours et récompenses remises.',
     icon: 'engagement',
   },
   {
     href: '/affiches',
     title: 'Affiches QR',
     description:
-      'Imprimez l’affiche à poser près de la caisse : vos clients scannent et ont leur carte.',
+      'Imprime l’affiche à poser près de la caisse : tes clients scannent et ont leur carte.',
     icon: 'operations',
   },
   {
     href: '/caisses',
     title: 'Caisses',
-    description: 'Donnez accès à la caisse à vos employés, avec un lien et un code.',
+    description: 'Donne accès à la caisse à tes employés, avec un lien et un code.',
     icon: 'operations',
   },
   {
     href: '/rewards',
     title: 'Récompenses',
-    description: 'Changez ce que vos clients gagnent et le stock de chaque magasin.',
+    description: 'Change ce que tes clients gagnent et le stock de chaque magasin.',
     icon: 'rewards',
   },
   {
     href: '/customers',
     title: 'Clients',
-    description: 'Retrouvez vos clients, leurs passages et leurs notes.',
+    description: 'Retrouve tes clients, leurs passages et leurs notes.',
     icon: 'customers',
   },
   {
     href: '/messages',
     title: 'Message aux clients',
-    description: 'Envoyez une offre ou une information sur la carte de vos clients.',
+    description: 'Envoie une offre ou une information sur la carte de tes clients.',
     icon: 'engagement',
   },
   {
     href: '/horaires',
     title: 'Horaires',
-    description: 'Mettez à jour les heures d’ouverture de vos magasins.',
+    description: 'Mets à jour les heures d’ouverture de tes magasins.',
     icon: 'settings',
   },
 ];
@@ -81,7 +81,7 @@ export function BusinessHome({
         <p className="page-header__eyebrow">Vue d’ensemble</p>
         <h1 id="business-home-title">Bonjour {greeting}</h1>
         <p className="business-home__intro">
-          Pilotez votre programme de fidélité depuis un seul espace.
+          Pilote ton programme de fidélité depuis un seul espace.
         </p>
         <div className="business-home__actions" aria-label="Actions principales">
           <Link className="business-home__action business-home__action--primary" href="/operations">
@@ -98,8 +98,8 @@ export function BusinessHome({
       <section aria-labelledby="business-spaces-title">
         <div className="section-heading">
           <div>
-            <h2 id="business-spaces-title">Votre espace Business</h2>
-            <p>Tout ce dont vous avez besoin au comptoir et pour animer votre fidélité.</p>
+            <h2 id="business-spaces-title">Ton espace Business</h2>
+            <p>Tout ce dont tu as besoin au comptoir et pour animer ta fidélité.</p>
           </div>
         </div>
         <div className="app-card-grid">

@@ -53,7 +53,7 @@ test('compares stores, explains the 30-day return and exports only counts (FID-6
   const table = component.getByRole('region', { name: 'Comparaison des magasins' });
   await expect(table.getByRole('row')).toHaveCount(3);
   await expect(table.getByRole('row').nth(1)).toContainText('Médina');
-  await expect(component.getByText(/n’additionnez pas les lignes/u)).toBeVisible();
+  await expect(component.getByText(/n’additionne pas les lignes/u)).toBeVisible();
   for (const width of [1366, 390, 320]) {
     await page.setViewportSize({ width, height: 800 });
     expect(

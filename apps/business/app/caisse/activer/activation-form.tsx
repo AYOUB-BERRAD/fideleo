@@ -27,7 +27,7 @@ export function ActivationForm() {
   async function run(body: Body) {
     setPending(true);
     setError('');
-    const failure = await activate(body).catch(() => 'Fideleo ne répond pas, réessaie.');
+    const failure = await activate(body).catch(() => 'Fideleoo ne répond pas, réessaie.');
     if (failure === null) {
       window.location.replace('/caisse');
       return;

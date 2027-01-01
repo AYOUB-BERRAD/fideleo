@@ -49,10 +49,10 @@ export function activationMessage(
   state: ActivationState,
 ): string {
   if (state === 'ASLEEP')
-    return `Bonjour, ici l'équipe Fideleo. Aucun passage n'a été enregistré chez ${merchant.tenantName}${
+    return `Bonjour, ici l'équipe Fideleoo. Aucun passage n'a été enregistré chez ${merchant.tenantName}${
       merchant.lastActivityAt ? ` depuis le ${shortDate(merchant.lastActivityAt)}` : ''
-    }. Pensez à scanner la carte de vos clients à chaque achat. Besoin d'aide ? Répondez à ce message.`;
-  return `Bonjour, ici l'équipe Fideleo. La carte fidélité de ${merchant.tenantName} est prête, mais aucun client ne l'a encore rejointe. Imprimez l'affiche QR depuis votre espace (menu « Affiches QR ») et posez-la près de la caisse : vos clients scannent et c'est fait. Besoin d'aide ? Répondez à ce message.`;
+    }. Pense à scanner la carte de tes clients à chaque achat. Besoin d'aide ? Réponds à ce message.`;
+  return `Bonjour, ici l'équipe Fideleoo. La carte fidélité de ${merchant.tenantName} est prête, mais aucun client ne l'a encore rejointe. Imprime l'affiche QR depuis ton espace (menu « Affiches QR ») et pose-la près de la caisse : tes clients scannent et c'est fait. Besoin d'aide ? Réponds à ce message.`;
 }
 
 export function activationWhatsappUrl(

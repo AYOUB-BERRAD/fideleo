@@ -9,7 +9,7 @@ export async function apiFetch(url: string, init: RequestInit = {}): Promise<Res
     return await fetch(url, { ...init, signal: AbortSignal.timeout(requestTimeoutMs) });
   } catch {
     return Response.json(
-      { code: 'API_UNAVAILABLE', detail: 'Le service ne répond pas. Réessayez dans un instant.' },
+      { code: 'API_UNAVAILABLE', detail: 'Le service ne répond pas. Réessaie dans un instant.' },
       { status: 503 },
     );
   }

@@ -93,8 +93,8 @@ describe('FID-81 signup screens', () => {
   });
 
   it('builds join and share links', () => {
-    const url = joinUrl('https://app.fideleo.ma/', '11111111-1111-4111-8111-111111111111');
-    expect(url).toBe('https://app.fideleo.ma/join/11111111-1111-4111-8111-111111111111');
+    const url = joinUrl('https://app.fideleoo.ma/', '11111111-1111-4111-8111-111111111111');
+    expect(url).toBe('https://app.fideleoo.ma/join/11111111-1111-4111-8111-111111111111');
     expect(whatsappShareUrl('Café Atlas', url)).toMatch(
       /^https:\/\/wa\.me\/\?text=Caf%C3%A9%20Atlas/u,
     );

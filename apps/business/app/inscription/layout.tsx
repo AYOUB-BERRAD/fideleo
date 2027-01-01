@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 
 export const metadata: Metadata = {
-  title: 'Crée ton espace commerçant · Fideleo',
+  title: 'Crée ton espace commerçant · Fideleoo',
   description: 'Ta carte de fidélité en ligne en 5 minutes et 4 étapes.',
   referrer: 'no-referrer',
 };

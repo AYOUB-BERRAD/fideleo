@@ -16,7 +16,7 @@ export default async function SignupAccountPage() {
     <main className={styles.screen}>
       <header className={styles.hero}>
         <span className={styles.brand}>
-          fideleo<span className={styles.dot}>•</span>
+          fideleoo<span className={styles.dot}>•</span>
         </span>
         <span className={styles.tag}>gratuit pour commencer</span>
         <h1 className={styles.heroTitle}>

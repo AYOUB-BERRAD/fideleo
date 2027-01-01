@@ -203,7 +203,7 @@ test('server resume restores fields and a failed save retains keyboard-entered i
   await page.keyboard.type('Saisie conservée');
   await page.keyboard.press('Tab');
   await component.getByRole('button', { name: 'Sauvegarder et continuer' }).press('Enter');
-  await expect(component.getByText(/Vos saisies sont conservées/u)).toBeVisible();
+  await expect(component.getByText(/Tes saisies sont conservées/u)).toBeVisible();
   await expect(name).toHaveValue('Saisie conservée');
   await expect(component.getByLabel('Code magasin')).toBeDisabled();
 });

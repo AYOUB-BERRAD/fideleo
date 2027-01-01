@@ -9,7 +9,7 @@ export default function RemindersPage() {
         <PageHeader
           eyebrow="Fidélité"
           title="Relances"
-          description="Messages envoyés automatiquement sur la carte Wallet de vos clients : bienvenue, récompense prête et client absent."
+          description="Messages envoyés automatiquement sur la carte Wallet de tes clients : bienvenue, récompense prête et client absent."
         />
         <RemindersPanel />
       </div>

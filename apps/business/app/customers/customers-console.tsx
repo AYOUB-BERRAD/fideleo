@@ -14,17 +14,17 @@ async function read<T>(url: string, init?: RequestInit): Promise<T> {
   if (!response.ok)
     throw new Error(
       response.status === 403
-        ? 'Accès interdit pour votre rôle ou votre périmètre.'
+        ? 'Accès interdit pour ton rôle ou ton périmètre.'
         : response.status === 404
           ? 'Adhésion introuvable.'
           : response.status === 409
-            ? 'Cette note a changé. Rechargez les notes avant de réessayer.'
-            : `Erreur ${response.status}. Votre saisie est conservée ; réessayez.`,
+            ? 'Cette note a changé. Recharge les notes avant de réessayer.'
+            : `Erreur ${response.status}. Ta saisie est conservée ; réessaie.`,
     );
   return response.json() as Promise<T>;
 }
 const failure = (error: unknown) =>
-  error instanceof Error ? error.message : 'Connexion indisponible. Réessayez.';
+  error instanceof Error ? error.message : 'Connexion indisponible. Réessaie.';
 const date = (value: string) => new Date(value).toLocaleString('fr-FR');
 function Freshness({ value }: { value: Customer360Detail['freshness'] }) {
   return (
@@ -153,10 +153,10 @@ export function CustomersConsole({
             Liste au {date(list.asOf)} · {list.access === 'MINIMAL' ? 'Profil minimal' : 'Vue CRM'}
           </p>
           {list.items.length === 0 ? (
-            <p>Aucun client ne correspond à votre recherche.</p>
+            <p>Aucun client ne correspond à ta recherche.</p>
           ) : (
             <table>
-              <caption>Adhésions de votre enseigne</caption>
+              <caption>Adhésions de ton enseigne</caption>
               <thead>
                 <tr>
                   <th scope="col">Client</th>

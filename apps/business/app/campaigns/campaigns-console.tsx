@@ -62,21 +62,21 @@ export function campaignScheduledInstant(value: string, preserved: string | null
 function message(error: unknown) {
   if (error instanceof RequestError) {
     if ([401, 403, 404].includes(error.status))
-      return 'Campagne ou contexte inaccessible. Rechargez vos accès.';
+      return 'Campagne ou contexte inaccessible. Recharge tes accès.';
     if (error.status === 412)
-      return 'Cette campagne a changé. Votre saisie est conservée ; rechargez la version avant de continuer.';
+      return 'Cette campagne a changé. Ta saisie est conservée ; recharge la version avant de continuer.';
     if (error.code === 'CAMPAIGN_AUDIENCE_LIMIT')
-      return 'L’audience dépasse 1 000 candidats. Choisissez un segment plus précis.';
+      return 'L’audience dépasse 1 000 candidats. Choisis un segment plus précis.';
     if (error.code === 'CAMPAIGN_SOURCE_CHANGED')
-      return 'Le segment a changé. Rechargez les segments et enregistrez une nouvelle version.';
+      return 'Le segment a changé. Recharge les segments et enregistre une nouvelle version.';
     if (error.code === 'CAMPAIGN_LOCAL_TIME_INVALID')
-      return 'Cette heure locale n’existe pas ou est ambiguë à cause du changement d’heure. Choisissez une autre heure.';
+      return 'Cette heure locale n’existe pas ou est ambiguë à cause du changement d’heure. Choisis une autre heure.';
     if (error.status === 409)
-      return 'L’état de la campagne a changé. Rechargez la version avant de continuer.';
+      return 'L’état de la campagne a changé. Recharge la version avant de continuer.';
     if (error.status === 422)
-      return 'Vérifiez le contenu, le segment et une date future dans les 366 prochains jours.';
+      return 'Vérifie le contenu, le segment et une date future dans les 366 prochains jours.';
   }
-  return 'Service indisponible. Votre saisie est conservée ; réessayez.';
+  return 'Service indisponible. Ta saisie est conservée ; réessaie.';
 }
 export function CampaignsConsole({ tenantId }: { tenantId: string }) {
   const [list, setList] = useState<CampaignList | null>(null),
@@ -352,7 +352,7 @@ export function CampaignsConsole({ tenantId }: { tenantId: string }) {
                 <option value="">Choisir un segment</option>
                 {source && !hasSource && (
                   <option value={source}>
-                    Version enregistrée du segment · rechargez pour actualiser
+                    Version enregistrée du segment · recharge pour actualiser
                   </option>
                 )}
                 {segments.items.map((item) => (

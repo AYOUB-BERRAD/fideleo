@@ -4,7 +4,7 @@ import { callbackBaseUrl } from './base-url';
 describe('callbackBaseUrl', () => {
   it('keeps the exact host of the declared AuthKit redirect URI', () => {
     expect(callbackBaseUrl('http://127.0.0.1:3000/callback')).toBe('http://127.0.0.1:3000');
-    expect(callbackBaseUrl('https://pro.fideleo.ma/callback')).toBe('https://pro.fideleo.ma');
+    expect(callbackBaseUrl('https://pro.fideleoo.ma/callback')).toBe('https://pro.fideleoo.ma');
   });
 
   it('falls back to the request URL when the redirect URI is missing or invalid', () => {

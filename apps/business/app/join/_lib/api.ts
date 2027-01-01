@@ -1,4 +1,4 @@
-/** Appels serveur à l'API Fideleo pour l'adhésion web (FID-79). Jamais depuis le navigateur. */
+/** Appels serveur à l'API Fideleoo pour l'adhésion web (FID-79). Jamais depuis le navigateur. */
 import { walletConsentVersion } from './i18n';
 import type { JoinPreferences } from './oauth';
 

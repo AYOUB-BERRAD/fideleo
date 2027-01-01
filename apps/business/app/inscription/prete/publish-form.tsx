@@ -94,7 +94,7 @@ export function PublishForm({ tenantId }: { tenantId: string }) {
           onChange={(event) => setConsent(event.target.checked)}
         />
         <span>
-          J’autorise Fideleo à afficher publiquement le nom de mon commerce, ces informations et ma
+          J’autorise Fideleoo à afficher publiquement le nom de mon commerce, ces informations et ma
           récompense. Je peux retirer cet accord dans « Annuaire public ».
         </span>
       </label>

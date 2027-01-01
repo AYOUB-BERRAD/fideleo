@@ -9,7 +9,7 @@ export default function PosIntegrationPage() {
         <PageHeader
           eyebrow="Plateforme"
           title="Logiciel de caisse"
-          description="Reliez un logiciel de caisse existant pour créditer vos clients automatiquement."
+          description="Relie un logiciel de caisse existant pour créditer tes clients automatiquement."
         />
         <PosIntegrationConsole />
       </div>

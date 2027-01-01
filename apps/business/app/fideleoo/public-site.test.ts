@@ -14,8 +14,8 @@ describe('Public site indexing and canonical origin', () => {
     expect(rootMetadata.robots).toEqual({ index: false, follow: false });
     vi.stubEnv('FIDELEO_PUBLIC_ORIGIN', 'https://fideleo.example.test');
     expect(sitemap().map((entry) => entry.url)).toEqual([
-      'https://fideleo.example.test/fideleo',
-      ...trades.map(({ slug }) => `https://fideleo.example.test/fideleo/${slug}`),
+      'https://fideleo.example.test/fideleoo',
+      ...trades.map(({ slug }) => `https://fideleo.example.test/fideleoo/${slug}`),
     ]);
   });
   it('keeps an unconfigured preview out of indexing without inventing a domain', () => {
@@ -32,10 +32,10 @@ describe('Public site indexing and canonical origin', () => {
     vi.stubEnv('FIDELEO_PUBLIC_ORIGIN', 'https://fideleo.example.test');
     const metadata = publicSiteMetadata(publicSiteOrigin(process.env.FIDELEO_PUBLIC_ORIGIN));
     expect(metadata.metadataBase?.toString()).toBe('https://fideleo.example.test/');
-    expect(metadata.alternates).toEqual({ canonical: '/fideleo' });
+    expect(metadata.alternates).toEqual({ canonical: '/fideleoo' });
     expect(metadata.robots).toEqual({ index: true, follow: true });
     expect(robots()).toEqual({
-      rules: { userAgent: '*', disallow: '/', allow: '/fideleo' },
+      rules: { userAgent: '*', disallow: '/', allow: '/fideleoo' },
       sitemap: 'https://fideleo.example.test/sitemap.xml',
     });
   });
@@ -70,7 +70,7 @@ describe('Trade pages (FID-108)', () => {
         title: trade.name,
         description: trade.intro,
       });
-      expect(metadata.alternates).toEqual({ canonical: `/fideleo/${trade.slug}` });
+      expect(metadata.alternates).toEqual({ canonical: `/fideleoo/${trade.slug}` });
     }
     expect(findTrade('inconnu')).toBeUndefined();
   });

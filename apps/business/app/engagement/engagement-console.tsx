@@ -174,7 +174,7 @@ function messageFor(error: unknown): string {
   if (error instanceof Error && error.message.startsWith('Version publiée et verrouillée.')) {
     return error.message;
   }
-  return 'Réseau indisponible. La saisie est conservée ; réessayez.';
+  return 'Réseau indisponible. La saisie est conservée ; réessaie.';
 }
 
 const versionStatusLabels = {
@@ -355,7 +355,7 @@ export function EngagementConsole({
     if (hasTierBenefits || hasChallengeBenefits) {
       setNoticeError(false);
       setNotice(
-        'Mode modifié : les récompenses des niveaux et défis ont été retirées. Choisissez-en de nouvelles, puis enregistrez ces parties.',
+        'Mode modifié : les récompenses des niveaux et défis ont été retirées. Choisis-en de nouvelles, puis enregistre ces parties.',
       );
     }
   };
@@ -409,7 +409,7 @@ export function EngagementConsole({
           throw new EngagementTransportError(
             422,
             'VALIDATION_FAILED',
-            'Vérifiez le fuseau horaire et la prise d’effet.',
+            'Vérifie le fuseau horaire et la prise d’effet.',
           );
         }
         const payload = {
@@ -424,7 +424,7 @@ export function EngagementConsole({
           throw new EngagementTransportError(
             422,
             'VALIDATION_FAILED',
-            'Vérifiez le fuseau horaire et la prise d’effet.',
+            'Vérifie le fuseau horaire et la prise d’effet.',
           );
         }
         const created = await transport.request<ProgramVersionResponse>(
@@ -439,7 +439,7 @@ export function EngagementConsole({
           `/engagement?tenantId=${encodeURIComponent(tenantId)}&versionId=${created.data.id}`,
         );
       },
-      'Brouillon créé. Réglez le gain, puis les niveaux, défis et séries.',
+      'Brouillon créé. Règle le gain, puis les niveaux, défis et séries.',
     );
 
   const saveBase = () =>
@@ -489,7 +489,7 @@ export function EngagementConsole({
           throw new EngagementTransportError(
             422,
             'VALIDATION_FAILED',
-            'Vérifiez le fuseau horaire, la prise d’effet et les points entiers (1 à 1 000 000).',
+            'Vérifie le fuseau horaire, la prise d’effet et les points entiers (1 à 1 000 000).',
           );
         }
         const configured = await transport.request<ProgramVersionResponse>(
@@ -554,7 +554,7 @@ export function EngagementConsole({
             throw new EngagementTransportError(
               422,
               'CHALLENGE_INVALID',
-              'Vérifiez les dates de début et de fin du challenge ; la fin doit être postérieure au début.',
+              'Vérifie les dates de début et de fin du challenge ; la fin doit être postérieure au début.',
             );
           }
           return {
@@ -644,7 +644,7 @@ export function EngagementConsole({
           throw new EngagementTransportError(
             422,
             'SIMULATION_INVALID',
-            'Vérifiez la date du passage à simuler.',
+            'Vérifie la date du passage à simuler.',
           );
         }
         const input: EngagementSimulationRequest = {
@@ -688,14 +688,14 @@ export function EngagementConsole({
           throw new EngagementTransportError(
             412,
             'PROGRAM_VERSION_PRECONDITION_FAILED',
-            'Le brouillon a changé pendant la simulation. Relancez-la avant de publier.',
+            'Le brouillon a changé pendant la simulation. Relance-la avant de publier.',
           );
         }
         setProgramPreview(program.value.data);
         setSimulation(engagement.value.data);
         setDraftPreviewEtag(program.value.etag);
       },
-      'Simulation terminée. Rien n’a été modifié pour vos clients.',
+      'Simulation terminée. Rien n’a été modifié pour tes clients.',
     );
 
   const publish = () =>
@@ -714,7 +714,7 @@ export function EngagementConsole({
           throw new EngagementTransportError(
             422,
             'PROGRAM_INVALID',
-            'La prise d’effet est dans le futur : votre commerce serait sans règles d’ici là. Mettez la date du jour, ou publiez ce jour-là.',
+            'La prise d’effet est dans le futur : ton commerce serait sans règles d’ici là. Mets la date du jour, ou publie ce jour-là.',
           );
         const published = await transport.request<ProgramVersionResponse>(
           `${versionPath}/publication`,
@@ -746,11 +746,11 @@ export function EngagementConsole({
           setVersions(listed.data.items);
         } catch {
           throw new Error(
-            'Version publiée et verrouillée. L’affichage n’a pas pu être mis à jour : rechargez la page.',
+            'Version publiée et verrouillée. L’affichage n’a pas pu être mis à jour : recharge la page.',
           );
         }
       },
-      'Version publiée. Elle ne se modifie plus ; préparez une nouvelle version pour changer les règles.',
+      'Version publiée. Elle ne se modifie plus ; prépare une nouvelle version pour changer les règles.',
     );
 
   return (
@@ -788,7 +788,7 @@ export function EngagementConsole({
         </nav>
         {!editable ? (
           <Feedback tone="information">
-            Une version publiée ou retirée ne se modifie plus : vos clients gardent les règles
+            Une version publiée ou retirée ne se modifie plus : tes clients gardent les règles
             annoncées.
           </Feedback>
         ) : null}
@@ -800,8 +800,8 @@ export function EngagementConsole({
         <Surface>
           <h2>Nouvelle version</h2>
           <p>
-            Repartez des réglages affichés, puis modifiez les niveaux, défis et séries. Rien ne
-            change pour vos clients avant la publication.
+            Repars des réglages affichés, puis modifie les niveaux, défis et séries. Rien ne change
+            pour tes clients avant la publication.
           </p>
           <button type="button" disabled={pending !== null} onClick={() => void createDraft()}>
             {pending === 'create' ? 'Création…' : 'Préparer une nouvelle version'}
@@ -868,9 +868,7 @@ export function EngagementConsole({
 
           <Surface>
             <h2>Simulation</h2>
-            <p>
-              Essayez vos règles sur un client imaginaire. Aucun point ni récompense n’est créé.
-            </p>
+            <p>Essaie tes règles sur un client imaginaire. Aucun point ni récompense n’est créé.</p>
             <div className="engagement-form-grid">
               <label>
                 Points ou visites gagnés sur 365 jours
@@ -1047,16 +1045,16 @@ export function EngagementConsole({
             <h2>Publication</h2>
             <p>
               Dès la publication, les nouvelles règles s’appliquent aux passages à venir.
-              L’historique de vos clients ne change pas.
+              L’historique de tes clients ne change pas.
             </p>
             {editable && hasUnsavedConfiguration ? (
               <Feedback tone="warning">
-                Enregistrez chaque section modifiée avant de publier cette version.
+                Enregistre chaque section modifiée avant de publier cette version.
               </Feedback>
             ) : null}
             {editable && !hasUnsavedConfiguration && !hasFreshSimulation ? (
               <Feedback tone="warning">
-                Lancez une nouvelle simulation avant de publier cette version.
+                Lance une nouvelle simulation avant de publier cette version.
               </Feedback>
             ) : null}
             {editable ? (
@@ -1185,7 +1183,7 @@ function TierEditor({
   return (
     <Surface>
       <h2>Niveaux (sur les 365 derniers jours)</h2>
-      <p>Donnez à chaque niveau un rang différent et un seuil plus élevé que le précédent.</p>
+      <p>Donne à chaque niveau un rang différent et un seuil plus élevé que le précédent.</p>
       {items.length === 0 ? <p>Aucun niveau configuré.</p> : null}
       {items.map((tier, index) => (
         <fieldset key={index} disabled={!editable || pending !== null}>

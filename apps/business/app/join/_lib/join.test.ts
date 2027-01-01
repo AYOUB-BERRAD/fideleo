@@ -63,18 +63,18 @@ describe('join page referrer (FID-98)', () => {
 describe('join config', () => {
   const base = {
     WORKOS_CUSTOMER_CLIENT_ID: 'client_test',
-    JOIN_PUBLIC_ORIGIN: 'https://app.fideleo.ma',
+    JOIN_PUBLIC_ORIGIN: 'https://app.fideleoo.ma',
     JOIN_COOKIE_SECRET: secret,
   };
   it('reads a complete configuration', () => {
     expect(readJoinConfig(base)).toMatchObject({
       customerClientId: 'client_test',
-      publicOrigin: 'https://app.fideleo.ma',
+      publicOrigin: 'https://app.fideleoo.ma',
     });
   });
   it('is disabled when a value is missing or unsafe', () => {
     expect(readJoinConfig({ ...base, JOIN_COOKIE_SECRET: 'short' })).toBeNull();
-    expect(readJoinConfig({ ...base, JOIN_PUBLIC_ORIGIN: 'https://app.fideleo.ma/x' })).toBeNull();
+    expect(readJoinConfig({ ...base, JOIN_PUBLIC_ORIGIN: 'https://app.fideleoo.ma/x' })).toBeNull();
     expect(readJoinConfig({ ...base, WORKOS_CUSTOMER_CLIENT_ID: '' })).toBeNull();
   });
 });
@@ -97,11 +97,11 @@ describe('join OAuth helpers', () => {
       joinCallbackUrl(
         readJoinConfig({
           WORKOS_CUSTOMER_CLIENT_ID: 'client_test',
-          JOIN_PUBLIC_ORIGIN: 'https://app.fideleo.ma',
+          JOIN_PUBLIC_ORIGIN: 'https://app.fideleoo.ma',
           JOIN_COOKIE_SECRET: secret,
         })!,
       ),
-    ).toBe('https://app.fideleo.ma/join/callback');
+    ).toBe('https://app.fideleoo.ma/join/callback');
   });
   it('draws a monogram from the merchant name', () => {
     expect(monogram('Café Atlas')).toBe('CA');

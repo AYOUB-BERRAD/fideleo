@@ -3,7 +3,7 @@ import { MerchantMessagesStory } from './messages.story';
 
 test('writes a message, previews it and sends it after confirmation', async ({ mount, page }) => {
   const component = await mount(<MerchantMessagesStory />);
-  await expect(component.getByText('clients peuvent recevoir votre message.')).toBeVisible();
+  await expect(component.getByText('clients peuvent recevoir ton message.')).toBeVisible();
   await component.getByLabel('Titre du message').fill('Offre du jour');
   await component.getByLabel('Texte du message').fill('Un café offert pour deux achetés.');
   await expect(component.getByLabel('Aperçu du message')).toContainText('Offre du jour');

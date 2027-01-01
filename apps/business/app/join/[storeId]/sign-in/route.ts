@@ -42,7 +42,7 @@ export async function GET(request: Request, context: Context) {
 
 /**
  * Formulaire de l'écran d'adhésion (FID-88 étape 2) : même départ, avec le consentement WALLET
- * et l'anniversaire facultatif. Refusé s'il ne vient pas de l'origine publique de Fideleo.
+ * et l'anniversaire facultatif. Refusé s'il ne vient pas de l'origine publique de Fideleoo.
  */
 export async function POST(request: Request, context: Context) {
   const { storeId } = await context.params;

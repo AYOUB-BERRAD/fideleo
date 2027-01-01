@@ -10,6 +10,7 @@ import {
   updateRewardVersionAction,
   type RewardFormState,
 } from './actions';
+import { unitLabel } from './unit-label';
 
 export interface RewardProgramOption {
   id: string;
@@ -62,11 +63,6 @@ export function RewardPagination({
       {nextCursor ? <a href={href(nextCursor, [...trail, cursor ?? ''])}>Page suivante</a> : null}
     </nav>
   );
-}
-
-/** Nom courant de l'unité d'un programme. */
-export function unitLabel(unit: 'POINTS' | 'VISITS'): string {
-  return unit === 'POINTS' ? 'points' : 'visites';
 }
 
 function initial(operationKey: string): RewardFormState {
@@ -399,7 +395,7 @@ export function ArchiveRewardForm({
   return (
     <form className="danger-form" action={action} aria-label={`Archiver ${rewardName}`}>
       <h3>Retirer cette récompense</h3>
-      <p>Vos clients ne pourront plus l’obtenir. Cette action est définitive.</p>
+      <p>Tes clients ne pourront plus l’obtenir. Cette action est définitive.</p>
       <input type="hidden" name="tenantId" value={tenantId} />
       <input type="hidden" name="rewardId" value={rewardId} />
       <input type="hidden" name="revision" value={revision} />

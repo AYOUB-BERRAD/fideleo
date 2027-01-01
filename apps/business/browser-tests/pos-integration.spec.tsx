@@ -74,10 +74,10 @@ test('B22 maps only opaque references and exposes waiting diagnostics without se
   await component.getByLabel('Enseigne').selectOption(tenantId);
   await component.getByLabel('Logiciel de caisse').selectOption(connectionId);
   await expect(component.getByText(/STORE_MAPPING_REQUIRED/u)).toBeVisible();
-  await component.getByLabel('Référence du magasin dans votre logiciel').fill('pos-store');
-  await component.getByLabel('Magasin Fideleo').selectOption(storeId);
+  await component.getByLabel('Référence du magasin dans ton logiciel').fill('pos-store');
+  await component.getByLabel('Magasin Fideleoo').selectOption(storeId);
   await component.getByRole('button', { name: 'Relier le magasin' }).click();
-  expect(requests[0]?.body).toContain('pos-store');
+  await expect.poll(() => requests[0]?.body).toContain('pos-store');
   expect(requests[0]?.ifMatch).toBeUndefined();
   await expect(component.getByText(/Aucun rapprochement par email/u)).toBeVisible();
   await expect(component.getByText(/secret/i)).toContainText('Aucun secret');
@@ -228,23 +228,23 @@ test('B22 sends current versions for explicit Store and Member remaps and refres
   await component.getByLabel('Enseigne').selectOption(tenantId);
   await component.getByLabel('Logiciel de caisse').selectOption(connectionId);
 
-  await component.getByLabel('Référence du magasin dans votre logiciel').fill('pos-store');
+  await component.getByLabel('Référence du magasin dans ton logiciel').fill('pos-store');
   await expect(component.getByText(/Actuel : Store A · Version : 3/u)).toBeVisible();
-  await component.getByLabel('Magasin Fideleo').selectOption(storeB);
+  await component.getByLabel('Magasin Fideleoo').selectOption(storeB);
   await component.getByRole('button', { name: 'Relier le magasin' }).click();
   await expect.poll(() => storeRequests.length).toBe(1);
   expect(storeRequests[0]).toMatchObject({ ifMatch: '"3"' });
   expect(storeRequests[0]?.body).toContain(storeB);
   await expect(component.getByText(/Actuel : Store B · Version : 4/u)).toBeVisible();
 
-  await component.getByLabel('Magasin Fideleo').selectOption(storeA);
+  await component.getByLabel('Magasin Fideleoo').selectOption(storeA);
   await component.getByRole('button', { name: 'Relier le magasin' }).click();
   await expect.poll(() => storeRequests.length).toBe(2);
   expect(storeRequests[1]).toMatchObject({ ifMatch: '"4"' });
 
-  await component.getByLabel('Référence du client dans votre logiciel').fill('pos-member');
+  await component.getByLabel('Référence du client dans ton logiciel').fill('pos-member');
   await expect(component.getByText(/Actuel : Membership · Version : 6/u)).toBeVisible();
-  await component.getByLabel('Identifiant du client dans Fideleo').fill(membershipB);
+  await component.getByLabel('Identifiant du client dans Fideleoo').fill(membershipB);
   await component.getByRole('button', { name: 'Relier le client' }).click();
   await expect.poll(() => memberRequests.length).toBe(1);
   expect(memberRequests[0]).toMatchObject({ ifMatch: '"6"' });

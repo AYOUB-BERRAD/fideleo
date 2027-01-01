@@ -11,5 +11,5 @@ test('lists merchants by name and hides the choice when there is only one', asyn
   await component.update(<MerchantPickerStory names={[]} />);
   await expect(component).toContainText('Aucun commerce');
   await component.update(<MerchantPickerStory names={null} />);
-  await expect(component.getByRole('alert')).toContainText('Réessayez');
+  await expect(component.getByRole('alert')).toContainText('Réessaie');
 });

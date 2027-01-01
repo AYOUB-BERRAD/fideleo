@@ -138,7 +138,7 @@ export function PosIntegrationConsole() {
     }
   };
 
-  if (contexts === null) return <LoadingState title="Chargement de vos logiciels de caisse" />;
+  if (contexts === null) return <LoadingState title="Chargement de tes logiciels de caisse" />;
   if (contexts.length === 0)
     return (
       <EmptyState
@@ -149,9 +149,9 @@ export function PosIntegrationConsole() {
   return (
     <div style={{ display: 'grid', gap: spacing.lg }}>
       <Surface elevated>
-        <h2 style={{ fontSize: typography.size.headingSmall }}>Votre logiciel de caisse</h2>
+        <h2 style={{ fontSize: typography.size.headingSmall }}>Ton logiciel de caisse</h2>
         <p>
-          Indiquez à Fideleo à quel magasin et à quel client correspondent les références de votre
+          Indique à Fideleoo à quel magasin et à quel client correspondent les références de ton
           logiciel. Aucun secret ni paiement ne passe par cet écran.
         </p>
         {message ? (
@@ -206,7 +206,7 @@ export function PosIntegrationConsole() {
       {tenantId && !connectionsLoading && connections.length === 0 ? (
         <EmptyState
           title="Aucun logiciel de caisse relié"
-          description="Vous n’en avez pas besoin pour utiliser Fideleo : la tablette ou le téléphone suffit. Contactez-nous pour relier un logiciel."
+          description="Tu n’en as pas besoin pour utiliser Fideleoo : la tablette ou le téléphone suffit. Contacte-nous pour relier un logiciel."
         />
       ) : null}
       {connectionId && context ? (
@@ -235,7 +235,7 @@ export function PosIntegrationConsole() {
             <p className="page-header__eyebrow">Correspondance</p>
             <h2>Relier un magasin</h2>
             <TextField
-              label="Référence du magasin dans votre logiciel"
+              label="Référence du magasin dans ton logiciel"
               value={externalStoreRef}
               onChange={(e) => setExternalStoreRef(e.target.value)}
             />
@@ -245,7 +245,7 @@ export function PosIntegrationConsole() {
                 {currentStoreMapping.targetName} · Version : {currentStoreMapping.version}
               </Feedback>
             ) : null}
-            <FormField label="Magasin Fideleo">
+            <FormField label="Magasin Fideleoo">
               {(props) => (
                 <select {...props} value={storeId} onChange={(e) => setStoreId(e.target.value)}>
                   <option value="">Choisir</option>
@@ -268,9 +268,9 @@ export function PosIntegrationConsole() {
           <Surface>
             <p className="page-header__eyebrow">Correspondance</p>
             <h2>Relier un client</h2>
-            <p>Aucun rapprochement par email, téléphone ou nom n’est fait à votre place.</p>
+            <p>Aucun rapprochement par email, téléphone ou nom n’est fait à ta place.</p>
             <TextField
-              label="Référence du client dans votre logiciel"
+              label="Référence du client dans ton logiciel"
               value={externalMemberRef}
               onChange={(e) => setExternalMemberRef(e.target.value)}
             />
@@ -281,7 +281,7 @@ export function PosIntegrationConsole() {
               </Feedback>
             ) : null}
             <TextField
-              label="Identifiant du client dans Fideleo"
+              label="Identifiant du client dans Fideleoo"
               value={membershipId}
               onChange={(e) => setMembershipId(e.target.value)}
             />

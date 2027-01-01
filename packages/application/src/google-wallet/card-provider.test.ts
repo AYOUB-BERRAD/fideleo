@@ -12,8 +12,8 @@ const config = {
   issuerId: '3388000000012345678',
   serviceAccountEmail: 'wallet@fideleo-test.iam.gserviceaccount.com',
   privateKeyPem: privateKey.export({ type: 'pkcs8', format: 'pem' }).toString(),
-  origins: ['https://fideleo.ma'],
-  defaultLogoUrl: 'https://fideleo.ma/logo-carte.png',
+  origins: ['https://fideleoo.ma'],
+  defaultLogoUrl: 'https://fideleoo.ma/logo-carte.png',
 };
 const content = buildWalletCardContent({
   tenantId: '3f1d8c2a-5b6e-4f70-8a91-b2c3d4e5f607',
@@ -70,7 +70,7 @@ describe('GoogleWalletCardProvider', () => {
       aud: 'google',
       typ: 'savetowallet',
       iat: 1_796_904_000,
-      origins: ['https://fideleo.ma'],
+      origins: ['https://fideleoo.ma'],
     });
     const payload = decoded.payload as {
       loyaltyClasses: Record<string, unknown>[];
@@ -82,7 +82,7 @@ describe('GoogleWalletCardProvider', () => {
       hexBackgroundColor: '#58BAF9',
       countryCode: 'MA',
       // Obligatoire chez Google, même pour un commerce sans logo (FID-98).
-      programLogo: { sourceUri: { uri: 'https://fideleo.ma/logo-carte.png' } },
+      programLogo: { sourceUri: { uri: 'https://fideleoo.ma/logo-carte.png' } },
     });
     expect(payload.loyaltyObjects[0]).toMatchObject({
       id: `${config.issuerId}.${content.cardId}`,

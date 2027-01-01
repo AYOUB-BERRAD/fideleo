@@ -24,7 +24,7 @@ export async function POST(request: Request) {
     activated = await activateTerminal(apiBase, input);
   } catch {
     return NextResponse.json(
-      { code: 'UNAVAILABLE', detail: 'Fideleo ne répond pas, réessaie dans un instant.' },
+      { code: 'UNAVAILABLE', detail: 'Fideleoo ne répond pas, réessaie dans un instant.' },
       { status: 503, headers: { 'cache-control': 'no-store' } },
     );
   }

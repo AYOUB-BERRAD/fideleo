@@ -9,6 +9,10 @@ export const colors = {
   border: '#D3E0DD',
   borderStrong: '#B7CCCA',
   focus: '#00838F',
+  /** Bouton principal : l'encre, comme sur le site public. */
+  action: '#04191B',
+  actionHover: '#0D3236',
+  onAction: '#FFFFFF',
   interactive: '#00838F',
   interactiveHover: '#006D77',
   interactivePressed: '#005F68',
@@ -39,6 +43,7 @@ export const radii = {
   none: 0,
   sm: 6,
   md: 10,
+  button: 14,
   lg: 16,
   pill: 999,
 } as const;

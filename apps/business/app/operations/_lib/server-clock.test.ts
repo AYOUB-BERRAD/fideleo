@@ -31,7 +31,7 @@ describe('Messages de refus en caisse (FID-103)', () => {
     expect(visitRefusalMessage(409, 'ACTIVITY_VISIT_TOO_SOON')).toContain('moins de 10 minutes');
     expect(visitRefusalMessage(409, 'STORE_NOT_OPERATIONAL')).toContain('magasin');
     expect(visitRefusalMessage(422, 'ACTIVITY_INVALID')).toContain('Passage refusé');
-    expect(visitRefusalMessage(401, 'SESSION_EXPIRED')).toContain('Rechargez');
+    expect(visitRefusalMessage(401, 'SESSION_EXPIRED')).toContain('Recharge');
     for (const status of [429, 500, 503]) {
       expect(visitRefusalMessage(status, 'X')).toBeNull();
       expect(fulfillmentRefusalMessage(status, 'X')).toBeNull();

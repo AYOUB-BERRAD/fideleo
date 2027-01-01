@@ -12,12 +12,12 @@ export function StatusPage({
   text: string;
   action?: ReactNode;
   /** Page publique pour un visiteur sans session, que `/` renverrait à la connexion. */
-  home?: '/' | '/fideleo';
+  home?: '/' | '/fideleoo';
 }) {
   return (
     <main className={styles.page}>
       <p className={styles.brand}>
-        fideleo<span aria-hidden="true">•</span>
+        fideleoo<span aria-hidden="true">•</span>
       </p>
       <h1>{title}</h1>
       <p>{text}</p>

@@ -19,7 +19,7 @@ describe('parseApiEnvironment', () => {
       DATABASE_POOL_MAX: 20,
     });
     expect(parseApiEnvironment({ ...validEnvironment, HOST: '0.0.0.0' }).HOST).toBe('0.0.0.0');
-    expect(() => parseApiEnvironment({ ...validEnvironment, HOST: 'fideleo.ma' })).toThrow();
+    expect(() => parseApiEnvironment({ ...validEnvironment, HOST: 'fideleoo.ma' })).toThrow();
     const production = {
       ...validEnvironment,
       NODE_ENV: 'production',
@@ -191,7 +191,7 @@ describe('parseGoogleWalletEnvironment', () => {
   const google = {
     GOOGLE_WALLET_ISSUER_ID: '3388000000012345678',
     GOOGLE_WALLET_SERVICE_ACCOUNT_KEY_BASE64: key,
-    GOOGLE_WALLET_ORIGINS: 'https://fideleo.ma, https://www.fideleo.ma',
+    GOOGLE_WALLET_ORIGINS: 'https://fideleoo.ma, https://www.fideleoo.ma',
   };
 
   it('stays disabled without any variable', () => {
@@ -203,8 +203,8 @@ describe('parseGoogleWalletEnvironment', () => {
       issuerId: '3388000000012345678',
       serviceAccountEmail: 'wallet@fideleo-test.iam.gserviceaccount.com',
       privateKeyPem: fakePem,
-      origins: ['https://fideleo.ma', 'https://www.fideleo.ma'],
-      defaultLogoUrl: 'https://fideleo.ma/logo-carte.png',
+      origins: ['https://fideleoo.ma', 'https://www.fideleoo.ma'],
+      defaultLogoUrl: 'https://fideleoo.ma/logo-carte.png',
     });
     expect(
       parseGoogleWalletEnvironment({
@@ -215,7 +215,7 @@ describe('parseGoogleWalletEnvironment', () => {
     expect(() =>
       parseGoogleWalletEnvironment({
         ...google,
-        GOOGLE_WALLET_LOGO_URL: 'http://fideleo.ma/l.png',
+        GOOGLE_WALLET_LOGO_URL: 'http://fideleoo.ma/l.png',
       }),
     ).toThrow();
   });
@@ -241,7 +241,7 @@ describe('parseGoogleWalletEnvironment', () => {
     expect(error).toContain('not a service account key');
     expect(error).not.toContain('SECRET');
     expect(() =>
-      parseGoogleWalletEnvironment({ ...google, GOOGLE_WALLET_ORIGINS: 'http://fideleo.ma' }),
+      parseGoogleWalletEnvironment({ ...google, GOOGLE_WALLET_ORIGINS: 'http://fideleoo.ma' }),
     ).toThrow('https origins');
   });
 });

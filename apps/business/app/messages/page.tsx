@@ -9,7 +9,7 @@ export default function MerchantMessagesPage() {
         <PageHeader
           eyebrow="Fidélité"
           title="Message aux clients"
-          description="Un message court sur la carte Wallet de vos clients (offre du jour, événement), une fois par semaine au plus."
+          description="Un message court sur la carte Wallet de tes clients (offre du jour, événement), une fois par semaine au plus."
         />
         <MerchantMessagesPanel />
       </div>

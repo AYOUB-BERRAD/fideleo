@@ -31,7 +31,7 @@ export default async function AuditPage({
         <PageHeader
           eyebrow="Relation client"
           title="Audit et exports"
-          description="Préparez une extraction limitée et suivez les accès sensibles de votre enseigne."
+          description="Prépare une extraction limitée et suis les accès sensibles de ton enseigne."
         />
         <MerchantPicker selection={selection} />
         {tenantId ? (

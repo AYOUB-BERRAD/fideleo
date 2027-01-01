@@ -9,7 +9,7 @@ export default function StoresPage() {
         <PageHeader
           eyebrow="Mon commerce"
           title="Magasins"
-          description="Ajoutez un point de vente : vos clients gardent la même carte et la même récompense partout."
+          description="Ajoute un point de vente : tes clients gardent la même carte et la même récompense partout."
         />
         <StoresPanel />
       </div>

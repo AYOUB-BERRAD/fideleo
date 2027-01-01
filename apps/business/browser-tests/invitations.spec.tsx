@@ -19,7 +19,7 @@ test('imports a file, invites on WhatsApp, undoes and records a refusal', async 
   await expect(submit).toBeDisabled();
   await component.getByRole('checkbox').check();
   await submit.click();
-  await expect(component.getByText('2 clients ajoutés à votre liste.')).toBeVisible();
+  await expect(component.getByText('2 clients ajoutés à ta liste.')).toBeVisible();
   // L'adresse e-mail du fichier n'est jamais envoyée.
   expect(await page.evaluate(() => window.invitationCalls)).toEqual([
     [

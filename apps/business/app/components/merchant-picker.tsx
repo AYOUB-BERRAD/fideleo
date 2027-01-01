@@ -13,7 +13,7 @@ export function MerchantPicker({
   if (!merchants)
     return (
       <p role="alert">
-        Vos commerces ne peuvent pas être chargés pour le moment. Réessayez dans un instant.
+        Tes commerces ne peuvent pas être chargés pour le moment. Réessaie dans un instant.
       </p>
     );
   if (merchants.length === 0) return emptyMessage ? <p>{emptyMessage}</p> : <NoBusinessState />;

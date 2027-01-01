@@ -108,7 +108,7 @@ export function DirectorySettingsConsole({
       if (kind === 'store' && missing.length > 0)
         throw new Error(`Champs à remplir : ${missing.join(', ')}.`);
       if (kind === 'store' && (!selected || (latitude === '') !== (longitude === '')))
-        throw new Error('Renseignez les deux coordonnées ou laissez-les vides.');
+        throw new Error('Renseigne les deux coordonnées ou laisse-les vides.');
       const body =
         kind === 'tenant'
           ? { version: data.version, published: tenantPublished }
@@ -140,9 +140,9 @@ export function DirectorySettingsConsole({
         }
         throw new Error(
           response.status === 412
-            ? 'La configuration a changé. Rechargez avant de réessayer.'
+            ? 'La configuration a changé. Recharge avant de réessayer.'
             : response.status === 422
-              ? 'Vérifiez les champs et les coordonnées.'
+              ? 'Vérifie les champs et les coordonnées.'
               : 'Enregistrement refusé ou indisponible.',
         );
       }
@@ -152,10 +152,10 @@ export function DirectorySettingsConsole({
             ? 'Enseigne autorisée. Il reste à autoriser et enregistrer la fiche du magasin ci-dessous, si ce n’est pas déjà fait.'
             : 'Enregistré : l’enseigne et ses magasins sont masqués.'
           : !draft.published
-            ? 'Fiche enregistrée. Le magasin n’est pas publié : cochez l’autorisation pour le rendre visible.'
+            ? 'Fiche enregistrée. Le magasin n’est pas publié : coche l’autorisation pour le rendre visible.'
             : data.published
               ? 'Fiche enregistrée, publication autorisée.'
-              : 'Fiche enregistrée, mais l’enseigne n’est pas encore autorisée : cochez son autorisation en haut de page et enregistrez-la.';
+              : 'Fiche enregistrée, mais l’enseigne n’est pas encore autorisée : coche son autorisation en haut de page et enregistre-la.';
       await load(store, { place: kind, failed: false, text });
     } catch (e) {
       if (current === generation.current) fail(kind, e, 'Enregistrement indisponible.');
@@ -318,7 +318,7 @@ export function DirectorySettingsConsole({
                   proximité ni position sur la carte.
                 </p>
                 <p>
-                  Avec coordonnées, la carte Google Wallet de vos clients leur envoie une
+                  Avec coordonnées, la carte Google Wallet de tes clients leur envoie une
                   notification quand ils passent près de ce magasin, même s&apos;il n&apos;est pas
                   publié dans l&apos;annuaire.
                 </p>

@@ -198,7 +198,7 @@ export function joinUrl(origin: string, storeId: string): string {
 }
 
 export function whatsappShareUrl(businessName: string, url: string): string {
-  const message = `${businessName} a sa carte de fidélité Fideleo ! Ajoute-la à ton téléphone : ${url}`;
+  const message = `${businessName} a sa carte de fidélité Fideleoo ! Ajoute-la à ton téléphone : ${url}`;
   return `https://wa.me/?text=${encodeURIComponent(message)}`;
 }
 

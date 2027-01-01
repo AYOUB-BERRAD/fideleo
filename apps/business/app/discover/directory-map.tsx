@@ -21,7 +21,7 @@ export function DirectoryMap({ stores }: { stores: PublicStore[] }) {
   useEffect(() => setSupported(typeof window.SVGSVGElement !== 'undefined'), []);
   const points = stores.filter((s) => s.latitude !== null && s.longitude !== null);
   if (!supported)
-    return <p role="status">La carte est indisponible. Utilisez la liste complète ci-dessous.</p>;
+    return <p role="status">La carte est indisponible. Utilise la liste complète ci-dessous.</p>;
   if (!points.length) return <p>Aucune position cartographique publiée pour ces résultats.</p>;
   const center = points[0]!.longitude!;
   const longitude = (n: number) => center + ((n - center + 540) % 360) - 180;
@@ -43,7 +43,7 @@ export function DirectoryMap({ stores }: { stores: PublicStore[] }) {
       >
         <title id="directory-map-title">Carte géographique des commerces affichés</title>
         <desc id="directory-map-description">
-          Nord en haut. Activez une position pour retrouver sa fiche dans la liste. Carte des
+          Nord en haut. Active une position pour retrouver sa fiche dans la liste. Carte des
           positions sans fond de rue.
         </desc>
         <path d="M40 40H920V480H40Z M40 260H920 M480 40V480" fill="none" stroke="#b7ccca" />

@@ -44,9 +44,9 @@ async function request<T>(path: string, init?: { method: 'POST' | 'PUT'; body?: 
   if (!response.ok || !payload) {
     throw new ConsoleError(
       response.status === 403
-        ? 'Cette console est réservée à l’équipe Fideleo.'
+        ? 'Cette console est réservée à l’équipe Fideleoo.'
         : response.status === 409
-          ? 'Quelqu’un a modifié ces données entre-temps. Rechargez la page puis recommencez.'
+          ? 'Quelqu’un a modifié ces données entre-temps. Recharge la page puis recommence.'
           : (payload?.detail ?? `Erreur ${response.status}.`),
       response.status,
     );
@@ -567,7 +567,7 @@ function SubscriptionEditor({
           <form className="console-form" onSubmit={assign}>
             <h3>Offre</h3>
             {publishedPlans.length === 0 ? (
-              <p className="console-muted">Publiez d’abord une offre dans « Offres et prix ».</p>
+              <p className="console-muted">Publie d’abord une offre dans « Offres et prix ».</p>
             ) : null}
             <label>
               Offre
@@ -617,7 +617,7 @@ function SubscriptionEditor({
           <form className="console-form" onSubmit={pay}>
             <h3>Règlement reçu</h3>
             <p className="console-muted">
-              Après un virement ou des espèces reçus hors Fideleo. La période payée est prolongée
+              Après un virement ou des espèces reçus hors Fideleoo. La période payée est prolongée
               d’une durée.
             </p>
             <div className="console-form__row">
@@ -663,7 +663,7 @@ function SubscriptionEditor({
               Enregistrer le règlement
             </button>
             {subscription === null ? (
-              <p className="console-muted">Choisissez d’abord une offre.</p>
+              <p className="console-muted">Choisis d’abord une offre.</p>
             ) : null}
           </form>
 
@@ -863,7 +863,7 @@ export function PlansPanel({
       <form className="console-card console-form" onSubmit={saveSettings} key={settings.version}>
         <h2>Essai et remises</h2>
         <p className="console-muted">
-          Laissez vide ce qui n’est pas encore décidé. Sans durée d’essai, l’essai d’un nouveau
+          Laisse vide ce qui n’est pas encore décidé. Sans durée d’essai, l’essai d’un nouveau
           commerce ne finit pas.
         </p>
         <div className="console-form__row console-form__row--four">

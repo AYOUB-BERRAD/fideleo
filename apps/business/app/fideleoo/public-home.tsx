@@ -63,11 +63,11 @@ const questions = [
   ],
   [
     'Pourquoi pas de cadeau contre un avis Google ?',
-    'Parce que Google l’interdit et peut supprimer tes avis. Fideleo invite chaque client à donner son avis, librement.',
+    'Parce que Google l’interdit et peut supprimer tes avis. Fideleoo invite chaque client à donner son avis, librement.',
   ],
   [
     'Les points valent-ils de l’argent ?',
-    'Non. Ils servent seulement à obtenir les récompenses de ton commerce. Fideleo ne gère aucun paiement de tes clients.',
+    'Non. Ils servent seulement à obtenir les récompenses de ton commerce. Fideleoo ne gère aucun paiement de tes clients.',
   ],
 ] as const;
 

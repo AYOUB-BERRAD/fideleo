@@ -9,7 +9,7 @@ export default function TerminalsPage() {
         <PageHeader
           eyebrow="Équipe"
           title="Caisses"
-          description="Ouvrez une caisse sur la tablette du comptoir avec un lien ou un code, sans compte pour l'employé. Vous pouvez la couper à tout moment."
+          description="Ouvre une caisse sur la tablette du comptoir avec un lien ou un code, sans compte pour l'employé. Tu peux la couper à tout moment."
         />
         <TerminalsPanel />
       </div>

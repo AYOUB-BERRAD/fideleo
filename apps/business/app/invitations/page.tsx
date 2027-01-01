@@ -34,7 +34,7 @@ export default async function InvitationsPage({
         <PageHeader
           eyebrow="Fidélité"
           title="Inviter mes clients"
-          description="Importez votre liste de clients, puis invitez-les un par un depuis votre WhatsApp à prendre leur carte."
+          description="Importe ta liste de clients, puis invite-les un par un depuis ton WhatsApp à prendre leur carte."
         />
         <MerchantPicker
           selection={selection}
