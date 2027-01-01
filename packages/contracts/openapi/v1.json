@@ -6646,6 +6646,7 @@
       "get": {
         "operationId": "listPublicOffers",
         "summary": "listPublicOffers",
+        "x-fideleo-public": true,
         "security": [],
         "description": "Offres publiées par Fideleo, pour la page Tarifs du site public (ADR-017 §7). Ni brouillon, ni offre archivée, ni donnée d'un commerce.",
         "responses": {

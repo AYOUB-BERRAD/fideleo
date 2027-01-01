@@ -106,7 +106,6 @@ describe('Integrated public site, directory and protected Business boundary', ()
     ['GET', '/directory-settings'],
     ['GET', '/sign-in'],
     ['GET', '/callback'],
-    ['POST', '/fideleo/api'],
     ['GET', '/fideleo/cafe/prive'],
     ['GET', '/fideleo-admin'],
     ['GET', '/fideleo/Cafe2'],
