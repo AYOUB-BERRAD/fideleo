@@ -30,10 +30,13 @@ via Passinstance pendant les pilotes (décision d'ayoub du 4 décembre 2026, ADR
 ## Verification
 
 - Tests : configuration, adaptateur (transport simulé), émission, e2e API, pages `/join`.
-- À vérifier sur un compte d'essai : noms exacts des champs (`appleWalletUrl`, `id`), attributs
-  du modèle, comportement de `PATCH` et de l'annulation.
+- Compte d'essai ouvert et modèle « Carte Fideleo » publié le 1er janvier 2027 (certificat de
+  démonstration) ; une carte fictive créée depuis le studio.
+- À vérifier avec une vraie clé `pi_test_` : création, nouveau scan, mise à jour et annulation par
+  l'API, puis ajout sur un iPhone.
 
 ## Risks / deferred work
 
-- Documentation publique de Passinstance partielle : les noms de champs sont à confirmer.
+- L'adaptateur suit la documentation publiée de Passinstance ; aucun appel réel n'a encore été fait.
+- Compte Apple Developer obligatoire avant le premier vrai client sur iPhone.
 - Traduction arabe de la carte Apple selon le modèle Passinstance.
