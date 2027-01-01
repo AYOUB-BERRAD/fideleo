@@ -1,23 +1,16 @@
 import type { PublicOffersResponse } from '@fideleo/contracts';
 import { CalculatorPanel } from './calculator-panel';
-import { PointsCard, StampCard } from './card-art';
 import { HeroForm } from './hero-form';
 import { OffersSection } from './offers-section';
-import { FinalCall, SiteShell, Tag } from './site-shell';
+import { SiteShell } from './site-shell';
+import { Story } from './story';
+import type { SampleCard } from './story-art';
 import { tradePath, trades } from './trades';
+import './home.css';
 
-const without = [
-  'Cartes en carton perdues ou oubliées à la maison',
-  'Aucune idée de qui revient, ni quand',
-  'Un client qui part sans que tu le voies',
-  'Un habitué traité comme un inconnu',
-];
-const withFideleo = [
-  'La carte vit dans le téléphone, toujours sur eux',
-  'Chaque passage est compté au scan',
-  'Une relance part quand un client ne vient plus',
-  'Tu reconnais tes habitués et tu les récompenses',
-];
+// La carte du café raconte l'histoire ; les autres métiers forment l'éventail.
+const [main, ...others] = trades.map((trade) => trade.card) as [SampleCard, ...SampleCard[]];
+
 const features = [
   {
     title: 'Une carte qu’on garde',
@@ -46,11 +39,6 @@ const features = [
       ['Tableau de bord', 'Passages, clients qui reviennent, récompenses : des faits mesurés.'],
     ],
   },
-] as const;
-const steps = [
-  ['Crée ta carte', 'Ta règle, ta récompense. Quelques minutes depuis ton téléphone.'],
-  ['Affiche ton QR', 'L’affiche est prête à imprimer. Le client la scanne et prend sa carte.'],
-  ['Scanne et récompense', 'À chaque passage, un scan. La récompense se débloque toute seule.'],
 ] as const;
 const questions = [
   [
@@ -91,80 +79,15 @@ export function PublicHome({
   whatsappUrl?: string | null;
 }) {
   return (
-    <SiteShell
-      whatsappUrl={whatsappUrl}
-      hero={
-        <section className="site-hero site-wrap" aria-labelledby="titre">
-          <div className="site-hero__copy">
-            <Tag>Sans appli pour tes clients</Tag>
-            <h1 id="titre">Tes clients reviennent. Toujours.</h1>
-            <p className="site-lead">
-              Une carte de fidélité dans leur téléphone. Ils scannent ton QR, tu scannes leur carte,
-              et la récompense se débloque.
-            </p>
-            <HeroForm />
-            <div className="site-actions">
-              <a className="site-button site-button--outline" href="#etapes">
-                Voir comment ça marche
-              </a>
-            </div>
-            <p className="site-hero__note">Gratuit pour commencer · sans matériel à acheter</p>
-          </div>
-          <div className="site-hero__cards">
-            <PointsCard />
-            <StampCard business="Café Atlas" stamps={10} filled={6} reward="Café offert" />
-            <span className="site-hand">Cartes d’exemple</span>
-          </div>
-        </section>
-      }
-    >
-      <ul className="site-band" aria-label="L’essentiel">
-        <li className="site-hand">Pourquoi pas toi ?</li>
-        {['Carte sans appli', 'Scan en caisse', 'Récompenses', 'Relances', 'Avis Google'].map(
-          (item) => (
-            <li key={item}>{item}</li>
-          ),
-        )}
-      </ul>
-
-      <section className="site-section site-section--cream" aria-labelledby="constat">
+    <SiteShell home whatsappUrl={whatsappUrl} hero={<Story main={main} others={others} />}>
+      <section
+        id="metiers"
+        className="site-section site-section--cream"
+        aria-labelledby="metiers-titre"
+      >
         <div className="site-wrap">
-          <Tag tone="teal">le constat</Tag>
-          <h2 id="constat">Tes clients passent. Ils ne reviennent pas assez.</h2>
-          <div className="site-grid site-grid--two">
-            <div className="site-panel">
-              <h3>Sans Fideleo</h3>
-              <ul className="site-list site-list--no">
-                {without.map((item) => (
-                  <li key={item}>{item}</li>
-                ))}
-              </ul>
-            </div>
-            <div className="site-panel site-panel--dark">
-              <h3>Avec Fideleo</h3>
-              <ul className="site-list">
-                {withFideleo.map((item) => (
-                  <li key={item}>{item}</li>
-                ))}
-              </ul>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section className="site-section site-section--teal" aria-labelledby="calcul">
-        <div className="site-wrap">
-          <Tag>fais le calcul</Tag>
-          <h2 id="calcul">Et si tes habitués passaient un peu plus ?</h2>
-          <CalculatorPanel />
-        </div>
-      </section>
-
-      <section id="metiers" className="site-section" aria-labelledby="metiers-titre">
-        <div className="site-wrap">
-          <Tag tone="teal">c’est pour toi si…</Tag>
           <h2 id="metiers-titre">Tes clients peuvent revenir.</h2>
-          <ul className="site-trades">
+          <ul className="home-trades">
             {trades.map((trade) => (
               <li key={trade.slug}>
                 <a href={tradePath(trade)}>
@@ -179,22 +102,30 @@ export function PublicHome({
         </div>
       </section>
 
+      <section className="site-section site-section--teal" aria-labelledby="calcul">
+        <div className="site-wrap">
+          <h2 id="calcul">Et s’ils passaient un peu plus ?</h2>
+          <CalculatorPanel />
+        </div>
+      </section>
+
       <section
         id="fonctionnalites"
         className="site-section site-section--mist"
         aria-labelledby="fonctions"
       >
         <div className="site-wrap">
-          <Tag>tout est dedans</Tag>
           <h2 id="fonctions">Tout pour garder tes clients</h2>
-          <div className="site-grid site-grid--three">
+          <div>
             {features.map((group) => (
-              <div key={group.title} className="site-features">
-                <h3>{group.title}</h3>
-                <p className="site-hand">{group.tag}</p>
+              <div key={group.title} className="home-feature">
+                <div>
+                  <h3>{group.title}</h3>
+                  <p className="site-hand">{group.tag}</p>
+                </div>
                 <ul>
                   {group.items.map(([title, text]) => (
-                    <li key={title} className="site-panel">
+                    <li key={title}>
                       <strong>{title}</strong>
                       <p>{text}</p>
                     </li>
@@ -206,27 +137,10 @@ export function PublicHome({
         </div>
       </section>
 
-      <section id="etapes" className="site-section site-section--dark" aria-labelledby="trois">
-        <div className="site-wrap">
-          <Tag tone="teal">simple comme bonjour</Tag>
-          <h2 id="trois">Lance-toi en 3 étapes</h2>
-          <ol className="site-grid site-grid--three site-steps">
-            {steps.map(([title, text], index) => (
-              <li key={title}>
-                <span aria-hidden="true">0{index + 1}</span>
-                <h3>{title}</h3>
-                <p>{text}</p>
-              </li>
-            ))}
-          </ol>
-        </div>
-      </section>
-
       <OffersSection offers={offers} />
 
-      <section id="questions" className="site-section" aria-labelledby="faq">
-        <div className="site-wrap">
-          <Tag tone="teal">on te répond</Tag>
+      <section id="questions" className="site-section home-half" aria-labelledby="faq">
+        <div className="site-wrap home-split">
           <h2 id="faq">Les questions qu’on nous pose</h2>
           <div className="site-faq">
             {questions.map(([question, answer], index) => (
@@ -239,7 +153,18 @@ export function PublicHome({
         </div>
       </section>
 
-      <FinalCall title="Prêt à faire revenir tes clients ?" whatsappUrl={whatsappUrl} />
+      <section className="site-section home-final" aria-labelledby="fin-titre">
+        <div className="site-wrap">
+          <h2 id="fin-titre">Prêt à les faire revenir ?</h2>
+          <HeroForm />
+          <p className="site-hand">Gratuit pour commencer, sans matériel à acheter</p>
+          {whatsappUrl && (
+            <a className="site-button site-button--outline" href={whatsappUrl} rel="noreferrer">
+              Parler sur WhatsApp
+            </a>
+          )}
+        </div>
+      </section>
     </SiteShell>
   );
 }

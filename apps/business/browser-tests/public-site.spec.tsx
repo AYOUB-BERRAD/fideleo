@@ -14,8 +14,14 @@ for (const viewport of [
   }, testInfo) => {
     await page.setViewportSize(viewport);
     const component = await mount(<PublicSiteStory />);
-    await expect(component.getByRole('heading', { level: 1 })).toBeVisible();
-    const cta = component.getByRole('button', { name: 'Créer ma carte' });
+    // Les deux lignes du titre sont placées une à une : c'est elles qui doivent être visibles.
+    await expect(component.getByRole('heading', { level: 1 })).toHaveText(
+      /Tes clients reviennent/u,
+    );
+    for (const line of await component.locator('.story__line').all())
+      await expect(line).toBeInViewport({ ratio: 1 });
+    const cta = component.locator('.story__go').getByRole('link', { name: 'Créer ma carte' });
+    await expect(cta).toHaveAttribute('href', '/inscription');
     const bounds = await cta.boundingBox();
     expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(viewport.height);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
@@ -27,6 +33,45 @@ for (const viewport of [
     });
   });
 }
+
+test('scrolling tells the story, with or without 3D (FID-111)', async ({ mount, page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  const component = await mount(<PublicSiteStory />);
+  const story = component.locator('.story');
+  await expect(story).toHaveAttribute('data-mode', /live|still/u, { timeout: 20_000 });
+  const titles = [
+    'reviennent.',
+    'Il scanne ton QR.',
+    'Tu scannes sa carte.',
+    'Son café est offert.',
+    'Une carte pour chaque commerce.',
+  ];
+  for (const [index, title] of titles.entries()) {
+    await page.evaluate((part) => {
+      const range = document.querySelector('.story')!.clientHeight - window.innerHeight;
+      window.scrollTo({ top: range * part, behavior: 'instant' });
+    }, index / 4);
+    await expect(story).toHaveAttribute('data-scene', String(index));
+    await expect(component.getByText(title, { exact: true })).toBeInViewport();
+  }
+  await expect(component.locator('.story__count b')).toHaveText('10');
+});
+
+test('data saving keeps the still card and never downloads the 3D (FID-111)', async ({
+  mount,
+  page,
+}) => {
+  await page.evaluate(() =>
+    Object.defineProperty(navigator, 'connection', { value: { saveData: true } }),
+  );
+  const requests: string[] = [];
+  page.on('request', (request) => requests.push(request.url()));
+  const component = await mount(<PublicSiteStory />);
+  await expect(component.locator('.story')).toHaveAttribute('data-mode', 'still');
+  await expect(component.locator('.story__still')).toBeVisible();
+  expect(requests.filter((url) => /story-scene|three/u.test(url))).toEqual([]);
+});
 
 test('keyboard users can skip navigation, set the calculator and read the FAQ', async ({
   mount,
