@@ -7,9 +7,10 @@ const number = new Intl.NumberFormat('fr-FR');
 
 export function CalculatorPanel() {
   const [input, setInput] = useState(calculatorStart);
+  const revenue = extraRevenueMad(input);
   return (
-    <div className="site-grid site-grid--two">
-      <div className="site-panel">
+    <div className="home-calc">
+      <div className="home-calc__fields">
         {calculatorFields.map((field) => (
           <label key={field.key} className="site-range">
             <span>
@@ -30,17 +31,15 @@ export function CalculatorPanel() {
           </label>
         ))}
       </div>
-      <div className="site-panel site-panel--dark" aria-live="polite" aria-atomic="true">
-        <p className="site-hand">Avec tes chiffres</p>
-        <p className="site-result__line">
-          <span>Visites en plus</span>
-          <b>{number.format(extraVisits(input))} / mois</b>
+      <div aria-live="polite" aria-atomic="true">
+        <p className="site-hand">Ventes en plus par mois, avec tes chiffres</p>
+        <p className="home-calc__value" data-long={revenue >= 100_000}>
+          + {number.format(revenue)} <small>DH</small>
         </p>
-        <p className="site-result__label">Ventes en plus par mois</p>
-        <p className="site-result__value">+ {number.format(extraRevenueMad(input))} DH</p>
         <p className="site-note">
-          C’est un calcul sur ton hypothèse, pas une promesse. Il s’agit de ventes, pas de bénéfice
-          : tes coûts et l’abonnement ne sont pas déduits.
+          Soit {number.format(extraVisits(input))} visites en plus. C’est un calcul sur ton
+          hypothèse, pas une promesse. Il s’agit de ventes, pas de bénéfice : tes coûts et
+          l’abonnement ne sont pas déduits.
         </p>
       </div>
     </div>

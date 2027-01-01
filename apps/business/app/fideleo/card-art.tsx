@@ -70,27 +70,3 @@ export function StampCard({
     </div>
   );
 }
-
-export function PointsCard() {
-  return (
-    <div className="site-card site-card--points" aria-hidden="true">
-      <div className="site-card__head">
-        <span className="site-card__badge">B</span>
-        <strong>Barbier Riad</strong>
-        <small>Points</small>
-      </div>
-      <div className="site-card__points">
-        <b>240</b>
-        <span>Points</span>
-        <i />
-      </div>
-      <dl>
-        <div>
-          <dt>Récompense</dt>
-          <dd>Coupe offerte</dd>
-        </div>
-      </dl>
-      <CodePattern />
-    </div>
-  );
-}

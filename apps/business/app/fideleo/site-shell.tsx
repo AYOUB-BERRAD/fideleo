@@ -20,13 +20,16 @@ export function SiteShell({
   children,
   hero,
   whatsappUrl,
+  home = false,
 }: {
   children: ReactNode;
   hero: ReactNode;
   whatsappUrl: string | null;
+  /** L'accueil garde l'en-tête à l'écran et place la scène en 3D sous lui (FID-111). */
+  home?: boolean;
 }) {
   return (
-    <div className="site">
+    <div className={home ? 'site site--home' : 'site'}>
       <link rel="preconnect" href="https://fonts.googleapis.com" />
       <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
       <link

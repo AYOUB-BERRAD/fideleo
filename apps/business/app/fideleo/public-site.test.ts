@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { extraRevenueMad, extraVisits } from './calculator';
 import { periodTotalMad, readPublicOffers } from './offers';
 import { publicSiteMetadata, publicSiteOrigin, whatsappContactUrl } from './public-site';
+import { readableScene, scenePosition } from './story-progress';
 import { findTrade, tradePath, trades } from './trades';
 import robots from '../robots';
 import sitemap from '../sitemap';
@@ -109,5 +110,16 @@ describe('Public offers and calculator (FID-108)', () => {
     expect(whatsappContactUrl('+212 6 00-00-00-00')).toBe('https://wa.me/212600000000');
     for (const value of [undefined, '', '0612345678', 'https://evil.test'])
       expect(whatsappContactUrl(value)).toBeNull();
+  });
+});
+
+describe('Scroll story of the home page (FID-111)', () => {
+  it('rests on each of the five scenes and never shows two texts at once', () => {
+    expect([0, 0.25, 0.5, 0.75, 1].map((p) => readableScene(scenePosition(p)))).toEqual([
+      0, 1, 2, 3, 4,
+    ]);
+    expect(readableScene(scenePosition(0.36))).toBeNull();
+    const positions = Array.from({ length: 101 }, (_, index) => scenePosition(index / 100));
+    expect(positions).toEqual([...positions].sort((a, b) => a - b));
   });
 });
