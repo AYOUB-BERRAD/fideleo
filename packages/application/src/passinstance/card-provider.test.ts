@@ -85,7 +85,7 @@ describe('PassinstanceCardProvider (FID-91)', () => {
         barcodeAltText: code,
         locations: [{ latitude: 31.63, longitude: -8 }],
         attributes: {
-          balanceValue: '3',
+          balanceValue: '3\u2060',
           balanceLabel: 'Tampons',
           balanceLabelAr: 'الطوابع',
           nextReward: 'Café offert : encore 2 tampons',
@@ -167,7 +167,7 @@ describe('PassinstanceCardProvider (FID-91)', () => {
       'locations',
     ]);
     expect(calls[1]?.body).toMatchObject({
-      attributes: { balanceValue: '5', nextReward: 'Café offert : disponible' },
+      attributes: { balanceValue: '5\u2060', nextReward: 'Café offert : disponible' },
     });
 
     const missing = recorder([{ status: 404 }]);

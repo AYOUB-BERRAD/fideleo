@@ -76,8 +76,9 @@ export class PassinstanceCardProvider implements WalletCardProvider {
       holderName: content.holderDisplayName ?? '',
       balanceLabel: content.balanceLabel,
       balanceLabelAr: content.arabic.balanceLabel,
-      // `balance` est un nom réservé par Passinstance (solde prépayé) : ne pas l'utiliser.
-      balanceValue: content.balanceValue,
+      // Passinstance n'affiche pas une valeur sans aucune lettre ni signe de texte (« 3 ») :
+      // un caractère invisible (U+2060) la fait passer pour du texte.
+      balanceValue: `${content.balanceValue}\u2060`,
       stamps,
       stampsLabel: walletCardLabels.stamps.fr,
       stampsLabelAr: walletCardLabels.stamps.ar,
