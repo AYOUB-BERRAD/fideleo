@@ -57,7 +57,7 @@ test('rejects previews from different DRAFT revisions before publication', async
 test('blocks publication while a configuration section is dirty', async ({ mount }) => {
   const component = await mount(<EngagementConsoleStory />);
   await component.getByRole('group', { name: 'Niveau 1' }).getByLabel('Nom').fill('Non enregistré');
-  await expect(component.getByText(/Enregistrez chaque section modifiée/u)).toBeVisible();
+  await expect(component.getByText(/Enregistre chaque section modifiée/u)).toBeVisible();
   await component.getByLabel(/Je confirme la publication/u).check();
   await expect(component.getByRole('button', { name: 'Publier cette version' })).toBeDisabled();
 });
@@ -97,7 +97,7 @@ test('synchronizes streak timezones and keeps them dirty after a program timezon
   await base.getByLabel('Fuseau horaire').fill('UTC');
   await expect(streak.getByLabel('Fuseau horaire')).toHaveValue('UTC');
   await base.getByRole('button', { name: 'Enregistrer le brouillon' }).click();
-  await expect(component.getByText(/Enregistrez chaque section modifiée/u)).toBeVisible();
+  await expect(component.getByText(/Enregistre chaque section modifiée/u)).toBeVisible();
   await component.getByLabel(/Je confirme la publication/u).check();
   await expect(component.getByRole('button', { name: 'Publier cette version' })).toBeDisabled();
 });

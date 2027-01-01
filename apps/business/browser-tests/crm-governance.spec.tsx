@@ -169,7 +169,7 @@ test('B23 keeps queue and failure states visible on mobile', async ({ page, moun
   const component = await mount(<CrmGovernanceStory />);
   await expect(component.getByRole('cell', { name: 'En attente', exact: true })).toBeVisible();
   await expect(
-    component.getByRole('cell').filter({ hasText: 'Préparez une nouvelle demande' }),
+    component.getByRole('cell').filter({ hasText: 'Prépare une nouvelle demande' }),
   ).toBeVisible();
   await expect(component.getByRole('button', { name: /Télécharger/u })).toHaveCount(0);
 });

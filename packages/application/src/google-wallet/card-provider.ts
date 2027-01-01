@@ -351,7 +351,7 @@ export class GoogleWalletCardProvider implements WalletCardProvider {
 
   /**
    * Relance (FID-88) : message au dos de la carte avec notification (TEXT_AND_NOTIFY). Google
-   * limite les notifications à 3 par carte et par 24 h ; Fideleo s'en tient à une.
+   * limite les notifications à 3 par carte et par 24 h ; Fideleoo s'en tient à une.
    */
   async notify(command: WalletCardNotifyCommand): Promise<WalletCardUpsertResult> {
     if (!this.transport)

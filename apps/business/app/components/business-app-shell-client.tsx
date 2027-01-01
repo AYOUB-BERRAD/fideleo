@@ -18,10 +18,10 @@ type Navigation = Array<{
   items: Array<{ href: string; label: string; icon: IconName }>;
 }>;
 
-/** Console superadmin (FID-83) : réservée à l'équipe Fideleo, séparée de l'espace commerçant. */
+/** Console superadmin (FID-83) : réservée à l'équipe Fideleoo, séparée de l'espace commerçant. */
 const consoleNavigation: Navigation = [
   {
-    label: 'Console Fideleo',
+    label: 'Console Fideleoo',
     items: [
       { href: '/admin', label: "Vue d'ensemble", icon: 'home' },
       { href: '/admin/commerces', label: 'Commerces', icon: 'customers' },
@@ -216,10 +216,10 @@ export function BusinessAppShellView({
         <Link
           className="app-shell__brand"
           href={home}
-          aria-label={isConsole ? 'Console Fideleo — Accueil' : 'Fideleo Business — Accueil'}
+          aria-label={isConsole ? 'Console Fideleoo — Accueil' : 'Fideleoo Business — Accueil'}
         >
           <span className="app-shell__brand-name" aria-hidden="true">
-            fideleo<span className="app-shell__brand-dot">•</span>
+            fideleoo<span className="app-shell__brand-dot">•</span>
           </span>
           <span className="app-shell__brand-product" aria-hidden="true">
             {isConsole ? 'Console' : 'Business'}
@@ -251,7 +251,7 @@ export function BusinessAppShellView({
         </div>
       </aside>
       <div className="app-shell__body">
-        <title>{`${current?.label ?? 'Espace Business'} · Fideleo`}</title>
+        <title>{`${current?.label ?? 'Espace Business'} · Fideleoo`}</title>
         <header className="app-shell__topbar">
           <div className="app-shell__user-row">
             <button
@@ -267,9 +267,9 @@ export function BusinessAppShellView({
             </button>
             <div>
               <p className="app-shell__context-kicker">
-                {isConsole ? 'Console Fideleo' : 'Espace Business'}
+                {isConsole ? 'Console Fideleoo' : 'Espace Business'}
               </p>
-              <p className="app-shell__context-title">{current?.label ?? 'Fideleo'}</p>
+              <p className="app-shell__context-title">{current?.label ?? 'Fideleoo'}</p>
             </div>
           </div>
           <div className="app-shell__topbar-user">

@@ -20,9 +20,9 @@ export function hoursProblem(hours: WeeklyHours): string | null {
   for (const { id, label } of weekdays) {
     let previousClose = '';
     for (const { opensAt, closesAt } of hours[id]) {
-      if (!opensAt || !closesAt) return `${label} : indiquez l’ouverture et la fermeture.`;
+      if (!opensAt || !closesAt) return `${label} : indique l’ouverture et la fermeture.`;
       if (opensAt >= closesAt)
-        return `${label} : la fermeture doit être après l’ouverture. Si vous fermez à minuit ou plus tard, mettez 23:59.`;
+        return `${label} : la fermeture doit être après l’ouverture. Si tu fermes à minuit ou plus tard, mets 23:59.`;
       if (opensAt < previousClose) return `${label} : la deuxième plage commence trop tôt.`;
       previousClose = closesAt;
     }

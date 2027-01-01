@@ -25,7 +25,7 @@ export function TradePage({
               <a className="site-button" href="/inscription">
                 Créer ma carte <span aria-hidden="true">→</span>
               </a>
-              <a className="site-button site-button--outline" href="/fideleo#etapes">
+              <a className="site-button site-button--outline" href="/fideleoo#etapes">
                 Voir comment ça marche
               </a>
             </div>

@@ -76,7 +76,7 @@ export function activationLink(origin: string, token: string): string {
 }
 
 export function whatsappShareUrl(link: string, code: string, label: string): string {
-  const text = `Caisse Fideleo « ${label} » : ouvre ce lien sur la tablette du comptoir ${link} (ou tape le code ${code}). Valable 24 h.`;
+  const text = `Caisse Fideleoo « ${label} » : ouvre ce lien sur la tablette du comptoir ${link} (ou tape le code ${code}). Valable 24 h.`;
   return `https://wa.me/?text=${encodeURIComponent(text)}`;
 }
 
@@ -131,7 +131,7 @@ export function TerminalsPanel({
   async function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!selection || label.trim().length === 0) {
-      setMessage('Donnez un nom à la caisse, par exemple « Comptoir ».');
+      setMessage('Donne un nom à la caisse, par exemple « Comptoir ».');
       return;
     }
     setPending(true);
@@ -159,7 +159,7 @@ export function TerminalsPanel({
     }
   }
 
-  if (!owned) return <LoadingState title="Chargement de vos magasins" />;
+  if (!owned) return <LoadingState title="Chargement de tes magasins" />;
   if (noBusiness) return <NoBusinessState />;
   if (owned.length === 0)
     return (
@@ -221,8 +221,8 @@ export function TerminalsPanel({
             Caisse « {created.terminal.label} » prête à activer
           </h2>
           <p>
-            Sur la tablette, ouvrez le lien ou allez sur <code>/caisse/activer</code> et tapez le
-            code. Valable jusqu’au {dateTime(created.activationExpiresAt)}, une seule fois.
+            Sur la tablette, ouvre le lien ou va sur <code>/caisse/activer</code> et tape le code.
+            Valable jusqu’au {dateTime(created.activationExpiresAt)}, une seule fois.
           </p>
           <p
             aria-label="Code d'activation"

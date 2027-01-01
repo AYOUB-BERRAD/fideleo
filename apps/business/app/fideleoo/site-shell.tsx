@@ -5,7 +5,7 @@ import './public-site.css';
 export function Wordmark() {
   return (
     <span className="site-wordmark">
-      fideleo<span aria-hidden="true">•</span>
+      fideleoo<span aria-hidden="true">•</span>
     </span>
   );
 }
@@ -42,14 +42,14 @@ export function SiteShell({
       </a>
       <div className="site-top">
         <header className="site-header">
-          <a href="/fideleo" aria-label="Fideleo, accueil">
+          <a href="/fideleoo" aria-label="Fideleoo, accueil">
             <Wordmark />
           </a>
           <nav aria-label="Navigation du site">
-            <a href="/fideleo#fonctionnalites">Fonctionnalités</a>
-            <a href="/fideleo#etapes">Comment ça marche</a>
-            <a href="/fideleo#tarifs">Tarifs</a>
-            <a href="/fideleo#questions">FAQ</a>
+            <a href="/fideleoo#fonctionnalites">Fonctionnalités</a>
+            <a href="/fideleoo#etapes">Comment ça marche</a>
+            <a href="/fideleoo#tarifs">Tarifs</a>
+            <a href="/fideleoo#questions">FAQ</a>
           </nav>
           <div className="site-header__actions">
             <a className="site-header__login" href="/connexion">
@@ -73,9 +73,9 @@ export function SiteShell({
           </div>
           <nav aria-label="Produit">
             <h2>Produit</h2>
-            <a href="/fideleo#fonctionnalites">Fonctionnalités</a>
-            <a href="/fideleo#etapes">Comment ça marche</a>
-            <a href="/fideleo#tarifs">Tarifs</a>
+            <a href="/fideleoo#fonctionnalites">Fonctionnalités</a>
+            <a href="/fideleoo#etapes">Comment ça marche</a>
+            <a href="/fideleoo#tarifs">Tarifs</a>
             <a href="/discover">Les commerces</a>
           </nav>
           <nav aria-label="Métiers">

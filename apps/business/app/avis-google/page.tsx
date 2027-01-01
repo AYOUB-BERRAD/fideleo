@@ -9,7 +9,7 @@ export default function GoogleReviewPage() {
         <PageHeader
           eyebrow="Fidélité"
           title="Avis Google"
-          description="Ajoutez le lien d'avis Google de chaque magasin. Vos clients le retrouvent sur leur carte Wallet après une visite."
+          description="Ajoute le lien d'avis Google de chaque magasin. Tes clients le retrouvent sur leur carte Wallet après une visite."
         />
         <ReviewLinkPanel />
       </div>

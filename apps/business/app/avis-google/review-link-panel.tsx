@@ -123,7 +123,7 @@ export function ReviewLinkPanel({
     }
   }
 
-  if (!managed) return <LoadingState title="Chargement de vos magasins" />;
+  if (!managed) return <LoadingState title="Chargement de tes magasins" />;
   if (noBusiness) return <NoBusinessState />;
   if (managed.length === 0)
     return (
@@ -176,8 +176,8 @@ export function ReviewLinkPanel({
             />
           </label>
           <p style={{ margin: 0, fontSize: typography.size.label }}>
-            Dans votre fiche Google (Google Business Profile), choisissez « Demander des avis » et
-            copiez le lien proposé.
+            Dans ta fiche Google (Google Business Profile), choisis « Demander des avis » et copie
+            le lien proposé.
           </p>
           <div style={{ display: 'flex', gap: spacing.sm, flexWrap: 'wrap' }}>
             <Button type="submit" disabled={pending || !selection}>
@@ -200,16 +200,16 @@ export function ReviewLinkPanel({
 
       <Surface>
         <h2 style={{ fontSize: typography.size.headingSmall, marginBlockStart: 0 }}>
-          Ce que voient vos clients
+          Ce que voient tes clients
         </h2>
         <p>
-          Après leur premier passage en caisse, vos clients voient sur leur carte Wallet le lien «
+          Après leur premier passage en caisse, tes clients voient sur leur carte Wallet le lien «
           Donner votre avis sur Google », vers le magasin de leur dernière visite.
         </p>
         <p>
           La demande est la même pour tous : Google interdit de récompenser un avis ou de ne le
-          demander qu’aux clients contents. Fideleo ne donne donc ni point ni cadeau contre un avis,
-          et ne sait pas si un avis a été publié.
+          demander qu’aux clients contents. Fideleoo ne donne donc ni point ni cadeau contre un
+          avis, et ne sait pas si un avis a été publié.
         </p>
       </Surface>
     </div>

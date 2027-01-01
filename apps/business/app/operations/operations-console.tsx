@@ -199,17 +199,17 @@ function offlineTime(iso: string): string {
 export function counterRedemptionMessage(code: string): string {
   switch (code) {
     case 'REDEMPTION_COUNTER_CODE_INVALID':
-      return 'Code de retrait incorrect. Demandez au client de relire sa carte.';
+      return 'Code de retrait incorrect. Demande au client de relire sa carte.';
     case 'REDEMPTION_COUNTER_CODE_LOCKED':
       return 'Trop de codes faux : retraits bloqués 15 minutes pour cette carte.';
     case 'REDEMPTION_COUNTER_NO_REWARD':
       return 'Aucune récompense disponible sur cette carte.';
     case 'REDEMPTION_COUNTER_READING_INVALID':
-      return 'Lecture de carte expirée ou déjà utilisée. Scannez de nouveau la carte.';
+      return 'Lecture de carte expirée ou déjà utilisée. Scanne de nouveau la carte.';
     case 'REDEMPTION_INSUFFICIENT_STOCK':
       return 'Récompense en rupture dans ce magasin.';
     default:
-      return 'Retrait incertain. Réessayez avec le même code.';
+      return 'Retrait incertain. Réessaie avec le même code.';
   }
 }
 
@@ -323,8 +323,8 @@ function CameraCapture({
       setCameraState('ERROR');
       setCameraMessage(
         error instanceof DOMException && error.name === 'NotAllowedError'
-          ? 'Accès caméra refusé. Collez le code sécurisé ci-dessous.'
-          : 'Caméra indisponible. Collez le code sécurisé ci-dessous.',
+          ? 'Accès caméra refusé. Colle le code sécurisé ci-dessous.'
+          : 'Caméra indisponible. Colle le code sécurisé ci-dessous.',
       );
     }
   };
@@ -526,7 +526,7 @@ export function OperationsConsole({
           contextInvalidated.current = true;
           localStorage.removeItem(preferenceKey);
           setQrResolution(null);
-          setContextMessage('Votre accès à ce magasin a été retiré.');
+          setContextMessage('Ton accès à ce magasin a été retiré.');
           return null;
         }
         if (contextInvalidated.current) return null;
@@ -551,8 +551,8 @@ export function OperationsConsole({
       const revoked = error instanceof OperationApiError && error.status === 401;
       setContextMessage(
         revoked
-          ? 'Cette caisse a été coupée ou la session a expiré. Demandez un nouveau code au propriétaire, ou reconnectez-vous.'
-          : 'Impossible de vérifier vos accès. Les opérations sont suspendues.',
+          ? 'Cette caisse a été coupée ou la session a expiré. Demande un nouveau code au propriétaire, ou reconnecte-toi.'
+          : 'Impossible de vérifier tes accès. Les opérations sont suspendues.',
       );
       // Sans cela, un premier chargement refusé resterait sur « Vérification… » (FID-98).
       if (revoked || !contextsLoaded.current) setContexts([]);
@@ -580,7 +580,7 @@ export function OperationsConsole({
     const delay = Math.max(0, Date.parse(qrResolution.expiresAt) - now());
     const timeout = window.setTimeout(() => {
       setQrResolution(null);
-      setQrMessage('La lecture a expiré. Scannez de nouveau la carte du client.');
+      setQrMessage('La lecture a expiré. Scanne de nouveau la carte du client.');
     }, delay);
     return () => window.clearTimeout(timeout);
   }, [now, qrResolution]);
@@ -617,7 +617,7 @@ export function OperationsConsole({
         const walletCode = walletCardCodeOf(code);
         if (walletCode && selectedStore.canEarn) {
           setOfflineCandidate(walletCode);
-          setQrMessage('Pas de réseau. Gardez ce passage : il sera envoyé au retour du réseau.');
+          setQrMessage('Pas de réseau. Garde ce passage : il sera envoyé au retour du réseau.');
         } else {
           setQrMessage(
             'Pas de réseau. Hors ligne, seule la carte Wallet du client permet de garder un passage.',
@@ -627,8 +627,8 @@ export function OperationsConsole({
       }
       setQrMessage(
         error instanceof OperationApiError && error.code === 'QR_TOKEN_INVALID'
-          ? 'Ce code n’est plus valide. Demandez au client de le renouveler.'
-          : 'Lecture impossible. Vérifiez le réseau puis réessayez.',
+          ? 'Ce code n’est plus valide. Demande au client de le renouveler.'
+          : 'Lecture impossible. Vérifie le réseau puis réessaie.',
       );
       if (error instanceof OperationApiError && [401, 403].includes(error.status))
         void loadContexts();
@@ -659,7 +659,7 @@ export function OperationsConsole({
       outcome.reason === 'DUPLICATE'
         ? 'Ce client a déjà un passage gardé il y a moins de 10 minutes.'
         : outcome.reason === 'FULL'
-          ? 'Trop de passages en attente (100). Attendez le retour du réseau.'
+          ? 'Trop de passages en attente (100). Attends le retour du réseau.'
           : 'Hors ligne, seule la carte Wallet du client permet de garder un passage.',
     );
   };
@@ -704,7 +704,7 @@ export function OperationsConsole({
     } catch (error) {
       const refusal =
         error instanceof OperationApiError ? visitRefusalMessage(error.status, error.code) : null;
-      setActivityMessage(refusal ?? 'Résultat incertain. Réessayez avec la même opération.');
+      setActivityMessage(refusal ?? 'Résultat incertain. Réessaie avec la même opération.');
       // Refus certain : la prochaine tentative est une nouvelle opération.
       if (refusal) activityIntent.current = null;
       if (error instanceof OperationApiError && [401, 403].includes(error.status))
@@ -732,7 +732,7 @@ export function OperationsConsole({
       setFulfillmentMessage(
         done
           ? 'Récompense remise.'
-          : 'Récompense non remise : ce code n’est plus valable. Demandez un nouveau code au client.',
+          : 'Récompense non remise : ce code n’est plus valable. Demande un nouveau code au client.',
       );
       setNonce('');
       fulfillmentKey.current = operationId();
@@ -741,7 +741,7 @@ export function OperationsConsole({
         error instanceof OperationApiError
           ? fulfillmentRefusalMessage(error.status, error.code)
           : null;
-      setFulfillmentMessage(refusal ?? 'Validation incertaine. Réessayez avec le même code.');
+      setFulfillmentMessage(refusal ?? 'Validation incertaine. Réessaie avec le même code.');
       if (refusal) fulfillmentKey.current = operationId();
       if (error instanceof OperationApiError && [401, 403].includes(error.status))
         void loadContexts();
@@ -794,13 +794,13 @@ export function OperationsConsole({
   };
 
   const tenantOptions = useMemo(() => contexts ?? [], [contexts]);
-  if (!contexts) return <LoadingState title="Vérification de vos accès magasin" />;
+  if (!contexts) return <LoadingState title="Vérification de tes accès magasin" />;
   if (contexts.length === 0 && !contextMessage && emptyState) return emptyState;
   if (contexts.length === 0)
     return (
       <ForbiddenState
         title="Caisse indisponible"
-        description={contextMessage || 'Aucun magasin ouvert ne vous est attribué.'}
+        description={contextMessage || 'Aucun magasin ouvert ne t’est attribué.'}
         action={<Button onClick={() => void loadContexts()}>Revérifier mes accès</Button>}
       />
     );
@@ -808,10 +808,8 @@ export function OperationsConsole({
   return (
     <div style={{ color: colors.textPrimary, display: 'grid', gap: spacing.lg }}>
       <Surface elevated>
-        <h2 style={{ fontSize: typography.size.headingSmall, marginBlockStart: 0 }}>
-          Votre magasin
-        </h2>
-        <p>Choisissez l’enseigne et le magasin où vous travaillez.</p>
+        <h2 style={{ fontSize: typography.size.headingSmall, marginBlockStart: 0 }}>Ton magasin</h2>
+        <p>Choisis l’enseigne et le magasin où tu travailles.</p>
         {contextMessage ? <Feedback tone="warning">{contextMessage}</Feedback> : null}
         <div style={{ display: 'grid', gap: spacing.md }}>
           <label>
@@ -869,8 +867,8 @@ export function OperationsConsole({
 
       {!selectedStore ? (
         <EmptyState
-          title="Choisissez votre magasin"
-          description="Votre accès est vérifié avant chaque passage."
+          title="Choisis ton magasin"
+          description="Ton accès est vérifié avant chaque passage."
         />
       ) : (
         <>
@@ -937,7 +935,7 @@ export function OperationsConsole({
                 <div style={{ marginBlockStart: spacing.md }}>
                   <h3>Retirer la récompense de la carte</h3>
                   <p>
-                    Demandez au client le code de retrait à 4 chiffres affiché sur sa carte Wallet.
+                    Demande au client le code de retrait à 4 chiffres affiché sur sa carte Wallet.
                   </p>
                   <TextField
                     label="Code de retrait"
@@ -980,8 +978,8 @@ export function OperationsConsole({
                 <Feedback tone="success" heading="Récompense prête">
                   {activityResult.rewardReady.name}.{' '}
                   {visitRecorded && selectedStore.canFulfill
-                    ? 'Pour la remettre maintenant, saisissez le code à 4 chiffres affiché au dos de la carte du client.'
-                    : 'Prévenez le client : il peut la demander dès maintenant.'}
+                    ? 'Pour la remettre maintenant, saisis le code à 4 chiffres affiché au dos de la carte du client.'
+                    : 'Préviens le client : il peut la demander dès maintenant.'}
                 </Feedback>
               ) : null}
             </Surface>
@@ -1019,7 +1017,7 @@ export function OperationsConsole({
           {!selectedStore.canResolveQr && !selectedStore.canEarn && !selectedStore.canFulfill ? (
             <ForbiddenState
               title="Aucune action autorisée"
-              description="Votre rôle permet de consulter ce magasin, mais pas d’enregistrer un passage ni de remettre une récompense."
+              description="Ton rôle permet de consulter ce magasin, mais pas d’enregistrer un passage ni de remettre une récompense."
             />
           ) : null}
         </>

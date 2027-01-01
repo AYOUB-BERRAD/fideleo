@@ -82,7 +82,7 @@ describe('Business stores proxy (FID-110)', () => {
     const response = await PATCH(request({ tenantId, storeId, name: 'Port' }));
     expect(response.status).toBe(412);
     await expect(response.json()).resolves.toMatchObject({
-      detail: 'Ce magasin vient d’être modifié ailleurs. Réessayez.',
+      detail: 'Ce magasin vient d’être modifié ailleurs. Réessaie.',
     });
     expect(api.mock.calls[1]![1]).toMatchObject({
       method: 'PATCH',

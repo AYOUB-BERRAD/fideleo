@@ -668,8 +668,8 @@ a {
   button:not(.app-shell__mobile-trigger):not(.app-shell__drawer-close):not(.app-shell__overlay):not(
     .console-plain
   ):hover {
-  background: var(--color-interactive);
-  border-color: var(--color-interactive);
+  background: #0d3236;
+  border-color: #0d3236;
 }
 
 .business-screen button:disabled {

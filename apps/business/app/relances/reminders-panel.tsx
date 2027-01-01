@@ -167,13 +167,13 @@ export function RemindersPanel({
     }
   }
 
-  if (!managed) return <LoadingState title="Chargement de vos commerces" />;
+  if (!managed) return <LoadingState title="Chargement de tes commerces" />;
   if (noBusiness) return <NoBusinessState />;
   if (managed.length === 0)
     return (
       <EmptyState
         title="Réservé au propriétaire, aux managers et au marketing"
-        description={message?.text ?? 'Votre rôle ne permet pas de régler les relances.'}
+        description={message?.text ?? 'Ton rôle ne permet pas de régler les relances.'}
       />
     );
 
@@ -292,12 +292,12 @@ export function RemindersPanel({
         </h2>
         <p>
           Le message s’affiche au dos de la carte Google Wallet et le téléphone du client sonne.
-          Fideleo envoie au plus une relance par client et par jour, trois par semaine, jamais entre
-          21 h et 9 h, et uniquement des messages sur sa carte : jamais de publicité.
+          Fideleoo envoie au plus une relance par client et par jour, trois par semaine, jamais
+          entre 21 h et 9 h, et uniquement des messages sur sa carte : jamais de publicité.
         </p>
         <p>
           Les cartes Apple Wallet recevront les relances quand elles seront disponibles. Le client
-          peut couper les notifications de votre carte depuis son téléphone.
+          peut couper les notifications de ta carte depuis son téléphone.
         </p>
       </Surface>
     </div>

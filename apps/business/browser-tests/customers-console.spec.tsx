@@ -105,7 +105,7 @@ test('B06 loads, searches, handles empty results and opens B07 using keyboard', 
   await component.getByRole('button', { name: 'Retour aux clients' }).click();
   await component.getByLabel(/Recherche exacte/u).fill('absent@example.test');
   await component.getByRole('button', { name: 'Rechercher', exact: true }).click();
-  await expect(component.getByText('Aucun client ne correspond à votre recherche.')).toBeVisible();
+  await expect(component.getByText('Aucun client ne correspond à ta recherche.')).toBeVisible();
 });
 
 test('B07 explains the departure risk, and says when it cannot know (FID-60)', async ({

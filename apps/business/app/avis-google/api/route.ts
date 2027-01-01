@@ -11,8 +11,8 @@ function invalid(detail = 'La demande est invalide.'): NextResponse {
 
 const messages: Record<string, string> = {
   STORE_INVALID:
-    'Ce lien n’est pas un lien Google. Copiez le lien « Demander des avis » de votre fiche Google.',
-  STORE_VERSION_CONFLICT: 'Le magasin vient d’être modifié. Réessayez.',
+    'Ce lien n’est pas un lien Google. Copie le lien « Demander des avis » de ta fiche Google.',
+  STORE_VERSION_CONFLICT: 'Le magasin vient d’être modifié. Réessaie.',
   STORE_NOT_FOUND: 'Magasin introuvable.',
   TENANT_NOT_OPERATIONAL: 'Le commerce est suspendu.',
 };

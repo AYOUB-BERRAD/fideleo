@@ -6,10 +6,10 @@ import { storeCode } from './store-code';
 
 /** Ajouter ou renommer un magasin (FID-110), toujours avec la session WorkOS du propriétaire. */
 const messages: Record<string, string> = {
-  STORE_VERSION_CONFLICT: 'Ce magasin vient d’être modifié ailleurs. Réessayez.',
+  STORE_VERSION_CONFLICT: 'Ce magasin vient d’être modifié ailleurs. Réessaie.',
   STORE_NOT_FOUND: 'Magasin introuvable.',
   TENANT_NOT_OPERATIONAL: 'Le commerce est suspendu.',
-  ONBOARDING_PUBLICATION_IN_PROGRESS: 'La carte est en cours de publication. Réessayez.',
+  ONBOARDING_PUBLICATION_IN_PROGRESS: 'La carte est en cours de publication. Réessaie.',
   STAFF_ACCESS_DENIED: 'Seul le propriétaire gère les magasins.',
 };
 
@@ -30,7 +30,7 @@ function storeName(value: unknown): string | null {
 
 function invalid(): NextResponse {
   return NextResponse.json(
-    { code: 'VALIDATION_FAILED', detail: 'Donnez un nom au magasin (120 caractères au plus).' },
+    { code: 'VALIDATION_FAILED', detail: 'Donne un nom au magasin (120 caractères au plus).' },
     { status: 422 },
   );
 }
@@ -47,7 +47,7 @@ async function answer(
   if (!response.ok || !payload?.id) {
     const code = payload?.code ?? 'UNAVAILABLE';
     return NextResponse.json(
-      { code, detail: messages[code] ?? 'Enregistrement impossible. Réessayez dans un instant.' },
+      { code, detail: messages[code] ?? 'Enregistrement impossible. Réessaie dans un instant.' },
       { status: response.ok ? 503 : response.status },
     );
   }

@@ -5,7 +5,7 @@ export function NoBusinessState() {
   return (
     <EmptyState
       title="Aucun commerce sur ce compte"
-      description="Créez votre commerce et votre carte de fidélité en quelques minutes. Si vous attendiez un commerce existant, vérifiez que vous êtes connecté avec la bonne adresse e-mail."
+      description="Crée ton commerce et ta carte de fidélité en quelques minutes. Si tu attendais un commerce existant, vérifie que tu es connecté avec la bonne adresse e-mail."
       action={
         <a className="page-header__action" href="/inscription/commerce">
           Créer mon commerce

@@ -9,7 +9,7 @@ export default function AdminMerchantsPage() {
         <PageHeader
           eyebrow="Console"
           title="Commerces et abonnements"
-          description="Choisissez l'offre d'un commerce et enregistrez les règlements reçus par virement ou en espèces. Fideleo n'encaisse rien."
+          description="Choisis l'offre d'un commerce et enregistre les règlements reçus par virement ou en espèces. Fideleoo n'encaisse rien."
         />
         <MerchantsPanel />
       </div>

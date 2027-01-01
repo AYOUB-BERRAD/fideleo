@@ -57,7 +57,7 @@ export default async function JoinPage({ params, searchParams }: Props) {
             {monogram(name)}
           </div>
           <div>
-            <div className={styles.merchantName}>{store?.tenantName ?? 'Fideleo'}</div>
+            <div className={styles.merchantName}>{store?.tenantName ?? 'Fideleoo'}</div>
             {store ? (
               <div className={styles.merchantPlace}>
                 {[store.name, store.city].filter(Boolean).join(', ')}
@@ -148,7 +148,7 @@ export default async function JoinPage({ params, searchParams }: Props) {
           {t.fine(name)} <a href="/confidentialite">{t.privacy}</a>
         </p>
         <div className={styles.brand} dir="ltr">
-          fideleo<span>•</span>
+          fideleoo<span>•</span>
         </div>
       </section>
     </main>

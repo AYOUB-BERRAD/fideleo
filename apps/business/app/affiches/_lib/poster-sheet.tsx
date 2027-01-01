@@ -13,8 +13,8 @@ export function PosterSheet({ store, url }: { store: PosterStore; url: string })
       </div>
       {store.published ? null : (
         <p className={`${styles.warning} ${styles.toolbar}`} role="alert">
-          Ce magasin n’est pas encore visible dans l’annuaire : publiez-le avant d’imprimer, sinon
-          le QR mènera à une page introuvable. <a href={publishHref(store)}>Publier le magasin</a>
+          Ce magasin n’est pas encore visible dans l’annuaire : publie-le avant d’imprimer, sinon le
+          QR mènera à une page introuvable. <a href={publishHref(store)}>Publier le magasin</a>
         </p>
       )}
       <section className={styles.poster} aria-label={`Affiche de ${store.storeName}`}>
@@ -43,7 +43,7 @@ export function PosterSheet({ store, url }: { store: PosterStore; url: string })
         </p>
         {store.benefits ? <p className={styles.benefit}>{store.benefits}</p> : null}
         <p className={styles.brand}>
-          fideleo<span>•</span>
+          fideleoo<span>•</span>
         </p>
       </section>
     </main>

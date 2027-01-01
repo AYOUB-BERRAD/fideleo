@@ -31,7 +31,7 @@ describe('store hours (FID-99)', () => {
       ...closed,
       monday: [{ opensAt, closesAt }],
     });
-    expect(hoursProblem(day('08:00', ''))).toBe('Lundi : indiquez l’ouverture et la fermeture.');
+    expect(hoursProblem(day('08:00', ''))).toBe('Lundi : indique l’ouverture et la fermeture.');
     expect(hoursProblem(day('18:00', '02:00'))).toContain('23:59');
     expect(
       hoursProblem({

@@ -6,8 +6,8 @@ import proxy from './proxy';
 const event = {} as NextFetchEvent;
 const id = '11111111-1111-4111-8111-111111111111';
 const documents = [
-  '/fideleo',
-  '/fideleo/',
+  '/fideleoo',
+  '/fideleoo/',
   '/confidentialite',
   '/connexion/interrompue',
   '/conditions',
@@ -106,9 +106,9 @@ describe('Integrated public site, directory and protected Business boundary', ()
     ['GET', '/directory-settings'],
     ['GET', '/sign-in'],
     ['GET', '/callback'],
-    ['GET', '/fideleo/cafe/prive'],
+    ['GET', '/fideleoo/cafe/prive'],
     ['GET', '/fideleo-admin'],
-    ['GET', '/fideleo/Cafe2'],
+    ['GET', '/fideleoo/Cafe2'],
     ['GET', '/robots.txt/private'],
     ['GET', '/sitemap.xml/private'],
     ['GET', '/favicon.svg/private'],
@@ -191,7 +191,7 @@ describe('Integrated public site, directory and protected Business boundary', ()
     protect.mockReturnValue(Response.redirect('https://auth.example.test/', 307));
     const visitor = await proxy(new NextRequest('https://example.test/'), event);
     expect(visitor?.status).toBe(307);
-    expect(visitor?.headers.get('location')).toBe('https://example.test/fideleo');
+    expect(visitor?.headers.get('location')).toBe('https://example.test/fideleoo');
     expect(visitor?.headers.get('cache-control')).toBe('no-store');
     // Une page précise garde la connexion : le commerçant revient où il voulait aller.
     const deep = await proxy(new NextRequest('https://example.test/caisses'), event);

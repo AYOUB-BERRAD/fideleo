@@ -21,7 +21,7 @@ export default async function SegmentsPage({
         <PageHeader
           eyebrow="Relation client"
           title="Segments"
-          description="Définissez vos groupes de clients et vérifiez leur taille avant toute campagne."
+          description="Définis tes groupes de clients et vérifie leur taille avant toute campagne."
         />
         <MerchantPicker selection={selection} />
         {tenantId ? <SegmentsConsole key={tenantId} tenantId={tenantId} /> : null}

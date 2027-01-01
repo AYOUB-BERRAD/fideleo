@@ -101,7 +101,7 @@ export default async function RewardsPage({
       if (failed) {
         error =
           failed.status === 403
-            ? 'Votre rôle ne donne pas accès à ce commerce.'
+            ? 'Ton rôle ne donne pas accès à ce commerce.'
             : `Catalogue indisponible (${failed.status}).`;
       } else {
         catalogue = (await catalogueResponse.json()) as RewardList;
@@ -123,7 +123,7 @@ export default async function RewardsPage({
         <PageHeader
           eyebrow="Fidélité"
           title="Récompenses"
-          description="Ce que vos clients gagnent avec leur carte, et le stock de chaque magasin."
+          description="Ce que tes clients gagnent avec leur carte, et le stock de chaque magasin."
         />
         <MerchantPicker selection={selection} />
         {error ? (
@@ -136,7 +136,7 @@ export default async function RewardsPage({
         {catalogue?.items.length === 0 ? (
           <EmptyState
             title="Aucune récompense"
-            description="Créez un premier brouillon pour démarrer votre catalogue."
+            description="Crée un premier brouillon pour démarrer ton catalogue."
           />
         ) : null}
         {options ? (

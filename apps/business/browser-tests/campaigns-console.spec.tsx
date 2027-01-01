@@ -16,7 +16,7 @@ const saved: Campaign = {
   id,
   name: 'Invitation',
   channel: 'EMAIL',
-  content: { subject: 'Bonjour', body: 'Passez nous voir.' },
+  content: { subject: 'Bonjour', body: 'Passe nous voir.' },
   segmentId: id,
   segmentVersion: 1,
   scheduledAt: '2026-10-06T12:00:00.000Z',

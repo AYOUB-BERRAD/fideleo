@@ -28,6 +28,6 @@ test('keeps the entry on screen when saving fails', async ({ mount }) => {
   const component = await mount(<StoreHoursStory conflict />);
   await component.getByRole('group', { name: 'Lundi' }).getByLabel('Ouvert').check();
   await component.getByRole('button', { name: 'Enregistrer les horaires' }).click();
-  await expect(component.getByText(/Rechargez la page/u)).toBeVisible();
+  await expect(component.getByText(/Recharge la page/u)).toBeVisible();
   await expect(component.getByLabel('Lundi, plage 1, ouverture')).toHaveValue('09:00');
 });

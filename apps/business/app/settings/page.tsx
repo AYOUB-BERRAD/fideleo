@@ -9,7 +9,7 @@ export default function SettingsPage() {
         <PageHeader
           eyebrow="Plateforme"
           title="Paramètres et confidentialité"
-          description="Votre magasin et ce que votre rôle permet de faire."
+          description="Ton magasin et ce que ton rôle permet de faire."
         />
         <BusinessSettings />
       </div>

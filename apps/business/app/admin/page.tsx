@@ -9,7 +9,7 @@ export default function AdminOverviewPage() {
         <PageHeader
           eyebrow="Console"
           title="Vue d'ensemble"
-          description="Le réseau Fideleo en un coup d'œil : commerces, abonnements et activité des 30 derniers jours."
+          description="Le réseau Fideleoo en un coup d'œil : commerces, abonnements et activité des 30 derniers jours."
         />
         <OverviewPanel />
       </div>

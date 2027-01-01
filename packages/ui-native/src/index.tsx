@@ -58,9 +58,9 @@ export function Button({
   const palette =
     variant === 'primary'
       ? {
-          background: pressed ? colors.interactivePressed : colors.interactive,
-          border: colors.interactive,
-          text: colors.onInteractive,
+          background: pressed ? colors.actionHover : colors.action,
+          border: colors.action,
+          text: colors.onAction,
         }
       : variant === 'danger'
         ? {
@@ -96,7 +96,7 @@ export function Button({
           alignItems: 'center',
           backgroundColor: unavailable ? colors.border : palette.background,
           borderColor: unavailable ? colors.border : palette.border,
-          borderRadius: radii.md,
+          borderRadius: radii.button,
           borderWidth: 1,
           flexDirection: 'row',
           gap: spacing.sm,

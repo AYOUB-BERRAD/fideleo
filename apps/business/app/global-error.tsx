@@ -7,7 +7,7 @@ export default function GlobalError(properties: { error: Error; reset: () => voi
   return (
     <html lang="fr">
       <body style={{ margin: 0 }}>
-        <title>Problème momentané · Fideleo</title>
+        <title>Problème momentané · Fideleoo</title>
         <ErrorPage {...properties} />
       </body>
     </html>

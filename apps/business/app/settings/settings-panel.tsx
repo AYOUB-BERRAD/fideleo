@@ -73,7 +73,7 @@ export function BusinessSettings({
         if (valid) return candidate;
         if (candidate) {
           localStorage.removeItem(preferenceKey);
-          setMessage('Votre accès à ce magasin a été retiré.');
+          setMessage('Ton accès à ce magasin a été retiré.');
         }
         if (response.contexts.length === 1 && response.contexts[0]!.stores.length === 1) {
           const only = {
@@ -89,7 +89,7 @@ export function BusinessSettings({
       if (generation.current === request) {
         setContexts([]);
         setSelection(null);
-        setMessage('Impossible de vérifier vos accès. Réessayez en ligne.');
+        setMessage('Impossible de vérifier tes accès. Réessaie en ligne.');
       }
     }
   }, [transport]);
@@ -118,13 +118,13 @@ export function BusinessSettings({
     ].filter((item): item is string => Boolean(item));
   }, [selectedStore]);
 
-  if (!contexts) return <LoadingState title="Chargement de vos paramètres" />;
+  if (!contexts) return <LoadingState title="Chargement de tes paramètres" />;
   if (contexts.length === 0 && !message) return <NoBusinessState />;
   if (contexts.length === 0) {
     return (
       <ForbiddenState
         title="Paramètres indisponibles"
-        description={message || 'Aucun commerce n’est rattaché à votre compte.'}
+        description={message || 'Aucun commerce n’est rattaché à ton compte.'}
         action={<Button onClick={() => void load()}>Revérifier mes accès</Button>}
       />
     );
@@ -133,10 +133,8 @@ export function BusinessSettings({
   return (
     <div style={{ color: colors.textPrimary, display: 'grid', gap: spacing.lg }}>
       <Surface elevated>
-        <h2 style={{ fontSize: typography.size.headingSmall, marginBlockStart: 0 }}>
-          Votre magasin
-        </h2>
-        <p>Le magasin choisi ici est proposé en premier dans vos autres écrans.</p>
+        <h2 style={{ fontSize: typography.size.headingSmall, marginBlockStart: 0 }}>Ton magasin</h2>
+        <p>Le magasin choisi ici est proposé en premier dans tes autres écrans.</p>
         {message ? <Feedback tone="warning">{message}</Feedback> : null}
         <div style={{ display: 'grid', gap: spacing.md }}>
           <label>
@@ -188,24 +186,23 @@ export function BusinessSettings({
       {selectedContext && selectedStore ? (
         <Surface>
           <p className="page-header__eyebrow">Accès vérifié</p>
-          <h2>Vos droits</h2>
+          <h2>Tes droits</h2>
           <p role="status">
             Enseigne : {selectedContext.tenantName} · Magasin : {selectedStore.storeName} · Rôle :{' '}
             {roleLabel(selectedContext.role)}
           </p>
           <p>
-            Vous pouvez :{' '}
-            {capabilities.length > 0 ? capabilities.join(' · ') : 'rien dans ce magasin'}.
+            Tu peux : {capabilities.length > 0 ? capabilities.join(' · ') : 'rien dans ce magasin'}.
           </p>
           <p>
-            Le consentement de vos clients se gère sur leur carte ; vous ne pouvez pas le modifier à
+            Le consentement de tes clients se gère sur leur carte ; tu ne peux pas le modifier à
             leur place.
           </p>
         </Surface>
       ) : (
         <EmptyState
-          title="Choisissez votre magasin"
-          description="Seuls les magasins ouverts à votre rôle sont proposés."
+          title="Choisis ton magasin"
+          description="Seuls les magasins ouverts à ton rôle sont proposés."
         />
       )}
     </div>

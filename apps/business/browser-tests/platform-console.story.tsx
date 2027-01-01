@@ -27,7 +27,7 @@ export function PlatformConsoleStory({ screen }: { screen: 'overview' | 'merchan
             <PageHeader
               eyebrow="Console"
               title="Vue d'ensemble"
-              description="Le réseau Fideleo en un coup d'œil : commerces, abonnements et activité des 30 derniers jours."
+              description="Le réseau Fideleoo en un coup d'œil : commerces, abonnements et activité des 30 derniers jours."
             />
             <OverviewPanel now={now} />
           </>
@@ -36,7 +36,7 @@ export function PlatformConsoleStory({ screen }: { screen: 'overview' | 'merchan
             <PageHeader
               eyebrow="Console"
               title="Commerces et abonnements"
-              description="Choisissez l'offre d'un commerce et enregistrez les règlements reçus par virement ou en espèces. Fideleo n'encaisse rien."
+              description="Choisis l'offre d'un commerce et enregistre les règlements reçus par virement ou en espèces. Fideleoo n'encaisse rien."
             />
             <MerchantsPanel now={now} />
           </>
@@ -45,7 +45,7 @@ export function PlatformConsoleStory({ screen }: { screen: 'overview' | 'merchan
             <PageHeader
               eyebrow="Console"
               title="Offres et prix"
-              description="Fixez le prix de chaque offre, l'essai gratuit et les remises semestrielle et annuelle. Un nouveau prix ne touche que les nouveaux abonnements."
+              description="Fixe le prix de chaque offre, l'essai gratuit et les remises semestrielle et annuelle. Un nouveau prix ne touche que les nouveaux abonnements."
             />
             <PlansPanel />
           </>

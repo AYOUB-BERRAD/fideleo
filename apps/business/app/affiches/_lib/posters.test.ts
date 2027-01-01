@@ -80,9 +80,9 @@ describe('counter posters (FID-92)', () => {
 
   it('builds links on the public origin, or on the called host', () => {
     const none = { get: () => null };
-    expect(posterOrigin('https://fideleo.ma/', none)).toBe('https://fideleo.ma');
-    const forwarded = new Headers({ 'x-forwarded-host': 'app.fideleo.ma' });
-    expect(posterOrigin('', forwarded)).toBe('https://app.fideleo.ma');
+    expect(posterOrigin('https://fideleoo.ma/', none)).toBe('https://fideleoo.ma');
+    const forwarded = new Headers({ 'x-forwarded-host': 'app.fideleoo.ma' });
+    expect(posterOrigin('', forwarded)).toBe('https://app.fideleoo.ma');
     expect(posterOrigin(undefined, new Headers({ host: 'localhost:3000' }))).toBe(
       'http://localhost:3000',
     );

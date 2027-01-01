@@ -11,7 +11,7 @@ function invalid(detail = 'La demande est invalide.'): NextResponse {
 
 const messages: Record<string, string> = {
   VALIDATION_FAILED: 'Message invalide : un titre de 40 caractères et un texte de 200 au plus.',
-  WALLET_MESSAGE_TOO_SOON: 'Un message est déjà parti cette semaine. Réessayez à la date indiquée.',
+  WALLET_MESSAGE_TOO_SOON: 'Un message est déjà parti cette semaine. Réessaie à la date indiquée.',
   WALLET_MESSAGE_NO_AUDIENCE:
     'Aucun client n’a encore accepté les messages sur sa carte Wallet : rien n’a été envoyé.',
   STAFF_ACCESS_DENIED: 'Réservé au propriétaire, aux managers et au marketing du commerce.',

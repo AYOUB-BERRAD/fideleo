@@ -21,7 +21,7 @@ export default async function Page() {
     <BusinessAppShell user={shellUser}>
       {operator && (
         <Link className="app-shell__space-link" href="/admin">
-          Ouvrir la console Fideleo
+          Ouvrir la console Fideleoo
         </Link>
       )}
       <BusinessHome user={shellUser} hasBusiness={merchants?.length !== 0} />

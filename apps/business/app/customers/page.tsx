@@ -22,7 +22,7 @@ export default async function CustomersPage({
         <PageHeader
           eyebrow="Relation client"
           title="Clients"
-          description="Consultez les adhésions et l’historique de votre enseigne."
+          description="Consulte les adhésions et l’historique de ton enseigne."
         />
         <MerchantPicker selection={selection} />
         {tenantId ? (

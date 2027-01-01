@@ -113,7 +113,7 @@ export default async function EngagementPage({
         <PageHeader
           eyebrow="Fidélité"
           title="Niveaux et défis"
-          description="Récompensez vos clients les plus fidèles : niveaux, défis avec dates et séries de visites."
+          description="Récompense tes clients les plus fidèles : niveaux, défis avec dates et séries de visites."
         />
         <MerchantPicker selection={selection} />
         {error ? (

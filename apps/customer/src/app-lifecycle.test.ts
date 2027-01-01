@@ -442,8 +442,8 @@ describe('C10 mounted customer lifecycle', () => {
   it('shows the cards even when the merchant directory is unavailable', async () => {
     harness.api.merchants.mockRejectedValue(new Error('directory unavailable'));
     const renderer = await mount();
-    await vi.waitFor(() => expect(contains(renderer, 'Vos fidélités sont à jour.')).toBe(true));
-    expect(contains(renderer, 'Impossible de charger vos fidélités')).toBe(false);
+    await vi.waitFor(() => expect(contains(renderer, 'Tes fidélités sont à jour.')).toBe(true));
+    expect(contains(renderer, 'Impossible de charger tes fidélités')).toBe(false);
   });
 
   it('goes up one screen with the Android back button and leaves only from home', async () => {
@@ -518,7 +518,7 @@ describe('C10 mounted customer lifecycle', () => {
     await loadMemberships(renderer);
     await select(renderer, membershipA);
     await vi.waitFor(() => expect(containsText(renderer.root, 'Solde : -20 points')).toBe(true));
-    expect(containsText(renderer.root, 'À combler par vos prochains passages : 20 points')).toBe(
+    expect(containsText(renderer.root, 'À combler par tes prochains passages : 20 points')).toBe(
       true,
     );
     await press(renderer.root, 'Voir l’historique');
@@ -596,9 +596,7 @@ describe('C10 mounted customer lifecycle', () => {
     expect(containsText(renderer.root, 'Réservation à jour. Solde à actualiser.')).toBe(true);
     await press(renderer.root, 'Retour à ma fidélité');
     expect(containsText(renderer.root, 'Solde : 100 points')).toBe(false);
-    expect(containsText(renderer.root, 'Votre solde a peut-être changé. Actualisez-le.')).toBe(
-      true,
-    );
+    expect(containsText(renderer.root, 'Ton solde a peut-être changé. Actualise-le.')).toBe(true);
 
     await press(renderer.root, 'Actualiser');
     expect(containsText(renderer.root, 'Solde : 85 points')).toBe(true);
@@ -1034,7 +1032,7 @@ describe('C10 mounted customer lifecycle', () => {
     await select(renderer, membershipB);
     await startPress(renderer.root, 'Mes avantages');
     await act(async () => oldRequest.reject(new Error('obsolete')));
-    expect(contains(renderer, 'Vos droits sont indisponibles')).toBe(false);
+    expect(contains(renderer, 'Tes droits sont indisponibles')).toBe(false);
     expect(button(renderer.root, 'Chargement…').props.disabled).toBe(true);
     await act(async () => currentRequest.resolve(page([])));
     expect(contains(renderer, 'Aucun droit attribué.')).toBe(true);
@@ -1193,7 +1191,7 @@ describe('C10 mounted customer lifecycle', () => {
     await press(renderer.root, 'Confirmer mon adhésion');
 
     await vi.waitFor(() =>
-      expect(contains(renderer, 'Votre fidélité Maison Café est active.')).toBe(true),
+      expect(contains(renderer, 'Ta fidélité Maison Café est active.')).toBe(true),
     );
     expect(harness.api.join).toHaveBeenCalledTimes(1);
     expect(
@@ -1234,7 +1232,7 @@ describe('C10 mounted customer lifecycle', () => {
     await press(renderer.root, 'Confirmer mon adhésion');
 
     await vi.waitFor(() =>
-      expect(contains(renderer, 'Votre fidélité Maison Lointaine est active.')).toBe(true),
+      expect(contains(renderer, 'Ta fidélité Maison Lointaine est active.')).toBe(true),
     );
     expect(harness.api.memberships).toHaveBeenCalledTimes(22);
     expect(button(renderer.root, 'Ouvrir Maison Lointaine')).toBeDefined();
@@ -1284,7 +1282,7 @@ describe('C10 mounted customer lifecycle', () => {
 
     await press(renderer.root, 'Mon QR');
     await vi.waitFor(() => expect(contains(renderer, 'Se connecter')).toBe(true));
-    expect(contains(renderer, 'Votre session a expiré')).toBe(true);
+    expect(contains(renderer, 'Ta session a expiré')).toBe(true);
     expect(contains(renderer, 'Enseigne A')).toBe(false);
   });
 
@@ -1384,7 +1382,7 @@ describe('C10 mounted customer lifecycle', () => {
     await press(renderer.root, 'Gérer les préférences de Enseigne A');
     await press(renderer.root, 'Activer les communications marketing par e-mail');
     await vi.waitFor(() => expect(contains(renderer, 'Nouveau texte serveur.')).toBe(true));
-    expect(contains(renderer, 'Relisez-le puis confirmez explicitement')).toBe(true);
+    expect(contains(renderer, 'Relis-le puis confirme explicitement')).toBe(true);
     expect(harness.api.recordConsent).toHaveBeenCalledTimes(1);
   });
 
@@ -1396,7 +1394,7 @@ describe('C10 mounted customer lifecycle', () => {
     await vi.waitFor(() =>
       expect(contains(renderer, 'notifications sont refusées dans les réglages')).toBe(true),
     );
-    expect(contains(renderer, 'indépendante de vos consentements marketing')).toBe(true);
+    expect(contains(renderer, 'indépendante de tes consentements marketing')).toBe(true);
     expect(harness.api.recordConsent).not.toHaveBeenCalled();
   });
 
@@ -1467,9 +1465,7 @@ describe('C10 mounted customer lifecycle', () => {
         expect(
           contains(
             renderer,
-            status === 'ACTIVE'
-              ? 'Vous avez déjà rejoint'
-              : 'adhésion à cette enseigne est suspendue',
+            status === 'ACTIVE' ? 'Tu as déjà rejoint' : 'adhésion à cette enseigne est suspendue',
           ),
         ).toBe(true),
       );
@@ -1716,7 +1712,7 @@ describe('C10 mounted customer lifecycle', () => {
     const withdrawal = button(renderer.root, 'Désactiver les communications marketing par e-mail');
     expect(withdrawal.props).toMatchObject({
       accessibilityRole: 'button',
-      accessibilityHint: 'Retire votre consentement marketing sans fermer votre fidélité',
+      accessibilityHint: 'Retire ton consentement marketing sans fermer ta fidélité',
       accessibilityState: { disabled: false, busy: false },
     });
   });

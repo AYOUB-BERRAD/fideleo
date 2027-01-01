@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 
 export const metadata: Metadata = {
-  title: 'Caisse · Fideleo',
+  title: 'Caisse · Fideleoo',
   robots: { index: false, follow: false },
   referrer: 'no-referrer',
 };

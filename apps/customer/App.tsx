@@ -312,14 +312,14 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
         if (identityRequest.current !== requestId) return;
         replaceSession(
           restored,
-          restored ? 'Vous êtes connecté.' : 'Connectez-vous pour retrouver vos cartes.',
+          restored ? 'Tu es connecté.' : 'Connecte-toi pour retrouver tes cartes.',
         );
       },
       () => {
         // Sans réponse du serveur, la session reste sur l'appareil : on propose de réessayer.
         if (identityRequest.current !== requestId) return;
         setRestoration('FAILED');
-        setMessage('Pas de réponse du serveur. Vous restez connecté sur ce téléphone.');
+        setMessage('Pas de réponse du serveur. Tu restes connecté sur ce téléphone.');
       },
     );
     return () => {
@@ -400,14 +400,14 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
       } catch {
         await authorizations.clear().catch(() => undefined);
         if (identityRequest.current !== requestId) return;
-        replaceSession(null, 'Connexion refusée. Recommencez.');
+        replaceSession(null, 'Connexion refusée. Recommence.');
       }
     })();
   }, [authorizations, replaceSession, result, sessions]);
 
   const signIn = async () => {
     if (!request?.codeVerifier || !request.state) {
-      setMessage('La connexion n’est pas prête. Réessayez dans un instant.');
+      setMessage('La connexion n’est pas prête. Réessaie dans un instant.');
       return;
     }
     try {
@@ -437,7 +437,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
   const recover = async () => {
     try {
       await api.recover({ email });
-      setMessage('Si ce compte existe, vous recevrez un e-mail pour le récupérer.');
+      setMessage('Si ce compte existe, tu recevras un e-mail pour le récupérer.');
     } catch {
       setMessage('La récupération est momentanément indisponible.');
     }
@@ -493,7 +493,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
       try {
         const accessToken = await sessions.accessToken();
         if (!accessToken) {
-          replaceSession(null, 'Votre session a expiré. Reconnectez-vous.');
+          replaceSession(null, 'Ta session a expiré. Reconnecte-toi.');
           return;
         }
         if (!customerContext.current.isCurrent(requestToken)) return;
@@ -503,8 +503,8 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
         if (!cursor) loadedCustomer.current = requestToken.customerId;
         setMessage(
           page.items.length === 0 && !cursor
-            ? "Vous n'avez encore aucune fidélité."
-            : 'Vos fidélités sont à jour.',
+            ? "Tu n'as encore aucune fidélité."
+            : 'Tes fidélités sont à jour.',
         );
         // Le nom des enseignes vient ensuite : son échec ne doit pas cacher les cartes du client.
         try {
@@ -514,7 +514,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
         }
       } catch {
         if (!customerContext.current.isCurrent(requestToken)) return;
-        setMessage('Impossible de charger vos fidélités. Réessayez.');
+        setMessage('Impossible de charger tes fidélités. Réessaie.');
       } finally {
         if (customerContext.current.isCurrent(requestToken)) setLoading(null);
       }
@@ -539,7 +539,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
     try {
       const accessToken = await sessions.accessToken();
       if (!accessToken) {
-        replaceSession(null, 'Votre session a expiré. Reconnectez-vous.');
+        replaceSession(null, 'Ta session a expiré. Reconnecte-toi.');
         return;
       }
       if (!customerContext.current.isCurrent(requestToken)) return;
@@ -551,7 +551,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
       );
     } catch {
       if (customerContext.current.isCurrent(requestToken)) {
-        setMessage('La découverte est indisponible. Réessayez.');
+        setMessage('La découverte est indisponible. Réessaie.');
       }
     } finally {
       if (customerContext.current.isCurrent(requestToken)) setLoading(null);
@@ -563,7 +563,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
     try {
       const accessToken = await sessions.accessToken();
       if (!accessToken) {
-        replaceSession(null, 'Votre session a expiré. Reconnectez-vous.');
+        replaceSession(null, 'Ta session a expiré. Reconnecte-toi.');
         return;
       }
       if (!customerContext.current.isCurrent(requestToken)) return;
@@ -571,11 +571,11 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
       if (!customerContext.current.isCurrent(requestToken)) return;
       setQrToken(issued);
       setClock(serverNow());
-      setMessage('Votre code sécurisé est prêt.');
+      setMessage('Ton code sécurisé est prêt.');
     } catch {
       if (!customerContext.current.isCurrent(requestToken)) return;
       setQrToken(null);
-      setMessage('Impossible de renouveler le code sécurisé. Réessayez en ligne.');
+      setMessage('Impossible de renouveler le code sécurisé. Réessaie en ligne.');
     } finally {
       if (customerContext.current.isCurrent(requestToken)) setLoading(null);
     }
@@ -603,7 +603,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
     try {
       const accessToken = await sessions.accessToken();
       if (!accessToken) {
-        replaceSession(null, 'Votre session a expiré. Reconnectez-vous.');
+        replaceSession(null, 'Ta session a expiré. Reconnecte-toi.');
         return;
       }
       if (!customerContext.current.isCurrent(requestToken)) return;
@@ -617,7 +617,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
       setMessage('Préférences de cette enseigne à jour.');
     } catch {
       if (customerContext.current.isCurrent(requestToken)) {
-        setMessage('Préférences indisponibles ou accès refusé. Réessayez.');
+        setMessage('Préférences indisponibles ou accès refusé. Réessaie.');
       }
     } finally {
       if (customerContext.current.isCurrent(requestToken)) setLoading(null);
@@ -628,14 +628,14 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
     if (!profileMembershipId) return;
     const policy = consentPolicies?.items.find((item) => item.channel === 'EMAIL');
     if (!policy) {
-      setMessage('Le texte de consentement doit être rechargé avant votre choix.');
+      setMessage('Le texte de consentement doit être rechargé avant ton choix.');
       return;
     }
     const requestToken = startRequest('consents');
     try {
       const accessToken = await sessions.accessToken();
       if (!accessToken) {
-        replaceSession(null, 'Votre session a expiré. Reconnectez-vous.');
+        replaceSession(null, 'Ta session a expiré. Reconnecte-toi.');
         return;
       }
       if (!customerContext.current.isCurrent(requestToken)) return;
@@ -670,14 +670,14 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
           if (!customerContext.current.isCurrent(requestToken)) return;
           setConsentPolicies(policies);
           setCurrentConsents(consents);
-          setMessage('Le texte a changé. Relisez-le puis confirmez explicitement votre choix.');
+          setMessage('Le texte a changé. Relis-le puis confirme explicitement ton choix.');
         } catch {
           if (customerContext.current.isCurrent(requestToken)) {
-            setMessage('Le nouveau texte est indisponible. Réessayez.');
+            setMessage('Le nouveau texte est indisponible. Réessaie.');
           }
         }
       } else {
-        setMessage('Votre choix n’a pas été modifié. Vérifiez le réseau puis réessayez.');
+        setMessage('Ton choix n’a pas été modifié. Vérifie le réseau puis réessaie.');
       }
     } finally {
       if (customerContext.current.isCurrent(requestToken)) setLoading(null);
@@ -692,7 +692,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
     try {
       const accessToken = await sessions.accessToken();
       if (!accessToken) {
-        replaceSession(null, 'Votre session a expiré. Reconnectez-vous.');
+        replaceSession(null, 'Ta session a expiré. Reconnecte-toi.');
         return;
       }
       if (!customerContext.current.isCurrent(requestToken)) return;
@@ -702,10 +702,10 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
       const exported = await api.downloadExport(accessToken, grant.exportId);
       if (!customerContext.current.isCurrent(requestToken)) return;
       setCustomerExport(exported);
-      setMessage('Votre export est prêt.');
+      setMessage('Ton export est prêt.');
     } catch {
       if (customerContext.current.isCurrent(requestToken)) {
-        setMessage('L’export est indisponible ou a expiré. Réessayez.');
+        setMessage('L’export est indisponible ou a expiré. Réessaie.');
       }
     } finally {
       if (dataRightsInFlight.current === operation) dataRightsInFlight.current = null;
@@ -724,8 +724,8 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
     if (reconciliation.status === 'ACTIVE') setSession(reconciliation.session);
     setMessage(
       reconciliation.status === 'ACTIVE'
-        ? 'Résultat incertain. La session reste active ; vous pouvez réessayer.'
-        : 'Résultat incertain. Impossible de vérifier l’état du compte pour le moment. Reconnectez le réseau puis réessayez.',
+        ? 'Résultat incertain. La session reste active ; tu peux réessayer.'
+        : 'Résultat incertain. Impossible de vérifier l’état du compte pour le moment. Reconnecte le réseau puis réessaie.',
     );
   };
 
@@ -741,7 +741,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
       const accessToken = await sessions.accessToken();
       if (!customerContext.current.isSameSession(operation.session)) return;
       if (!accessToken) {
-        replaceSession(null, 'Votre session a expiré. Reconnectez-vous.');
+        replaceSession(null, 'Ta session a expiré. Reconnecte-toi.');
         return;
       }
       if (kind === 'CLOSURE') await api.closeAccount(accessToken);
@@ -787,12 +787,12 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
       setNotificationPermission(permission);
       setMessage(
         permission === 'DENIED'
-          ? 'Permission refusée. Vous pouvez la modifier dans les réglages du système.'
+          ? 'Permission refusée. Tu peux la modifier dans les réglages du système.'
           : 'Permission de notification mise à jour.',
       );
     } catch {
       if (customerContext.current.isCurrent(requestToken)) {
-        setMessage('La demande de permission a échoué. Réessayez.');
+        setMessage('La demande de permission a échoué. Réessaie.');
       }
     } finally {
       if (customerContext.current.isCurrent(requestToken)) setLoading(null);
@@ -835,7 +835,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
       const accessToken = await sessions.accessToken();
       if (!customerContext.current.isCurrent(requestToken)) return;
       if (!accessToken) {
-        replaceSession(null, 'Votre session a expiré. Reconnectez-vous.');
+        replaceSession(null, 'Ta session a expiré. Reconnecte-toi.');
         return;
       }
       if (!customerContext.current.isCurrent(requestToken)) return;
@@ -880,11 +880,11 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
       loadedCustomer.current = requestToken.customerId;
       setScreen('home');
       setSelectedMerchant(null);
-      setMessage(`Votre fidélité ${merchant.name} est active.`);
+      setMessage(`Ta fidélité ${merchant.name} est active.`);
     } catch {
       if (customerContext.current.isCurrent(requestToken)) {
         setMessage(
-          "Le résultat de l'adhésion reste incertain. Réessayez : aucune double adhésion ne sera créée.",
+          "Le résultat de l'adhésion reste incertain. Réessaie : aucune double adhésion ne sera créée.",
         );
       }
     } finally {
@@ -902,7 +902,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
     try {
       const accessToken = await sessions.accessToken();
       if (!accessToken) {
-        replaceSession(null, 'Votre session a expiré. Reconnectez-vous.');
+        replaceSession(null, 'Ta session a expiré. Reconnecte-toi.');
         return;
       }
       if (!customerContext.current.isCurrent(requestToken)) return;
@@ -912,7 +912,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
       setMessage(page.items.length === 0 ? 'Aucune récompense publiée.' : 'Catalogue à jour.');
     } catch {
       if (!customerContext.current.isCurrent(requestToken)) return;
-      setMessage('Catalogue indisponible ou accès refusé. Réessayez.');
+      setMessage('Catalogue indisponible ou accès refusé. Réessaie.');
     } finally {
       if (customerContext.current.isCurrent(requestToken)) setLoading(null);
     }
@@ -927,7 +927,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
     try {
       const accessToken = await sessions.accessToken();
       if (!accessToken) {
-        replaceSession(null, 'Votre session a expiré. Reconnectez-vous.');
+        replaceSession(null, 'Ta session a expiré. Reconnecte-toi.');
         return;
       }
       if (!customerContext.current.isCurrent(requestToken)) return;
@@ -937,7 +937,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
       setMessage(page.items.length === 0 && !cursor ? 'Aucun droit attribué.' : 'Droits à jour.');
     } catch {
       if (!customerContext.current.isCurrent(requestToken)) return;
-      setMessage('Vos droits sont indisponibles ou l’accès est refusé. Réessayez.');
+      setMessage('Tes droits sont indisponibles ou l’accès est refusé. Réessaie.');
     } finally {
       if (customerContext.current.isCurrent(requestToken)) setLoading(null);
     }
@@ -952,7 +952,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
     try {
       const accessToken = await sessions.accessToken();
       if (!accessToken) {
-        replaceSession(null, 'Votre session a expiré. Reconnectez-vous.');
+        replaceSession(null, 'Ta session a expiré. Reconnecte-toi.');
         return;
       }
       if (!customerContext.current.isCurrent(requestToken)) return;
@@ -1004,7 +1004,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
       }
     } catch {
       if (customerContext.current.isCurrent(requestToken)) {
-        setMessage('Réservations indisponibles. Réessayez.');
+        setMessage('Réservations indisponibles. Réessaie.');
       }
     } finally {
       if (customerContext.current.isCurrent(requestToken)) setLoading(null);
@@ -1016,7 +1016,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
     try {
       const accessToken = await sessions.accessToken();
       if (!accessToken) {
-        replaceSession(null, 'Votre session a expiré. Reconnectez-vous.');
+        replaceSession(null, 'Ta session a expiré. Reconnecte-toi.');
         return;
       }
       if (!customerContext.current.isCurrent(requestToken)) return;
@@ -1024,11 +1024,11 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
       if (!customerContext.current.isCurrent(requestToken)) return;
       setLoyalty((current) => mergeLoyaltyHistory(current, page, Boolean(cursor)));
       markLoyaltyFreshness(requestToken, 'CURRENT');
-      if (announce) setMessage('Votre solde est à jour.');
+      if (announce) setMessage('Ton solde est à jour.');
     } catch {
       if (!customerContext.current.isCurrent(requestToken)) return;
       markLoyaltyFreshness(requestToken, 'REFRESH_REQUIRED');
-      setMessage('Votre fidélité est indisponible. Réessayez.');
+      setMessage('Ta fidélité est indisponible. Réessaie.');
     } finally {
       if (customerContext.current.isCurrent(requestToken)) setLoading(null);
     }
@@ -1044,7 +1044,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
     try {
       const accessToken = await sessions.accessToken();
       if (!accessToken) {
-        replaceSession(null, 'Votre session a expiré. Reconnectez-vous.');
+        replaceSession(null, 'Ta session a expiré. Reconnecte-toi.');
         return;
       }
       if (!customerContext.current.isCurrent(requestToken)) return;
@@ -1084,7 +1084,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
         pendingIntent.grantId === grantId;
       if (pendingIntent && !sameContent) {
         setMessage(
-          'Une autre réservation n’est pas confirmée. Reprenez-la ou abandonnez-la d’abord.',
+          'Une autre réservation n’est pas confirmée. Reprends-la ou abandonne-la d’abord.',
         );
         return;
       }
@@ -1105,7 +1105,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
       }
       const accessToken = await sessions.accessToken();
       if (!accessToken) {
-        replaceSession(null, 'Votre session a expiré. Reconnectez-vous.');
+        replaceSession(null, 'Ta session a expiré. Reconnecte-toi.');
         return;
       }
       if (!customerContext.current.isCurrent(requestToken)) return;
@@ -1132,7 +1132,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
           markLoyaltyFreshness(requestToken, 'REFRESH_REQUIRED');
         }
         setMessage(
-          'Réservation non confirmée ou refusée. Vous pouvez la reprendre sans risque de doublon.',
+          'Réservation non confirmée ou refusée. Tu peux la reprendre sans risque de doublon.',
         );
       }
     } finally {
@@ -1163,7 +1163,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
     try {
       const accessToken = await sessions.accessToken();
       if (!accessToken) {
-        replaceSession(null, 'Votre session a expiré. Reconnectez-vous.');
+        replaceSession(null, 'Ta session a expiré. Reconnecte-toi.');
         return;
       }
       if (!customerContext.current.isCurrent(requestToken)) return;
@@ -1259,7 +1259,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
           const accessToken = await sessions.accessToken();
           if (!customerContext.current.isCurrent(requestToken)) return;
           if (!accessToken) {
-            replaceSession(null, 'Votre session a expiré. Reconnectez-vous.');
+            replaceSession(null, 'Ta session a expiré. Reconnecte-toi.');
             return;
           }
           if (!customerContext.current.isCurrent(requestToken)) return;
@@ -1274,8 +1274,8 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
             setScreen('home');
             setDeepLinkMessage(
               membership.status === 'ACTIVE'
-                ? 'Vous avez déjà rejoint cette enseigne.'
-                : 'Votre adhésion à cette enseigne est suspendue.',
+                ? 'Tu as déjà rejoint cette enseigne.'
+                : 'Ton adhésion à cette enseigne est suspendue.',
             );
             return;
           }
@@ -1291,7 +1291,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
           });
           setPublicDiscoveryTenant(destination.tenantId);
           setDeepLinkMessage('');
-          setMessage('Vérifiez l’enseigne avant de confirmer.');
+          setMessage('Vérifie l’enseigne avant de confirmer.');
           setScreen('join');
         } catch {
           if (customerContext.current.isCurrent(requestToken)) {
@@ -1313,7 +1313,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
       try {
         const accessToken = await sessions.accessToken();
         if (!accessToken) {
-          replaceSession(null, 'Votre session a expiré. Reconnectez-vous.');
+          replaceSession(null, 'Ta session a expiré. Reconnecte-toi.');
           return;
         }
         if (!customerContext.current.isCurrent(requestToken)) return;
@@ -1323,7 +1323,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
         setDeepLinkMessage('');
         markLoyaltyFreshness(requestToken, 'CURRENT');
         setScreen('loyalty');
-        setMessage('Votre fidélité est à jour.');
+        setMessage('Ta fidélité est à jour.');
       } catch {
         if (!customerContext.current.isCurrent(requestToken)) return;
         customerContext.current.selectMembership('');
@@ -1401,17 +1401,17 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
           }
           ListEmptyComponent={
             loading === 'memberships' ? (
-              <LoadingState title="Chargement de vos fidélités" />
+              <LoadingState title="Chargement de tes fidélités" />
             ) : message.startsWith('Impossible') ? (
               <ErrorState
-                title="Vos fidélités sont indisponibles"
-                description="Vérifiez votre connexion puis réessayez."
+                title="Tes fidélités sont indisponibles"
+                description="Vérifie ta connexion puis réessaie."
                 action={<DesignButton label="Réessayer" onPress={() => void loadMemberships()} />}
               />
             ) : (
               <EmptyState
                 title="Aucune fidélité pour le moment"
-                description="Découvrez une enseigne et rejoignez son programme quand vous le souhaitez."
+                description="Découvre une enseigne et rejoins son programme quand tu le souhaites."
                 action={
                   <View style={{ gap: spacing.sm }}>
                     <DesignButton
@@ -1520,7 +1520,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
                 Préférences par enseigne
               </Text>
               <Text>
-                Chaque choix marketing est indépendant de votre adhésion et des permissions de cet
+                Chaque choix marketing est indépendant de ton adhésion et des permissions de cet
                 appareil.
               </Text>
             </View>
@@ -1531,7 +1531,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
             ) : (
               <EmptyState
                 title="Aucune enseigne"
-                description="Rejoignez une enseigne avant de gérer ses préférences marketing."
+                description="Rejoins une enseigne avant de gérer ses préférences marketing."
               />
             )
           }
@@ -1571,7 +1571,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
               <Card elevated>
                 <View style={{ gap: spacing.sm }}>
                   <Text accessibilityRole="header">Mes données</Text>
-                  <Text>Une copie de vos données, préparée pour vous seul.</Text>
+                  <Text>Une copie de tes données, préparée rien que pour toi.</Text>
                   <DesignButton
                     label="Demander mon export"
                     loading={loading === 'data-rights'}
@@ -1597,12 +1597,11 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
                   {lifecycleConfirmation === 'CLOSURE' ? (
                     <>
                       <Feedback tone="warning">
-                        Confirmez la fermeture : vous ne pourrez plus utiliser vos cartes de
-                        fidélité.
+                        Confirme la fermeture : tu ne pourras plus utiliser tes cartes de fidélité.
                       </Feedback>
                       <DesignButton
                         label="Confirmer la fermeture du compte"
-                        accessibilityHint="Ferme votre compte et vous déconnecte de ce téléphone"
+                        accessibilityHint="Ferme ton compte et te déconnecte de ce téléphone"
                         variant="danger"
                         disabled={lifecyclePending !== null && lifecyclePending !== 'CLOSURE'}
                         loading={lifecyclePending === 'CLOSURE'}
@@ -1626,12 +1625,12 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
                   {lifecycleConfirmation === 'ERASURE' ? (
                     <>
                       <Feedback tone="error">
-                        Vos données personnelles seront effacées pour toujours. Vos cartes ne
+                        Tes données personnelles seront effacées pour toujours. Tes cartes ne
                         pourront pas être récupérées.
                       </Feedback>
                       <DesignButton
                         label="Confirmer l’effacement irréversible"
-                        accessibilityHint="Efface vos données personnelles"
+                        accessibilityHint="Efface tes données personnelles"
                         variant="danger"
                         disabled={lifecyclePending !== null && lifecyclePending !== 'ERASURE'}
                         loading={lifecyclePending === 'ERASURE'}
@@ -1703,7 +1702,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
               <DesignButton
                 label="Activer les e-mails marketing"
                 accessibilityLabel="Activer les communications marketing par e-mail"
-                accessibilityHint="Enregistre votre choix auprès de cette enseigne"
+                accessibilityHint="Enregistre ton choix auprès de cette enseigne"
                 disabled={consent?.decision === 'GRANTED'}
                 loading={loading === 'consents'}
                 onPress={() => void recordEmailConsent('GRANTED')}
@@ -1711,7 +1710,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
               <DesignButton
                 label="Désactiver les e-mails marketing"
                 accessibilityLabel="Désactiver les communications marketing par e-mail"
-                accessibilityHint="Retire votre consentement marketing sans fermer votre fidélité"
+                accessibilityHint="Retire ton consentement marketing sans fermer ta fidélité"
                 variant="secondary"
                 disabled={consent?.decision === 'DENIED'}
                 loading={loading === 'consents'}
@@ -1753,7 +1752,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
           {permissionMessage}
         </Feedback>
         <Text>
-          Cette permission locale est indépendante de vos consentements marketing par enseigne.
+          Cette permission locale est indépendante de tes consentements marketing par enseigne.
         </Text>
         {notificationPermission === 'UNDETERMINED' ? (
           <DesignButton
@@ -1763,7 +1762,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
             onPress={() => void askNotificationPermission()}
           />
         ) : notificationPermission === 'DENIED' ? (
-          <Text>Réactivez cette permission dans les réglages du système si vous le souhaitez.</Text>
+          <Text>Réactive cette permission dans les réglages du système si tu le souhaites.</Text>
         ) : null}
         <EmptyState
           title={translate(locale, 'noNotifications')}
@@ -1799,7 +1798,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
                 {merchant?.name ?? 'Ma fidélité'}
               </Text>
               {loading === 'loyalty' && !loyalty ? (
-                <LoadingState title="Chargement de votre fidélité" />
+                <LoadingState title="Chargement de ta fidélité" />
               ) : loyalty ? (
                 <>
                   <Text style={{ color: colors.textSecondary }}>
@@ -1814,7 +1813,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
                     <Card elevated>
                       <View style={{ gap: spacing.sm }}>
                         <Feedback tone="warning">
-                          Votre solde a peut-être changé. Actualisez-le.
+                          Ton solde a peut-être changé. Actualise-le.
                         </Feedback>
                         <DesignButton
                           label="Actualiser"
@@ -1837,7 +1836,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
                         </Text>
                         {loyalty.debt !== '0' ? (
                           <Feedback tone="warning">
-                            À combler par vos prochains passages : {loyalty.debt}{' '}
+                            À combler par tes prochains passages : {loyalty.debt}{' '}
                             {loyaltyUnitLabel(loyalty.unit)}. Disponible : 0.
                           </Feedback>
                         ) : null}
@@ -2129,10 +2128,10 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
           ListEmptyComponent={
             loading === 'loyalty' ? (
               <LoadingState title="Chargement de l’historique" />
-            ) : message.startsWith('Votre fidélité est indisponible') ? (
+            ) : message.startsWith('Ta fidélité est indisponible') ? (
               <ErrorState title="Historique indisponible" description={message} />
             ) : (
-              <EmptyState title="Aucun mouvement" description="Votre historique apparaîtra ici." />
+              <EmptyState title="Aucun mouvement" description="Ton historique apparaîtra ici." />
             )
           }
           renderItem={({ item }) => (
@@ -2191,7 +2190,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
         ) : usable && qrToken ? (
           <Card elevated>
             <View style={{ gap: spacing.md }}>
-              <Text>Présentez ce code au personnel du magasin.</Text>
+              <Text>Présente ce code au personnel du magasin.</Text>
               <View
                 accessible
                 accessibilityLabel="QR sécurisé à présenter au personnel du magasin"
@@ -2210,7 +2209,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
         ) : qrToken ? (
           <ErrorState
             title="Code expiré"
-            description="Ce code n’est plus présenté comme utilisable. Renouvelez-le en ligne."
+            description="Ce code n’est plus présenté comme utilisable. Renouvelle-le en ligne."
             action={<DesignButton label="Renouveler le code" onPress={() => void issueQrToken()} />}
           />
         ) : (
@@ -2279,11 +2278,11 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
             ) : message.startsWith('La découverte') ? (
               <ErrorState
                 title="Recherche indisponible"
-                description="Vérifiez votre connexion puis réessayez."
+                description="Vérifie ta connexion puis réessaie."
                 action={<DesignButton label="Réessayer" onPress={() => void loadMerchants()} />}
               />
             ) : (
-              <EmptyState title="Aucune enseigne trouvée" description="Modifiez votre recherche." />
+              <EmptyState title="Aucune enseigne trouvée" description="Modifie ta recherche." />
             )
           }
           renderItem={({ item: merchant }) => (
@@ -2366,7 +2365,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
                 : 'aucun magasin affiché'}
             </Text>
             <Text>
-              L’adhésion n’accorde aucun consentement marketing. Ces choix restent séparés dans vos
+              L’adhésion n’accorde aucun consentement marketing. Ces choix restent séparés dans tes
               préférences.
             </Text>
           </View>
@@ -2409,7 +2408,7 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
           }
           ListHeaderComponent={
             <View style={{ gap: 12 }}>
-              <Text accessibilityRole="header">Fideleo</Text>
+              <Text accessibilityRole="header">Fideleoo</Text>
               <Text>{session.customer.verifiedEmail}</Text>
               <Button title="Retour à ma fidélité" onPress={() => setScreen('loyalty')} />
               {memberships.map((membership, index) => {
@@ -2663,13 +2662,13 @@ function ConfiguredCustomerApp({ config }: { config: CustomerAuthConfig }) {
             accessibilityRole="header"
             style={{ color: colors.textPrimary, fontSize: typography.size.display }}
           >
-            Bienvenue chez Fideleo
+            Bienvenue chez Fideleoo
           </Text>
           <Text style={{ color: colors.textSecondary }}>
-            Retrouvez toutes vos fidélités sans mélanger les enseignes.
+            Retrouve toutes tes fidélités sans mélanger les enseignes.
           </Text>
           {restoration === 'PENDING' ? (
-            <LoadingState title="Ouverture de Fideleo" />
+            <LoadingState title="Ouverture de Fideleoo" />
           ) : restoration === 'FAILED' ? (
             <>
               <DesignButton label="Réessayer" onPress={() => void restoreSession()} />

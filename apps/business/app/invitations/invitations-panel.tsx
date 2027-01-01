@@ -82,7 +82,7 @@ const plural = (count: number, one: string, many: string) =>
 const day = (value: string) =>
   new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long' }).format(new Date(value));
 const failure = (error: unknown) =>
-  error instanceof Error ? error.message : 'Connexion indisponible. Réessayez.';
+  error instanceof Error ? error.message : 'Connexion indisponible. Réessaie.';
 /** +212612345678 se lit 06 12 34 56 78. */
 const readable = (phone: string) =>
   phone.startsWith('+212') ? `0${phone.slice(4)}`.replace(/(\d{2})(?=\d)/gu, '$1 ') : phone;
@@ -167,7 +167,7 @@ export function InvitationsPanel({
         </div>
       </div>
     ) : (
-      <LoadingState title="Chargement de votre liste" />
+      <LoadingState title="Chargement de ta liste" />
     );
 
   const { counts, enabled } = page;
@@ -180,7 +180,7 @@ export function InvitationsPanel({
   const empty = {
     PENDING: 'Personne à inviter pour le moment.',
     INVITED: 'Aucune invitation envoyée pour le moment.',
-    OPTED_OUT: 'Personne n’a refusé vos messages.',
+    OPTED_OUT: 'Personne n’a refusé tes messages.',
   }[status];
 
   return (
@@ -248,7 +248,7 @@ export function InvitationsPanel({
         {status === 'PENDING' && counts.pending > 0 && enabled ? (
           published.length === 0 ? (
             <Feedback tone="warning">
-              Publiez d’abord un magasin dans l’annuaire : sans cela, le lien de l’invitation ne
+              Publie d’abord un magasin dans l’annuaire : sans cela, le lien de l’invitation ne
               fonctionne pas.{' '}
               {stores[0] ? <a href={stores[0].publishHref}>Publier le magasin</a> : null}
             </Feedback>
@@ -267,9 +267,9 @@ export function InvitationsPanel({
                 </label>
               ) : null}
               <p className={styles.hint}>
-                WhatsApp s’ouvre avec le message prêt : relisez-le, puis envoyez-le. Invitez par
-                petits groupes, car WhatsApp peut bloquer un numéro qui écrit à beaucoup de monde
-                d’un coup. Si quelqu’un répond STOP, choisissez « Ne plus contacter ».
+                WhatsApp s’ouvre avec le message prêt : relis-le, puis envoie-le. Invite par petits
+                groupes, car WhatsApp peut bloquer un numéro qui écrit à beaucoup de monde d’un
+                coup. Si quelqu’un répond STOP, choisis « Ne plus contacter ».
               </p>
             </>
           )
@@ -362,7 +362,7 @@ export function InvitationsPanel({
                       onClick={() =>
                         void act(() => transport.remove({ tenantId, contactId: contact.id }), {
                           tone: 'success',
-                          text: `${label(contact)} est supprimé de votre liste.`,
+                          text: `${label(contact)} est supprimé de ta liste.`,
                         })
                       }
                     >
@@ -400,7 +400,7 @@ export function InvitationsPanel({
                 onClick={() =>
                   void act(() => transport.remove({ tenantId, all: true }), {
                     tone: 'success',
-                    text: 'Votre liste est vide.',
+                    text: 'Ta liste est vide.',
                   })
                 }
               >
@@ -498,10 +498,10 @@ function ImportForm({
       read('');
       onImported(
         [
-          `${plural(sum.added, 'client ajouté', 'clients ajoutés')} à votre liste.`,
+          `${plural(sum.added, 'client ajouté', 'clients ajoutés')} à ta liste.`,
           sum.alreadyKnown ? `${plural(sum.alreadyKnown, 'y était', 'y étaient')} déjà.` : '',
           sum.optedOut
-            ? `${plural(sum.optedOut, 'personne a', 'personnes ont')} refusé vos messages et ${sum.optedOut > 1 ? 'restent exclues' : 'reste exclue'}.`
+            ? `${plural(sum.optedOut, 'personne a', 'personnes ont')} refusé tes messages et ${sum.optedOut > 1 ? 'restent exclues' : 'reste exclue'}.`
             : '',
         ]
           .filter(Boolean)
@@ -510,7 +510,7 @@ function ImportForm({
     } catch (cause) {
       // Réessayer est sans risque : un numéro déjà importé n'est jamais ajouté deux fois.
       setError(
-        `${failure(cause)}${sum.added ? ` ${plural(sum.added, 'client a déjà été ajouté', 'clients ont déjà été ajoutés')} : vous pouvez réessayer sans créer de doublon.` : ''}`,
+        `${failure(cause)}${sum.added ? ` ${plural(sum.added, 'client a déjà été ajouté', 'clients ont déjà été ajoutés')} : tu peux réessayer sans créer de doublon.` : ''}`,
       );
     } finally {
       setProgress(null);
@@ -537,7 +537,7 @@ function ImportForm({
         />
       </label>
       <label className={styles.field}>
-        Ou collez vos cellules Excel ou Google Sheets
+        Ou colle tes cellules Excel ou Google Sheets
         <textarea
           rows={4}
           value={text}

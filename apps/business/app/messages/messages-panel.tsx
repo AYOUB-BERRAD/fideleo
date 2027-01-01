@@ -157,13 +157,13 @@ export function MerchantMessagesPanel({
     }
   }
 
-  if (!managed) return <LoadingState title="Chargement de vos commerces" />;
+  if (!managed) return <LoadingState title="Chargement de tes commerces" />;
   if (noBusiness) return <NoBusinessState />;
   if (managed.length === 0)
     return (
       <EmptyState
         title="Réservé au propriétaire, aux managers et au marketing"
-        description={message?.text ?? 'Votre rôle ne permet pas d’envoyer de message.'}
+        description={message?.text ?? 'Ton rôle ne permet pas d’envoyer de message.'}
       />
     );
 
@@ -212,7 +212,7 @@ export function MerchantMessagesPanel({
           <Surface elevated>
             <p style={{ marginBlockStart: 0, fontSize: typography.size.headingSmall }}>
               <strong>{state.audience}</strong>{' '}
-              {state.audience > 1 ? 'clients peuvent' : 'client peut'} recevoir votre message.
+              {state.audience > 1 ? 'clients peuvent' : 'client peut'} recevoir ton message.
             </p>
             <p style={{ marginBlockEnd: 0 }}>
               Seuls les clients qui ont accepté les messages sur leur carte Google Wallet le
@@ -273,7 +273,7 @@ export function MerchantMessagesPanel({
               {confirming ? (
                 <Surface>
                   <p style={{ marginBlockStart: 0 }}>
-                    {`Envoyer ce message à ${state.audience} client${state.audience > 1 ? 's' : ''} ? Vous ne pourrez plus en envoyer pendant 7 jours.`}
+                    {`Envoyer ce message à ${state.audience} client${state.audience > 1 ? 's' : ''} ? Tu ne pourras plus en envoyer pendant 7 jours.`}
                   </p>
                   <div style={{ display: 'flex', gap: spacing.sm, flexWrap: 'wrap' }}>
                     <Button type="button" disabled={pending} onClick={() => void send()}>

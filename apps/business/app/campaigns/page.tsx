@@ -21,7 +21,7 @@ export default async function CampaignsPage({
         <PageHeader
           eyebrow="Relation client"
           title="Campagnes"
-          description="Composez, approuvez et préparez vos campagnes. La livraison est désactivée."
+          description="Compose, approuve et prépare tes campagnes. La livraison est désactivée."
         />
         <MerchantPicker selection={selection} />
         {tenantId ? <CampaignsConsole key={tenantId} tenantId={tenantId} /> : null}

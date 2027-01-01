@@ -14,7 +14,7 @@ export function LegalPage({
   return (
     <main className={styles.page}>
       <nav className={styles.nav} aria-label="Pages légales">
-        <a href="/fideleo">Fideleo</a>
+        <a href="/fideleoo">Fideleoo</a>
         <a href="/confidentialite">Confidentialité</a>
         <a href="/conditions">Conditions</a>
       </nav>

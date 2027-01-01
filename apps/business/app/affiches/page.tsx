@@ -21,11 +21,11 @@ export default async function PostersPage() {
         <PageHeader
           eyebrow="Comptoir"
           title="Affiches QR"
-          description="Imprimez l'affiche de chaque magasin et posez-la près de la caisse. Vos clients scannent et ajoutent leur carte, sans appli."
+          description="Imprime l'affiche de chaque magasin et pose-la près de la caisse. Tes clients scannent et ajoutent leur carte, sans appli."
         />
         {stores === null ? (
           <p className={styles.alert} role="alert">
-            Les magasins ne peuvent pas être chargés pour le moment. Réessayez dans un instant.
+            Les magasins ne peuvent pas être chargés pour le moment. Réessaie dans un instant.
           </p>
         ) : stores.length === 0 ? (
           <NoBusinessState />

@@ -138,7 +138,7 @@ test('a trade page shows its own example, contact and links to the others', asyn
   );
   await expect(
     component.getByRole('main').getByRole('link', { name: 'Café', exact: true }),
-  ).toHaveAttribute('href', '/fideleo/cafe');
+  ).toHaveAttribute('href', '/fideleoo/cafe');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
   await page.screenshot({ path: testInfo.outputPath('trade-360.png'), fullPage: true });
   await page.setViewportSize({ width: 1440, height: 900 });

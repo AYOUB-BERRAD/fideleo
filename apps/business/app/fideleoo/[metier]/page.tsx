@@ -14,7 +14,7 @@ export async function generateMetadata({ params }: Context) {
   if (!trade) return {};
   return publicSiteMetadata(publicSiteOrigin(process.env.FIDELEO_PUBLIC_ORIGIN), {
     path: tradePath(trade),
-    title: `Carte de fidélité pour ${trade.plural} au Maroc · Fideleo`,
+    title: `Carte de fidélité pour ${trade.plural} au Maroc · Fideleoo`,
     description: trade.intro,
   });
 }
