@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as OwnerModule from '../../caisses/api/owner';
 import { ownerApiRequest } from '../../caisses/api/owner';
+import { GET as GET_ANALYTICS } from './analytics/route';
 import { GET } from './route';
 
 vi.mock('@workos-inc/authkit-nextjs', () => ({ withAuth: vi.fn() }));
@@ -25,6 +26,18 @@ describe('Business results proxy (FID-87)', () => {
     );
     expect(vi.mocked(ownerApiRequest).mock.calls[0]?.[0]).toBe(
       `/tenants/${tenantId}/results?from=2026-12-01&to=2026-12-17&storeId=${storeId}`,
+    );
+  });
+
+  it('forwards the analytics read to its own resource (FID-61)', async () => {
+    vi.mocked(ownerApiRequest).mockResolvedValue(NextResponse.json({ stores: [] }));
+    await GET_ANALYTICS(
+      new Request(
+        `http://business.test/resultats/api/analytics?tenantId=${tenantId}&from=2026-12-01&to=2026-12-17`,
+      ),
+    );
+    expect(vi.mocked(ownerApiRequest).mock.calls[0]?.[0]).toBe(
+      `/tenants/${tenantId}/results/analytics?from=2026-12-01&to=2026-12-17`,
     );
   });
 

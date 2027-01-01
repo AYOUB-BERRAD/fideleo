@@ -1546,6 +1546,44 @@ export const businessResultsResponseSchema = z
   .strict();
 export type BusinessResultsResponse = z.infer<typeof businessResultsResponseSchema>;
 
+const measuredRate = z.number().min(0).max(1).nullable();
+
+/** Retour à 30 jours et comparaison des magasins (FID-61, ADR-019 §6). */
+export const businessAnalyticsResponseSchema = z
+  .object({
+    tenantId: z.guid(),
+    storeId: z.guid().nullable(),
+    from: z.string(),
+    to: z.string(),
+    returnCohort: z
+      .object({
+        from: z.string(),
+        to: z.string(),
+        windowDays: z.number().int().positive(),
+        members: resultsCount,
+        returned: resultsCount,
+        rate: measuredRate,
+      })
+      .strict(),
+    stores: z.array(
+      z
+        .object({
+          storeId: z.guid(),
+          name: z.string(),
+          visits: resultsCount,
+          activeMembers: resultsCount,
+          returningMembers: resultsCount,
+          returnRate: measuredRate,
+          newMembers: resultsCount,
+          rewardsFulfilled: resultsCount,
+        })
+        .strict(),
+    ),
+    asOf: isoDateTime(),
+  })
+  .strict();
+export type BusinessAnalyticsResponse = z.infer<typeof businessAnalyticsResponseSchema>;
+
 /** Relances Wallet automatiques (FID-88, ADR-020). */
 export const walletReminderSettingsSchema = z
   .object({

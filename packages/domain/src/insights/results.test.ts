@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildBusinessResults,
+  matureCohort,
   maximumResultsPeriodDays,
+  measuredRate,
   periodDays,
   ResultsError,
   resultsPeriod,
@@ -89,5 +91,28 @@ describe('buildBusinessResults (FID-87)', () => {
       expect(() => buildBusinessResults({ period, timezone: 'UTC', asOf, counts })).toThrow(
         ResultsError,
       );
+  });
+});
+
+describe('30-day return cohort (FID-61)', () => {
+  it('keeps only first visits whose 30 days are over', () => {
+    const period = resultsPeriod('2026-12-01', '2026-12-30', '2026-12-31');
+    // 30 novembre + 30 jours = 30 décembre, dernier jour entièrement écoulé le 31.
+    expect(matureCohort(period, '2026-12-31')).toEqual({
+      from: '2026-11-01',
+      to: '2026-11-30',
+      days: 30,
+    });
+  });
+
+  it('keeps an old period as it is', () => {
+    const period = resultsPeriod('2026-08-01', '2026-08-31', '2026-12-31');
+    expect(matureCohort(period, '2026-12-31')).toEqual(period);
+  });
+
+  it('never invents a rate', () => {
+    expect(measuredRate(0, 0)).toBeNull();
+    expect(measuredRate(1, 3)).toBe(0.333);
+    expect(() => measuredRate(2, 1)).toThrow(ResultsError);
   });
 });

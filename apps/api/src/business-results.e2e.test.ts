@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { businessAnalyticsResponseSchema } from '@fideleo/contracts';
 import type { FastifyInstance } from 'fastify';
 import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -31,16 +32,20 @@ describe('business results API (FID-87)', () => {
   const sessions = new FakeSessionAuthenticator();
   const owner = { authorization: 'Bearer results-owner' };
   const stranger = { authorization: 'Bearer results-stranger' };
+  const manager = { authorization: 'Bearer results-manager' };
+  const managerUser = randomUUID();
   let server: FastifyInstance;
   let closeApplication: () => Promise<void>;
   let tenantId = '';
   let storeId = '';
+  let secondStoreId = '';
 
   beforeAll(async () => {
     process.env.DATABASE_URL = runtimeUrl;
     process.env.REDIS_URL ??= 'redis://localhost:6379';
     sessions.register('results-owner', `${testPrefix}-owner`, 'Results owner');
     sessions.register('results-stranger', `${testPrefix}-stranger`, 'Stranger');
+    sessions.register('results-manager', `${testPrefix}-manager`, 'Store manager');
     const application = await createApiApplication({
       sessionAuthenticator: sessions,
       customerSessions: new FakeCustomerSessions(),
@@ -69,12 +74,37 @@ describe('business results API (FID-87)', () => {
       payload: { name: 'Centre', code: 'centre', timezone: 'Africa/Casablanca', hours },
     });
     storeId = store.json<{ id: string }>().id;
+    const second = await server.inject({
+      method: 'POST',
+      url: `/v1/tenants/${tenantId}/stores`,
+      headers: owner,
+      payload: { name: 'Port', code: 'port', timezone: 'Africa/Casablanca', hours },
+    });
+    secondStoreId = second.json<{ id: string }>().id;
+    // Un manager limité au premier magasin.
+    const membership = randomUUID();
+    await ownerPool.query(
+      `INSERT INTO staff_user (id, provider, subject, display_name, status, created_at, updated_at)
+       VALUES ($1, 'workos', $2, 'Store manager', 'ACTIVE', now(), now())`,
+      [managerUser, `${testPrefix}-manager`],
+    );
+    await ownerPool.query(
+      `INSERT INTO staff_membership (
+         id, tenant_id, staff_user_id, role, status, all_stores, created_at, updated_at, revoked_at
+       ) VALUES ($1, $2, $3, 'MANAGER', 'ACTIVE', false, now(), now(), NULL)`,
+      [membership, tenantId, managerUser],
+    );
+    await ownerPool.query(
+      `INSERT INTO staff_store_scope (id, tenant_id, staff_membership_id, store_id, created_at)
+       VALUES ($1, $2, $3, $4, now())`,
+      [randomUUID(), tenantId, membership, storeId],
+    );
   });
 
   afterAll(async () => {
     await closeApplication();
     const tenants = 'SELECT id FROM tenant WHERE slug LIKE $1';
-    for (const table of ['audit_event', 'store', 'staff_membership'])
+    for (const table of ['audit_event', 'staff_store_scope', 'store', 'staff_membership'])
       await ownerPool.query(`DELETE FROM ${table} WHERE tenant_id IN (${tenants})`, [
         `${testPrefix}%`,
       ]);
@@ -104,6 +134,33 @@ describe('business results API (FID-87)', () => {
       rewardsFulfilled: 0,
       daily: [{ day, visits: 0, activeMembers: 0 }],
     });
+  });
+
+  it('compares only the stores the staff member may read (FID-61)', async () => {
+    const day = today();
+    const url = `/v1/tenants/${tenantId}/results/analytics?from=${day}&to=${day}`;
+    const all = await server.inject({ method: 'GET', url, headers: owner });
+    expect(all.statusCode).toBe(200);
+    expect(all.headers['cache-control']).toBe('no-store');
+    const body = businessAnalyticsResponseSchema.parse(all.json());
+    expect(body.stores.map((store) => store.name)).toEqual(['Centre', 'Port']);
+    expect(body.returnCohort).toMatchObject({ windowDays: 30, members: 0, rate: null });
+
+    const own = await server.inject({
+      method: 'GET',
+      url: `${url}&storeId=${storeId}`,
+      headers: manager,
+    });
+    expect(own.statusCode).toBe(200);
+    expect(
+      businessAnalyticsResponseSchema.parse(own.json()).stores.map((store) => store.storeId),
+    ).toEqual([storeId]);
+    for (const query of ['', `&storeId=${secondStoreId}`])
+      expect(
+        (await server.inject({ method: 'GET', url: `${url}${query}`, headers: manager }))
+          .statusCode,
+      ).toBe(403);
+    expect((await server.inject({ method: 'GET', url, headers: stranger })).statusCode).toBe(403);
   });
 
   it('refuses bad periods, unknown stores and staff of other businesses', async () => {

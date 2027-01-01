@@ -128,11 +128,54 @@ export function buildBusinessResults(input: {
     returningMembers,
     newMembers,
     rewardsFulfilled: count(counts.rewardsFulfilled, 'rewardsFulfilled'),
-    returnRate:
-      activeMembers === 0 ? null : Math.round((returningMembers / activeMembers) * 1000) / 1000,
+    returnRate: measuredRate(returningMembers, activeMembers),
     daily,
     asOf: new Date(input.asOf),
   };
+}
+
+/** Fenêtre de retour (US-046) : un client revient s'il repasse dans les 30 jours suivants. */
+export const returnWindowDays = 30;
+
+/**
+ * Cohorte mûre : les premiers passages dont les 30 jours d'observation sont entièrement écoulés.
+ * Elle a la durée de la période choisie et se termine au plus tard 31 jours avant aujourd'hui, pour
+ * qu'un client arrivé hier ne compte jamais comme perdu.
+ */
+export function matureCohort(period: ResultsPeriod, today: string): ResultsPeriod {
+  const last = Math.min(epochDay(period.to, 'to'), epochDay(today, 'today') - returnWindowDays - 1);
+  return { from: isoDay(last - period.days + 1), to: isoDay(last), days: period.days };
+}
+
+/** Taux arrondi à 0,1 %, absent sans dénominateur. */
+export function measuredRate(part: number, total: number): number | null {
+  if (count(part, 'part') > count(total, 'total')) invalid('part cannot exceed total.');
+  return total === 0 ? null : Math.round((part / total) * 1000) / 1000;
+}
+
+export interface StoreResultsCounts {
+  storeId: string;
+  name: string;
+  visits: number;
+  activeMembers: number;
+  returningMembers: number;
+  newMembers: number;
+  rewardsFulfilled: number;
+}
+
+export interface BusinessAnalytics {
+  period: ResultsPeriod;
+  returnCohort: {
+    from: string;
+    to: string;
+    windowDays: number;
+    members: number;
+    returned: number;
+    rate: number | null;
+  };
+  /** Un client venu dans deux magasins compte dans chacun : ces lignes ne s'additionnent pas. */
+  stores: Array<StoreResultsCounts & { returnRate: number | null }>;
+  asOf: Date;
 }
 
 export interface BusinessResultsQuery {
@@ -149,4 +192,14 @@ export interface BusinessResultsReader {
    */
   timezone(tenantId: string, storeId: string | null): Promise<string | null>;
   counts(query: BusinessResultsQuery & { timezone: string }): Promise<ResultsCounts>;
+  /** Clients de la cohorte, et ceux revenus un autre jour dans la fenêtre. */
+  returnCohort(
+    query: BusinessResultsQuery & { timezone: string },
+  ): Promise<{ members: number; returned: number }>;
+  /** Un compte par magasin autorisé (`storeIds` null : tous), jours dans le fuseau du magasin. */
+  storeCounts(query: {
+    tenantId: string;
+    storeIds: readonly string[] | null;
+    period: ResultsPeriod;
+  }): Promise<StoreResultsCounts[]>;
 }
