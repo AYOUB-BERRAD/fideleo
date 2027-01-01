@@ -1,13 +1,23 @@
 # Fideleo
 
 Plateforme SaaS premium de fidélisation, monolithe modulaire TypeScript.
-**État : squelette technique, pas une V1 métier fonctionnelle.**
+**État au 1er janvier 2027 : prêt pour un premier commerce pilote, pas encore hébergé.**
+
+Livré : inscription du commerçant, carte de fidélité Google Wallet (Apple Wallet prêt, éteint sans
+compte Passinstance), pages client en français, arabe et darija, caisse sur téléphone avec ou sans
+réseau, récompenses, niveaux, défis et séries, relances sur la carte, avis Google, résultats, risque
+de départ, segments, annuaire, site public et console superadmin. Mise en production :
+[docs/runbooks/MISE-EN-PRODUCTION.md](docs/runbooks/MISE-EN-PRODUCTION.md).
+
+Pas livré : envoi de messages WhatsApp et d'e-mails réels (fournisseur à choisir), automations
+configurables, mesure des campagnes, logiciel de caisse réel, assistant IA, application mobile dans
+les magasins d'applications.
 
 ## Gouvernance
 
 Confluence : https://qliktable.atlassian.net/wiki/spaces/FID
 Lire docs/00-governance.md, docs/02-scope.md, docs/08-adrs.md et docs/12-handoff.md.
-13 Epics / 56 items préparés dans backlog.json ; aucun ticket Jira Fideleo créé tant que le projet dédié n’est pas accessible. Aucun dépôt GitHub cible accessible dans la session de préparation.
+Jira : https://qliktable.atlassian.net/browse/FID. Un fichier par ticket livré dans docs/codex/tasks. backlog.json est la préparation d'origine, pas l'état du code.
 
 ## Démarrage du socle
 
@@ -35,10 +45,10 @@ Infra locale facultative : `docker compose -f infra/compose.yaml up -d`. Docker/
 
 apps/business (Next), apps/customer (Expo), apps/api (Nest/Fastify), apps/worker (Nest/BullMQ).
 packages/domain, application, database, contracts, config, api-client, design-tokens, ui-web, ui-native.
-Customer est global ; Membership et ledger sont tenant-scoped. Pas de paiement, wallet financier, Missions, Collections ou Parrainage. Aucun Kafka, Kubernetes, Temporal ou ClickHouse.
+Customer est global ; Membership et ledger sont limités à un commerce. Pas de paiement, wallet financier, Missions, Collections ou Parrainage. Aucun Kafka, Kubernetes, Temporal ou ClickHouse.
 
 ## Versions
 
-Versions directes exactes vérifiées via métadonnées npm. React/React Native suivent bundledNativeModules.json d’Expo 57.0.22. Le lockfile verrouille les dépendances transitives. Ces choix de versions sont une baseline de préparation à réévaluer dans l’ADR-012, pas une validation fournisseur ou sécurité complète.
+Versions directes exactes vérifiées via métadonnées npm. React/React Native suivent bundledNativeModules.json d’Expo 57.0.22. Le lockfile verrouille les dépendances transitives. Les correctifs de sécurité des dépendances transitives sont dans `pnpm-workspace.yaml` (`pnpm audit`).
 
 Les numéros US/EP sont des identifiants de préparation. Les URLs Confluence et le manifeste de publication servent à reprendre sans doublons.

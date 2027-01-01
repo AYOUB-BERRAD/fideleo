@@ -48,28 +48,25 @@ AuthKit. Les routes `/sign-in` et `/callback` restent publiques ; `/connexion` a
 vers la console ou l'espace commerçant selon le compte (FID-101) ; les écrans Business exigent une
 session AuthKit. Le site public `/fideleo` et ses documents SEO fonctionnent sans configuration WorkOS.
 
-### Site public FID-72
+### Site public (FID-72, FID-108)
 
-Après `pnpm build`, `pnpm --filter @fideleo/business start` sert la page `/fideleo`.
-Elle présente les expériences Client et Business et une démonstration illustrative à trois étapes,
-sans formulaire, collecte de contacts, analytics tiers ni QR utilisable. Les capacités non annoncées
-disponibles publiquement sont indiquées « En préparation », même si leur socle existe déjà dans Git. Le lien vers l'espace Business conserve
-l'authentification existante.
+Après `pnpm build`, `pnpm --filter @fideleo/business start` sert l'accueil `/fideleo` et une page par
+métier, `/fideleo/{metier}`. Elles sont rendues à la demande : la section Tarifs lit
+`GET /v1/public/offers`, c'est-à-dire les offres publiées dans la console. Sans offre, ou si l'API ne
+répond pas, la page le dit au lieu d'inventer un prix. `FIDELEO_CONTACT_WHATSAPP` (numéro
+international) ajoute les boutons WhatsApp ; vide, ils n'apparaissent pas.
 
-`FIDELEO_PUBLIC_ORIGIN` doit contenir le domaine HTTPS validé **au moment du build**. Next prérend la
-page, `robots.txt` et `sitemap.xml` : modifier uniquement l'environnement du serveur ne change pas
-ces documents. Sans origine, la page est `noindex, nofollow`, le sitemap est vide et les robots sont
-interdits. Avec une origine explicite, seule `/fideleo` figure au sitemap et reçoit une canonique.
-HTTP n'est accepté que pour une origine locale de recette, par exemple `http://127.0.0.1:3152`.
-Un changement d'origine exige un nouveau build. Le domaine réel et une éventuelle destination de
-prise de rendez-vous restent à valider avant publication ; aucun contact fictif n'est intégré.
+`FIDELEO_PUBLIC_ORIGIN` doit contenir le domaine HTTPS validé **au moment du build** : `robots.txt` et
+`sitemap.xml` en dépendent. Sans origine, les pages sont `noindex, nofollow`, le sitemap est vide et
+les robots sont interdits. HTTP n'est accepté que pour une origine locale de recette, par exemple
+`http://127.0.0.1:3152`.
 
-Les documents publics sont autorisés en GET/HEAD sur une liste de chemins exacte ; POST, y compris
+Les documents publics sont autorisés en GET/HEAD sur une liste de chemins exacte (et `/fideleo/{metier}`) ; POST, y compris
 les requêtes de Server Actions, reçoit 405. L’annuaire FID-73 conserve ses exceptions exactes :
 GET/HEAD des pages et fiches `/discover`, GET/HEAD de son API de fiche, POST de
 `/discover/api/search`. Aucun `Next-Action` ne bénéficie d’une exemption publique.
 Tous les autres chemins conservent la politique WorkOS. L’annuaire et les pages Business restent
-`noindex, nofollow` ; l’origine configurée autorise uniquement l’indexation de `/fideleo`.
+`noindex, nofollow` ; l’origine configurée autorise uniquement l’indexation de `/fideleo` et de ses pages métier.
 Le provider AuthKit est limité au shell Business, afin que visiter la page publique ne lance aucune
 requête de session. Les tests de composant s'exécutent avec
 `pnpm --filter @fideleo/business test:browser public-site.spec.tsx` ;

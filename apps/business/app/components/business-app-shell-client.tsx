@@ -61,6 +61,7 @@ const navigation: Navigation = [
   {
     label: 'Mon commerce',
     items: [
+      { href: '/magasins', label: 'Magasins', icon: 'settings' },
       { href: '/caisses', label: 'Caisses', icon: 'operations' },
       { href: '/affiches', label: 'Affiches QR', icon: 'operations' },
       { href: '/horaires', label: 'Horaires', icon: 'settings' },
