@@ -4,6 +4,7 @@ import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PostgresActivityCommandGateway } from './activities';
 import { PostgresBusinessResultsReader } from './business-results';
+import { PostgresLoyaltyAdjustmentCommandGateway } from './loyalty-adjustments';
 import { withTenantTransaction } from './tenant-context';
 
 const runtimeUrl =
@@ -159,6 +160,74 @@ describe('PostgreSQL business results (FID-87)', () => {
       rewardsFulfilled: 0,
       daily: [],
     });
+  });
+
+  it('measures the 30-day return of first visits, by store or for all stores (FID-61)', async () => {
+    const cohort = resultsPeriod('2026-12-01', '2026-12-12', '2026-12-17');
+    // A et B sont revenus un autre jour ; C est venu une seule fois.
+    await expect(
+      reader.returnCohort({ tenantId, storeId: null, period: cohort, timezone: 'UTC' }),
+    ).resolves.toEqual({ members: 3, returned: 2 });
+    // B est arrivé le 5 : hors d'une cohorte qui commence le 10.
+    await expect(
+      reader.returnCohort({ tenantId, storeId: utcStore, period, timezone: 'UTC' }),
+    ).resolves.toEqual({ members: 1, returned: 1 });
+  });
+
+  it('compares authorized stores, each in its own time zone (FID-61)', async () => {
+    const centre = {
+      storeId: utcStore,
+      name: 'results-utc',
+      visits: 4,
+      activeMembers: 2,
+      returningMembers: 1,
+      newMembers: 1,
+      rewardsFulfilled: 0,
+    };
+    await expect(reader.storeCounts({ tenantId, storeIds: null, period })).resolves.toEqual([
+      centre,
+      expect.objectContaining({ storeId: tokyoStore, visits: 0, activeMembers: 0, newMembers: 0 }),
+    ]);
+    await expect(reader.storeCounts({ tenantId, storeIds: [utcStore], period })).resolves.toEqual([
+      centre,
+    ]);
+    await expect(reader.storeCounts({ tenantId, storeIds: [], period })).resolves.toEqual([]);
+    await expect(
+      reader.storeCounts({ tenantId: randomUUID(), storeIds: null, period }),
+    ).resolves.toEqual([]);
+  });
+
+  it('no longer counts a cancelled visit (FID-61)', async () => {
+    const source = await ownerPool.query<{ id: string }>(
+      `SELECT id FROM activity WHERE tenant_id = $1 AND membership_id = $2
+       ORDER BY occurred_at DESC LIMIT 1`,
+      [tenantId, memberB],
+    );
+    await new PostgresLoyaltyAdjustmentCommandGateway(runtimePool).record({
+      tenantId,
+      idempotencyKey: `${testPrefix}:${randomUUID()}`,
+      requestId: randomUUID(),
+      actorRef: `${testPrefix}:staff`,
+      activityId: source.rows[0]!.id,
+      kind: 'CORRECTION',
+      sourceRef: `${testPrefix}:${randomUUID()}`,
+      quantity: 1n,
+      reason: 'Passage scanné par erreur',
+    });
+    await expect(
+      reader.counts({ tenantId, storeId: null, period, timezone: 'UTC' }),
+    ).resolves.toMatchObject({ visits: 4, activeMembers: 2, newMembers: 2 });
+    await expect(reader.storeCounts({ tenantId, storeIds: [utcStore], period })).resolves.toEqual([
+      expect.objectContaining({ visits: 3, activeMembers: 1 }),
+    ]);
+    await expect(
+      reader.returnCohort({
+        tenantId,
+        storeId: null,
+        period: resultsPeriod('2026-12-01', '2026-12-12', '2026-12-17'),
+        timezone: 'UTC',
+      }),
+    ).resolves.toEqual({ members: 3, returned: 1 });
   });
 
   it('sees nothing from another tenant', async () => {

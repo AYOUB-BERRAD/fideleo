@@ -13,7 +13,7 @@ Chaque ADR a un statut explicite. Les ADR acceptés reflètent la demande utilis
 | ADR-007 | Réservation et remise des rewards | Accepté — décision Mahir du 19 septembre 2026 |
 | ADR-008 | Tiers, challenges et streaks | Accepté — décision Mahir du 26 septembre 2026 |
 | ADR-009 | Campagnes, consentements et avis | Proposé — validation Mahir |
-| ADR-010 | Churn et Copilot assistif | Proposé — validation Mahir |
+| ADR-010 | Churn et Copilot assistif | Accepté pour le risque de départ H1 — délégation ayoub du 1er janvier 2027 ; Copilot proposé |
 | ADR-011 | Authentification et fournisseurs externes | Accepté — WorkOS AuthKit, décision Mahir du 14 septembre 2026 |
 | ADR-012 | Hébergement, versions et exploitation | Proposé — décision bloquante avant production |
 | ADR-013 | Gouvernance dédiée Fideleo | Proposé — espace Confluence créé sur demande |
@@ -22,7 +22,7 @@ Chaque ADR a un statut explicite. Les ADR acceptés reflètent la demande utilis
 | ADR-016 | Inscription commerçant en libre-service | Accepté — décision ayoub du 15 décembre 2026 |
 | ADR-017 | Console superadmin, offres et abonnements suivis à la main | Accepté — décision ayoub du 16 décembre 2026 ; §7 (offres publiques) du 1er janvier 2027 |
 | ADR-018 | Retrait en caisse avec la carte Wallet et un code de retrait à 4 chiffres | Accepté — décision ayoub du 17 décembre 2026 |
-| ADR-019 | Tableau de bord des résultats du commerçant | Accepté — décision ayoub du 17 décembre 2026 |
+| ADR-019 | Tableau de bord des résultats du commerçant | Accepté — décision ayoub du 17 décembre 2026 ; §6 (retour à 30 jours, magasins, export) du 1er janvier 2027 |
 | ADR-020 | Relances Wallet automatiques | Accepté — décision ayoub du 17 décembre 2026 ; avenant §8 (anniversaire) accepté le 19 décembre 2026 |
 | ADR-021 | Message du commerçant sur la carte Wallet | Accepté — décision ayoub du 19 décembre 2026 |
 | ADR-022 | Pages client et carte Wallet en arabe | Accepté — décision ayoub du 19 décembre 2026 |

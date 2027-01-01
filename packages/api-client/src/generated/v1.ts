@@ -2213,6 +2213,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/tenants/{tenantId}/results/analytics': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Retour à 30 jours des nouveaux clients et comparaison des magasins autorisés (FID-61)
+     * @description Audience Staff. Requiert results.read. Sans storeId : réservé à un accès tous magasins. La cohorte ne contient que des premiers passages dont les 30 jours sont écoulés. Les lignes des magasins ne contiennent que les magasins autorisés et ne s'additionnent pas. Aucun identifiant de client.
+     */
+    get: operations['getBusinessAnalytics'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/tenants/{tenantId}/segments': {
     parameters: {
       query?: never;
@@ -2755,6 +2775,39 @@ export interface components {
       | 'CAR_WASH'
       | 'GYM'
       | 'OTHER';
+    BusinessAnalytics: {
+      /** Format: date-time */
+      asOf: string;
+      /** Format: date */
+      from: string;
+      returnCohort: {
+        /** Format: date */
+        from: string;
+        members: number;
+        rate: number | null;
+        returned: number;
+        /** Format: date */
+        to: string;
+        windowDays: number;
+      };
+      /** Format: uuid */
+      storeId: string | null;
+      stores: {
+        activeMembers: number;
+        name: string;
+        newMembers: number;
+        returningMembers: number;
+        returnRate: number | null;
+        rewardsFulfilled: number;
+        /** Format: uuid */
+        storeId: string;
+        visits: number;
+      }[];
+      /** Format: uuid */
+      tenantId: string;
+      /** Format: date */
+      to: string;
+    };
     BusinessMembershipProfile: {
       /** Format: date-time */
       closedAt: string | null;
@@ -3317,6 +3370,22 @@ export interface components {
         decidedAt: string | null;
         decision: ('GRANTED' | 'DENIED') | null;
         freshness: components['schemas']['Customer360Freshness'];
+      } | null;
+      departureRisk: {
+        /** Format: date-time */
+        asOf: string;
+        factors: {
+          daysSinceLastVisit: number | null;
+          memberDays: number;
+          totalVisits: number;
+          visitsLast30Days: number;
+          visitsPrevious30Days: number;
+        };
+        /** @enum {string} */
+        level: 'UNKNOWN' | 'LOW' | 'MEDIUM' | 'HIGH';
+        score: number | null;
+        /** @constant */
+        version: 'H1';
       } | null;
       engagement: {
         challenges: {
@@ -11409,6 +11478,53 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['BusinessResults'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['AuthorizationProblem'];
+      /** @description Magasin absent de ce commerce */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Période ou paramètres invalides */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      503: components['responses']['IdentityProviderProblem'];
+    };
+  };
+  getBusinessAnalytics: {
+    parameters: {
+      query: {
+        from: string;
+        storeId?: string;
+        to: string;
+      };
+      header?: never;
+      path: {
+        tenantId: components['parameters']['TenantId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Cohorte de retour et une ligne par magasin autorisé */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['BusinessAnalytics'];
         };
       };
       401: components['responses']['AuthenticationProblem'];

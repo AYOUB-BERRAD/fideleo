@@ -184,6 +184,7 @@ describe('FID-46 real PostgreSQL Customer 360 API', () => {
         loyalty: null,
         engagement: null,
         consent: null,
+        departureRisk: null,
       });
       expect(response.body).not.toContain(customer);
       expect((await get(url(tenantA, memberA, 'notes'), role)).statusCode).toBe(403);

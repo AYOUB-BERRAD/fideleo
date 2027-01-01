@@ -1,5 +1,13 @@
-import type { BusinessResultsQuery, BusinessResultsReader, ResultsCounts } from '@fideleo/domain';
+import {
+  returnWindowDays,
+  type BusinessResultsQuery,
+  type BusinessResultsReader,
+  type ResultsCounts,
+  type ResultsPeriod,
+  type StoreResultsCounts,
+} from '@fideleo/domain';
 import type { Pool } from 'pg';
+import { netVisit } from './net-visit';
 import { withTenantTransaction } from './tenant-context';
 
 /**
@@ -38,7 +46,7 @@ export class PostgresBusinessResultsReader implements BusinessResultsReader {
         `WITH visit AS (
            SELECT membership_id, (occurred_at AT TIME ZONE $5)::date AS day
            FROM activity
-           WHERE tenant_id = $1 AND status = 'ACCEPTED'
+           WHERE tenant_id = $1 AND ${netVisit}
              AND ($2::uuid IS NULL OR store_id = $2::uuid)
              AND occurred_at >= ${bounds} AND occurred_at < ${end}
          ), member AS (
@@ -54,7 +62,7 @@ export class PostgresBusinessResultsReader implements BusinessResultsReader {
          FROM (
            SELECT membership_id, min(occurred_at) AS first_visit
            FROM activity
-           WHERE tenant_id = $1 AND status = 'ACCEPTED'
+           WHERE tenant_id = $1 AND ${netVisit}
              AND ($2::uuid IS NULL OR store_id = $2::uuid)
            GROUP BY membership_id
          ) first
@@ -73,7 +81,7 @@ export class PostgresBusinessResultsReader implements BusinessResultsReader {
                 count(*)::text AS visits,
                 count(DISTINCT membership_id)::text AS active_members
          FROM activity
-         WHERE tenant_id = $1 AND status = 'ACCEPTED'
+         WHERE tenant_id = $1 AND ${netVisit}
            AND ($2::uuid IS NULL OR store_id = $2::uuid)
            AND occurred_at >= ${bounds} AND occurred_at < ${end}
          GROUP BY 1 ORDER BY 1`,
@@ -92,6 +100,110 @@ export class PostgresBusinessResultsReader implements BusinessResultsReader {
           activeMembers: Number(entry.active_members),
         })),
       };
+    });
+  }
+
+  returnCohort(
+    query: BusinessResultsQuery & { timezone: string },
+  ): Promise<{ members: number; returned: number }> {
+    return withTenantTransaction(this.pool, query.tenantId, async (client) => {
+      const result = await client.query<{ members: string; returned: string }>(
+        `WITH visit AS (
+           SELECT DISTINCT membership_id, (occurred_at AT TIME ZONE $5)::date AS day
+           FROM activity
+           WHERE tenant_id = $1 AND ${netVisit}
+             AND ($2::uuid IS NULL OR store_id = $2::uuid)
+         ), cohort AS (
+           SELECT membership_id, min(day) AS first_day FROM visit GROUP BY membership_id
+           HAVING min(day) BETWEEN $3::date AND $4::date
+         )
+         SELECT count(*)::text AS members,
+                count(*) FILTER (WHERE EXISTS (
+                  SELECT 1 FROM visit
+                  WHERE visit.membership_id = cohort.membership_id
+                    AND visit.day > cohort.first_day AND visit.day <= cohort.first_day + $6::integer
+                ))::text AS returned
+         FROM cohort`,
+        [
+          query.tenantId,
+          query.storeId,
+          query.period.from,
+          query.period.to,
+          query.timezone,
+          returnWindowDays,
+        ],
+      );
+      const row = result.rows[0]!;
+      return { members: Number(row.members), returned: Number(row.returned) };
+    });
+  }
+
+  storeCounts(query: {
+    tenantId: string;
+    storeIds: readonly string[] | null;
+    period: ResultsPeriod;
+  }): Promise<StoreResultsCounts[]> {
+    return withTenantTransaction(this.pool, query.tenantId, async (client) => {
+      const result = await client.query<{
+        id: string;
+        name: string;
+        visits: string;
+        active_members: string;
+        returning_members: string;
+        new_members: string;
+        fulfilled: string;
+      }>(
+        `WITH scope AS (
+           SELECT id, name, status, timezone,
+                  ($3::date)::timestamp AT TIME ZONE timezone AS starts_at,
+                  ($4::date + 1)::timestamp AT TIME ZONE timezone AS ends_at
+           FROM store
+           WHERE tenant_id = $1 AND ($2::uuid[] IS NULL OR id = ANY($2::uuid[]))
+         ), visit AS (
+           SELECT activity.store_id, activity.membership_id, activity.occurred_at,
+                  (activity.occurred_at AT TIME ZONE scope.timezone)::date AS day,
+                  activity.occurred_at >= scope.starts_at AS inside
+           FROM activity JOIN scope ON scope.id = activity.store_id
+           WHERE activity.tenant_id = $1 AND ${netVisit} AND activity.occurred_at < scope.ends_at
+         ), member AS (
+           SELECT store_id, membership_id,
+                  count(*) FILTER (WHERE inside) AS visits,
+                  count(DISTINCT day) FILTER (WHERE inside) AS days,
+                  bool_and(inside) AS is_new
+           FROM visit GROUP BY store_id, membership_id
+         ), totals AS (
+           SELECT store_id, sum(visits) AS visits,
+                  count(*) FILTER (WHERE days >= 1) AS active_members,
+                  count(*) FILTER (WHERE days >= 2) AS returning_members,
+                  count(*) FILTER (WHERE is_new) AS new_members
+           FROM member GROUP BY store_id
+         ), counted AS (
+           SELECT scope.id, scope.name, scope.status,
+                  COALESCE(totals.visits, 0) AS visits,
+                  COALESCE(totals.active_members, 0) AS active_members,
+                  COALESCE(totals.returning_members, 0) AS returning_members,
+                  COALESCE(totals.new_members, 0) AS new_members,
+                  fideleo_business_results_fulfilled_count(
+                    $1, scope.id, scope.starts_at, scope.ends_at
+                  ) AS fulfilled
+           FROM scope LEFT JOIN totals ON totals.store_id = scope.id
+         )
+         SELECT id, name, visits::text, active_members::text, returning_members::text,
+                new_members::text, fulfilled::text
+         FROM counted
+         WHERE status = 'ACTIVE' OR visits > 0 OR fulfilled > 0
+         ORDER BY counted.visits DESC, name, id`,
+        [query.tenantId, query.storeIds, query.period.from, query.period.to],
+      );
+      return result.rows.map((row) => ({
+        storeId: row.id,
+        name: row.name,
+        visits: Number(row.visits),
+        activeMembers: Number(row.active_members),
+        returningMembers: Number(row.returning_members),
+        newMembers: Number(row.new_members),
+        rewardsFulfilled: Number(row.fulfilled),
+      }));
     });
   }
 }

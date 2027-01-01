@@ -36,4 +36,5 @@ export * from './wallet/loyalty-card';
 export * from './wallet/card-sync';
 export * from './wallet/reminders';
 export * from './platform/subscriptions';
+export * from './insights/departure-risk';
 export * from './insights/results';

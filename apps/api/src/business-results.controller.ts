@@ -1,6 +1,10 @@
-import { GetBusinessResults } from '@fideleo/application';
+import { GetBusinessResults, type GetBusinessResultsCommand } from '@fideleo/application';
 import { parseApiEnvironment } from '@fideleo/config';
-import { parseBusinessResultsQuery, type BusinessResultsResponse } from '@fideleo/contracts';
+import {
+  parseBusinessResultsQuery,
+  type BusinessAnalyticsResponse,
+  type BusinessResultsResponse,
+} from '@fideleo/contracts';
 import { PostgresBusinessResultsReader } from '@fideleo/database';
 import { ResultsError, StaffAccessError } from '@fideleo/domain';
 import {
@@ -55,12 +59,62 @@ export class BusinessResultsController {
 
   @Get()
   @Header('Cache-Control', 'no-store')
-  async get(
+  get(
     @Param('tenantId') tenantId: string,
     @Query() query: unknown,
     @CurrentIdentity() identity: AuthenticatedIdentity,
     @Headers('x-request-id') requestIdHeader?: string,
   ): Promise<BusinessResultsResponse> {
+    return this.run(tenantId, query, identity, requestIdHeader, async (command) => {
+      const results = await this.dependencies.getResults.execute(command);
+      return {
+        tenantId,
+        storeId: command.storeId,
+        from: results.period.from,
+        to: results.period.to,
+        timezone: results.timezone,
+        visits: results.visits,
+        activeMembers: results.activeMembers,
+        returningMembers: results.returningMembers,
+        returnRate: results.returnRate,
+        newMembers: results.newMembers,
+        rewardsFulfilled: results.rewardsFulfilled,
+        daily: results.daily,
+        asOf: results.asOf.toISOString(),
+      };
+    });
+  }
+
+  /** Retour à 30 jours et comparaison des magasins que ce compte peut lire (FID-61). */
+  @Get('analytics')
+  @Header('Cache-Control', 'no-store')
+  analytics(
+    @Param('tenantId') tenantId: string,
+    @Query() query: unknown,
+    @CurrentIdentity() identity: AuthenticatedIdentity,
+    @Headers('x-request-id') requestIdHeader?: string,
+  ): Promise<BusinessAnalyticsResponse> {
+    return this.run(tenantId, query, identity, requestIdHeader, async (command, storeIds) => {
+      const analytics = await this.dependencies.getResults.analytics({ ...command, storeIds });
+      return {
+        tenantId,
+        storeId: command.storeId,
+        from: analytics.period.from,
+        to: analytics.period.to,
+        returnCohort: analytics.returnCohort,
+        stores: analytics.stores,
+        asOf: analytics.asOf.toISOString(),
+      };
+    });
+  }
+
+  private async run<T>(
+    tenantId: string,
+    query: unknown,
+    identity: AuthenticatedIdentity,
+    requestIdHeader: string | undefined,
+    read: (command: GetBusinessResultsCommand, storeIds: readonly string[] | null) => Promise<T>,
+  ): Promise<T> {
     const currentRequestId = requestId(requestIdHeader);
     let parsed;
     try {
@@ -79,30 +133,13 @@ export class BusinessResultsController {
     const storeId = parsed.storeId ?? null;
     try {
       // Sans magasin : réservé aux accès « tous magasins » (assertStaffAuthorized l'impose).
-      await this.authorization.authorize(identity, tenantId, 'results.read', {
+      const { access } = await this.authorization.authorize(identity, tenantId, 'results.read', {
         ...(storeId ? { storeId } : {}),
       });
-      const results = await this.dependencies.getResults.execute({
-        tenantId,
-        storeId,
-        from: parsed.from,
-        to: parsed.to,
-      });
-      return {
-        tenantId,
-        storeId,
-        from: results.period.from,
-        to: results.period.to,
-        timezone: results.timezone,
-        visits: results.visits,
-        activeMembers: results.activeMembers,
-        returningMembers: results.returningMembers,
-        returnRate: results.returnRate,
-        newMembers: results.newMembers,
-        rewardsFulfilled: results.rewardsFulfilled,
-        daily: results.daily,
-        asOf: results.asOf.toISOString(),
-      };
+      return await read(
+        { tenantId, storeId, from: parsed.from, to: parsed.to },
+        access.membership.allStores ? null : access.storeIds,
+      );
     } catch (error) {
       if (error instanceof StaffAccessError || error instanceof AuthenticationError)
         return mapAccessError(error, currentRequestId);

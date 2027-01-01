@@ -3900,6 +3900,64 @@
         }
       }
     },
+    "/tenants/{tenantId}/results/analytics": {
+      "get": {
+        "operationId": "getBusinessAnalytics",
+        "summary": "Retour à 30 jours des nouveaux clients et comparaison des magasins autorisés (FID-61)",
+        "description": "Audience Staff. Requiert results.read. Sans storeId : réservé à un accès tous magasins. La cohorte ne contient que des premiers passages dont les 30 jours sont écoulés. Les lignes des magasins ne contiennent que les magasins autorisés et ne s'additionnent pas. Aucun identifiant de client.",
+        "security": [{ "workOsBearer": [] }],
+        "x-fideleo-audience": "staff",
+        "x-fideleo-permission": "results.read",
+        "parameters": [
+          { "$ref": "#/components/parameters/TenantId" },
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": { "type": "string", "format": "date" }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": { "type": "string", "format": "date" }
+          },
+          {
+            "name": "storeId",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Cohorte de retour et une ligne par magasin autorisé",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/BusinessAnalytics" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthenticationProblem" },
+          "403": { "$ref": "#/components/responses/AuthorizationProblem" },
+          "404": {
+            "description": "Magasin absent de ce commerce",
+            "x-fideleo-error-codes": ["RESULTS_STORE_NOT_FOUND"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "422": {
+            "description": "Période ou paramètres invalides",
+            "x-fideleo-error-codes": ["RESULTS_PERIOD_INVALID", "VALIDATION_FAILED"],
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
+          },
+          "503": { "$ref": "#/components/responses/IdentityProviderProblem" }
+        }
+      }
+    },
     "/tenants/{tenantId}/wallet-reminders": {
       "get": {
         "operationId": "getWalletReminders",
@@ -11937,6 +11995,49 @@
         },
         "additionalProperties": false
       },
+      "BusinessAnalytics": {
+        "type": "object",
+        "required": ["tenantId", "storeId", "from", "to", "returnCohort", "stores", "asOf"],
+        "properties": {
+          "tenantId": { "type": "string", "format": "uuid" },
+          "storeId": { "type": ["string", "null"], "format": "uuid" },
+          "from": { "type": "string", "format": "date" },
+          "to": { "type": "string", "format": "date" },
+          "returnCohort": {
+            "type": "object",
+            "required": ["from", "to", "windowDays", "members", "returned", "rate"],
+            "properties": {
+              "from": { "type": "string", "format": "date" },
+              "to": { "type": "string", "format": "date" },
+              "windowDays": { "type": "integer", "minimum": 1 },
+              "members": { "type": "integer", "minimum": 0 },
+              "returned": { "type": "integer", "minimum": 0 },
+              "rate": { "type": ["number", "null"], "minimum": 0, "maximum": 1 }
+            },
+            "additionalProperties": false
+          },
+          "stores": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["storeId", "name", "visits", "activeMembers", "returningMembers", "returnRate", "newMembers", "rewardsFulfilled"],
+              "properties": {
+                "storeId": { "type": "string", "format": "uuid" },
+                "name": { "type": "string" },
+                "visits": { "type": "integer", "minimum": 0 },
+                "activeMembers": { "type": "integer", "minimum": 0 },
+                "returningMembers": { "type": "integer", "minimum": 0 },
+                "returnRate": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+                "newMembers": { "type": "integer", "minimum": 0 },
+                "rewardsFulfilled": { "type": "integer", "minimum": 0 }
+              },
+              "additionalProperties": false
+            }
+          },
+          "asOf": { "type": "string", "format": "date-time" }
+        },
+        "additionalProperties": false
+      },
       "CounterRedemptionRequest": {
         "type": "object",
         "required": ["resolutionId", "withdrawalCode"],
@@ -13494,6 +13595,88 @@
                 "type": "null"
               }
             ]
+          },
+          "departureRisk": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "description": "Repère calculé H1 (ADR-010), ni probabilité ni prédiction. null hors CRM ou si l'adhésion ou le compte n'est pas actif.",
+                "properties": {
+                  "version": {
+                    "type": "string",
+                    "const": "H1"
+                  },
+                  "level": {
+                    "type": "string",
+                    "enum": [
+                      "UNKNOWN",
+                      "LOW",
+                      "MEDIUM",
+                      "HIGH"
+                    ]
+                  },
+                  "score": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 0,
+                    "maximum": 100
+                  },
+                  "factors": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "memberDays": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "totalVisits": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "daysSinceLastVisit": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "minimum": 0
+                      },
+                      "visitsLast30Days": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "visitsPrevious30Days": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    },
+                    "required": [
+                      "memberDays",
+                      "totalVisits",
+                      "daysSinceLastVisit",
+                      "visitsLast30Days",
+                      "visitsPrevious30Days"
+                    ]
+                  },
+                  "asOf": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                },
+                "required": [
+                  "version",
+                  "level",
+                  "score",
+                  "factors",
+                  "asOf"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -13502,7 +13685,8 @@
           "freshness",
           "loyalty",
           "consent",
-          "engagement"
+          "engagement",
+          "departureRisk"
         ]
       },
       "SegmentRule": {

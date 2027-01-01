@@ -20,6 +20,24 @@ function reader(timezone: string | null, queries: unknown[] = []): BusinessResul
       queries.push(query);
       return Promise.resolve({ ...empty, visits: 2, activeMembers: 1 });
     },
+    returnCohort: (query) => {
+      queries.push(query);
+      return Promise.resolve({ members: 4, returned: 1 });
+    },
+    storeCounts: (query) => {
+      queries.push(query);
+      return Promise.resolve([
+        {
+          storeId,
+          name: 'Centre',
+          visits: 3,
+          activeMembers: 2,
+          returningMembers: 1,
+          newMembers: 0,
+          rewardsFulfilled: 0,
+        },
+      ]);
+    },
   };
 }
 
@@ -67,5 +85,41 @@ describe('GetBusinessResults (FID-87)', () => {
         to: '2026-12-18',
       }),
     ).rejects.toBeInstanceOf(ResultsError);
+  });
+
+  it('measures the return on a mature cohort and only the authorized stores (FID-61)', async () => {
+    const queries: unknown[] = [];
+    const analytics = await new GetBusinessResults({
+      reader: reader('UTC', queries),
+      now: () => new Date('2026-12-31T10:00:00.000Z'),
+    }).analytics({
+      tenantId,
+      storeId,
+      storeIds: [storeId],
+      from: '2026-12-25',
+      to: '2026-12-31',
+    });
+    expect(queries).toEqual([
+      {
+        tenantId,
+        storeId,
+        timezone: 'UTC',
+        period: { from: '2026-11-24', to: '2026-11-30', days: 7 },
+      },
+      {
+        tenantId,
+        storeIds: [storeId],
+        period: { from: '2026-12-25', to: '2026-12-31', days: 7 },
+      },
+    ]);
+    expect(analytics.returnCohort).toEqual({
+      from: '2026-11-24',
+      to: '2026-11-30',
+      windowDays: 30,
+      members: 4,
+      returned: 1,
+      rate: 0.25,
+    });
+    expect(analytics.stores[0]).toMatchObject({ name: 'Centre', returnRate: 0.5 });
   });
 });

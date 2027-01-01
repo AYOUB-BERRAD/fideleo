@@ -5,6 +5,7 @@ import { EmptyState, Feedback, LoadingState, Surface } from '@fideleo/ui-web';
 import { useEffect, useMemo, useState } from 'react';
 import { NoBusinessState } from '../components/no-business-state';
 import type { OperationContext } from '../operations/operations-console';
+import { resultsCsv } from './results-csv';
 
 /** Tableau de bord des résultats mesurés (FID-87, ADR-019). Aucun gain estimé en dirhams. */
 export interface BusinessResultsView {
@@ -23,14 +24,39 @@ export interface BusinessResultsView {
   asOf: string;
 }
 
-export interface ResultsTransport {
-  contexts(): Promise<{ contexts: OperationContext[] }>;
-  results(input: {
-    tenantId: string;
-    storeId: string | null;
+/** Retour à 30 jours et comparaison des magasins (FID-61, ADR-019 §6). */
+export interface BusinessAnalyticsView {
+  returnCohort: {
     from: string;
     to: string;
-  }): Promise<BusinessResultsView>;
+    windowDays: number;
+    members: number;
+    returned: number;
+    rate: number | null;
+  };
+  stores: Array<{
+    storeId: string;
+    name: string;
+    visits: number;
+    activeMembers: number;
+    returningMembers: number;
+    returnRate: number | null;
+    newMembers: number;
+    rewardsFulfilled: number;
+  }>;
+}
+
+interface ResultsInput {
+  tenantId: string;
+  storeId: string | null;
+  from: string;
+  to: string;
+}
+
+export interface ResultsTransport {
+  contexts(): Promise<{ contexts: OperationContext[] }>;
+  results(input: ResultsInput): Promise<BusinessResultsView>;
+  analytics(input: ResultsInput): Promise<BusinessAnalyticsView>;
 }
 
 async function request<T>(url: string): Promise<T> {
@@ -40,17 +66,19 @@ async function request<T>(url: string): Promise<T> {
   return payload;
 }
 
+function resultsQuery({ tenantId, storeId, from, to }: ResultsInput): string {
+  return new URLSearchParams({
+    tenantId,
+    from,
+    to,
+    ...(storeId ? { storeId } : {}),
+  }).toString();
+}
+
 export const browserResultsTransport: ResultsTransport = {
   contexts: () => request('/caisses/api/contexts'),
-  results: ({ tenantId, storeId, from, to }) =>
-    request(
-      `/resultats/api?${new URLSearchParams({
-        tenantId,
-        from,
-        to,
-        ...(storeId ? { storeId } : {}),
-      }).toString()}`,
-    ),
+  results: (input) => request(`/resultats/api?${resultsQuery(input)}`),
+  analytics: (input) => request(`/resultats/api/analytics?${resultsQuery(input)}`),
 };
 
 /** Couleur des barres : turquoise de la marque, ajusté pour rester lisible (chroma ≥ 0,1). */
@@ -81,6 +109,90 @@ const shortDay = new Intl.DateTimeFormat('fr-MA', {
 
 function dayLabel(day: string): string {
   return shortDay.format(new Date(`${day}T00:00:00.000Z`));
+}
+
+const percentage = new Intl.NumberFormat('fr-MA', { maximumFractionDigits: 1 });
+
+function rateLabel(rate: number | null | undefined): string {
+  return rate === null || rate === undefined ? '—' : `${percentage.format(rate * 100)} %`;
+}
+
+function download(name: string, content: string) {
+  const url = URL.createObjectURL(new Blob([content], { type: 'text/csv;charset=utf-8' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+const storeColumns = [
+  ['Passages', 'visits'],
+  ['Clients actifs', 'activeMembers'],
+  ['Nouveaux', 'newMembers'],
+  ['Récompenses', 'rewardsFulfilled'],
+] as const;
+
+const countCell = {
+  textAlign: 'end',
+  fontVariantNumeric: 'tabular-nums',
+  padding: spacing.sm,
+} as const;
+
+function StoreComparison({ stores }: { stores: BusinessAnalyticsView['stores'] }) {
+  return (
+    <Surface>
+      <h2 style={{ margin: 0, fontSize: typography.size.headingSmall }}>Comparer les magasins</h2>
+      <div
+        role="region"
+        aria-label="Comparaison des magasins"
+        tabIndex={0}
+        style={{ overflowX: 'auto', marginBlockStart: spacing.sm }}
+      >
+        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+          <thead>
+            <tr>
+              <th scope="col" style={{ textAlign: 'start', padding: spacing.sm }}>
+                Magasin
+              </th>
+              {storeColumns.map(([label]) => (
+                <th key={label} scope="col" style={{ textAlign: 'end', padding: spacing.sm }}>
+                  {label}
+                </th>
+              ))}
+              <th scope="col" style={{ textAlign: 'end', padding: spacing.sm }}>
+                Taux de retour
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {stores.map((store) => (
+              <tr key={store.storeId}>
+                <th scope="row" style={{ textAlign: 'start', padding: spacing.sm }}>
+                  {store.name}
+                </th>
+                {storeColumns.map(([label, key]) => (
+                  <td key={label} style={countCell}>
+                    {number.format(store[key])}
+                  </td>
+                ))}
+                <td style={countCell}>{rateLabel(store.returnRate)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p
+        style={{
+          marginBlockEnd: 0,
+          fontSize: typography.size.caption,
+          color: colors.textSecondary,
+        }}
+      >
+        Un client venu dans deux magasins compte dans chacun : n’additionnez pas les lignes.
+      </p>
+    </Surface>
+  );
 }
 
 function Tile({ label, value, detail }: { label: string; value: string; detail: string }) {
@@ -184,6 +296,8 @@ export function ResultsPanel({
   const [scope, setScope] = useState('');
   const [preset, setPreset] = useState<(typeof presets)[number]['id']>('30');
   const [results, setResults] = useState<BusinessResultsView | null>(null);
+  const [analytics, setAnalytics] = useState<BusinessAnalyticsView | null>(null);
+  const [analyticsFailed, setAnalyticsFailed] = useState(false);
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -220,13 +334,24 @@ export function ResultsPanel({
     let current = true;
     setLoading(true);
     setMessage('');
+    const input = {
+      tenantId,
+      storeId: scope === allStores ? null : scope,
+      from: shiftDay(to, -(days - 1)),
+      to,
+    };
+    setAnalytics(null);
+    setAnalyticsFailed(false);
     transport
-      .results({
-        tenantId,
-        storeId: scope === allStores ? null : scope,
-        from: shiftDay(to, -(days - 1)),
-        to,
+      .analytics(input)
+      .then((value) => {
+        if (current) setAnalytics(value);
       })
+      .catch(() => {
+        if (current) setAnalyticsFailed(true);
+      });
+    transport
+      .results(input)
       .then((value) => {
         if (current) setResults(value);
       })
@@ -254,13 +379,19 @@ export function ResultsPanel({
       />
     );
 
-  const rate =
-    results?.returnRate === null || results?.returnRate === undefined
-      ? '—'
-      : `${new Intl.NumberFormat('fr-MA', { maximumFractionDigits: 1 }).format(results.returnRate * 100)} %`;
+  const scopeName =
+    context?.stores.find((store) => store.storeId === scope)?.storeName ?? 'Tous les magasins';
+  const cohort = analytics?.returnCohort;
 
   return (
-    <div style={{ color: colors.textPrimary, display: 'grid', gap: spacing.lg }}>
+    <div
+      style={{
+        color: colors.textPrimary,
+        display: 'grid',
+        gridTemplateColumns: 'minmax(0, 1fr)',
+        gap: spacing.lg,
+      }}
+    >
       <div
         role="group"
         aria-label="Filtres"
@@ -343,7 +474,7 @@ export function ResultsPanel({
             />
             <Tile
               label="Taux de retour"
-              value={rate}
+              value={rateLabel(results.returnRate)}
               detail={`${number.format(results.returningMembers)} sur ${number.format(
                 results.activeMembers,
               )} venus au moins 2 jours différents`}
@@ -358,7 +489,24 @@ export function ResultsPanel({
               value={number.format(results.rewardsFulfilled)}
               detail="Remises confirmées en caisse"
             />
+            <Tile
+              label="Retour à 30 jours"
+              value={rateLabel(cohort?.rate)}
+              detail={
+                cohort
+                  ? cohort.members === 0
+                    ? `Pas encore de recul : aucun premier passage du ${dayLabel(cohort.from)} au ${dayLabel(cohort.to)}`
+                    : `${number.format(cohort.returned)} sur ${number.format(cohort.members)} nouveaux clients du ${dayLabel(cohort.from)} au ${dayLabel(cohort.to)}`
+                  : analyticsFailed
+                    ? 'Indisponible pour le moment'
+                    : 'Calcul en cours'
+              }
+            />
           </div>
+
+          {analytics && analytics.stores.length > 1 ? (
+            <StoreComparison stores={analytics.stores} />
+          ) : null}
 
           <Surface>
             {results.visits === 0 ? (
@@ -405,8 +553,23 @@ export function ResultsPanel({
             )}{' '}
             · jours de {dayLabel(results.from)} à {dayLabel(results.to)} (fuseau {results.timezone}
             ). Ces chiffres sont mesurés, pas estimés : Fideleo n’affiche aucun gain en dirhams
-            qu’il ne peut pas vérifier.
+            qu’il ne peut pas vérifier. Un passage annulé ne compte pas. Le retour à 30 jours ne
+            porte que sur des clients dont les 30 jours sont écoulés.
           </p>
+          <div>
+            <button
+              type="button"
+              disabled={loading || (!analytics && !analyticsFailed)}
+              onClick={() =>
+                download(
+                  `resultats-${results.from}-${results.to}.csv`,
+                  resultsCsv(results, analytics, scopeName),
+                )
+              }
+            >
+              Télécharger en CSV
+            </button>
+          </div>
         </>
       ) : null}
     </div>

@@ -31,6 +31,19 @@ const detail: Customer360Detail = {
     freshness,
   },
   consent: { decision: 'DENIED', decidedAt: at, freshness },
+  departureRisk: {
+    version: 'H1',
+    level: 'MEDIUM',
+    score: 47,
+    factors: {
+      memberDays: 120,
+      totalVisits: 40,
+      daysSinceLastVisit: 21,
+      visitsLast30Days: 8,
+      visitsPrevious30Days: 30,
+    },
+    asOf: at,
+  },
   engagement: {
     freshness,
     tier: {
@@ -95,6 +108,46 @@ test('B06 loads, searches, handles empty results and opens B07 using keyboard', 
   await expect(component.getByText('Aucun client ne correspond à votre recherche.')).toBeVisible();
 });
 
+test('B07 explains the departure risk, and says when it cannot know (FID-60)', async ({
+  page,
+  mount,
+}) => {
+  let risk = detail.departureRisk;
+  await page.route(customersApi, async (route) => {
+    const url = route.request().url();
+    await route.fulfill({
+      json: url.includes('/customer-360')
+        ? { ...detail, departureRisk: risk }
+        : url.includes('/timeline')
+          ? timeline
+          : notes,
+    });
+  });
+  const component = await mount(<CustomersConsoleStory membershipId={member} />);
+  await expect(component.getByText('Moyen · repère 47 sur 100')).toBeVisible();
+  await expect(component.getByText('Dernier passage il y a 21 jours')).toBeVisible();
+  await expect(
+    component.getByText('8 passages sur les 30 derniers jours, 30 sur les 30 jours d’avant'),
+  ).toBeVisible();
+  await expect(component.getByText(/pas une probabilité/u)).toBeVisible();
+  risk = {
+    ...detail.departureRisk!,
+    level: 'UNKNOWN',
+    score: null,
+    factors: {
+      memberDays: 12,
+      totalVisits: 1,
+      daysSinceLastVisit: 0,
+      visitsLast30Days: 1,
+      visitsPrevious30Days: 0,
+    },
+  };
+  await component.getByRole('button', { name: 'Actualiser la fiche' }).click();
+  await expect(component.getByText('Pas encore assez d’historique')).toBeVisible();
+  await expect(component.getByText(/ce client en est à 12 jours et 1 passage\./u)).toBeVisible();
+  await expect(component.getByText(/sur 100/u)).toHaveCount(0);
+});
+
 test('the search fields sit under their labels, on one row on a computer (FID-105)', async ({
   page,
   mount,
@@ -155,6 +208,7 @@ test('Cashier renders the minimal profile and never requests CRM sections', asyn
             loyalty: null,
             engagement: null,
             consent: null,
+            departureRisk: null,
           }
         : { ...list, access: 'MINIMAL', items: [{ ...profile, verifiedEmail: null }] },
     });

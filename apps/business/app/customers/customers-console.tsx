@@ -204,6 +204,52 @@ const timelineLabel: Record<Customer360Timeline['items'][number]['kind'], string
   TIER_ASSIGNED: 'Niveau attribué',
   REWARD_GRANTED: 'Récompense attribuée',
 };
+const riskLabel = {
+  UNKNOWN: 'Pas encore assez d’historique',
+  LOW: 'Faible',
+  MEDIUM: 'Moyen',
+  HIGH: 'Élevé',
+} as const;
+const visitCount = (value: number) => `${value} passage${value > 1 ? 's' : ''}`;
+
+/** Risque de départ H1 (FID-60, ADR-010) : le niveau, puis les faits qui l'expliquent. */
+function DepartureRisk({ risk }: { risk: NonNullable<Customer360Detail['departureRisk']> }) {
+  const { factors } = risk;
+  return (
+    <section>
+      <h3>Risque de départ</h3>
+      <p>
+        <strong>{riskLabel[risk.level]}</strong>
+        {risk.score === null ? null : ` · repère ${risk.score} sur 100`}
+      </p>
+      <ul>
+        <li>
+          {factors.daysSinceLastVisit === null
+            ? 'Aucun passage'
+            : factors.daysSinceLastVisit === 0
+              ? 'Dernier passage il y a moins d’un jour'
+              : `Dernier passage il y a ${factors.daysSinceLastVisit} jour${factors.daysSinceLastVisit > 1 ? 's' : ''}`}
+        </li>
+        <li>
+          {visitCount(factors.visitsLast30Days)} sur les 30 derniers jours,{' '}
+          {factors.visitsPrevious30Days} sur les 30 jours d’avant
+        </li>
+        {risk.level === 'UNKNOWN' ? (
+          <li>
+            Il faut au moins 60 jours d’adhésion et 3 passages : ce client en est à{' '}
+            {factors.memberDays} jour{factors.memberDays > 1 ? 's' : ''} et{' '}
+            {visitCount(factors.totalVisits)}.
+          </li>
+        ) : null}
+      </ul>
+      <p className="customer-freshness">
+        Calculé au {date(risk.asOf)}. C’est un repère tiré des passages, pas une probabilité : un
+        client en voyage peut paraître à risque.
+      </p>
+    </section>
+  );
+}
+
 function CustomerDetail({
   tenantId,
   membershipId,
@@ -361,6 +407,7 @@ function CustomerDetail({
                   <p>Aucun compte de fidélité.</p>
                 )}
               </section>
+              {detail.departureRisk ? <DepartureRisk risk={detail.departureRisk} /> : null}
               <section>
                 <h3>Engagement</h3>
                 {detail.engagement ? (
