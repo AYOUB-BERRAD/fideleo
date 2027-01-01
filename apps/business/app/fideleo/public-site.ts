@@ -25,7 +25,8 @@ export function publicSiteOrigin(value?: string): URL | null {
 
 /** Numéro WhatsApp de Fideleo (chiffres, indicatif compris). Absent ou invalide : aucun lien. */
 export function whatsappContactUrl(value?: string): string | null {
-  const digits = (value ?? '').replace(/[\s+.\-()]/gu, '');
+  // Un numéro marocain écrit « 06… » ou « 07… » devient international.
+  const digits = (value ?? '').replace(/[\s+.\-()]/gu, '').replace(/^0(?=[67]\d{8}$)/u, '212');
   return /^[1-9]\d{7,14}$/u.test(digits) ? `https://wa.me/${digits}` : null;
 }
 

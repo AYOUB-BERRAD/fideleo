@@ -87,11 +87,20 @@ describe('platform console API (FID-83)', () => {
         code: 'decouverte',
         name: 'Découverte',
         monthlyPriceMad: 0,
+        maxCustomers: 30,
+        maxStores: 1,
+        features: ['Toutes les fonctions', 'Sans carte bancaire'],
+      },
+      {
+        code: 'commerce',
+        name: 'Commerce',
+        monthlyPriceMad: 397,
         maxCustomers: null,
         maxStores: 1,
-        features: ['1 carte de fidélité', 'Caisse sur téléphone'],
+        features: ['Clients illimités', 'Toutes les fonctions', 'Prix par point de vente'],
       },
     ]);
+    expect(body).toMatchObject({ semiannualDiscountPercent: 17, annualDiscountPercent: 17 });
   });
 
   it('refuse la console sans session et à un commerçant', async () => {
@@ -155,7 +164,7 @@ describe('platform console API (FID-83)', () => {
     const commerce = catalog
       .json<{ plans: { id: string; version: number; monthlyPriceMad: number | null }[] }>()
       .plans.find((plan) => plan.id === commercePlanId);
-    expect(commerce).toMatchObject({ monthlyPriceMad: null });
+    expect(commerce).toMatchObject({ monthlyPriceMad: 397 });
 
     const unpriced = await server.inject({
       method: 'PUT',
@@ -168,7 +177,7 @@ describe('platform console API (FID-83)', () => {
         maxStores: 1,
         features: [],
         status: 'PUBLISHED',
-        expectedVersion: 1,
+        expectedVersion: 2,
       },
     });
     expect(unpriced.statusCode).toBe(422);
@@ -184,11 +193,11 @@ describe('platform console API (FID-83)', () => {
         maxStores: 1,
         features: ['Clients illimités'],
         status: 'PUBLISHED',
-        expectedVersion: 1,
+        expectedVersion: 2,
       },
     });
     expect(priced.statusCode).toBe(200);
-    expect(priced.json()).toMatchObject({ version: 2, status: 'PUBLISHED' });
+    expect(priced.json()).toMatchObject({ version: 3, status: 'PUBLISHED' });
 
     const settings = await server.inject({
       method: 'PUT',
@@ -199,7 +208,7 @@ describe('platform console API (FID-83)', () => {
         semiannualDiscountPercent: 10,
         annualDiscountPercent: 20,
         postTrialPlanId: '0b7a3c2e-83f1-4d6a-9a51-6f0c2d8e1a01',
-        expectedVersion: 1,
+        expectedVersion: 2,
       },
     });
     expect(settings.statusCode).toBe(200);

@@ -108,7 +108,8 @@ describe('Public offers and calculator (FID-108)', () => {
   });
   it('links WhatsApp only for a complete international number', () => {
     expect(whatsappContactUrl('+212 6 00-00-00-00')).toBe('https://wa.me/212600000000');
-    for (const value of [undefined, '', '0612345678', 'https://evil.test'])
+    expect(whatsappContactUrl('06 00 00 00 00')).toBe('https://wa.me/212600000000');
+    for (const value of [undefined, '', '0512', 'https://evil.test'])
       expect(whatsappContactUrl(value)).toBeNull();
   });
 });

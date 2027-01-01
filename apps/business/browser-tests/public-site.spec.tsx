@@ -112,8 +112,10 @@ test('only delivered features and published prices are announced', async ({ moun
   await expect(component.getByText(/En préparation|\[PRIX\]|\[N\]|TÉMOIGNAGE/u)).toHaveCount(0);
   const offers = component.locator('#tarifs article');
   await expect(offers).toHaveCount(2);
-  await expect(offers.nth(1)).toContainText('100 DH / mois');
-  await expect(offers.nth(1)).toContainText('12 mois : 1 080 DH');
+  await expect(offers.nth(1)).toContainText('397 DH / mois');
+  await expect(offers.nth(0)).toContainText('Jusqu’à 30 clients');
+  await expect(offers.nth(1)).toContainText(/6 mois : 1\s977 DH/u);
+  await expect(offers.nth(1)).toContainText(/12 mois : 3\s954 DH/u);
   await expect(component.getByText('C’est un calcul sur ton hypothèse')).toBeVisible();
 });
 

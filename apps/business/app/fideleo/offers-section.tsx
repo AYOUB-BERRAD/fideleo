@@ -17,7 +17,7 @@ export function OffersSection({ offers }: { offers: PublicOffersResponse | null 
         <h2 id="tarifs-titre">
           Un prix clair,
           <br />
-          écrit ici.
+          affiché ici.
         </h2>
         {plans.length === 0 ? (
           <p className="site-lead">
@@ -25,7 +25,9 @@ export function OffersSection({ offers }: { offers: PublicOffersResponse | null 
             avant de t’engager.
           </p>
         ) : (
-          <div className="site-grid site-grid--three">
+          <div
+            className={`site-grid ${plans.length === 2 ? 'site-grid--two' : 'site-grid--three'}`}
+          >
             {plans.map((plan) => {
               const paid = plan.monthlyPriceMad > 0;
               const limits = [

@@ -20,7 +20,7 @@ Chaque ADR a un statut explicite. Les ADR acceptés reflètent la demande utilis
 | ADR-014 | Carte de fidélité Wallet (Google, Apple) | Accepté — décision ayoub du 15 décembre 2026 ; avenant §9 (Apple via Passinstance) accepté le 19 décembre 2026 |
 | ADR-015 | Caisses activées par lien ou code | Accepté — décision ayoub du 15 décembre 2026 |
 | ADR-016 | Inscription commerçant en libre-service | Accepté — décision ayoub du 15 décembre 2026 |
-| ADR-017 | Console superadmin, offres et abonnements suivis à la main | Accepté — décision ayoub du 16 décembre 2026 ; §7 (offres publiques) du 1er janvier 2027 |
+| ADR-017 | Console superadmin, offres et abonnements suivis à la main | Accepté — décision ayoub du 16 décembre 2026 ; §7 (offres publiques) et §8 (prix de départ) du 1er janvier 2027 |
 | ADR-018 | Retrait en caisse avec la carte Wallet et un code de retrait à 4 chiffres | Accepté — décision ayoub du 17 décembre 2026 |
 | ADR-019 | Tableau de bord des résultats du commerçant | Accepté — décision ayoub du 17 décembre 2026 ; §6 (retour à 30 jours, magasins, export) du 1er janvier 2027 |
 | ADR-020 | Relances Wallet automatiques | Accepté — décision ayoub du 17 décembre 2026 ; avenant §8 (anniversaire) accepté le 19 décembre 2026 |

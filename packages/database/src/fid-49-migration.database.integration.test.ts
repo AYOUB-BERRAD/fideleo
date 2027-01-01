@@ -51,8 +51,8 @@ describe('FID-49 additive migration', () => {
             );
           }
           const result = await runMigrations(owner, directory);
-          expect(result.applied).toHaveLength(upgrade ? 20 : 64);
-          expect(result.applied.at(-1)).toBe('0064_fid_107_customer_contact_import.sql');
+          expect(result.applied).toHaveLength(upgrade ? 21 : 65);
+          expect(result.applied.at(-1)).toBe('0065_fid_112_published_prices.sql');
           expect(await runMigrations(owner, directory)).toEqual({ applied: [], pending: [] });
           expect(await runMigrations(owner, directory, false)).toEqual({
             applied: [],

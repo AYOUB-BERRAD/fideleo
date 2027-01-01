@@ -80,7 +80,7 @@ describe('PostgreSQL platform subscriptions (FID-83)', () => {
     await ownerPool.end();
   });
 
-  it('livre les offres de départ et les réglages, sans prix inventé', async () => {
+  it('livre les offres de départ et les réglages, aux prix décidés (FID-112)', async () => {
     const catalog = await repository.catalog(async (transaction) => ({
       plans: await transaction.listPlans(false),
       settings: await transaction.getSettings(false),
@@ -91,7 +91,7 @@ describe('PostgreSQL platform subscriptions (FID-83)', () => {
     expect(seeded.map((plan) => [plan.code, plan.monthlyPriceMad])).toEqual(
       expect.arrayContaining([
         ['decouverte', 0],
-        ['commerce', null],
+        ['commerce', 397],
         ['reseau', null],
       ]),
     );
