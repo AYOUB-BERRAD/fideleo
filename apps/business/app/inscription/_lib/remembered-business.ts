@@ -25,3 +25,22 @@ export function recallBusiness(): Partial<RememberedBusiness> {
     return {};
   }
 }
+
+const nameKey = 'fideleo-nom-commerce';
+
+/** Nom saisi sur la page d'accueil publique (FID-108), gardé dans l'onglet pour l'écran 2. */
+export function rememberBusinessName(name: string): void {
+  try {
+    sessionStorage.setItem(nameKey, name.trim().slice(0, 120));
+  } catch {
+    // Stockage refusé : l'écran 2 demande simplement le nom.
+  }
+}
+
+export function recallBusinessName(): string {
+  try {
+    return sessionStorage.getItem(nameKey) ?? '';
+  } catch {
+    return '';
+  }
+}

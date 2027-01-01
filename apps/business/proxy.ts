@@ -22,6 +22,8 @@ const publicDocuments = new Set([
   // Logo par défaut des cartes Google Wallet, lu par les serveurs de Google (FID-98).
   '/logo-carte.png',
 ]);
+// Pages par métier du site public (FID-108) ; un nom inconnu reçoit la page 404 publique.
+const tradePage = /^\/fideleo\/[a-z-]{1,40}\/?$/u;
 const uuid = '[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}';
 const directoryPage = new RegExp(`^/discover/(stores|merchants)/${uuid}/?$`, 'i');
 const directoryStoreApi = new RegExp(`^/discover/api/stores/${uuid}$`, 'i');
@@ -97,7 +99,7 @@ async function protectedRequest(
 export default function proxy(request: NextRequest, event: NextFetchEvent) {
   const path = request.nextUrl.pathname;
   const read = request.method === 'GET' || request.method === 'HEAD';
-  if (publicDocuments.has(path) && !read) {
+  if ((publicDocuments.has(path) || tradePage.test(path)) && !read) {
     return new NextResponse(null, { status: 405, headers: { Allow: 'GET, HEAD' } });
   }
   // No public route exempts a Next Server Action from the Staff authentication boundary.
@@ -105,6 +107,7 @@ export default function proxy(request: NextRequest, event: NextFetchEvent) {
   const publicPage =
     read &&
     (publicDocuments.has(path) ||
+      tradePage.test(path) ||
       path === '/discover' ||
       path === '/discover/' ||
       directoryPage.test(path) ||

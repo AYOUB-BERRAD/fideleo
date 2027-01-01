@@ -1,8 +1,8 @@
 'use client';
 
 import type { BusinessActivity } from '@fideleo/contracts';
-import { useState, type FormEvent } from 'react';
-import { rememberBusiness } from '../_lib/remembered-business';
+import { useEffect, useState, type FormEvent } from 'react';
+import { recallBusinessName, rememberBusiness } from '../_lib/remembered-business';
 import { activities, isMoroccanPhone } from '../_lib/signup';
 import styles from '../inscription.module.css';
 
@@ -17,6 +17,11 @@ export function BusinessFormView({ resumeName }: { resumeName: string | null }) 
   const [whatsappPhone, setWhatsappPhone] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+
+  // Nom saisi sur la page publique (FID-108) ; lu après l'affichage, car il vit dans l'onglet.
+  useEffect(() => {
+    if (resumeName === null) setBusinessName((current) => current || recallBusinessName());
+  }, [resumeName]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

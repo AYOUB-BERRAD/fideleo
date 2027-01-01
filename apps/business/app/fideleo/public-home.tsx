@@ -1,337 +1,245 @@
-import { PublicDemo, DemoSymbol } from './demo';
-import { Arrow } from './arrow';
+import type { PublicOffersResponse } from '@fideleo/contracts';
+import { CalculatorPanel } from './calculator-panel';
+import { PointsCard, StampCard } from './card-art';
+import { HeroForm } from './hero-form';
+import { OffersSection } from './offers-section';
+import { FinalCall, SiteShell, Tag } from './site-shell';
+import { tradePath, trades } from './trades';
 
-function Wordmark() {
-  return (
-    <span className="public-wordmark">
-      fideleo<span aria-hidden="true">•</span>
-    </span>
-  );
-}
-
+const without = [
+  'Cartes en carton perdues ou oubliées à la maison',
+  'Aucune idée de qui revient, ni quand',
+  'Un client qui part sans que tu le voies',
+  'Un habitué traité comme un inconnu',
+];
+const withFideleo = [
+  'La carte vit dans le téléphone, toujours sur eux',
+  'Chaque passage est compté au scan',
+  'Une relance part quand un client ne vient plus',
+  'Tu reconnais tes habitués et tu les récompenses',
+];
 const features = [
   {
-    number: '01',
-    title: 'Un QR personnel',
-    text: 'Une identité client, et des adhésions que chacun choisit. En magasin, le QR facilite la reconnaissance du membre.',
+    title: 'Une carte qu’on garde',
+    tag: 'côté client',
+    items: [
+      ['Dans le téléphone', 'Une carte Google Wallet, ou une carte web sur iPhone. Aucune appli.'],
+      ['Tampons ou points', 'Tu choisis la règle et la récompense de ton commerce.'],
+      ['Français, arabe, darija', 'Le client lit sa carte et son inscription dans sa langue.'],
+    ],
   },
   {
-    number: '02',
-    title: 'Points ou visites',
-    text: 'Chaque enseigne définit son programme. Le client retrouve sa progression et les règles qui lui donnent du sens.',
+    title: 'Zéro attente en caisse',
+    tag: 'côté comptoir',
+    items: [
+      ['Scan au téléphone', 'N’importe quel téléphone de l’équipe devient ta caisse.'],
+      ['Même sans réseau', 'Les passages sont gardés, puis envoyés au retour de la connexion.'],
+      ['Récompense sécurisée', 'Un code à 4 chiffres, utilisable une seule fois.'],
+    ],
   },
   {
-    number: '03',
-    title: 'Des récompenses claires',
-    text: 'Un avantage, ses conditions et une remise en magasin. Chaque récompense reste liée à son enseigne.',
+    title: 'Ça tourne tout seul',
+    tag: 'relances et chiffres',
+    items: [
+      ['Relances sur la carte', 'Bienvenue, récompense prête, client absent, anniversaire.'],
+      ['Avis Google honnêtes', 'Une invitation après la visite, jamais en échange d’un cadeau.'],
+      ['Tableau de bord', 'Passages, clients qui reviennent, récompenses : des faits mesurés.'],
+    ],
   },
-  {
-    number: '04',
-    title: 'Customer 360',
-    text: 'Une vue de la relation client propre à votre enseigne, avec historique, consentements et notes de votre équipe.',
-    upcoming: true,
-  },
-  {
-    number: '05',
-    title: 'Campagnes & avis Google',
-    text: 'Des communications consenties et des invitations neutres à donner un avis, sans récompense liée à cet avis.',
-    upcoming: true,
-  },
-  {
-    number: '06',
-    title: 'Analytics',
-    text: 'Comprendre la fidélité et comparer les magasins autorisés, avec des indicateurs expliqués et datés.',
-    upcoming: true,
-  },
-];
+] as const;
+const steps = [
+  ['Crée ta carte', 'Ta règle, ta récompense. Quelques minutes depuis ton téléphone.'],
+  ['Affiche ton QR', 'L’affiche est prête à imprimer. Le client la scanne et prend sa carte.'],
+  ['Scanne et récompense', 'À chaque passage, un scan. La récompense se débloque toute seule.'],
+] as const;
+const questions = [
+  [
+    'Mes clients doivent-ils télécharger une appli ?',
+    'Non. Ils scannent ton QR, se connectent avec Google, Apple ou leur e-mail, et la carte est prête.',
+  ],
+  [
+    'Ça marche sur iPhone et Android ?',
+    'Oui. Sur Android, la carte s’ajoute à Google Wallet. Sur iPhone, elle s’ouvre dans le navigateur, avec le même QR à montrer en caisse.',
+  ],
+  [
+    'Est-ce que je vois qui sont mes clients ?',
+    'Oui. Ta fiche client réunit les passages, les récompenses et les notes de ton équipe. Tu ne vois que tes clients, et aucun autre commerce ne voit les tiens.',
+  ],
+  [
+    'Que se passe-t-il si mon client change de téléphone ?',
+    'Il scanne de nouveau ton QR et se connecte avec le même compte. Il retrouve sa carte et ses tampons.',
+  ],
+  [
+    'Et si la connexion coupe ?',
+    'La caisse garde les passages pendant 24 heures et les envoie au retour du réseau. Les récompenses, elles, demandent une connexion.',
+  ],
+  [
+    'Pourquoi pas de cadeau contre un avis Google ?',
+    'Parce que Google l’interdit et peut supprimer tes avis. Fideleo invite chaque client à donner son avis, librement.',
+  ],
+  [
+    'Les points valent-ils de l’argent ?',
+    'Non. Ils servent seulement à obtenir les récompenses de ton commerce. Fideleo ne gère aucun paiement de tes clients.',
+  ],
+] as const;
 
-export function PublicHome() {
+export function PublicHome({
+  offers = null,
+  whatsappUrl = null,
+}: {
+  offers?: PublicOffersResponse | null;
+  whatsappUrl?: string | null;
+}) {
   return (
-    <div className="public-site">
-      <a className="public-skip" href="#public-main">
-        Aller au contenu principal
-      </a>
-      <header className="public-header">
-        <a href="#top" aria-label="Fideleo, haut de page">
-          <Wordmark />
-        </a>
-        <nav aria-label="Navigation du site">
-          <a href="#experiences">Les expériences</a>
-          <a href="#fonctionnalites">La fidélité Fideleo</a>
-          <a href="/discover">Les commerces</a>
-          <a href="#questions">Vos questions</a>
-        </nav>
-        <a className="public-header__business" href="/connexion">
-          Connexion <Arrow />
-        </a>
-      </header>
-      <main id="public-main" tabIndex={-1}>
-        <section id="top" className="public-hero" aria-labelledby="public-title">
-          <div className="public-hero__copy">
-            <p className="public-eyebrow">
-              <span aria-hidden="true" /> Pour les commerces au Maroc
+    <SiteShell
+      whatsappUrl={whatsappUrl}
+      hero={
+        <section className="site-hero site-wrap" aria-labelledby="titre">
+          <div className="site-hero__copy">
+            <Tag>Sans appli pour tes clients</Tag>
+            <h1 id="titre">Tes clients reviennent. Toujours.</h1>
+            <p className="site-lead">
+              Une carte de fidélité dans leur téléphone. Ils scannent ton QR, tu scannes leur carte,
+              et la récompense se débloque.
             </p>
-            <h1 id="public-title">
-              Une visite.
-              <br />
-              Le début d’une
-              <br />
-              <em>relation.</em>
-            </h1>
-            <p className="public-hero__intro">
-              Vos clients ont leurs habitudes. Donnez-leur une place dans votre commerce, avec une
-              fidélité simple à vivre et à piloter.
-            </p>
-            <div className="public-hero__actions">
-              <a className="public-button" href="#demonstration">
-                Voir la démonstration <Arrow />
-              </a>
-              <a className="public-text-link" href="#experiences">
-                Découvrir les deux expériences <span aria-hidden="true">↓</span>
+            <HeroForm />
+            <div className="site-actions">
+              <a className="site-button site-button--outline" href="#etapes">
+                Voir comment ça marche
               </a>
             </div>
-            <p className="public-hero__note">
-              QR personnel · Points ou visites · Récompenses par enseigne
-            </p>
+            <p className="site-hero__note">Gratuit pour commencer · sans matériel à acheter</p>
           </div>
-          <div className="public-hero__visual" aria-label="Illustration de la fidélité Fideleo">
-            <div className="public-hero__orbit public-hero__orbit--one" />
-            <div className="public-hero__orbit public-hero__orbit--two" />
-            <p className="public-hero__visual-label">Un lien qui se cultive.</p>
-            <div className="public-hero__card">
-              <span className="public-hero__card-top">
-                <Wordmark />
-                <span>Votre fidélité</span>
-              </span>
-              <div className="public-hero__gift">
-                <DemoSymbol kind="gift" />
-              </div>
-              <strong>
-                Vos passages.
-                <br />
-                Vos petits privilèges.
-              </strong>
-              <span className="public-hero__card-bottom">
-                Votre commerce, vos avantages <Arrow />
-              </span>
-            </div>
-            <div className="public-hero__qr">
-              <DemoSymbol kind="qr" />
-              <div>
-                <strong>Un geste en magasin.</strong>
-                <span>Une relation, dans la durée.</span>
-              </div>
-            </div>
-            <span className="public-hero__illustration">Illustration · QR non utilisable</span>
+          <div className="site-hero__cards">
+            <PointsCard />
+            <StampCard business="Café Atlas" stamps={10} filled={6} reward="Café offert" />
+            <span className="site-hand">Cartes d’exemple</span>
           </div>
         </section>
+      }
+    >
+      <ul className="site-band" aria-label="L’essentiel">
+        <li className="site-hand">Pourquoi pas toi ?</li>
+        {['Carte sans appli', 'Scan en caisse', 'Récompenses', 'Relances', 'Avis Google'].map(
+          (item) => (
+            <li key={item}>{item}</li>
+          ),
+        )}
+      </ul>
 
-        <section id="experiences" className="public-section" aria-labelledby="experiences-title">
-          <div className="public-section-heading">
-            <div>
-              <p className="public-eyebrow">Deux expériences, une relation</p>
-              <h2 id="experiences-title">
-                Simple pour vos clients.
-                <br />
-                Précieux pour votre commerce.
-              </h2>
+      <section className="site-section site-section--cream" aria-labelledby="constat">
+        <div className="site-wrap">
+          <Tag tone="teal">le constat</Tag>
+          <h2 id="constat">Tes clients passent. Ils ne reviennent pas assez.</h2>
+          <div className="site-grid site-grid--two">
+            <div className="site-panel">
+              <h3>Sans Fideleo</h3>
+              <ul className="site-list site-list--no">
+                {without.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
             </div>
-            <p className="public-section-intro">
-              Du café de quartier à l’enseigne multi-magasins, chaque commerce garde son identité,
-              ses règles et sa relation client.
-            </p>
+            <div className="site-panel site-panel--dark">
+              <h3>Avec Fideleo</h3>
+              <ul className="site-list">
+                {withFideleo.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
+            </div>
           </div>
-          <div className="public-experiences">
-            <article className="public-experience public-experience--client">
-              <p className="public-eyebrow">Côté client</p>
-              <h3>
-                Vos fidélités,
-                <br />à portée de main.
-              </h3>
-              <p>
-                Un compte pour retrouver les enseignes que vous avez choisi de rejoindre. Une
-                progression distincte dans chacune.
-              </p>
-              <ol>
-                <li>Choisissez votre commerce et rejoignez son programme.</li>
-                <li>Présentez votre QR personnel lors de votre passage.</li>
-                <li>Retrouvez vos points, visites et récompenses, avec leurs conditions.</li>
-              </ol>
-              <a className="public-text-link" href="#demonstration">
-                Explorer le parcours client <Arrow />
-              </a>
-            </article>
-            <article className="public-experience public-experience--business">
-              <p className="public-eyebrow">Côté Business</p>
-              <h3>
-                Votre fidélité.
-                <br />À votre image.
-              </h3>
-              <p>
-                Un espace pour configurer votre programme et accompagner votre équipe dans les
-                gestes du quotidien.
-              </p>
-              <ol>
-                <li>Définissez vos règles de points ou de visites.</li>
-                <li>Accueillez vos membres et enregistrez leurs activités en magasin.</li>
-                <li>Gérez vos récompenses et confirmez leur remise.</li>
-              </ol>
-              <a className="public-text-link" href="/connexion">
-                Accéder à l’espace Business <Arrow />
-              </a>
-            </article>
-          </div>
-        </section>
+        </div>
+      </section>
 
-        <section
-          id="fonctionnalites"
-          className="public-section public-features-section"
-          aria-labelledby="features-title"
-        >
-          <div className="public-section-heading">
-            <div>
-              <p className="public-eyebrow">Au cœur de Fideleo</p>
-              <h2 id="features-title">
-                De bonnes raisons
-                <br />
-                de garder le lien.
-              </h2>
-            </div>
-            <p className="public-section-intro">
-              Le parcours de fidélité prend forme. Les outils signalés « En préparation »
-              complèteront l’expérience ; ils ne sont pas encore proposés sur ce site.
-            </p>
-          </div>
-          <div className="public-features">
-            {features.map((feature) => (
-              <article key={feature.number} className="public-feature">
-                <div className="public-feature__top">
-                  <span>{feature.number}</span>
-                  {feature.upcoming && <span className="public-badge">En préparation</span>}
-                </div>
-                <h3>{feature.title}</h3>
-                <p>{feature.text}</p>
-              </article>
+      <section className="site-section site-section--teal" aria-labelledby="calcul">
+        <div className="site-wrap">
+          <Tag>fais le calcul</Tag>
+          <h2 id="calcul">Et si tes habitués passaient un peu plus ?</h2>
+          <CalculatorPanel />
+        </div>
+      </section>
+
+      <section id="metiers" className="site-section" aria-labelledby="metiers-titre">
+        <div className="site-wrap">
+          <Tag tone="teal">c’est pour toi si…</Tag>
+          <h2 id="metiers-titre">Tes clients peuvent revenir.</h2>
+          <ul className="site-trades">
+            {trades.map((trade) => (
+              <li key={trade.slug}>
+                <a href={tradePath(trade)}>
+                  <strong>{trade.name}</strong>
+                  <span>
+                    {trade.card.stamps} passages = {trade.card.reward.toLowerCase()}
+                  </span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      <section
+        id="fonctionnalites"
+        className="site-section site-section--mist"
+        aria-labelledby="fonctions"
+      >
+        <div className="site-wrap">
+          <Tag>tout est dedans</Tag>
+          <h2 id="fonctions">Tout pour garder tes clients</h2>
+          <div className="site-grid site-grid--three">
+            {features.map((group) => (
+              <div key={group.title} className="site-features">
+                <h3>{group.title}</h3>
+                <p className="site-hand">{group.tag}</p>
+                <ul>
+                  {group.items.map(([title, text]) => (
+                    <li key={title} className="site-panel">
+                      <strong>{title}</strong>
+                      <p>{text}</p>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             ))}
           </div>
-        </section>
+        </div>
+      </section>
 
-        <section
-          id="demonstration"
-          className="public-section public-demo-section"
-          aria-labelledby="demo-title"
-        >
-          <PublicDemo />
-        </section>
+      <section id="etapes" className="site-section site-section--dark" aria-labelledby="trois">
+        <div className="site-wrap">
+          <Tag tone="teal">simple comme bonjour</Tag>
+          <h2 id="trois">Lance-toi en 3 étapes</h2>
+          <ol className="site-grid site-grid--three site-steps">
+            {steps.map(([title, text], index) => (
+              <li key={title}>
+                <span aria-hidden="true">0{index + 1}</span>
+                <h3>{title}</h3>
+                <p>{text}</p>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
 
-        <section className="public-principles" aria-labelledby="principles-title">
-          <p className="public-eyebrow">Une relation qui vous appartient</p>
-          <h2 id="principles-title">
-            La fidélité reste
-            <br />
-            chez votre commerçant.
-          </h2>
-          <div>
-            <p>
-              Les points n’ont aucune valeur monétaire. Fideleo n’intègre ni paiement, ni wallet, ni
-              monnaie transférable.
-            </p>
-            <p>
-              Chaque enseigne conserve ses propres fidélités. L’historique client d’un commerce
-              n’est pas partagé avec les autres enseignes.
-            </p>
+      <OffersSection offers={offers} />
+
+      <section id="questions" className="site-section" aria-labelledby="faq">
+        <div className="site-wrap">
+          <Tag tone="teal">on te répond</Tag>
+          <h2 id="faq">Les questions qu’on nous pose</h2>
+          <div className="site-faq">
+            {questions.map(([question, answer], index) => (
+              <details key={question} open={index === 0}>
+                <summary>{question}</summary>
+                <p>{answer}</p>
+              </details>
+            ))}
           </div>
-        </section>
+        </div>
+      </section>
 
-        <section
-          id="questions"
-          className="public-section public-faq"
-          aria-labelledby="questions-title"
-        >
-          <div>
-            <p className="public-eyebrow">Tout simplement</p>
-            <h2 id="questions-title">
-              Vos questions,
-              <br />
-              nos réponses.
-            </h2>
-          </div>
-          <div className="public-faq__items">
-            <details>
-              <summary>
-                À qui s’adresse Fideleo ?<span aria-hidden="true">+</span>
-              </summary>
-              <p>
-                Aux restaurants, cafés et commerces physiques au Maroc qui souhaitent structurer
-                leur fidélité, et aux clients qui veulent retrouver leurs avantages simplement.
-              </p>
-            </details>
-            <details>
-              <summary>
-                Les points sont-ils partagés entre enseignes ?<span aria-hidden="true">+</span>
-              </summary>
-              <p>
-                Non. Chaque programme est indépendant. Les points et visites ne se transfèrent pas
-                entre enseignes et ne se convertissent pas en argent.
-              </p>
-            </details>
-            <details>
-              <summary>
-                Faut-il rejoindre tous les programmes ?<span aria-hidden="true">+</span>
-              </summary>
-              <p>
-                Non. Le client choisit chaque adhésion. Présenter son QR ne l’inscrit pas
-                automatiquement au programme d’un autre commerce.
-              </p>
-            </details>
-            <details>
-              <summary>
-                La démonstration crée-t-elle un compte ?<span aria-hidden="true">+</span>
-              </summary>
-              <p>
-                Non. La démonstration de cette page est illustrative. Elle ne crée aucun compte, ne
-                collecte aucun contact et n’ajoute ni points ni visites à un programme réel.
-              </p>
-            </details>
-            <details>
-              <summary>
-                Toutes les fonctionnalités sont-elles disponibles ?<span aria-hidden="true">+</span>
-              </summary>
-              <p>
-                Cette page présente le projet Fideleo et son parcours de fidélité. Customer 360, les
-                campagnes, les invitations aux avis Google et les analytics sont signalés en
-                préparation. Leur présentation ne constitue pas une annonce de disponibilité.
-              </p>
-            </details>
-          </div>
-        </section>
-
-        <section className="public-final" aria-labelledby="final-title">
-          <p className="public-eyebrow">La prochaine visite commence ici</p>
-          <h2 id="final-title">
-            Imaginez la fidélité
-            <br />
-            dans votre commerce.
-          </h2>
-          <a className="public-button" href="#demonstration">
-            Voir la démonstration <Arrow />
-          </a>
-        </section>
-      </main>
-      <footer className="public-footer">
-        <a href="#top" aria-label="Fideleo, haut de page">
-          <Wordmark />
-        </a>
-        <p>La fidélité, simplement.</p>
-        <nav aria-label="Liens de pied de page">
-          <a href="#experiences">Les expériences</a>
-          <a href="/discover">Les commerces</a>
-          <a href="#questions">Vos questions</a>
-          <a href="/confidentialite">Confidentialité</a>
-          <a href="/conditions">Conditions</a>
-          <a href="/connexion">Connexion</a>
-        </nav>
-      </footer>
-    </div>
+      <FinalCall title="Prêt à faire revenir tes clients ?" whatsappUrl={whatsappUrl} />
+    </SiteShell>
   );
 }
