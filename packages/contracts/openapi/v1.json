@@ -13595,6 +13595,88 @@
                 "type": "null"
               }
             ]
+          },
+          "departureRisk": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "description": "Repère calculé H1 (ADR-010), ni probabilité ni prédiction. null hors CRM ou si l'adhésion ou le compte n'est pas actif.",
+                "properties": {
+                  "version": {
+                    "type": "string",
+                    "const": "H1"
+                  },
+                  "level": {
+                    "type": "string",
+                    "enum": [
+                      "UNKNOWN",
+                      "LOW",
+                      "MEDIUM",
+                      "HIGH"
+                    ]
+                  },
+                  "score": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 0,
+                    "maximum": 100
+                  },
+                  "factors": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "memberDays": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "totalVisits": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "daysSinceLastVisit": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "minimum": 0
+                      },
+                      "visitsLast30Days": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "visitsPrevious30Days": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    },
+                    "required": [
+                      "memberDays",
+                      "totalVisits",
+                      "daysSinceLastVisit",
+                      "visitsLast30Days",
+                      "visitsPrevious30Days"
+                    ]
+                  },
+                  "asOf": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                },
+                "required": [
+                  "version",
+                  "level",
+                  "score",
+                  "factors",
+                  "asOf"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -13603,7 +13685,8 @@
           "freshness",
           "loyalty",
           "consent",
-          "engagement"
+          "engagement",
+          "departureRisk"
         ]
       },
       "SegmentRule": {

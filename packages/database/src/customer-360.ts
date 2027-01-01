@@ -10,11 +10,12 @@ import {
   type CustomerNote,
   type CustomerNotePage,
 } from '@fideleo/contracts';
-import { Customer360Error, TierError } from '@fideleo/domain';
+import { Customer360Error, departureRisk, TierError } from '@fideleo/domain';
 import { createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { withCrmRead, type CrmReadAudit } from './crm-audit';
 const localCursorSecret = randomBytes(32);
 import type { Pool, PoolClient } from 'pg';
+import { netVisit } from './net-visit';
 import { withTenantTransaction } from './tenant-context';
 import { readMembershipTierInTransaction } from './tiers';
 
@@ -96,6 +97,43 @@ async function getProfile(
   );
   if (!result.rows[0]) throw new Customer360Error('CUSTOMER_360_NOT_FOUND');
   return profile(result.rows[0]);
+}
+async function readDepartureRisk(
+  client: PoolClient,
+  tenantId: string,
+  membershipId: string,
+  memberSince: Date,
+  asOf: string,
+): Promise<NonNullable<Customer360Detail['departureRisk']>> {
+  const result = await client.query<{
+    total: string;
+    last_visit: Date | null;
+    recent: string;
+    previous: string;
+  }>(
+    `SELECT count(*)::text AS total, max(occurred_at) AS last_visit,
+            count(*) FILTER (WHERE occurred_at > $3::timestamptz - interval '30 days')::text AS recent,
+            count(*) FILTER (WHERE occurred_at <= $3::timestamptz - interval '30 days'
+              AND occurred_at > $3::timestamptz - interval '60 days')::text AS previous
+     FROM activity
+     WHERE tenant_id = $1 AND membership_id = $2 AND occurred_at <= $3::timestamptz
+       AND ${netVisit}`,
+    [tenantId, membershipId, asOf],
+  );
+  const row = result.rows[0]!;
+  return {
+    ...departureRisk(
+      {
+        memberSince,
+        totalVisits: Number(row.total),
+        lastVisitAt: row.last_visit,
+        visitsLast30Days: Number(row.recent),
+        visitsPrevious30Days: Number(row.previous),
+      },
+      new Date(asOf),
+    ),
+    asOf,
+  };
 }
 interface NoteRow {
   id: string;
@@ -211,8 +249,17 @@ export class PostgresCustomer360Repository {
             loyalty: null,
             consent: null,
             engagement: null,
+            departureRisk: null,
           };
           if (!crm) return result;
+          if (member.status === 'ACTIVE' && member.customerStatus === 'ACTIVE')
+            result.departureRisk = await readDepartureRisk(
+              client,
+              tenantId,
+              membershipId,
+              new Date(member.createdAt),
+              stamp.asOf,
+            );
           const accounts = await client.query<{ id: string; unit: 'POINTS' | 'VISITS' }>(
             `SELECT a.id,a.unit FROM loyalty_account a JOIN loyalty_program p ON p.tenant_id=a.tenant_id AND p.id=a.program_id WHERE a.tenant_id=$1 AND a.membership_id=$2 ORDER BY (p.status='ACTIVE') DESC,a.created_at DESC,a.id DESC LIMIT 1`,
             [tenantId, membershipId],

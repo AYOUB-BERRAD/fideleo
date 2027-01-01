@@ -388,6 +388,9 @@ lié à un avis (RG-13).
 `daily[]` et `asOf`. Sans `storeId`, accès « tous magasins » requis (403 sinon). Refus : 422
 `RESULTS_PERIOD_INVALID` ou `VALIDATION_FAILED`, 404 `RESULTS_STORE_NOT_FOUND`.
 
+`GET /tenants/{tenantId}/results/analytics` (mêmes paramètres et permission, ADR-019 §6) renvoie
+`returnCohort` (cohorte dont les 30 jours sont écoulés) et `stores`, une ligne par magasin autorisé.
+
 ## FID-88 — relances Wallet automatiques (ADR-020, accepté)
 
 `GET|PUT /tenants/{tenantId}/wallet-reminders` (Staff, `reminders.manage` : OWNER, MANAGER,

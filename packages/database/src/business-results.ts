@@ -7,13 +7,8 @@ import {
   type StoreResultsCounts,
 } from '@fideleo/domain';
 import type { Pool } from 'pg';
+import { netVisit } from './net-visit';
 import { withTenantTransaction } from './tenant-context';
-
-/** Passage net : accepté et pas entièrement annulé depuis (ADR-006), comme dans les segments. */
-const netVisit = `activity.status = 'ACCEPTED' AND activity.earned_quantity > (
-  SELECT COALESCE(sum(reversal.quantity), 0) FROM activity_reversal reversal
-  WHERE reversal.tenant_id = activity.tenant_id AND reversal.activity_id = activity.id
-)`;
 
 /**
  * Résultats agrégés d'un commerce (FID-87, ADR-019), lus par le runtime dans le contexte

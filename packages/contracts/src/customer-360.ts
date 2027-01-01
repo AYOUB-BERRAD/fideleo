@@ -173,6 +173,25 @@ export const customer360DetailSchema = z
       })
       .strict()
       .nullable(),
+    /** Repère H1 (ADR-010) : null hors CRM, pour une adhésion ou un compte qui n'est pas actif. */
+    departureRisk: z
+      .object({
+        version: z.literal('H1'),
+        level: z.enum(['UNKNOWN', 'LOW', 'MEDIUM', 'HIGH']),
+        score: z.number().int().min(0).max(100).nullable(),
+        factors: z
+          .object({
+            memberDays: z.number().int().nonnegative(),
+            totalVisits: z.number().int().nonnegative(),
+            daysSinceLastVisit: z.number().int().nonnegative().nullable(),
+            visitsLast30Days: z.number().int().nonnegative(),
+            visitsPrevious30Days: z.number().int().nonnegative(),
+          })
+          .strict(),
+        asOf: instant,
+      })
+      .strict()
+      .nullable(),
   })
   .strict();
 export type Customer360ListQuery = z.infer<typeof customer360ListQuerySchema>;

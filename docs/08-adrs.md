@@ -13,7 +13,7 @@ Chaque ADR a un statut explicite. Les ADR acceptés reflètent la demande utilis
 | ADR-007 | Réservation et remise des rewards | Accepté — décision Mahir du 19 septembre 2026 |
 | ADR-008 | Tiers, challenges et streaks | Accepté — décision Mahir du 26 septembre 2026 |
 | ADR-009 | Campagnes, consentements et avis | Proposé — validation Mahir |
-| ADR-010 | Churn et Copilot assistif | Proposé — validation Mahir |
+| ADR-010 | Churn et Copilot assistif | Accepté pour le risque de départ H1 — délégation ayoub du 1er janvier 2027 ; Copilot proposé |
 | ADR-011 | Authentification et fournisseurs externes | Accepté — WorkOS AuthKit, décision Mahir du 14 septembre 2026 |
 | ADR-012 | Hébergement, versions et exploitation | Proposé — décision bloquante avant production |
 | ADR-013 | Gouvernance dédiée Fideleo | Proposé — espace Confluence créé sur demande |

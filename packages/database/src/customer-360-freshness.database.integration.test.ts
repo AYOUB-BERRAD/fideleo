@@ -3,6 +3,7 @@ import { Pool } from 'pg';
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
 import { PostgresActivityCommandGateway } from './activities';
 import { PostgresCustomer360Repository } from './customer-360';
+import { PostgresLoyaltyAdjustmentCommandGateway } from './loyalty-adjustments';
 import { PostgresTierGateway } from './tiers';
 import { withCustomerTransaction, withTenantTransaction } from './tenant-context';
 
@@ -68,15 +69,15 @@ async function fixture(ageDays = 1) {
       at,
     ]),
   );
-  const earn = () =>
-    new PostgresActivityCommandGateway(runtime, () => at, randomUUID).record({
+  const earn = (occurredAt = at) =>
+    new PostgresActivityCommandGateway(runtime, () => occurredAt, randomUUID).record({
       tenantId: tenant,
       membershipId: member,
       storeId: store,
       kind: 'VISIT',
       source: 'STAFF',
       sourceRef: randomUUID(),
-      occurredAt: at,
+      occurredAt,
       observedMinor: null,
       currency: null,
       idempotencyKey: randomUUID(),
@@ -263,5 +264,46 @@ describe('Customer 360 tier history projection freshness', () => {
     expect((await repository.get(f.tenant, f.member, true)).engagement?.freshness.status).toBe(
       'CURRENT',
     );
+  });
+
+  it('explains the departure risk from net visits, and hides it outside CRM (FID-60)', async () => {
+    const f = await fixture(100);
+    await f.earn();
+    expect((await repository.get(f.tenant, f.member, true)).departureRisk).toMatchObject({
+      level: 'UNKNOWN',
+      score: null,
+      factors: { memberDays: 100, totalVisits: 1, daysSinceLastVisit: 100 },
+    });
+    await f.earn(new Date(Date.now() - 45 * day));
+    await f.earn(new Date(Date.now() - 40 * day));
+    const last = await f.earn(new Date(Date.now() - 20 * day));
+    // R = 20/60, F = 1 - 1/2 : 100 × (0,7 × 0,333 + 0,3 × 0,5) = 38.
+    expect((await repository.get(f.tenant, f.member, true)).departureRisk).toMatchObject({
+      version: 'H1',
+      level: 'LOW',
+      score: 38,
+      factors: { daysSinceLastVisit: 20, visitsLast30Days: 1, visitsPrevious30Days: 2 },
+    });
+    await new PostgresLoyaltyAdjustmentCommandGateway(runtime).record({
+      tenantId: f.tenant,
+      idempotencyKey: randomUUID(),
+      requestId: randomUUID(),
+      actorRef: 'system:freshness-test',
+      activityId: last.result.activityId,
+      kind: 'CORRECTION',
+      sourceRef: randomUUID(),
+      quantity: 10n,
+      reason: 'Passage scanné par erreur',
+    });
+    expect((await repository.get(f.tenant, f.member, true)).departureRisk).toMatchObject({
+      level: 'HIGH',
+      factors: { totalVisits: 3, daysSinceLastVisit: 40, visitsLast30Days: 0 },
+    });
+    expect((await repository.get(f.tenant, f.member, false)).departureRisk).toBeNull();
+    await owner.query(
+      "UPDATE membership SET status='SUSPENDED',suspended_at=statement_timestamp(),updated_at=statement_timestamp() WHERE id=$1",
+      [f.member],
+    );
+    expect((await repository.get(f.tenant, f.member, true)).departureRisk).toBeNull();
   });
 });

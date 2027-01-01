@@ -3371,6 +3371,22 @@ export interface components {
         decision: ('GRANTED' | 'DENIED') | null;
         freshness: components['schemas']['Customer360Freshness'];
       } | null;
+      departureRisk: {
+        /** Format: date-time */
+        asOf: string;
+        factors: {
+          daysSinceLastVisit: number | null;
+          memberDays: number;
+          totalVisits: number;
+          visitsLast30Days: number;
+          visitsPrevious30Days: number;
+        };
+        /** @enum {string} */
+        level: 'UNKNOWN' | 'LOW' | 'MEDIUM' | 'HIGH';
+        score: number | null;
+        /** @constant */
+        version: 'H1';
+      } | null;
       engagement: {
         challenges: {
           completedAt: string | null;
