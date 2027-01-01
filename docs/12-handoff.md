@@ -1,5 +1,9 @@
 # 12 — Handoff Codex et monorepo
 
+> **Document d'origine (septembre 2026).** Il décrit le point de départ du projet. L'état réel est dans
+> [README.md](../README.md), les décisions dans [08-adrs.md](08-adrs.md) et la livraison par ticket dans
+> `docs/codex/tasks`. Les contrôles obligatoires ci-dessous restent valables.
+
 ## Mission d’implémentation
 Construire Fideleo en lots à partir de cette baseline. Lire d’abord Vision, Scope, Architecture, Domain/Data Model, Security, API, Écrans et ADR. Confluence FID est la gouvernance ; Jira dédié porte les tickets ; GitHub porte le code. Les fichiers docs sont un snapshot de démarrage, pas un wiki concurrent.
 
