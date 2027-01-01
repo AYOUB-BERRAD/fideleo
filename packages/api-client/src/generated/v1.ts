@@ -1636,6 +1636,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/public/offers': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * listPublicOffers
+     * @description Offres publiées par Fideleo, pour la page Tarifs du site public (ADR-017 §7). Ni brouillon, ni offre archivée, ni donnée d'un commerce.
+     */
+    get: operations['listPublicOffers'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/tenants': {
     parameters: {
       query?: never;
@@ -4647,6 +4667,19 @@ export interface components {
       asOf: string;
       items: components['schemas']['PublicStore'][];
       nextCursor: string | null;
+    };
+    PublicOffers: {
+      annualDiscountPercent: number | null;
+      offers: {
+        code: string;
+        features: string[];
+        maxCustomers: number | null;
+        maxStores: number | null;
+        monthlyPriceMad: number;
+        name: string;
+      }[];
+      semiannualDiscountPercent: number | null;
+      trialDays: number | null;
     };
     PublicStore: {
       address: string;
@@ -9519,6 +9552,27 @@ export interface operations {
       404: components['responses']['DirectoryProblem404'];
       422: components['responses']['DirectoryProblem422'];
       503: components['responses']['DirectoryProblem503'];
+    };
+  };
+  listPublicOffers: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Published offers */
+      200: {
+        headers: {
+          'Cache-Control'?: 'no-store';
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PublicOffers'];
+        };
+      };
     };
   };
   createTenant: {

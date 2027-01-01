@@ -106,6 +106,27 @@ export const platformCatalogSchema = z
   .strict();
 export type PlatformCatalogResponse = z.infer<typeof platformCatalogSchema>;
 
+/** Offres publiées, lues sans compte par le site public (FID-108, ADR-017 §7). */
+export const publicOfferSchema = z
+  .object({
+    code: z.string().min(2).max(32),
+    name: z.string().min(1).max(40),
+    monthlyPriceMad: priceMad,
+    maxCustomers: z.number().int().min(1).nullable(),
+    maxStores: z.number().int().min(1).nullable(),
+    features: z.array(z.string().min(1).max(80)).max(8),
+  })
+  .strict();
+export const publicOffersSchema = z
+  .object({
+    offers: z.array(publicOfferSchema),
+    trialDays: z.number().int().min(0).max(365).nullable(),
+    semiannualDiscountPercent: z.number().int().min(0).max(90).nullable(),
+    annualDiscountPercent: z.number().int().min(0).max(90).nullable(),
+  })
+  .strict();
+export type PublicOffersResponse = z.infer<typeof publicOffersSchema>;
+
 const planFieldsSchema = z.object({
   name: z.string().trim().min(1).max(40),
   monthlyPriceMad: priceMad.nullable(),

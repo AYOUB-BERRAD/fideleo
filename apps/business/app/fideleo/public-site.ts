@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 export const publicSitePath = '/fideleo';
 export const publicSiteTitle = 'Fideleo — La fidélité des commerces au Maroc';
 export const publicSiteDescription =
-  'Un QR personnel pour vos fidélités. Des points, des visites et des récompenses propres à chaque enseigne. Découvrez les expériences Client et Business de Fideleo.';
+  'La carte de fidélité dans le téléphone de tes clients, sans appli. Tampons ou points, scan en caisse, récompenses et relances pour les commerces au Maroc.';
 
 /** No guessed production domain, credentials, query parameters or untrusted request Host. */
 export function publicSiteOrigin(value?: string): URL | null {
@@ -23,21 +23,35 @@ export function publicSiteOrigin(value?: string): URL | null {
   return url;
 }
 
-export function publicSiteMetadata(origin: URL | null): Metadata {
-  return {
+/** Numéro WhatsApp de Fideleo (chiffres, indicatif compris). Absent ou invalide : aucun lien. */
+export function whatsappContactUrl(value?: string): string | null {
+  const digits = (value ?? '').replace(/[\s+.\-()]/gu, '');
+  return /^[1-9]\d{7,14}$/u.test(digits) ? `https://wa.me/${digits}` : null;
+}
+
+export function publicSiteMetadata(
+  origin: URL | null,
+  page: { path: string; title: string; description: string } = {
+    path: publicSitePath,
     title: publicSiteTitle,
     description: publicSiteDescription,
+  },
+): Metadata {
+  const { path, title, description } = page;
+  return {
+    title,
+    description,
     icons: { icon: { url: '/favicon.svg', type: 'image/svg+xml' } },
     robots: { index: Boolean(origin), follow: Boolean(origin) },
-    ...(origin ? { metadataBase: origin, alternates: { canonical: publicSitePath } } : {}),
+    ...(origin ? { metadataBase: origin, alternates: { canonical: path } } : {}),
     openGraph: {
-      title: publicSiteTitle,
-      description: publicSiteDescription,
+      title,
+      description,
       locale: 'fr_MA',
       type: 'website',
       siteName: 'Fideleo',
-      ...(origin ? { url: new URL(publicSitePath, origin) } : {}),
+      ...(origin ? { url: new URL(path, origin) } : {}),
     },
-    twitter: { card: 'summary', title: publicSiteTitle, description: publicSiteDescription },
+    twitter: { card: 'summary', title, description },
   };
 }

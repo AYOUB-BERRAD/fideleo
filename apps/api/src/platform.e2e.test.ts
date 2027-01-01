@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
+import { publicOffersSchema } from '@fideleo/contracts';
 import { runMigrations } from '@fideleo/database';
 import type { FastifyInstance } from 'fastify';
 import { Pool } from 'pg';
@@ -74,6 +75,23 @@ describe('platform console API (FID-83)', () => {
     await owner.end();
     await admin.query(`DROP DATABASE ${database}`);
     await admin.end();
+  });
+
+  it('ne montre au public que les offres publiées, sans compte (FID-108)', async () => {
+    const response = await server.inject({ method: 'GET', url: '/v1/public/offers' });
+    expect(response.statusCode).toBe(200);
+    expect(response.headers['cache-control']).toBe('no-store');
+    const body = publicOffersSchema.parse(response.json());
+    expect(body.offers).toEqual([
+      {
+        code: 'decouverte',
+        name: 'Découverte',
+        monthlyPriceMad: 0,
+        maxCustomers: null,
+        maxStores: 1,
+        features: ['1 carte de fidélité', 'Caisse sur téléphone'],
+      },
+    ]);
   });
 
   it('refuse la console sans session et à un commerçant', async () => {

@@ -63,6 +63,7 @@ import {
 } from './customer-qr.controller';
 import { MerchantSignupController, MerchantSignupDependencies } from './merchant-signup.controller';
 import { PlatformController, PlatformDependencies } from './platform.controller';
+import { PublicOffersController } from './public-offers.controller';
 import {
   BusinessResultsController,
   BusinessResultsDependencies,
@@ -267,6 +268,7 @@ export class AppModule {
         StoreTerminalActivationsController,
         BusinessOperationContextsController,
         MerchantSignupController,
+        PublicOffersController,
         PlatformController,
         BusinessResultsController,
         WalletRemindersController,

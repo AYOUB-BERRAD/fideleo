@@ -6642,6 +6642,35 @@
         }
       }
     },
+    "/public/offers": {
+      "get": {
+        "operationId": "listPublicOffers",
+        "summary": "listPublicOffers",
+        "x-fideleo-public": true,
+        "security": [],
+        "description": "Offres publiées par Fideleo, pour la page Tarifs du site public (ADR-017 §7). Ni brouillon, ni offre archivée, ni donnée d'un commerce.",
+        "responses": {
+          "200": {
+            "description": "Published offers",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicOffers"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/public/directory/stores/{storeId}": {
       "get": {
         "operationId": "readPublicStore",
@@ -14601,6 +14630,36 @@
           "visibility"
         ],
         "additionalProperties": false
+      },
+      "PublicOffers": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["offers", "trialDays", "semiannualDiscountPercent", "annualDiscountPercent"],
+        "properties": {
+          "offers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["code", "name", "monthlyPriceMad", "maxCustomers", "maxStores", "features"],
+              "properties": {
+                "code": { "type": "string", "minLength": 2, "maxLength": 32 },
+                "name": { "type": "string", "minLength": 1, "maxLength": 40 },
+                "monthlyPriceMad": { "type": "integer", "minimum": 0, "maximum": 1000000 },
+                "maxCustomers": { "type": ["integer", "null"], "minimum": 1 },
+                "maxStores": { "type": ["integer", "null"], "minimum": 1 },
+                "features": {
+                  "type": "array",
+                  "maxItems": 8,
+                  "items": { "type": "string", "minLength": 1, "maxLength": 80 }
+                }
+              }
+            }
+          },
+          "trialDays": { "type": ["integer", "null"], "minimum": 0, "maximum": 365 },
+          "semiannualDiscountPercent": { "type": ["integer", "null"], "minimum": 0, "maximum": 90 },
+          "annualDiscountPercent": { "type": ["integer", "null"], "minimum": 0, "maximum": 90 }
+        }
       },
       "PublicStore": {
         "type": "object",

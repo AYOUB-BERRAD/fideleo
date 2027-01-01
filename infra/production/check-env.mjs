@@ -63,6 +63,8 @@ export function checkProductionEnvironment(environment) {
     warnings.push('Apple Wallet désactivé.');
   if (!value('LEGAL_COMPANY_NAME') || !value('LEGAL_CONTACT_EMAIL'))
     warnings.push('Pages légales sans éditeur ni contact : à remplir avant d’ouvrir au public.');
+  if (!value('FIDELEO_CONTACT_WHATSAPP'))
+    warnings.push('Aucun contact WhatsApp sur le site public.');
   if (!value('LEGAL_CNDP_NUMBER')) warnings.push('Aucun numéro CNDP affiché.');
   if (!value('BACKUP_KEY_FILE') || !value('BACKUP_DIRECTORY'))
     errors.push('BACKUP_KEY_FILE et BACKUP_DIRECTORY : la sauvegarde n’est pas réglée.');
