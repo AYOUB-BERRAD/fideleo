@@ -1157,6 +1157,13 @@ a {
 }
 
 .console-link,
+/* Un lien au milieu d'un texte doit se voir : la remise à zéro générale l'efface. */
+.business-screen :is(p, ol) a:not([class]) {
+  color: var(--color-link);
+  font-weight: 700;
+  text-decoration: underline;
+}
+
 .business-screen .console-link-button {
   background: none;
   border: 0;
