@@ -65,6 +65,8 @@ export interface WalletCardSource {
   holderDisplayName: string | null;
   brandColor: string;
   logoUrl: string | null;
+  /** Version de l'apparence choisie par le commerçant (FID-114), 0 pour celle par défaut. */
+  designVersion?: number;
   /**
    * Code opaque imprimé dans le QR de la carte (voir ADR-014). Connu seulement à l'émission :
    * null pour une mise à jour, qui ne touche alors pas au QR déjà enregistré chez le fournisseur.
@@ -105,9 +107,12 @@ export interface WalletCardContent {
   balanceValue: string;
   stamps: WalletCardStamps | null;
   nextRewardLabel: string | null;
+  /** Récompense affichée : son nom seul, ce qu'il reste à gagner et si elle est déjà prête. */
+  reward: { name: string; missingUnits: string; missingOne: boolean; ready: boolean } | null;
   holderDisplayName: string | null;
   brandColor: string;
   logoUrl: string | null;
+  designVersion: number;
   barcode: { format: 'QR_CODE'; value: string; alternateText: string } | null;
   /** Au plus `maximumWalletCardLocations` positions distinctes, arrondies à 6 décimales. */
   storeLocations: WalletCardLocation[];
@@ -135,6 +140,8 @@ export interface WalletCardArabicTexts {
 /** Textes fixes de la carte, en français, arabe (FID-90) et darija (FID-106). */
 export const walletCardLabels = Object.freeze({
   stamps: { fr: 'Carte', ar: 'البطاقة', ary: 'الكارط' },
+  rewardReady: { fr: 'Récompense prête', ar: 'المكافأة جاهزة', ary: 'الكادو واجد' },
+  missing: { fr: 'Encore', ar: 'المتبقي', ary: 'باقي ليك' },
   nextReward: { fr: 'Prochaine récompense', ar: 'المكافأة القادمة', ary: 'الكادو الجاي' },
   withdrawalCode: { fr: 'Code de retrait', ar: 'رمز الاستلام', ary: 'كود الكادو' },
   noWithdrawal: {
@@ -302,12 +309,22 @@ export function buildWalletCardContent(source: WalletCardSource): WalletCardCont
     balanceValue: formatUnits(available),
     stamps,
     nextRewardLabel,
+    reward:
+      reward === null || rewardName === null
+        ? null
+        : {
+            name: rewardName,
+            missingUnits: formatUnits(rewardAvailable ? 0n : reward.costUnits - available),
+            missingOne: reward.costUnits - available === 1n,
+            ready: rewardAvailable,
+          },
     holderDisplayName:
       source.holderDisplayName === null
         ? null
         : text(source.holderDisplayName, 'holderDisplayName', 40),
     brandColor: source.brandColor.toUpperCase(),
     logoUrl: source.logoUrl,
+    designVersion: source.designVersion ?? 0,
     barcode:
       source.cardCode === null
         ? null

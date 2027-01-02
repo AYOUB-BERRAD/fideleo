@@ -27,6 +27,7 @@ const pages = [
   `/join/${id}/sign-in`,
   `/join/${id}/carte`,
   '/join/callback',
+  `/images-carte/${id}/3/tampons-4-10.png`,
   '/caisse',
   '/caisse/activer',
 ];

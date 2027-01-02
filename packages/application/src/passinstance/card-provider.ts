@@ -1,5 +1,4 @@
 import {
-  walletCardLabels,
   type WalletCardCommand,
   type WalletCardContent,
   type WalletCardNotifyCommand,
@@ -7,6 +6,8 @@ import {
   type WalletCardSaveLinkResult,
   type WalletCardUpsertResult,
 } from '@fideleo/domain';
+import { readableTextColor } from '@fideleo/contracts';
+import { walletCardBalance, walletCardImages, walletCardSlots } from '../wallet-card-layout';
 
 /**
  * Adaptateur Apple Wallet via Passinstance (FID-91, ADR-014 §9).
@@ -35,6 +36,14 @@ export type PassinstanceFetch = (
   },
 ) => Promise<{ status: number; json(): Promise<unknown> }>;
 
+/**
+ * Passinstance n'affiche pas une valeur sans aucune lettre (« 3 ») : un caractère invisible
+ * (U+2060) la fait passer pour du texte.
+ */
+function displayed(value: string): string {
+  return value === '' || /\p{L}/u.test(value) ? value : `${value}\u2060`;
+}
+
 const requestTimeoutMs = 15_000;
 /** Lien d'ajout accepté : https chez Passinstance seulement. */
 const saveUrlPattern = /^https:\/\/(?:[A-Za-z0-9-]+\.)*passinstance\.com\/[^\s]*$/u;
@@ -57,51 +66,46 @@ export class PassinstanceCardProvider implements WalletCardProvider {
   constructor(
     private readonly config: PassinstanceConfig,
     private readonly fetch: PassinstanceFetch,
+    /** Origine publique des images de la carte, null si aucune n'est joignable. */
+    private readonly imageOrigin: string | null = null,
   ) {
     if (!/^https:\/\//u.test(config.apiUrl)) throw new Error('Passinstance API must use https.');
     if (config.apiKey.length === 0 || config.templateId.length === 0)
       throw new Error('Passinstance needs an API key and a template.');
   }
 
-  /** Attributs lus par le modèle Passinstance : textes français, puis arabes (FID-90). */
+  /** Attributs lus par le modèle « Carte Fideleoo » du studio Passinstance (ADR-026). */
   attributes(content: WalletCardContent): Record<string, string> {
-    const stamps = content.stamps
-      ? `${'●'.repeat(content.stamps.filled)}${'○'.repeat(
-          content.stamps.total - content.stamps.filled,
-        )}`
-      : '';
+    const slots = walletCardSlots(content);
+    // Les tampons sont dessinés sur le bandeau ; sans image, le solde s'affiche en chiffres.
+    const drawn = content.stamps !== null && this.imageOrigin !== null;
     return {
       merchantName: content.merchantName,
       programName: content.programName,
-      holderName: content.holderDisplayName ?? '',
-      balanceLabel: content.balanceLabel,
-      balanceLabelAr: content.arabic.balanceLabel,
-      // Passinstance n'affiche pas une valeur sans aucune lettre ni signe de texte (« 3 ») :
-      // un caractère invisible (U+2060) la fait passer pour du texte.
-      balanceValue: `${content.balanceValue}\u2060`,
-      stamps,
-      stampsLabel: walletCardLabels.stamps.fr,
-      stampsLabelAr: walletCardLabels.stamps.ar,
-      nextRewardLabel: walletCardLabels.nextReward.fr,
-      nextRewardLabelAr: walletCardLabels.nextReward.ar,
-      nextReward: content.nextRewardLabel ?? '',
-      nextRewardAr: content.arabic.nextRewardLabel ?? '',
-      withdrawalCodeLabel: walletCardLabels.withdrawalCode.fr,
-      withdrawalCodeLabelAr: walletCardLabels.withdrawalCode.ar,
-      // Toujours envoyé (vide hors récompense disponible) pour effacer un ancien code.
-      withdrawalCode: content.withdrawalCode ?? walletCardLabels.noWithdrawal.fr,
-      withdrawalCodeAr: content.withdrawalCode ?? walletCardLabels.noWithdrawal.ar,
+      headerLabel: content.balanceLabel,
+      headerValue: displayed(walletCardBalance(content)),
+      mainLabel: drawn ? '' : content.balanceLabel,
+      mainValue: drawn ? '' : displayed(content.balanceValue),
+      rewardLabel: slots.reward?.label.fr ?? '',
+      rewardName: displayed(slots.reward?.value.fr ?? ''),
+      extraLabel: slots.extra?.label.fr ?? '',
+      extraValue: displayed(slots.extra?.value.fr ?? ''),
       reviewUrl: content.reviewLink?.uri ?? '',
       reviewLabel: content.reviewLink?.label ?? '',
-      reviewLabelAr: content.reviewLink ? content.arabic.reviewLabel : '',
     };
   }
 
   /** Affichage de la carte : champs acceptés à la création comme à la modification. */
   updateBody(content: WalletCardContent): Record<string, unknown> {
+    const color = readableTextColor(content.brandColor);
+    const images = walletCardImages(this.imageOrigin, content);
     return {
       backgroundColor: content.brandColor,
-      foregroundColor: '#FFFFFF',
+      foregroundColor: color,
+      labelColor: color,
+      ...(images
+        ? { images: { logo: images.brand, icon: images.badge, strip: images.strip } }
+        : {}),
       attributes: this.attributes(content),
       // Notification « à proximité » (FID-84) : Apple accepte jusqu'à 10 positions.
       locations: content.storeLocations.map(({ latitude, longitude }) => ({
@@ -122,7 +126,6 @@ export class PassinstanceCardProvider implements WalletCardProvider {
       templateId: this.config.templateId,
       externalId: content.cardId,
       organizationName: content.merchantName,
-      labelColor: '#FFFFFF',
       attributes: { ...this.attributes(content), qrText: barcode.alternateText },
       barcodeValue: barcode.value,
       barcodeAltText: barcode.alternateText,
@@ -240,6 +243,7 @@ export class PassinstanceCardProvider implements WalletCardProvider {
 export function createPassinstanceCardProvider(
   config: PassinstanceConfig,
   fetchImplementation: PassinstanceFetch,
+  imageOrigin: string | null = null,
 ): PassinstanceCardProvider {
-  return new PassinstanceCardProvider(config, fetchImplementation);
+  return new PassinstanceCardProvider(config, fetchImplementation, imageOrigin);
 }

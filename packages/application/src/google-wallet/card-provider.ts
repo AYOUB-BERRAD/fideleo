@@ -1,6 +1,5 @@
 import { createSign } from 'node:crypto';
 import {
-  walletCardLabels,
   type WalletCardCommand,
   type WalletCardContent,
   type WalletCardNotifyCommand,
@@ -8,6 +7,7 @@ import {
   type WalletCardSaveLinkResult,
   type WalletCardUpsertResult,
 } from '@fideleo/domain';
+import { walletCardBalance, walletCardImages, walletCardSlots } from '../wallet-card-layout';
 
 /**
  * Texte français par défaut, avec sa traduction arabe (FID-90, ADR-022) : Google affiche celle
@@ -28,6 +28,10 @@ function localized(
     defaultValue: { language: 'fr', value: french },
     ...(translatedValues.length > 0 ? { translatedValues } : {}),
   };
+}
+
+function front(fieldPath: string) {
+  return { firstValue: { fields: [{ fieldPath }] } };
 }
 
 function localizedLabel({ fr, ar, ary }: { fr: string; ar: string; ary: string }) {
@@ -51,6 +55,8 @@ export interface GoogleWalletConfig {
   origins: readonly string[];
   /** Logo utilisé quand le commerce n'en a pas : `programLogo` est obligatoire chez Google. */
   defaultLogoUrl: string;
+  /** Origine publique des images de la carte (FID-114), absente si aucune n'est joignable. */
+  imageOrigin?: string | null;
 }
 
 /** Au-delà, l'émission n'attend plus Google : le lien complet, signé localement, prend le relais. */
@@ -85,6 +91,8 @@ export class GoogleWalletCardProvider implements WalletCardProvider {
    * les envois par carte et ne transmet que la dernière révision.
    */
   private readonly revisions = new Map<string, bigint>();
+  /** Dernière apparence envoyée par classe dans ce processus : la classe suit le commerçant. */
+  private readonly classes = new Map<string, string>();
 
   constructor(
     private readonly config: GoogleWalletConfig,
@@ -124,57 +132,52 @@ export class GoogleWalletCardProvider implements WalletCardProvider {
       reviewStatus: 'UNDER_REVIEW',
       countryCode: 'MA',
       programLogo: {
-        sourceUri: { uri: content.logoUrl ?? this.config.defaultLogoUrl },
+        sourceUri: {
+          uri: this.images(content)?.badge ?? content.logoUrl ?? this.config.defaultLogoUrl,
+        },
         contentDescription: {
           defaultValue: { language: 'fr', value: content.merchantName },
+        },
+      },
+      classTemplateInfo: {
+        cardTemplateOverride: {
+          cardRowTemplateInfos: [
+            {
+              twoItems: {
+                startItem: front('object.loyaltyPoints.balance'),
+                endItem: front("object.textModulesData['extra']"),
+              },
+            },
+            { oneItem: { item: front("object.textModulesData['reward']") } },
+          ],
         },
       },
     };
   }
 
+  private images(content: WalletCardContent) {
+    return walletCardImages(this.config.imageOrigin ?? null, content);
+  }
+
   loyaltyObject(content: WalletCardContent): Record<string, unknown> {
     const { arabic, darija } = content;
-    const textModulesData = [
-      ...(content.stamps
+    const slots = walletCardSlots(content);
+    // Un emplacement vide n'est pas envoyé : la liste remplace l'ancienne à chaque mise à jour.
+    const textModulesData = (['reward', 'extra'] as const).flatMap((id) => {
+      const slot = slots[id];
+      return slot
         ? [
             {
-              id: 'stamps',
-              header: walletCardLabels.stamps.fr,
-              localizedHeader: localizedLabel(walletCardLabels.stamps),
-              body: `${'●'.repeat(content.stamps.filled)}${'○'.repeat(
-                content.stamps.total - content.stamps.filled,
-              )}`,
+              id,
+              header: slot.label.fr,
+              localizedHeader: localizedLabel(slot.label),
+              body: slot.value.fr,
+              localizedBody: localizedLabel(slot.value),
             },
           ]
-        : []),
-      ...(content.nextRewardLabel
-        ? [
-            {
-              id: 'next_reward',
-              header: walletCardLabels.nextReward.fr,
-              localizedHeader: localizedLabel(walletCardLabels.nextReward),
-              body: content.nextRewardLabel,
-              localizedBody: localized(
-                content.nextRewardLabel,
-                arabic.nextRewardLabel,
-                darija.nextRewardLabel,
-              ),
-            },
-          ]
-        : []),
-      // Toujours présent (vide hors récompense disponible) pour effacer un ancien code au PATCH.
-      {
-        id: 'withdrawal_code',
-        header: walletCardLabels.withdrawalCode.fr,
-        localizedHeader: localizedLabel(walletCardLabels.withdrawalCode),
-        body: content.withdrawalCode ?? walletCardLabels.noWithdrawal.fr,
-        ...(content.withdrawalCode
-          ? {}
-          : {
-              localizedBody: localizedLabel(walletCardLabels.noWithdrawal),
-            }),
-      },
-    ];
+        : [];
+    });
+    const images = this.images(content);
     return {
       id: this.objectId(content),
       classId: this.classId(content),
@@ -183,8 +186,9 @@ export class GoogleWalletCardProvider implements WalletCardProvider {
       loyaltyPoints: {
         label: content.balanceLabel,
         localizedLabel: localized(content.balanceLabel, arabic.balanceLabel, darija.balanceLabel),
-        balance: { string: content.balanceValue },
+        balance: { string: walletCardBalance(content) },
       },
+      ...(images ? { heroImage: { sourceUri: { uri: images.hero } } } : {}),
       // Sans code connu (mise à jour), le QR déjà enregistré chez Google reste inchangé.
       ...(content.barcode
         ? {
@@ -292,6 +296,8 @@ export class GoogleWalletCardProvider implements WalletCardProvider {
       this.loyaltyClass(content),
     );
     if (!accepted(createdClass) && createdClass.status !== 409) return false;
+    if (accepted(createdClass)) this.rememberClass(content);
+    else await this.refreshClass(content, transport);
     const createdObject = await transport.request(
       'POST',
       '/walletobjects/v1/loyaltyObject',
@@ -299,6 +305,26 @@ export class GoogleWalletCardProvider implements WalletCardProvider {
     );
     // 409 : carte déjà créée par un envoi précédent, la synchronisation la tient à jour.
     return accepted(createdObject) || createdObject.status === 409;
+  }
+
+  private rememberClass(content: WalletCardContent): void {
+    this.classes.set(this.classId(content), JSON.stringify(this.loyaltyClass(content)));
+  }
+
+  /** Nom, couleur et logo vivent sur la classe : elle est mise à jour quand ils changent. */
+  private async refreshClass(
+    content: WalletCardContent,
+    transport: GoogleWalletTransport,
+  ): Promise<GoogleWalletResponse | null> {
+    const body = this.loyaltyClass(content);
+    if (this.classes.get(this.classId(content)) === JSON.stringify(body)) return null;
+    const response = await transport.request(
+      'PATCH',
+      `/walletobjects/v1/loyaltyClass/${encodeURIComponent(this.classId(content))}`,
+      body,
+    );
+    if (response.status >= 200 && response.status < 300) this.rememberClass(content);
+    return response;
   }
 
   async upsert(command: WalletCardCommand): Promise<WalletCardUpsertResult> {
@@ -311,6 +337,11 @@ export class GoogleWalletCardProvider implements WalletCardProvider {
       return { outcome: 'REJECTED', retryable: false, code: 'WALLET_CARD_STALE_REVISION' };
     this.revisions.set(objectId, command.revision);
     try {
+      const refreshed = await this.refreshClass(content, this.transport);
+      // Google indisponible : on réessaiera. Un refus définitif (image illisible, classe pas encore
+      // créée) ne doit jamais bloquer le solde du client ; la classe est retentée au passage suivant.
+      const pending = refreshed && this.outcome(refreshed.status, objectId);
+      if (pending?.outcome === 'REJECTED' && pending.retryable) return pending;
       const patched = await this.transport.request(
         'PATCH',
         `/walletobjects/v1/loyaltyObject/${encodeURIComponent(objectId)}`,

@@ -6,323 +6,309 @@
   },
   "servers": [{ "url": "/v1" }],
   "paths": {
-"/tenants/{tenantId}/stores/{storeId}/terminals": {
-  "parameters": [
-    {
-      "name": "tenantId",
-      "in": "path",
-      "required": true,
-      "schema": {
-        "type": "string",
-        "format": "uuid"
-      }
-    },
-    {
-      "name": "storeId",
-      "in": "path",
-      "required": true,
-      "schema": {
-        "type": "string",
-        "format": "uuid"
-      }
-    }
-  ],
-  "post": {
-    "operationId": "createStoreTerminal",
-    "summary": "Crée une caisse de magasin et renvoie une seule fois son lien et son code d'activation",
-    "description": "Session Staff revalidée. FID-80, ADR-015 (proposé). Requiert staff.manage (OWNER) ; une caisse n'a jamais ce droit. La caisse agit ensuite comme un CASHIER limité à ce magasin. Lien (jeton 256 bits) et code (8 caractères, 40 bits) valent 24 h, à usage unique, et ne sont stockés que hachés.",
-    "security": [
-      {
-        "workOsBearer": []
-      }
-    ],
-    "x-fideleo-audience": "staff",
-    "requestBody": {
-      "required": true,
-      "content": {
-        "application/json": {
+    "/tenants/{tenantId}/stores/{storeId}/terminals": {
+      "parameters": [
+        {
+          "name": "tenantId",
+          "in": "path",
+          "required": true,
           "schema": {
-            "$ref": "#/components/schemas/CreateStoreTerminalRequest"
+            "type": "string",
+            "format": "uuid"
           }
-        }
-      }
-    },
-    "responses": {
-      "201": {
-        "description": "Caisse en attente d'activation",
-        "content": {
-          "application/json": {
-            "schema": {
-              "$ref": "#/components/schemas/CreatedStoreTerminal"
-            }
-          }
-        }
-      },
-      "401": {
-        "$ref": "#/components/responses/AuthenticationProblem"
-      },
-      "403": {
-        "description": "Staff sans staff.manage, caisse ou autre tenant",
-        "x-fideleo-error-codes": [
-          "STAFF_ACCESS_DENIED",
-          "STAFF_IDENTITY_REVOKED",
-          "STAFF_MEMBERSHIP_REVOKED",
-          "STAFF_SCOPE_REQUIRED",
-          "STAFF_STATE_INVALID",
-          "STAFF_STORE_FORBIDDEN",
-          "STORE_TERMINAL_SCOPE_INVALID"
-        ],
-        "content": {
-          "application/problem+json": {
-            "schema": {
-              "$ref": "#/components/schemas/Problem"
-            }
-          }
-        }
-      },
-      "409": {
-        "description": "Magasin inactif ou d'un autre tenant",
-        "x-fideleo-error-codes": [
-          "STORE_TERMINAL_STORE_INACTIVE"
-        ],
-        "content": {
-          "application/problem+json": {
-            "schema": {
-              "$ref": "#/components/schemas/Problem"
-            }
-          }
-        }
-      },
-      "422": {
-        "description": "Libellé ou portée invalide",
-        "x-fideleo-error-codes": [
-          "VALIDATION_FAILED"
-        ],
-        "content": {
-          "application/problem+json": {
-            "schema": {
-              "$ref": "#/components/schemas/Problem"
-            }
-          }
-        }
-      },
-      "503": {
-        "$ref": "#/components/responses/IdentityProviderProblem"
-      }
-    }
-  },
-  "get": {
-    "operationId": "listStoreTerminals",
-    "summary": "Liste les caisses d'un magasin, sans aucun secret",
-    "description": "Au plus 200 caisses, les plus récentes d'abord. Une caisse en attente dont l'échéance est passée apparaît EXPIRED. FID-80, ADR-015 (proposé). Requiert staff.manage (OWNER) ; une caisse n'a jamais ce droit.",
-    "security": [
-      {
-        "workOsBearer": []
-      }
-    ],
-    "x-fideleo-audience": "staff",
-    "responses": {
-      "200": {
-        "description": "Caisses du magasin",
-        "content": {
-          "application/json": {
-            "schema": {
-              "$ref": "#/components/schemas/StoreTerminalList"
-            }
-          }
-        }
-      },
-      "401": {
-        "$ref": "#/components/responses/AuthenticationProblem"
-      },
-      "403": {
-        "description": "Staff sans staff.manage, caisse ou autre tenant",
-        "x-fideleo-error-codes": [
-          "STAFF_ACCESS_DENIED",
-          "STAFF_IDENTITY_REVOKED",
-          "STAFF_MEMBERSHIP_REVOKED",
-          "STAFF_SCOPE_REQUIRED",
-          "STAFF_STATE_INVALID",
-          "STAFF_STORE_FORBIDDEN",
-          "STORE_TERMINAL_SCOPE_INVALID"
-        ],
-        "content": {
-          "application/problem+json": {
-            "schema": {
-              "$ref": "#/components/schemas/Problem"
-            }
-          }
-        }
-      },
-      "422": {
-        "description": "Portée invalide",
-        "x-fideleo-error-codes": [
-          "VALIDATION_FAILED"
-        ],
-        "content": {
-          "application/problem+json": {
-            "schema": {
-              "$ref": "#/components/schemas/Problem"
-            }
-          }
-        }
-      }
-    }
-  }
-},
-"/tenants/{tenantId}/store-terminals/{terminalId}/revocation": {
-  "parameters": [
-    {
-      "name": "tenantId",
-      "in": "path",
-      "required": true,
-      "schema": {
-        "type": "string",
-        "format": "uuid"
-      }
-    },
-    {
-      "name": "terminalId",
-      "in": "path",
-      "required": true,
-      "schema": {
-        "type": "string",
-        "format": "uuid"
-      }
-    }
-  ],
-  "post": {
-    "operationId": "revokeStoreTerminal",
-    "summary": "Révoque une caisse : elle perd l'accès dès la requête suivante",
-    "description": "Session Staff revalidée. Idempotent : revoked=false si la caisse l'était déjà. FID-80, ADR-015 (proposé). Requiert staff.manage (OWNER) ; une caisse n'a jamais ce droit.",
-    "security": [
-      {
-        "workOsBearer": []
-      }
-    ],
-    "x-fideleo-audience": "staff",
-    "responses": {
-      "200": {
-        "description": "Révocation appliquée ou déjà faite",
-        "content": {
-          "application/json": {
-            "schema": {
-              "$ref": "#/components/schemas/StoreTerminalRevocation"
-            }
-          }
-        }
-      },
-      "401": {
-        "$ref": "#/components/responses/AuthenticationProblem"
-      },
-      "403": {
-        "description": "Staff sans staff.manage, caisse ou autre tenant",
-        "x-fideleo-error-codes": [
-          "STAFF_ACCESS_DENIED",
-          "STAFF_IDENTITY_REVOKED",
-          "STAFF_MEMBERSHIP_REVOKED",
-          "STAFF_SCOPE_REQUIRED",
-          "STAFF_STATE_INVALID",
-          "STAFF_STORE_FORBIDDEN",
-          "STORE_TERMINAL_SCOPE_INVALID"
-        ],
-        "content": {
-          "application/problem+json": {
-            "schema": {
-              "$ref": "#/components/schemas/Problem"
-            }
-          }
-        }
-      },
-      "404": {
-        "description": "Caisse absente de ce tenant",
-        "x-fideleo-error-codes": [
-          "STORE_TERMINAL_NOT_FOUND"
-        ],
-        "content": {
-          "application/problem+json": {
-            "schema": {
-              "$ref": "#/components/schemas/Problem"
-            }
-          }
-        }
-      },
-      "422": {
-        "description": "Portée invalide",
-        "x-fideleo-error-codes": [
-          "VALIDATION_FAILED"
-        ],
-        "content": {
-          "application/problem+json": {
-            "schema": {
-              "$ref": "#/components/schemas/Problem"
-            }
-          }
-        }
-      },
-      "503": {
-        "$ref": "#/components/responses/IdentityProviderProblem"
-      }
-    }
-  }
-},
-"/terminal-activations": {
-  "post": {
-    "operationId": "activateStoreTerminal",
-    "summary": "Active une caisse sur l'appareil avec le jeton du lien ou le code",
-    "description": "Route publique (FID-80, ADR-015 proposé). Exactement un des deux champs. Le lien et le code sont consommés ensemble ; jeton expiré, déjà utilisé, révoqué ou inconnu partagent la même erreur. Renvoie une seule fois l'identifiant de caisse `fdt_…`, à envoyer ensuite en `Authorization: Bearer` sur les routes Staff.",
-    "security": [],
-    "x-fideleo-public": true,
-    "requestBody": {
-      "required": true,
-      "content": {
-        "application/json": {
+        },
+        {
+          "name": "storeId",
+          "in": "path",
+          "required": true,
           "schema": {
-            "$ref": "#/components/schemas/StoreTerminalActivationRequest"
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "createStoreTerminal",
+        "summary": "Crée une caisse de magasin et renvoie une seule fois son lien et son code d'activation",
+        "description": "Session Staff revalidée. FID-80, ADR-015 (proposé). Requiert staff.manage (OWNER) ; une caisse n'a jamais ce droit. La caisse agit ensuite comme un CASHIER limité à ce magasin. Lien (jeton 256 bits) et code (8 caractères, 40 bits) valent 24 h, à usage unique, et ne sont stockés que hachés.",
+        "security": [
+          {
+            "workOsBearer": []
+          }
+        ],
+        "x-fideleo-audience": "staff",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateStoreTerminalRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Caisse en attente d'activation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedStoreTerminal"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationProblem"
+          },
+          "403": {
+            "description": "Staff sans staff.manage, caisse ou autre tenant",
+            "x-fideleo-error-codes": [
+              "STAFF_ACCESS_DENIED",
+              "STAFF_IDENTITY_REVOKED",
+              "STAFF_MEMBERSHIP_REVOKED",
+              "STAFF_SCOPE_REQUIRED",
+              "STAFF_STATE_INVALID",
+              "STAFF_STORE_FORBIDDEN",
+              "STORE_TERMINAL_SCOPE_INVALID"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Magasin inactif ou d'un autre tenant",
+            "x-fideleo-error-codes": ["STORE_TERMINAL_STORE_INACTIVE"],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Libellé ou portée invalide",
+            "x-fideleo-error-codes": ["VALIDATION_FAILED"],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "$ref": "#/components/responses/IdentityProviderProblem"
+          }
+        }
+      },
+      "get": {
+        "operationId": "listStoreTerminals",
+        "summary": "Liste les caisses d'un magasin, sans aucun secret",
+        "description": "Au plus 200 caisses, les plus récentes d'abord. Une caisse en attente dont l'échéance est passée apparaît EXPIRED. FID-80, ADR-015 (proposé). Requiert staff.manage (OWNER) ; une caisse n'a jamais ce droit.",
+        "security": [
+          {
+            "workOsBearer": []
+          }
+        ],
+        "x-fideleo-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Caisses du magasin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreTerminalList"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationProblem"
+          },
+          "403": {
+            "description": "Staff sans staff.manage, caisse ou autre tenant",
+            "x-fideleo-error-codes": [
+              "STAFF_ACCESS_DENIED",
+              "STAFF_IDENTITY_REVOKED",
+              "STAFF_MEMBERSHIP_REVOKED",
+              "STAFF_SCOPE_REQUIRED",
+              "STAFF_STATE_INVALID",
+              "STAFF_STORE_FORBIDDEN",
+              "STORE_TERMINAL_SCOPE_INVALID"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Portée invalide",
+            "x-fideleo-error-codes": ["VALIDATION_FAILED"],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         }
       }
     },
-    "responses": {
-      "200": {
-        "description": "Caisse active",
-        "content": {
-          "application/json": {
-            "schema": {
-              "$ref": "#/components/schemas/StoreTerminalActivation"
-            }
+    "/tenants/{tenantId}/store-terminals/{terminalId}/revocation": {
+      "parameters": [
+        {
+          "name": "tenantId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "terminalId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
           }
         }
-      },
-      "409": {
-        "description": "Lien ou code inutilisable",
-        "x-fideleo-error-codes": [
-          "STORE_TERMINAL_ACTIVATION_INVALID"
+      ],
+      "post": {
+        "operationId": "revokeStoreTerminal",
+        "summary": "Révoque une caisse : elle perd l'accès dès la requête suivante",
+        "description": "Session Staff revalidée. Idempotent : revoked=false si la caisse l'était déjà. FID-80, ADR-015 (proposé). Requiert staff.manage (OWNER) ; une caisse n'a jamais ce droit.",
+        "security": [
+          {
+            "workOsBearer": []
+          }
         ],
-        "content": {
-          "application/problem+json": {
-            "schema": {
-              "$ref": "#/components/schemas/Problem"
+        "x-fideleo-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Révocation appliquée ou déjà faite",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreTerminalRevocation"
+                }
+              }
             }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationProblem"
+          },
+          "403": {
+            "description": "Staff sans staff.manage, caisse ou autre tenant",
+            "x-fideleo-error-codes": [
+              "STAFF_ACCESS_DENIED",
+              "STAFF_IDENTITY_REVOKED",
+              "STAFF_MEMBERSHIP_REVOKED",
+              "STAFF_SCOPE_REQUIRED",
+              "STAFF_STATE_INVALID",
+              "STAFF_STORE_FORBIDDEN",
+              "STORE_TERMINAL_SCOPE_INVALID"
+            ],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Caisse absente de ce tenant",
+            "x-fideleo-error-codes": ["STORE_TERMINAL_NOT_FOUND"],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Portée invalide",
+            "x-fideleo-error-codes": ["VALIDATION_FAILED"],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "$ref": "#/components/responses/IdentityProviderProblem"
           }
         }
-      },
-      "422": {
-        "description": "Requête mal formée",
-        "x-fideleo-error-codes": [
-          "VALIDATION_FAILED"
-        ],
-        "content": {
-          "application/problem+json": {
-            "schema": {
-              "$ref": "#/components/schemas/Problem"
+      }
+    },
+    "/terminal-activations": {
+      "post": {
+        "operationId": "activateStoreTerminal",
+        "summary": "Active une caisse sur l'appareil avec le jeton du lien ou le code",
+        "description": "Route publique (FID-80, ADR-015 proposé). Exactement un des deux champs. Le lien et le code sont consommés ensemble ; jeton expiré, déjà utilisé, révoqué ou inconnu partagent la même erreur. Renvoie une seule fois l'identifiant de caisse `fdt_…`, à envoyer ensuite en `Authorization: Bearer` sur les routes Staff.",
+        "security": [],
+        "x-fideleo-public": true,
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StoreTerminalActivationRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Caisse active",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreTerminalActivation"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Lien ou code inutilisable",
+            "x-fideleo-error-codes": ["STORE_TERMINAL_ACTIVATION_INVALID"],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Requête mal formée",
+            "x-fideleo-error-codes": ["VALIDATION_FAILED"],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
             }
           }
         }
       }
-    }
-  }
-},
+    },
     "/health/live": {
       "parameters": [
         { "$ref": "#/components/parameters/RequestId" },
@@ -762,12 +748,16 @@
           "409": {
             "description": "Identifiant d'enseigne déjà utilisé, réessayer",
             "x-fideleo-error-codes": ["TENANT_SLUG_CONFLICT"],
-            "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
           },
           "422": {
             "description": "Payload invalide",
             "x-fideleo-error-codes": ["VALIDATION_FAILED"],
-            "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
           }
         }
       }
@@ -789,7 +779,9 @@
           "403": {
             "description": "Session hors liste blanche superadmin",
             "x-fideleo-error-codes": ["PLATFORM_ACCESS_DENIED"],
-            "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
           }
         }
       }
@@ -811,7 +803,9 @@
           "403": {
             "description": "Session hors liste blanche superadmin",
             "x-fideleo-error-codes": ["PLATFORM_ACCESS_DENIED"],
-            "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
           }
         }
       }
@@ -833,7 +827,9 @@
           "403": {
             "description": "Session hors liste blanche superadmin",
             "x-fideleo-error-codes": ["PLATFORM_ACCESS_DENIED"],
-            "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
           }
         }
       }
@@ -845,25 +841,36 @@
         "description": "FID-83, ADR-017 proposé. Réservé aux sessions Staff WorkOS listées dans FIDELEO_PLATFORM_OPERATORS. Aucune donnée personnelle de client.",
         "security": [{ "workOsBearer": [] }],
         "parameters": [
-          { "name": "tenantId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+          {
+            "name": "tenantId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
         ],
         "responses": {
           "200": {
             "description": "Abonnement",
             "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/MerchantSubscription" } }
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/MerchantSubscription" }
+              }
             }
           },
           "401": { "$ref": "#/components/responses/AuthenticationProblem" },
           "403": {
             "description": "Session hors liste blanche superadmin",
             "x-fideleo-error-codes": ["PLATFORM_ACCESS_DENIED"],
-            "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
           },
           "404": {
             "description": "Commerce, offre ou règlement introuvable",
             "x-fideleo-error-codes": ["PLATFORM_NOT_FOUND"],
-            "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
           }
         }
       },
@@ -873,39 +880,58 @@
         "description": "FID-83, ADR-017 proposé. Réservé aux sessions Staff WorkOS listées dans FIDELEO_PLATFORM_OPERATORS. Aucune donnée personnelle de client.",
         "security": [{ "workOsBearer": [] }],
         "parameters": [
-          { "name": "tenantId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+          {
+            "name": "tenantId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
         ],
         "requestBody": {
           "required": true,
-          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AssignSubscriptionRequest" } } }
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/AssignSubscriptionRequest" }
+            }
+          }
         },
         "responses": {
           "200": {
             "description": "Abonnement",
             "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/MerchantSubscription" } }
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/MerchantSubscription" }
+              }
             }
           },
           "401": { "$ref": "#/components/responses/AuthenticationProblem" },
           "403": {
             "description": "Session hors liste blanche superadmin",
             "x-fideleo-error-codes": ["PLATFORM_ACCESS_DENIED"],
-            "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
           },
           "404": {
             "description": "Commerce, offre ou règlement introuvable",
             "x-fideleo-error-codes": ["PLATFORM_NOT_FOUND"],
-            "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
           },
           "409": {
             "description": "Version périmée ou règlement déjà annulé",
             "x-fideleo-error-codes": ["PLATFORM_VERSION_CONFLICT"],
-            "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
           },
           "422": {
             "description": "Payload invalide",
             "x-fideleo-error-codes": ["VALIDATION_FAILED"],
-            "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
           }
         }
       }
@@ -917,34 +943,51 @@
         "description": "FID-83, ADR-017 proposé. Réservé aux sessions Staff WorkOS listées dans FIDELEO_PLATFORM_OPERATORS. Aucune donnée personnelle de client.",
         "security": [{ "workOsBearer": [] }],
         "parameters": [
-          { "name": "tenantId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+          {
+            "name": "tenantId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
         ],
         "requestBody": {
           "required": true,
-          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RecordSubscriptionPaymentRequest" } } }
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/RecordSubscriptionPaymentRequest" }
+            }
+          }
         },
         "responses": {
           "201": {
             "description": "Règlement enregistré",
             "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/MerchantSubscription" } }
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/MerchantSubscription" }
+              }
             }
           },
           "401": { "$ref": "#/components/responses/AuthenticationProblem" },
           "403": {
             "description": "Session hors liste blanche superadmin",
             "x-fideleo-error-codes": ["PLATFORM_ACCESS_DENIED"],
-            "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
           },
           "404": {
             "description": "Commerce, offre ou règlement introuvable",
             "x-fideleo-error-codes": ["PLATFORM_NOT_FOUND"],
-            "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
           },
           "422": {
             "description": "Payload invalide",
             "x-fideleo-error-codes": ["VALIDATION_FAILED"],
-            "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
           }
         }
       }
@@ -956,31 +999,49 @@
         "description": "FID-83, ADR-017 proposé. Réservé aux sessions Staff WorkOS listées dans FIDELEO_PLATFORM_OPERATORS. Aucune donnée personnelle de client.",
         "security": [{ "workOsBearer": [] }],
         "parameters": [
-          { "name": "tenantId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
-          { "name": "paymentId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+          {
+            "name": "tenantId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "paymentId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
         ],
         "responses": {
           "200": {
             "description": "Règlement annulé",
             "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/MerchantSubscription" } }
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/MerchantSubscription" }
+              }
             }
           },
           "401": { "$ref": "#/components/responses/AuthenticationProblem" },
           "403": {
             "description": "Session hors liste blanche superadmin",
             "x-fideleo-error-codes": ["PLATFORM_ACCESS_DENIED"],
-            "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
           },
           "404": {
             "description": "Commerce, offre ou règlement introuvable",
             "x-fideleo-error-codes": ["PLATFORM_NOT_FOUND"],
-            "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
           },
           "409": {
             "description": "Version périmée ou règlement déjà annulé",
             "x-fideleo-error-codes": ["PLATFORM_VERSION_CONFLICT"],
-            "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
           }
         }
       }
@@ -1002,7 +1063,9 @@
           "403": {
             "description": "Session hors liste blanche superadmin",
             "x-fideleo-error-codes": ["PLATFORM_ACCESS_DENIED"],
-            "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
           }
         }
       }
@@ -1015,7 +1078,11 @@
         "security": [{ "workOsBearer": [] }],
         "requestBody": {
           "required": true,
-          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateSubscriptionPlanRequest" } } }
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CreateSubscriptionPlanRequest" }
+            }
+          }
         },
         "responses": {
           "201": {
@@ -1028,12 +1095,16 @@
           "403": {
             "description": "Session hors liste blanche superadmin",
             "x-fideleo-error-codes": ["PLATFORM_ACCESS_DENIED"],
-            "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
           },
           "422": {
             "description": "Payload invalide",
             "x-fideleo-error-codes": ["VALIDATION_FAILED"],
-            "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
           }
         }
       }
@@ -1045,11 +1116,20 @@
         "description": "FID-83, ADR-017 proposé. Réservé aux sessions Staff WorkOS listées dans FIDELEO_PLATFORM_OPERATORS. Aucune donnée personnelle de client.",
         "security": [{ "workOsBearer": [] }],
         "parameters": [
-          { "name": "planId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+          {
+            "name": "planId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
         ],
         "requestBody": {
           "required": true,
-          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UpdateSubscriptionPlanRequest" } } }
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/UpdateSubscriptionPlanRequest" }
+            }
+          }
         },
         "responses": {
           "200": {
@@ -1062,22 +1142,30 @@
           "403": {
             "description": "Session hors liste blanche superadmin",
             "x-fideleo-error-codes": ["PLATFORM_ACCESS_DENIED"],
-            "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
           },
           "404": {
             "description": "Commerce, offre ou règlement introuvable",
             "x-fideleo-error-codes": ["PLATFORM_NOT_FOUND"],
-            "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
           },
           "409": {
             "description": "Version périmée ou règlement déjà annulé",
             "x-fideleo-error-codes": ["PLATFORM_VERSION_CONFLICT"],
-            "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
           },
           "422": {
             "description": "Payload invalide",
             "x-fideleo-error-codes": ["VALIDATION_FAILED"],
-            "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
           }
         }
       }
@@ -1090,30 +1178,42 @@
         "security": [{ "workOsBearer": [] }],
         "requestBody": {
           "required": true,
-          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UpdateSubscriptionSettingsRequest" } } }
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/UpdateSubscriptionSettingsRequest" }
+            }
+          }
         },
         "responses": {
           "200": {
             "description": "Réglages modifiés",
             "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/SubscriptionSettings" } }
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SubscriptionSettings" }
+              }
             }
           },
           "401": { "$ref": "#/components/responses/AuthenticationProblem" },
           "403": {
             "description": "Session hors liste blanche superadmin",
             "x-fideleo-error-codes": ["PLATFORM_ACCESS_DENIED"],
-            "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
           },
           "409": {
             "description": "Version périmée ou règlement déjà annulé",
             "x-fideleo-error-codes": ["PLATFORM_VERSION_CONFLICT"],
-            "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
           },
           "422": {
             "description": "Payload invalide",
             "x-fideleo-error-codes": ["VALIDATION_FAILED"],
-            "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+            "content": {
+              "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } }
+            }
           }
         }
       }
@@ -1839,11 +1939,7 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "enum": [
-                "ACTIVE",
-                "SUSPENDED",
-                "CLOSED"
-              ]
+              "enum": ["ACTIVE", "SUSPENDED", "CLOSED"]
             }
           },
           {
@@ -1884,9 +1980,7 @@
           },
           "404": {
             "description": "Erreur Customer 360",
-            "x-fideleo-error-codes": [
-              "CUSTOMER_360_NOT_FOUND"
-            ],
+            "x-fideleo-error-codes": ["CUSTOMER_360_NOT_FOUND"],
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1897,10 +1991,7 @@
           },
           "422": {
             "description": "Erreur Customer 360",
-            "x-fideleo-error-codes": [
-              "CUSTOMER_360_INVALID",
-              "VALIDATION_FAILED"
-            ],
+            "x-fideleo-error-codes": ["CUSTOMER_360_INVALID", "VALIDATION_FAILED"],
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3958,6 +4049,138 @@
         }
       }
     },
+    "/tenants/{tenantId}/wallet-card-design": {
+      "get": {
+        "operationId": "getWalletCardDesign",
+        "summary": "Apparence de la carte Wallet du commerce (FID-114)",
+        "description": "Audience Staff. Requiert stores.manage avec un accès tous magasins (ADR-026). Aucune donnée de client.",
+        "security": [
+          {
+            "workOsBearer": []
+          }
+        ],
+        "x-fideleo-audience": "staff",
+        "x-fideleo-permission": "stores.manage",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Apparence actuelle",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WalletCardDesignState"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationProblem"
+          },
+          "403": {
+            "$ref": "#/components/responses/AuthorizationProblem"
+          },
+          "404": {
+            "description": "Commerce introuvable",
+            "x-fideleo-error-codes": ["TENANT_NOT_FOUND"],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Paramètres invalides",
+            "x-fideleo-error-codes": ["VALIDATION_FAILED"],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "$ref": "#/components/responses/IdentityProviderProblem"
+          }
+        }
+      },
+      "put": {
+        "operationId": "updateWalletCardDesign",
+        "summary": "Enregistre l'apparence de la carte Wallet du commerce (FID-114)",
+        "description": "Audience Staff. Requiert stores.manage avec un accès tous magasins (ADR-026). Aucune donnée de client.",
+        "security": [
+          {
+            "workOsBearer": []
+          }
+        ],
+        "x-fideleo-audience": "staff",
+        "x-fideleo-permission": "stores.manage",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WalletCardDesignUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Apparence actuelle",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WalletCardDesignState"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AuthenticationProblem"
+          },
+          "403": {
+            "$ref": "#/components/responses/AuthorizationProblem"
+          },
+          "404": {
+            "description": "Commerce introuvable",
+            "x-fideleo-error-codes": ["TENANT_NOT_FOUND"],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Réglages invalides",
+            "x-fideleo-error-codes": ["VALIDATION_FAILED"],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "$ref": "#/components/responses/IdentityProviderProblem"
+          }
+        }
+      }
+    },
     "/tenants/{tenantId}/wallet-reminders": {
       "get": {
         "operationId": "getWalletReminders",
@@ -4034,15 +4257,23 @@
         "security": [{ "workOsBearer": [] }],
         "x-fideleo-audience": "staff",
         "x-fideleo-permission": "memberships.manage",
-        "parameters": [{ "$ref": "#/components/parameters/TenantId" }, {
+        "parameters": [
+          { "$ref": "#/components/parameters/TenantId" },
+          {
             "name": "status",
             "in": "query",
-            "schema": { "type": "string", "enum": ["PENDING", "INVITED", "OPTED_OUT"], "default": "PENDING" }
-          }, {
+            "schema": {
+              "type": "string",
+              "enum": ["PENDING", "INVITED", "OPTED_OUT"],
+              "default": "PENDING"
+            }
+          },
+          {
             "name": "cursor",
             "in": "query",
             "schema": { "type": "string", "pattern": "^[0-9]{1,18}$" }
-          }],
+          }
+        ],
         "responses": {
           "200": {
             "description": "Page de contacts",
@@ -4097,14 +4328,18 @@
         "requestBody": {
           "required": true,
           "content": {
-            "application/json": { "schema": { "$ref": "#/components/schemas/CustomerContactImportRequest" } }
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CustomerContactImportRequest" }
+            }
           }
         },
         "responses": {
           "201": {
             "description": "Bilan de l’import",
             "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/CustomerContactImportResult" } }
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CustomerContactImportResult" }
+              }
             }
           },
           "401": { "$ref": "#/components/responses/AuthenticationProblem" },
@@ -4135,16 +4370,21 @@
         "security": [{ "workOsBearer": [] }],
         "x-fideleo-audience": "staff",
         "x-fideleo-permission": "memberships.manage",
-        "parameters": [{ "$ref": "#/components/parameters/TenantId" }, {
+        "parameters": [
+          { "$ref": "#/components/parameters/TenantId" },
+          {
             "name": "contactId",
             "in": "path",
             "required": true,
             "schema": { "type": "string", "format": "uuid" }
-          }],
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
-            "application/json": { "schema": { "$ref": "#/components/schemas/CustomerContactUpdateRequest" } }
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CustomerContactUpdateRequest" }
+            }
           }
         },
         "responses": {
@@ -4187,12 +4427,15 @@
         "security": [{ "workOsBearer": [] }],
         "x-fideleo-audience": "staff",
         "x-fideleo-permission": "memberships.manage",
-        "parameters": [{ "$ref": "#/components/parameters/TenantId" }, {
+        "parameters": [
+          { "$ref": "#/components/parameters/TenantId" },
+          {
             "name": "contactId",
             "in": "path",
             "required": true,
             "schema": { "type": "string", "format": "uuid" }
-          }],
+          }
+        ],
         "responses": {
           "204": { "description": "Contact supprimé" },
           "401": { "$ref": "#/components/responses/AuthenticationProblem" },
@@ -4839,9 +5082,7 @@
           },
           "404": {
             "description": "Erreur Customer 360",
-            "x-fideleo-error-codes": [
-              "CUSTOMER_360_NOT_FOUND"
-            ],
+            "x-fideleo-error-codes": ["CUSTOMER_360_NOT_FOUND"],
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4852,10 +5093,7 @@
           },
           "422": {
             "description": "Erreur Customer 360",
-            "x-fideleo-error-codes": [
-              "CUSTOMER_360_INVALID",
-              "VALIDATION_FAILED"
-            ],
+            "x-fideleo-error-codes": ["CUSTOMER_360_INVALID", "VALIDATION_FAILED"],
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4935,9 +5173,7 @@
           },
           "404": {
             "description": "Erreur Customer 360",
-            "x-fideleo-error-codes": [
-              "CUSTOMER_360_NOT_FOUND"
-            ],
+            "x-fideleo-error-codes": ["CUSTOMER_360_NOT_FOUND"],
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4948,10 +5184,7 @@
           },
           "422": {
             "description": "Erreur Customer 360",
-            "x-fideleo-error-codes": [
-              "CUSTOMER_360_INVALID",
-              "VALIDATION_FAILED"
-            ],
+            "x-fideleo-error-codes": ["CUSTOMER_360_INVALID", "VALIDATION_FAILED"],
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5031,9 +5264,7 @@
           },
           "404": {
             "description": "Erreur Customer 360",
-            "x-fideleo-error-codes": [
-              "CUSTOMER_360_NOT_FOUND"
-            ],
+            "x-fideleo-error-codes": ["CUSTOMER_360_NOT_FOUND"],
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5044,10 +5275,7 @@
           },
           "422": {
             "description": "Erreur Customer 360",
-            "x-fideleo-error-codes": [
-              "CUSTOMER_360_INVALID",
-              "VALIDATION_FAILED"
-            ],
+            "x-fideleo-error-codes": ["CUSTOMER_360_INVALID", "VALIDATION_FAILED"],
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5104,9 +5332,7 @@
           },
           "404": {
             "description": "Erreur Customer 360",
-            "x-fideleo-error-codes": [
-              "CUSTOMER_360_NOT_FOUND"
-            ],
+            "x-fideleo-error-codes": ["CUSTOMER_360_NOT_FOUND"],
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5117,10 +5343,7 @@
           },
           "422": {
             "description": "Erreur Customer 360",
-            "x-fideleo-error-codes": [
-              "CUSTOMER_360_INVALID",
-              "VALIDATION_FAILED"
-            ],
+            "x-fideleo-error-codes": ["CUSTOMER_360_INVALID", "VALIDATION_FAILED"],
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5198,9 +5421,7 @@
           },
           "404": {
             "description": "Erreur Customer 360",
-            "x-fideleo-error-codes": [
-              "CUSTOMER_360_NOT_FOUND"
-            ],
+            "x-fideleo-error-codes": ["CUSTOMER_360_NOT_FOUND"],
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5211,10 +5432,7 @@
           },
           "422": {
             "description": "Erreur Customer 360",
-            "x-fideleo-error-codes": [
-              "CUSTOMER_360_INVALID",
-              "VALIDATION_FAILED"
-            ],
+            "x-fideleo-error-codes": ["CUSTOMER_360_INVALID", "VALIDATION_FAILED"],
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5225,9 +5443,7 @@
           },
           "409": {
             "description": "Erreur Customer 360",
-            "x-fideleo-error-codes": [
-              "CUSTOMER_NOTE_CONFLICT"
-            ],
+            "x-fideleo-error-codes": ["CUSTOMER_NOTE_CONFLICT"],
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5309,10 +5525,7 @@
           },
           "422": {
             "description": "Erreur bornée sans SQL ni PII",
-            "x-fideleo-error-codes": [
-              "SEGMENT_INVALID",
-              "VALIDATION_FAILED"
-            ],
+            "x-fideleo-error-codes": ["SEGMENT_INVALID", "VALIDATION_FAILED"],
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5339,9 +5552,7 @@
           },
           "404": {
             "description": "Erreur bornée sans SQL ni PII",
-            "x-fideleo-error-codes": [
-              "SEGMENT_NOT_FOUND"
-            ],
+            "x-fideleo-error-codes": ["SEGMENT_NOT_FOUND"],
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5366,10 +5577,7 @@
           },
           "409": {
             "description": "Erreur bornée sans SQL ni PII",
-            "x-fideleo-error-codes": [
-              "SEGMENT_CONFLICT",
-              "SEGMENT_PREVIEW_CHANGED"
-            ],
+            "x-fideleo-error-codes": ["SEGMENT_CONFLICT", "SEGMENT_PREVIEW_CHANGED"],
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5380,9 +5588,7 @@
           },
           "412": {
             "description": "Erreur bornée sans SQL ni PII",
-            "x-fideleo-error-codes": [
-              "SEGMENT_VERSION_CONFLICT"
-            ],
+            "x-fideleo-error-codes": ["SEGMENT_VERSION_CONFLICT"],
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5438,10 +5644,7 @@
           },
           "422": {
             "description": "Erreur bornée sans SQL ni PII",
-            "x-fideleo-error-codes": [
-              "SEGMENT_INVALID",
-              "VALIDATION_FAILED"
-            ],
+            "x-fideleo-error-codes": ["SEGMENT_INVALID", "VALIDATION_FAILED"],
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5468,9 +5671,7 @@
           },
           "404": {
             "description": "Erreur bornée sans SQL ni PII",
-            "x-fideleo-error-codes": [
-              "SEGMENT_NOT_FOUND"
-            ],
+            "x-fideleo-error-codes": ["SEGMENT_NOT_FOUND"],
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5495,10 +5696,7 @@
           },
           "409": {
             "description": "Erreur bornée sans SQL ni PII",
-            "x-fideleo-error-codes": [
-              "SEGMENT_CONFLICT",
-              "SEGMENT_PREVIEW_CHANGED"
-            ],
+            "x-fideleo-error-codes": ["SEGMENT_CONFLICT", "SEGMENT_PREVIEW_CHANGED"],
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5509,9 +5707,7 @@
           },
           "412": {
             "description": "Erreur bornée sans SQL ni PII",
-            "x-fideleo-error-codes": [
-              "SEGMENT_VERSION_CONFLICT"
-            ],
+            "x-fideleo-error-codes": ["SEGMENT_VERSION_CONFLICT"],
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5588,10 +5784,7 @@
           },
           "422": {
             "description": "Erreur bornée sans SQL ni PII",
-            "x-fideleo-error-codes": [
-              "SEGMENT_INVALID",
-              "VALIDATION_FAILED"
-            ],
+            "x-fideleo-error-codes": ["SEGMENT_INVALID", "VALIDATION_FAILED"],
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5618,9 +5811,7 @@
           },
           "404": {
             "description": "Erreur bornée sans SQL ni PII",
-            "x-fideleo-error-codes": [
-              "SEGMENT_NOT_FOUND"
-            ],
+            "x-fideleo-error-codes": ["SEGMENT_NOT_FOUND"],
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5645,10 +5836,7 @@
           },
           "409": {
             "description": "Erreur bornée sans SQL ni PII",
-            "x-fideleo-error-codes": [
-              "SEGMENT_CONFLICT",
-              "SEGMENT_PREVIEW_CHANGED"
-            ],
+            "x-fideleo-error-codes": ["SEGMENT_CONFLICT", "SEGMENT_PREVIEW_CHANGED"],
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5659,9 +5847,7 @@
           },
           "412": {
             "description": "Erreur bornée sans SQL ni PII",
-            "x-fideleo-error-codes": [
-              "SEGMENT_VERSION_CONFLICT"
-            ],
+            "x-fideleo-error-codes": ["SEGMENT_VERSION_CONFLICT"],
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5736,10 +5922,7 @@
           },
           "422": {
             "description": "Erreur bornée sans SQL ni PII",
-            "x-fideleo-error-codes": [
-              "SEGMENT_INVALID",
-              "VALIDATION_FAILED"
-            ],
+            "x-fideleo-error-codes": ["SEGMENT_INVALID", "VALIDATION_FAILED"],
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5766,9 +5949,7 @@
           },
           "404": {
             "description": "Erreur bornée sans SQL ni PII",
-            "x-fideleo-error-codes": [
-              "SEGMENT_NOT_FOUND"
-            ],
+            "x-fideleo-error-codes": ["SEGMENT_NOT_FOUND"],
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5793,10 +5974,7 @@
           },
           "409": {
             "description": "Erreur bornée sans SQL ni PII",
-            "x-fideleo-error-codes": [
-              "SEGMENT_CONFLICT",
-              "SEGMENT_PREVIEW_CHANGED"
-            ],
+            "x-fideleo-error-codes": ["SEGMENT_CONFLICT", "SEGMENT_PREVIEW_CHANGED"],
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5807,9 +5985,7 @@
           },
           "412": {
             "description": "Erreur bornée sans SQL ni PII",
-            "x-fideleo-error-codes": [
-              "SEGMENT_VERSION_CONFLICT"
-            ],
+            "x-fideleo-error-codes": ["SEGMENT_VERSION_CONFLICT"],
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5872,10 +6048,7 @@
           },
           "422": {
             "description": "Erreur bornée sans SQL ni PII",
-            "x-fideleo-error-codes": [
-              "SEGMENT_INVALID",
-              "VALIDATION_FAILED"
-            ],
+            "x-fideleo-error-codes": ["SEGMENT_INVALID", "VALIDATION_FAILED"],
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5902,9 +6075,7 @@
           },
           "404": {
             "description": "Erreur bornée sans SQL ni PII",
-            "x-fideleo-error-codes": [
-              "SEGMENT_NOT_FOUND"
-            ],
+            "x-fideleo-error-codes": ["SEGMENT_NOT_FOUND"],
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5929,10 +6100,7 @@
           },
           "409": {
             "description": "Erreur bornée sans SQL ni PII",
-            "x-fideleo-error-codes": [
-              "SEGMENT_CONFLICT",
-              "SEGMENT_PREVIEW_CHANGED"
-            ],
+            "x-fideleo-error-codes": ["SEGMENT_CONFLICT", "SEGMENT_PREVIEW_CHANGED"],
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5943,9 +6111,7 @@
           },
           "412": {
             "description": "Erreur bornée sans SQL ni PII",
-            "x-fideleo-error-codes": [
-              "SEGMENT_VERSION_CONFLICT"
-            ],
+            "x-fideleo-error-codes": ["SEGMENT_VERSION_CONFLICT"],
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -6008,10 +6174,7 @@
           },
           "422": {
             "description": "Erreur bornée sans SQL ni PII",
-            "x-fideleo-error-codes": [
-              "SEGMENT_INVALID",
-              "VALIDATION_FAILED"
-            ],
+            "x-fideleo-error-codes": ["SEGMENT_INVALID", "VALIDATION_FAILED"],
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -6038,9 +6201,7 @@
           },
           "404": {
             "description": "Erreur bornée sans SQL ni PII",
-            "x-fideleo-error-codes": [
-              "SEGMENT_NOT_FOUND"
-            ],
+            "x-fideleo-error-codes": ["SEGMENT_NOT_FOUND"],
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -6065,10 +6226,7 @@
           },
           "409": {
             "description": "Erreur bornée sans SQL ni PII",
-            "x-fideleo-error-codes": [
-              "SEGMENT_CONFLICT",
-              "SEGMENT_PREVIEW_CHANGED"
-            ],
+            "x-fideleo-error-codes": ["SEGMENT_CONFLICT", "SEGMENT_PREVIEW_CHANGED"],
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -6079,9 +6237,7 @@
           },
           "412": {
             "description": "Erreur bornée sans SQL ni PII",
-            "x-fideleo-error-codes": [
-              "SEGMENT_VERSION_CONFLICT"
-            ],
+            "x-fideleo-error-codes": ["SEGMENT_VERSION_CONFLICT"],
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -6613,9 +6769,7 @@
           },
           "404": {
             "description": "Erreur Customer 360",
-            "x-fideleo-error-codes": [
-              "CUSTOMER_360_NOT_FOUND"
-            ],
+            "x-fideleo-error-codes": ["CUSTOMER_360_NOT_FOUND"],
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -6626,10 +6780,7 @@
           },
           "422": {
             "description": "Erreur Customer 360",
-            "x-fideleo-error-codes": [
-              "CUSTOMER_360_INVALID",
-              "VALIDATION_FAILED"
-            ],
+            "x-fideleo-error-codes": ["CUSTOMER_360_INVALID", "VALIDATION_FAILED"],
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -6694,6 +6845,69 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/DirectorySearch"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/public/wallet-card-images/{tenantId}/{version}/{file}": {
+      "get": {
+        "operationId": "getWalletCardImage",
+        "summary": "Image publique de la carte Wallet (FID-114)",
+        "x-fideleo-public": true,
+        "security": [],
+        "description": "PNG du nom, du logo ou du bandeau de tampons, lu par Apple, Google et Passinstance (ADR-026). Aucune donnée de client.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TenantId"
+          },
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "file",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^(nom|pastille|motif(-large)?|tampons(-large)?-[0-9]{1,2}-[0-9]{1,2})\\.png$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Image PNG",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Image inconnue",
+            "x-fideleo-error-codes": ["WALLET_CARD_IMAGE_NOT_FOUND"],
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
               }
             }
           }
@@ -7032,9 +7246,7 @@
           },
           "401": {
             "description": "Bounded error without recipient data",
-            "x-fideleo-error-codes": [
-              "AUTHENTICATION_REQUIRED"
-            ],
+            "x-fideleo-error-codes": ["AUTHENTICATION_REQUIRED"],
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7061,9 +7273,7 @@
           },
           "404": {
             "description": "Bounded error without recipient data",
-            "x-fideleo-error-codes": [
-              "CAMPAIGN_NOT_FOUND"
-            ],
+            "x-fideleo-error-codes": ["CAMPAIGN_NOT_FOUND"],
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7074,10 +7284,7 @@
           },
           "409": {
             "description": "Bounded error without recipient data",
-            "x-fideleo-error-codes": [
-              "CAMPAIGN_SOURCE_CHANGED",
-              "CAMPAIGN_STATE_CONFLICT"
-            ],
+            "x-fideleo-error-codes": ["CAMPAIGN_SOURCE_CHANGED", "CAMPAIGN_STATE_CONFLICT"],
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7088,9 +7295,7 @@
           },
           "412": {
             "description": "Bounded error without recipient data",
-            "x-fideleo-error-codes": [
-              "CAMPAIGN_VERSION_CONFLICT"
-            ],
+            "x-fideleo-error-codes": ["CAMPAIGN_VERSION_CONFLICT"],
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7116,10 +7321,7 @@
           },
           "503": {
             "description": "Bounded error without recipient data",
-            "x-fideleo-error-codes": [
-              "CAMPAIGN_UNAVAILABLE",
-              "IDENTITY_PROVIDER_UNAVAILABLE"
-            ],
+            "x-fideleo-error-codes": ["CAMPAIGN_UNAVAILABLE", "IDENTITY_PROVIDER_UNAVAILABLE"],
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7182,9 +7384,7 @@
           },
           "401": {
             "description": "Bounded error without recipient data",
-            "x-fideleo-error-codes": [
-              "AUTHENTICATION_REQUIRED"
-            ],
+            "x-fideleo-error-codes": ["AUTHENTICATION_REQUIRED"],
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7211,9 +7411,7 @@
           },
           "404": {
             "description": "Bounded error without recipient data",
-            "x-fideleo-error-codes": [
-              "CAMPAIGN_NOT_FOUND"
-            ],
+            "x-fideleo-error-codes": ["CAMPAIGN_NOT_FOUND"],
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7224,10 +7422,7 @@
           },
           "409": {
             "description": "Bounded error without recipient data",
-            "x-fideleo-error-codes": [
-              "CAMPAIGN_SOURCE_CHANGED",
-              "CAMPAIGN_STATE_CONFLICT"
-            ],
+            "x-fideleo-error-codes": ["CAMPAIGN_SOURCE_CHANGED", "CAMPAIGN_STATE_CONFLICT"],
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7238,9 +7433,7 @@
           },
           "412": {
             "description": "Bounded error without recipient data",
-            "x-fideleo-error-codes": [
-              "CAMPAIGN_VERSION_CONFLICT"
-            ],
+            "x-fideleo-error-codes": ["CAMPAIGN_VERSION_CONFLICT"],
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7266,10 +7459,7 @@
           },
           "503": {
             "description": "Bounded error without recipient data",
-            "x-fideleo-error-codes": [
-              "CAMPAIGN_UNAVAILABLE",
-              "IDENTITY_PROVIDER_UNAVAILABLE"
-            ],
+            "x-fideleo-error-codes": ["CAMPAIGN_UNAVAILABLE", "IDENTITY_PROVIDER_UNAVAILABLE"],
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7343,9 +7533,7 @@
           },
           "401": {
             "description": "Bounded error without recipient data",
-            "x-fideleo-error-codes": [
-              "AUTHENTICATION_REQUIRED"
-            ],
+            "x-fideleo-error-codes": ["AUTHENTICATION_REQUIRED"],
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7372,9 +7560,7 @@
           },
           "404": {
             "description": "Bounded error without recipient data",
-            "x-fideleo-error-codes": [
-              "CAMPAIGN_NOT_FOUND"
-            ],
+            "x-fideleo-error-codes": ["CAMPAIGN_NOT_FOUND"],
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7385,10 +7571,7 @@
           },
           "409": {
             "description": "Bounded error without recipient data",
-            "x-fideleo-error-codes": [
-              "CAMPAIGN_SOURCE_CHANGED",
-              "CAMPAIGN_STATE_CONFLICT"
-            ],
+            "x-fideleo-error-codes": ["CAMPAIGN_SOURCE_CHANGED", "CAMPAIGN_STATE_CONFLICT"],
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7399,9 +7582,7 @@
           },
           "412": {
             "description": "Bounded error without recipient data",
-            "x-fideleo-error-codes": [
-              "CAMPAIGN_VERSION_CONFLICT"
-            ],
+            "x-fideleo-error-codes": ["CAMPAIGN_VERSION_CONFLICT"],
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7427,10 +7608,7 @@
           },
           "503": {
             "description": "Bounded error without recipient data",
-            "x-fideleo-error-codes": [
-              "CAMPAIGN_UNAVAILABLE",
-              "IDENTITY_PROVIDER_UNAVAILABLE"
-            ],
+            "x-fideleo-error-codes": ["CAMPAIGN_UNAVAILABLE", "IDENTITY_PROVIDER_UNAVAILABLE"],
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7502,9 +7680,7 @@
           },
           "401": {
             "description": "Bounded error without recipient data",
-            "x-fideleo-error-codes": [
-              "AUTHENTICATION_REQUIRED"
-            ],
+            "x-fideleo-error-codes": ["AUTHENTICATION_REQUIRED"],
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7531,9 +7707,7 @@
           },
           "404": {
             "description": "Bounded error without recipient data",
-            "x-fideleo-error-codes": [
-              "CAMPAIGN_NOT_FOUND"
-            ],
+            "x-fideleo-error-codes": ["CAMPAIGN_NOT_FOUND"],
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7544,10 +7718,7 @@
           },
           "409": {
             "description": "Bounded error without recipient data",
-            "x-fideleo-error-codes": [
-              "CAMPAIGN_SOURCE_CHANGED",
-              "CAMPAIGN_STATE_CONFLICT"
-            ],
+            "x-fideleo-error-codes": ["CAMPAIGN_SOURCE_CHANGED", "CAMPAIGN_STATE_CONFLICT"],
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7558,9 +7729,7 @@
           },
           "412": {
             "description": "Bounded error without recipient data",
-            "x-fideleo-error-codes": [
-              "CAMPAIGN_VERSION_CONFLICT"
-            ],
+            "x-fideleo-error-codes": ["CAMPAIGN_VERSION_CONFLICT"],
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7586,10 +7755,7 @@
           },
           "503": {
             "description": "Bounded error without recipient data",
-            "x-fideleo-error-codes": [
-              "CAMPAIGN_UNAVAILABLE",
-              "IDENTITY_PROVIDER_UNAVAILABLE"
-            ],
+            "x-fideleo-error-codes": ["CAMPAIGN_UNAVAILABLE", "IDENTITY_PROVIDER_UNAVAILABLE"],
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7649,9 +7815,7 @@
           },
           "401": {
             "description": "Bounded error without recipient data",
-            "x-fideleo-error-codes": [
-              "AUTHENTICATION_REQUIRED"
-            ],
+            "x-fideleo-error-codes": ["AUTHENTICATION_REQUIRED"],
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7678,9 +7842,7 @@
           },
           "404": {
             "description": "Bounded error without recipient data",
-            "x-fideleo-error-codes": [
-              "CAMPAIGN_NOT_FOUND"
-            ],
+            "x-fideleo-error-codes": ["CAMPAIGN_NOT_FOUND"],
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7691,10 +7853,7 @@
           },
           "409": {
             "description": "Bounded error without recipient data",
-            "x-fideleo-error-codes": [
-              "CAMPAIGN_SOURCE_CHANGED",
-              "CAMPAIGN_STATE_CONFLICT"
-            ],
+            "x-fideleo-error-codes": ["CAMPAIGN_SOURCE_CHANGED", "CAMPAIGN_STATE_CONFLICT"],
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7705,9 +7864,7 @@
           },
           "412": {
             "description": "Bounded error without recipient data",
-            "x-fideleo-error-codes": [
-              "CAMPAIGN_VERSION_CONFLICT"
-            ],
+            "x-fideleo-error-codes": ["CAMPAIGN_VERSION_CONFLICT"],
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7733,10 +7890,7 @@
           },
           "503": {
             "description": "Bounded error without recipient data",
-            "x-fideleo-error-codes": [
-              "CAMPAIGN_UNAVAILABLE",
-              "IDENTITY_PROVIDER_UNAVAILABLE"
-            ],
+            "x-fideleo-error-codes": ["CAMPAIGN_UNAVAILABLE", "IDENTITY_PROVIDER_UNAVAILABLE"],
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7820,9 +7974,7 @@
           },
           "401": {
             "description": "Bounded error without recipient data",
-            "x-fideleo-error-codes": [
-              "AUTHENTICATION_REQUIRED"
-            ],
+            "x-fideleo-error-codes": ["AUTHENTICATION_REQUIRED"],
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7849,9 +8001,7 @@
           },
           "404": {
             "description": "Bounded error without recipient data",
-            "x-fideleo-error-codes": [
-              "CAMPAIGN_NOT_FOUND"
-            ],
+            "x-fideleo-error-codes": ["CAMPAIGN_NOT_FOUND"],
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7862,10 +8012,7 @@
           },
           "409": {
             "description": "Bounded error without recipient data",
-            "x-fideleo-error-codes": [
-              "CAMPAIGN_SOURCE_CHANGED",
-              "CAMPAIGN_STATE_CONFLICT"
-            ],
+            "x-fideleo-error-codes": ["CAMPAIGN_SOURCE_CHANGED", "CAMPAIGN_STATE_CONFLICT"],
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7876,9 +8023,7 @@
           },
           "412": {
             "description": "Bounded error without recipient data",
-            "x-fideleo-error-codes": [
-              "CAMPAIGN_VERSION_CONFLICT"
-            ],
+            "x-fideleo-error-codes": ["CAMPAIGN_VERSION_CONFLICT"],
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7904,10 +8049,7 @@
           },
           "503": {
             "description": "Bounded error without recipient data",
-            "x-fideleo-error-codes": [
-              "CAMPAIGN_UNAVAILABLE",
-              "IDENTITY_PROVIDER_UNAVAILABLE"
-            ],
+            "x-fideleo-error-codes": ["CAMPAIGN_UNAVAILABLE", "IDENTITY_PROVIDER_UNAVAILABLE"],
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7991,9 +8133,7 @@
           },
           "401": {
             "description": "Bounded error without recipient data",
-            "x-fideleo-error-codes": [
-              "AUTHENTICATION_REQUIRED"
-            ],
+            "x-fideleo-error-codes": ["AUTHENTICATION_REQUIRED"],
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8020,9 +8160,7 @@
           },
           "404": {
             "description": "Bounded error without recipient data",
-            "x-fideleo-error-codes": [
-              "CAMPAIGN_NOT_FOUND"
-            ],
+            "x-fideleo-error-codes": ["CAMPAIGN_NOT_FOUND"],
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8033,10 +8171,7 @@
           },
           "409": {
             "description": "Bounded error without recipient data",
-            "x-fideleo-error-codes": [
-              "CAMPAIGN_SOURCE_CHANGED",
-              "CAMPAIGN_STATE_CONFLICT"
-            ],
+            "x-fideleo-error-codes": ["CAMPAIGN_SOURCE_CHANGED", "CAMPAIGN_STATE_CONFLICT"],
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8047,9 +8182,7 @@
           },
           "412": {
             "description": "Bounded error without recipient data",
-            "x-fideleo-error-codes": [
-              "CAMPAIGN_VERSION_CONFLICT"
-            ],
+            "x-fideleo-error-codes": ["CAMPAIGN_VERSION_CONFLICT"],
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8075,10 +8208,7 @@
           },
           "503": {
             "description": "Bounded error without recipient data",
-            "x-fideleo-error-codes": [
-              "CAMPAIGN_UNAVAILABLE",
-              "IDENTITY_PROVIDER_UNAVAILABLE"
-            ],
+            "x-fideleo-error-codes": ["CAMPAIGN_UNAVAILABLE", "IDENTITY_PROVIDER_UNAVAILABLE"],
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8162,9 +8292,7 @@
           },
           "401": {
             "description": "Bounded error without recipient data",
-            "x-fideleo-error-codes": [
-              "AUTHENTICATION_REQUIRED"
-            ],
+            "x-fideleo-error-codes": ["AUTHENTICATION_REQUIRED"],
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8191,9 +8319,7 @@
           },
           "404": {
             "description": "Bounded error without recipient data",
-            "x-fideleo-error-codes": [
-              "CAMPAIGN_NOT_FOUND"
-            ],
+            "x-fideleo-error-codes": ["CAMPAIGN_NOT_FOUND"],
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8204,10 +8330,7 @@
           },
           "409": {
             "description": "Bounded error without recipient data",
-            "x-fideleo-error-codes": [
-              "CAMPAIGN_SOURCE_CHANGED",
-              "CAMPAIGN_STATE_CONFLICT"
-            ],
+            "x-fideleo-error-codes": ["CAMPAIGN_SOURCE_CHANGED", "CAMPAIGN_STATE_CONFLICT"],
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8218,9 +8341,7 @@
           },
           "412": {
             "description": "Bounded error without recipient data",
-            "x-fideleo-error-codes": [
-              "CAMPAIGN_VERSION_CONFLICT"
-            ],
+            "x-fideleo-error-codes": ["CAMPAIGN_VERSION_CONFLICT"],
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8246,10 +8367,7 @@
           },
           "503": {
             "description": "Bounded error without recipient data",
-            "x-fideleo-error-codes": [
-              "CAMPAIGN_UNAVAILABLE",
-              "IDENTITY_PROVIDER_UNAVAILABLE"
-            ],
+            "x-fideleo-error-codes": ["CAMPAIGN_UNAVAILABLE", "IDENTITY_PROVIDER_UNAVAILABLE"],
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8552,9 +8670,7 @@
       },
       "CrmProblem404": {
         "description": "Erreur sans PII",
-        "x-fideleo-error-codes": [
-          "CRM_NOT_FOUND"
-        ],
+        "x-fideleo-error-codes": ["CRM_NOT_FOUND"],
         "content": {
           "application/problem+json": {
             "schema": {
@@ -8565,10 +8681,7 @@
       },
       "CrmProblem409": {
         "description": "Erreur sans PII",
-        "x-fideleo-error-codes": [
-          "CRM_CONFLICT",
-          "CRM_EXPORT_NOT_READY"
-        ],
+        "x-fideleo-error-codes": ["CRM_CONFLICT", "CRM_EXPORT_NOT_READY"],
         "content": {
           "application/problem+json": {
             "schema": {
@@ -8579,9 +8692,7 @@
       },
       "CrmProblem410": {
         "description": "Erreur sans PII",
-        "x-fideleo-error-codes": [
-          "CRM_EXPORT_EXPIRED"
-        ],
+        "x-fideleo-error-codes": ["CRM_EXPORT_EXPIRED"],
         "content": {
           "application/problem+json": {
             "schema": {
@@ -8592,9 +8703,7 @@
       },
       "CrmProblem412": {
         "description": "Erreur sans PII",
-        "x-fideleo-error-codes": [
-          "CRM_SOURCE_CHANGED"
-        ],
+        "x-fideleo-error-codes": ["CRM_SOURCE_CHANGED"],
         "content": {
           "application/problem+json": {
             "schema": {
@@ -8605,11 +8714,7 @@
       },
       "CrmProblem422": {
         "description": "Erreur sans PII",
-        "x-fideleo-error-codes": [
-          "CRM_INVALID",
-          "CRM_EXPORT_LIMIT",
-          "VALIDATION_FAILED"
-        ],
+        "x-fideleo-error-codes": ["CRM_INVALID", "CRM_EXPORT_LIMIT", "VALIDATION_FAILED"],
         "content": {
           "application/problem+json": {
             "schema": {
@@ -8620,10 +8725,7 @@
       },
       "CrmProblem503": {
         "description": "Erreur sans PII",
-        "x-fideleo-error-codes": [
-          "IDENTITY_PROVIDER_UNAVAILABLE",
-          "CRM_UNAVAILABLE"
-        ],
+        "x-fideleo-error-codes": ["IDENTITY_PROVIDER_UNAVAILABLE", "CRM_UNAVAILABLE"],
         "content": {
           "application/problem+json": {
             "schema": {
@@ -8634,9 +8736,7 @@
       },
       "DirectoryProblem404": {
         "description": "Directory request rejected; no personal data",
-        "x-fideleo-error-codes": [
-          "DIRECTORY_NOT_FOUND"
-        ],
+        "x-fideleo-error-codes": ["DIRECTORY_NOT_FOUND"],
         "content": {
           "application/problem+json": {
             "schema": {
@@ -8647,10 +8747,7 @@
       },
       "DirectoryProblem422": {
         "description": "Directory request rejected; no personal data",
-        "x-fideleo-error-codes": [
-          "DIRECTORY_INVALID",
-          "VALIDATION_FAILED"
-        ],
+        "x-fideleo-error-codes": ["DIRECTORY_INVALID", "VALIDATION_FAILED"],
         "content": {
           "application/problem+json": {
             "schema": {
@@ -8661,10 +8758,7 @@
       },
       "DirectoryProblem503": {
         "description": "Directory request rejected; no personal data",
-        "x-fideleo-error-codes": [
-          "IDENTITY_PROVIDER_UNAVAILABLE",
-          "DIRECTORY_UNAVAILABLE"
-        ],
+        "x-fideleo-error-codes": ["IDENTITY_PROVIDER_UNAVAILABLE", "DIRECTORY_UNAVAILABLE"],
         "content": {
           "application/problem+json": {
             "schema": {
@@ -8691,9 +8785,7 @@
       },
       "DirectoryProblem412": {
         "description": "Directory request rejected; no personal data",
-        "x-fideleo-error-codes": [
-          "DIRECTORY_VERSION_CONFLICT"
-        ],
+        "x-fideleo-error-codes": ["DIRECTORY_VERSION_CONFLICT"],
         "content": {
           "application/problem+json": {
             "schema": {
@@ -8866,494 +8958,576 @@
       }
     },
     "schemas": {
-"CreateStoreTerminalRequest": {
-  "type": "object",
-  "required": [
-    "label"
-  ],
-  "properties": {
-    "label": {
-      "type": "string",
-      "minLength": 1,
-      "maxLength": 60
-    }
-  },
-  "additionalProperties": false
-},
-"StoreTerminal": {
-  "type": "object",
-  "required": [
-    "id",
-    "storeId",
-    "label",
-    "status",
-    "activationExpiresAt",
-    "createdAt",
-    "activatedAt",
-    "lastSeenAt",
-    "revokedAt"
-  ],
-  "properties": {
-    "id": {
-      "type": "string",
-      "format": "uuid"
-    },
-    "storeId": {
-      "type": "string",
-      "format": "uuid"
-    },
-    "label": {
-      "type": "string",
-      "minLength": 1,
-      "maxLength": 60
-    },
-    "status": {
-      "enum": [
-        "PENDING",
-        "EXPIRED",
-        "ACTIVE",
-        "REVOKED"
-      ]
-    },
-    "activationExpiresAt": {
-      "type": [
-        "string",
-        "null"
-      ],
-      "format": "date-time"
-    },
-    "createdAt": {
-      "type": "string",
-      "format": "date-time"
-    },
-    "activatedAt": {
-      "type": [
-        "string",
-        "null"
-      ],
-      "format": "date-time"
-    },
-    "lastSeenAt": {
-      "type": [
-        "string",
-        "null"
-      ],
-      "format": "date-time"
-    },
-    "revokedAt": {
-      "type": [
-        "string",
-        "null"
-      ],
-      "format": "date-time"
-    }
-  },
-  "additionalProperties": false
-},
-"StoreTerminalList": {
-  "type": "object",
-  "required": [
-    "items"
-  ],
-  "properties": {
-    "items": {
-      "type": "array",
-      "items": {
-        "$ref": "#/components/schemas/StoreTerminal"
-      }
-    }
-  },
-  "additionalProperties": false
-},
-"CreatedStoreTerminal": {
-  "type": "object",
-  "required": [
-    "terminal",
-    "activationToken",
-    "activationCode",
-    "activationExpiresAt"
-  ],
-  "properties": {
-    "terminal": {
-      "$ref": "#/components/schemas/StoreTerminal"
-    },
-    "activationToken": {
-      "type": "string",
-      "pattern": "^[A-Za-z0-9_-]{43}$"
-    },
-    "activationCode": {
-      "type": "string",
-      "pattern": "^[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$"
-    },
-    "activationExpiresAt": {
-      "type": "string",
-      "format": "date-time"
-    }
-  },
-  "additionalProperties": false
-},
-"StoreTerminalRevocation": {
-  "type": "object",
-  "required": [
-    "revoked"
-  ],
-  "properties": {
-    "revoked": {
-      "type": "boolean"
-    }
-  },
-  "additionalProperties": false
-},
-"StoreTerminalActivationRequest": {
-  "oneOf": [
-    {
-      "type": "object",
-      "required": [
-        "activationToken"
-      ],
-      "properties": {
-        "activationToken": {
-          "type": "string",
-          "pattern": "^[A-Za-z0-9_-]{43}$"
-        }
-      },
-      "additionalProperties": false
-    },
-    {
-      "type": "object",
-      "required": [
-        "activationCode"
-      ],
-      "properties": {
-        "activationCode": {
-          "type": "string",
-          "minLength": 8,
-          "maxLength": 32
-        }
-      },
-      "additionalProperties": false
-    }
-  ]
-},
-"PlatformOperator": {
-  "type": "object",
-  "required": ["displayName"],
-  "properties": {
-    "displayName": { "type": "string", "minLength": 1, "maxLength": 200 }
-  },
-  "additionalProperties": false
-},
-"PlatformOverview": {
-  "type": "object",
-  "required": ["merchants", "newMerchantsLast30Days", "byStatus", "monthlyRecurringMad", "activeMembers", "acceptedActivitiesLast30Days", "rewardGrantsLast30Days"],
-  "properties": {
-    "merchants": { "type": "integer", "minimum": 0 },
-    "newMerchantsLast30Days": { "type": "integer", "minimum": 0 },
-    "byStatus": {
-      "type": "object",
-      "required": ["TRIAL", "ACTIVE", "PAST_DUE", "SUSPENDED", "CANCELLED"],
-      "properties": {
-        "TRIAL": { "type": "integer", "minimum": 0 },
-        "ACTIVE": { "type": "integer", "minimum": 0 },
-        "PAST_DUE": { "type": "integer", "minimum": 0 },
-        "SUSPENDED": { "type": "integer", "minimum": 0 },
-        "CANCELLED": { "type": "integer", "minimum": 0 }
-      },
-      "additionalProperties": false
-    },
-    "monthlyRecurringMad": { "type": "integer", "minimum": 0 },
-    "activeMembers": { "type": "integer", "minimum": 0 },
-    "acceptedActivitiesLast30Days": { "type": "integer", "minimum": 0 },
-    "rewardGrantsLast30Days": { "type": "integer", "minimum": 0 }
-  },
-  "additionalProperties": false
-},
-"PlatformMerchant": {
-  "type": "object",
-  "required": ["tenantId", "tenantName", "tenantStatus", "createdAt", "activity", "city", "planCode", "planName", "billingPeriod", "priceMad", "status", "trialEndsAt", "paidUntil", "activeMembers", "lastActivityAt"],
-  "properties": {
-    "tenantId": { "type": "string", "format": "uuid" },
-    "tenantName": { "type": "string", "minLength": 1, "maxLength": 120 },
-    "tenantStatus": { "type": "string", "minLength": 1, "maxLength": 40 },
-    "createdAt": { "type": "string", "format": "date-time" },
-    "activity": { "type": ["string", "null"], "minLength": 1, "maxLength": 40 },
-    "city": { "type": ["string", "null"], "minLength": 1, "maxLength": 80 },
-    "planCode": { "type": ["string", "null"], "minLength": 2, "maxLength": 32 },
-    "planName": { "type": ["string", "null"], "minLength": 1, "maxLength": 40 },
-    "billingPeriod": { "type": ["string", "null"], "enum": ["MONTHLY", "SEMIANNUAL", "ANNUAL", null] },
-    "priceMad": { "type": ["integer", "null"], "minimum": 0, "maximum": 1000000 },
-    "status": { "type": "string", "enum": ["TRIAL", "ACTIVE", "PAST_DUE", "SUSPENDED", "CANCELLED"] },
-    "trialEndsAt": { "type": ["string", "null"], "format": "date-time" },
-    "paidUntil": { "type": ["string", "null"], "format": "date-time" },
-    "activeMembers": { "type": "integer", "minimum": 0 },
-    "lastActivityAt": { "type": ["string", "null"], "format": "date-time" }
-  },
-  "additionalProperties": false
-},
-"PlatformMerchants": {
-  "type": "object",
-  "required": ["items"],
-  "properties": {
-    "items": { "type": "array", "items": { "$ref": "#/components/schemas/PlatformMerchant" } }
-  },
-  "additionalProperties": false
-},
-"SubscriptionPlan": {
-  "type": "object",
-  "required": ["id", "code", "name", "monthlyPriceMad", "maxCustomers", "maxStores", "features", "status", "version", "updatedAt"],
-  "properties": {
-    "id": { "type": "string", "format": "uuid" },
-    "code": { "type": "string", "minLength": 2, "maxLength": 32 },
-    "name": { "type": "string", "minLength": 1, "maxLength": 40 },
-    "monthlyPriceMad": { "type": ["integer", "null"], "minimum": 0, "maximum": 1000000 },
-    "maxCustomers": { "type": ["integer", "null"], "minimum": 1 },
-    "maxStores": { "type": ["integer", "null"], "minimum": 1 },
-    "features": { "type": "array", "maxItems": 8, "items": { "type": "string", "minLength": 1, "maxLength": 80 } },
-    "status": { "type": "string", "enum": ["DRAFT", "PUBLISHED", "ARCHIVED"] },
-    "version": { "type": "integer", "minimum": 1 },
-    "updatedAt": { "type": "string", "format": "date-time" }
-  },
-  "additionalProperties": false
-},
-"SubscriptionSettings": {
-  "type": "object",
-  "required": ["trialDays", "semiannualDiscountPercent", "annualDiscountPercent", "postTrialPlanId", "version", "updatedAt"],
-  "properties": {
-    "trialDays": { "type": ["integer", "null"], "minimum": 0, "maximum": 365 },
-    "semiannualDiscountPercent": { "type": ["integer", "null"], "minimum": 0, "maximum": 90 },
-    "annualDiscountPercent": { "type": ["integer", "null"], "minimum": 0, "maximum": 90 },
-    "postTrialPlanId": { "type": ["string", "null"], "format": "uuid" },
-    "version": { "type": "integer", "minimum": 1 },
-    "updatedAt": { "type": "string", "format": "date-time" }
-  },
-  "additionalProperties": false
-},
-"PlatformCatalog": {
-  "type": "object",
-  "required": ["plans", "settings"],
-  "properties": {
-    "plans": { "type": "array", "items": { "$ref": "#/components/schemas/SubscriptionPlan" } },
-    "settings": { "$ref": "#/components/schemas/SubscriptionSettings" }
-  },
-  "additionalProperties": false
-},
-"CreateSubscriptionPlanRequest": {
-  "type": "object",
-  "required": ["code", "name", "monthlyPriceMad", "maxCustomers", "maxStores", "features", "status"],
-  "properties": {
-    "code": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{1,31}$" },
-    "name": { "type": "string", "minLength": 1, "maxLength": 40 },
-    "monthlyPriceMad": { "type": ["integer", "null"], "minimum": 0, "maximum": 1000000 },
-    "maxCustomers": { "type": ["integer", "null"], "minimum": 1, "maximum": 10000000 },
-    "maxStores": { "type": ["integer", "null"], "minimum": 1, "maximum": 10000 },
-    "features": { "type": "array", "maxItems": 8, "items": { "type": "string", "minLength": 1, "maxLength": 80 } },
-    "status": { "type": "string", "enum": ["DRAFT", "PUBLISHED", "ARCHIVED"] }
-  },
-  "additionalProperties": false
-},
-"UpdateSubscriptionPlanRequest": {
-  "type": "object",
-  "required": ["name", "monthlyPriceMad", "maxCustomers", "maxStores", "features", "status", "expectedVersion"],
-  "properties": {
-    "name": { "type": "string", "minLength": 1, "maxLength": 40 },
-    "monthlyPriceMad": { "type": ["integer", "null"], "minimum": 0, "maximum": 1000000 },
-    "maxCustomers": { "type": ["integer", "null"], "minimum": 1, "maximum": 10000000 },
-    "maxStores": { "type": ["integer", "null"], "minimum": 1, "maximum": 10000 },
-    "features": { "type": "array", "maxItems": 8, "items": { "type": "string", "minLength": 1, "maxLength": 80 } },
-    "status": { "type": "string", "enum": ["DRAFT", "PUBLISHED", "ARCHIVED"] },
-    "expectedVersion": { "type": "integer", "minimum": 1 }
-  },
-  "additionalProperties": false
-},
-"UpdateSubscriptionSettingsRequest": {
-  "type": "object",
-  "required": ["trialDays", "semiannualDiscountPercent", "annualDiscountPercent", "postTrialPlanId", "expectedVersion"],
-  "properties": {
-    "trialDays": { "type": ["integer", "null"], "minimum": 0, "maximum": 365 },
-    "semiannualDiscountPercent": { "type": ["integer", "null"], "minimum": 0, "maximum": 90 },
-    "annualDiscountPercent": { "type": ["integer", "null"], "minimum": 0, "maximum": 90 },
-    "postTrialPlanId": { "type": ["string", "null"], "format": "uuid" },
-    "expectedVersion": { "type": "integer", "minimum": 1 }
-  },
-  "additionalProperties": false
-},
-"AssignSubscriptionRequest": {
-  "type": "object",
-  "required": ["planId", "billingPeriod", "status", "expectedVersion"],
-  "properties": {
-    "planId": { "type": "string", "format": "uuid" },
-    "billingPeriod": { "type": "string", "enum": ["MONTHLY", "SEMIANNUAL", "ANNUAL"] },
-    "status": { "type": "string", "enum": ["TRIAL", "ACTIVE", "SUSPENDED", "CANCELLED"] },
-    "trialEndsAt": { "type": ["string", "null"], "format": "date-time" },
-    "expectedVersion": { "type": ["integer", "null"], "minimum": 1 }
-  },
-  "additionalProperties": false
-},
-"RecordSubscriptionPaymentRequest": {
-  "type": "object",
-  "required": ["amountMad", "method", "receivedAt"],
-  "properties": {
-    "amountMad": { "type": "integer", "minimum": 1, "maximum": 10000000 },
-    "method": { "type": "string", "enum": ["VIREMENT", "ESPECES", "AUTRE"] },
-    "reference": { "type": ["string", "null"], "maxLength": 80 },
-    "receivedAt": { "type": "string", "format": "date-time" }
-  },
-  "additionalProperties": false
-},
-"MerchantSubscription": {
-  "type": "object",
-  "required": ["tenantId", "subscription", "status", "trialEndsAt", "payments"],
-  "properties": {
-    "tenantId": { "type": "string", "format": "uuid" },
-    "subscription": {
-      "type": ["object", "null"],
-      "required": ["planId", "billingPeriod", "priceMad", "status", "trialEndsAt", "paidUntil", "version"],
-      "properties": {
-        "planId": { "type": "string", "format": "uuid" },
-        "billingPeriod": { "type": "string", "enum": ["MONTHLY", "SEMIANNUAL", "ANNUAL"] },
-        "priceMad": { "type": ["integer", "null"], "minimum": 0, "maximum": 1000000 },
-        "status": { "type": "string", "enum": ["TRIAL", "ACTIVE", "SUSPENDED", "CANCELLED"] },
-        "trialEndsAt": { "type": ["string", "null"], "format": "date-time" },
-        "paidUntil": { "type": ["string", "null"], "format": "date-time" },
-        "version": { "type": "integer", "minimum": 1 }
-      },
-      "additionalProperties": false
-    },
-    "status": { "type": "string", "enum": ["TRIAL", "ACTIVE", "PAST_DUE", "SUSPENDED", "CANCELLED"] },
-    "trialEndsAt": { "type": ["string", "null"], "format": "date-time" },
-    "payments": {
-      "type": "array",
-      "items": {
+      "CreateStoreTerminalRequest": {
         "type": "object",
-        "required": ["id", "amountMad", "method", "reference", "receivedAt", "coveredUntil", "recordedAt", "cancelledAt"],
+        "required": ["label"],
         "properties": {
-          "id": { "type": "string", "format": "uuid" },
-          "amountMad": { "type": "integer", "minimum": 1, "maximum": 10000000 },
-          "method": { "type": "string", "enum": ["VIREMENT", "ESPECES", "AUTRE"] },
-          "reference": { "type": ["string", "null"], "minLength": 1, "maxLength": 80 },
-          "receivedAt": { "type": "string", "format": "date-time" },
-          "coveredUntil": { "type": "string", "format": "date-time" },
-          "recordedAt": { "type": "string", "format": "date-time" },
-          "cancelledAt": { "type": ["string", "null"], "format": "date-time" }
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          }
         },
         "additionalProperties": false
-      }
-    }
-  },
-  "additionalProperties": false
-},
-"BusinessActivity": {
-  "type": "string",
-  "enum": ["CAFE", "BARBER", "BEAUTY_INSTITUTE", "DRY_CLEANING", "BAKERY", "CAR_WASH", "GYM", "OTHER"]
-},
-"MerchantSignupRequest": {
-  "type": "object",
-  "required": ["businessName", "activity", "city", "whatsappPhone"],
-  "properties": {
-    "businessName": { "type": "string", "minLength": 1, "maxLength": 120 },
-    "activity": { "$ref": "#/components/schemas/BusinessActivity" },
-    "city": { "type": "string", "minLength": 1, "maxLength": 80 },
-    "district": { "type": ["string", "null"], "maxLength": 80 },
-    "whatsappPhone": {
-      "type": "string",
-      "minLength": 9,
-      "maxLength": 20,
-      "description": "Numéro marocain du commerce, normalisé en +212XXXXXXXXX."
-    }
-  },
-  "additionalProperties": false
-},
-"MerchantSignup": {
-  "type": "object",
-  "required": ["tenantId", "tenantName", "slug", "profile", "createdAt"],
-  "properties": {
-    "tenantId": { "type": "string", "format": "uuid" },
-    "tenantName": { "type": "string", "minLength": 1, "maxLength": 120 },
-    "slug": { "type": "string", "minLength": 3, "maxLength": 63 },
-    "profile": {
-      "type": "object",
-      "required": ["activity", "city", "district", "whatsappPhone"],
-      "properties": {
-        "activity": { "$ref": "#/components/schemas/BusinessActivity" },
-        "city": { "type": "string", "minLength": 1, "maxLength": 80 },
-        "district": { "type": ["string", "null"], "minLength": 1, "maxLength": 80 },
-        "whatsappPhone": { "type": "string", "pattern": "^\\+212[5-7][0-9]{8}$" }
       },
-      "additionalProperties": false
-    },
-    "createdAt": { "type": "string", "format": "date-time" }
-  },
-  "additionalProperties": false
-},
-"PendingMerchantSignups": {
-  "type": "object",
-  "required": ["items"],
-  "properties": {
-    "items": {
-      "type": "array",
-      "items": {
+      "StoreTerminal": {
         "type": "object",
-        "required": ["tenantId", "tenantName", "createdAt"],
+        "required": [
+          "id",
+          "storeId",
+          "label",
+          "status",
+          "activationExpiresAt",
+          "createdAt",
+          "activatedAt",
+          "lastSeenAt",
+          "revokedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "storeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "status": {
+            "enum": ["PENDING", "EXPIRED", "ACTIVE", "REVOKED"]
+          },
+          "activationExpiresAt": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "activatedAt": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "lastSeenAt": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "revokedAt": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false
+      },
+      "StoreTerminalList": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StoreTerminal"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "CreatedStoreTerminal": {
+        "type": "object",
+        "required": ["terminal", "activationToken", "activationCode", "activationExpiresAt"],
+        "properties": {
+          "terminal": {
+            "$ref": "#/components/schemas/StoreTerminal"
+          },
+          "activationToken": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{43}$"
+          },
+          "activationCode": {
+            "type": "string",
+            "pattern": "^[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$"
+          },
+          "activationExpiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false
+      },
+      "StoreTerminalRevocation": {
+        "type": "object",
+        "required": ["revoked"],
+        "properties": {
+          "revoked": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "StoreTerminalActivationRequest": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": ["activationToken"],
+            "properties": {
+              "activationToken": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{43}$"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": ["activationCode"],
+            "properties": {
+              "activationCode": {
+                "type": "string",
+                "minLength": 8,
+                "maxLength": 32
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      },
+      "PlatformOperator": {
+        "type": "object",
+        "required": ["displayName"],
+        "properties": {
+          "displayName": { "type": "string", "minLength": 1, "maxLength": 200 }
+        },
+        "additionalProperties": false
+      },
+      "PlatformOverview": {
+        "type": "object",
+        "required": [
+          "merchants",
+          "newMerchantsLast30Days",
+          "byStatus",
+          "monthlyRecurringMad",
+          "activeMembers",
+          "acceptedActivitiesLast30Days",
+          "rewardGrantsLast30Days"
+        ],
+        "properties": {
+          "merchants": { "type": "integer", "minimum": 0 },
+          "newMerchantsLast30Days": { "type": "integer", "minimum": 0 },
+          "byStatus": {
+            "type": "object",
+            "required": ["TRIAL", "ACTIVE", "PAST_DUE", "SUSPENDED", "CANCELLED"],
+            "properties": {
+              "TRIAL": { "type": "integer", "minimum": 0 },
+              "ACTIVE": { "type": "integer", "minimum": 0 },
+              "PAST_DUE": { "type": "integer", "minimum": 0 },
+              "SUSPENDED": { "type": "integer", "minimum": 0 },
+              "CANCELLED": { "type": "integer", "minimum": 0 }
+            },
+            "additionalProperties": false
+          },
+          "monthlyRecurringMad": { "type": "integer", "minimum": 0 },
+          "activeMembers": { "type": "integer", "minimum": 0 },
+          "acceptedActivitiesLast30Days": { "type": "integer", "minimum": 0 },
+          "rewardGrantsLast30Days": { "type": "integer", "minimum": 0 }
+        },
+        "additionalProperties": false
+      },
+      "PlatformMerchant": {
+        "type": "object",
+        "required": [
+          "tenantId",
+          "tenantName",
+          "tenantStatus",
+          "createdAt",
+          "activity",
+          "city",
+          "planCode",
+          "planName",
+          "billingPeriod",
+          "priceMad",
+          "status",
+          "trialEndsAt",
+          "paidUntil",
+          "activeMembers",
+          "lastActivityAt"
+        ],
         "properties": {
           "tenantId": { "type": "string", "format": "uuid" },
           "tenantName": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "tenantStatus": { "type": "string", "minLength": 1, "maxLength": 40 },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "activity": { "type": ["string", "null"], "minLength": 1, "maxLength": 40 },
+          "city": { "type": ["string", "null"], "minLength": 1, "maxLength": 80 },
+          "planCode": { "type": ["string", "null"], "minLength": 2, "maxLength": 32 },
+          "planName": { "type": ["string", "null"], "minLength": 1, "maxLength": 40 },
+          "billingPeriod": {
+            "type": ["string", "null"],
+            "enum": ["MONTHLY", "SEMIANNUAL", "ANNUAL", null]
+          },
+          "priceMad": { "type": ["integer", "null"], "minimum": 0, "maximum": 1000000 },
+          "status": {
+            "type": "string",
+            "enum": ["TRIAL", "ACTIVE", "PAST_DUE", "SUSPENDED", "CANCELLED"]
+          },
+          "trialEndsAt": { "type": ["string", "null"], "format": "date-time" },
+          "paidUntil": { "type": ["string", "null"], "format": "date-time" },
+          "activeMembers": { "type": "integer", "minimum": 0 },
+          "lastActivityAt": { "type": ["string", "null"], "format": "date-time" }
+        },
+        "additionalProperties": false
+      },
+      "PlatformMerchants": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {
+          "items": { "type": "array", "items": { "$ref": "#/components/schemas/PlatformMerchant" } }
+        },
+        "additionalProperties": false
+      },
+      "SubscriptionPlan": {
+        "type": "object",
+        "required": [
+          "id",
+          "code",
+          "name",
+          "monthlyPriceMad",
+          "maxCustomers",
+          "maxStores",
+          "features",
+          "status",
+          "version",
+          "updatedAt"
+        ],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "code": { "type": "string", "minLength": 2, "maxLength": 32 },
+          "name": { "type": "string", "minLength": 1, "maxLength": 40 },
+          "monthlyPriceMad": { "type": ["integer", "null"], "minimum": 0, "maximum": 1000000 },
+          "maxCustomers": { "type": ["integer", "null"], "minimum": 1 },
+          "maxStores": { "type": ["integer", "null"], "minimum": 1 },
+          "features": {
+            "type": "array",
+            "maxItems": 8,
+            "items": { "type": "string", "minLength": 1, "maxLength": 80 }
+          },
+          "status": { "type": "string", "enum": ["DRAFT", "PUBLISHED", "ARCHIVED"] },
+          "version": { "type": "integer", "minimum": 1 },
+          "updatedAt": { "type": "string", "format": "date-time" }
+        },
+        "additionalProperties": false
+      },
+      "SubscriptionSettings": {
+        "type": "object",
+        "required": [
+          "trialDays",
+          "semiannualDiscountPercent",
+          "annualDiscountPercent",
+          "postTrialPlanId",
+          "version",
+          "updatedAt"
+        ],
+        "properties": {
+          "trialDays": { "type": ["integer", "null"], "minimum": 0, "maximum": 365 },
+          "semiannualDiscountPercent": { "type": ["integer", "null"], "minimum": 0, "maximum": 90 },
+          "annualDiscountPercent": { "type": ["integer", "null"], "minimum": 0, "maximum": 90 },
+          "postTrialPlanId": { "type": ["string", "null"], "format": "uuid" },
+          "version": { "type": "integer", "minimum": 1 },
+          "updatedAt": { "type": "string", "format": "date-time" }
+        },
+        "additionalProperties": false
+      },
+      "PlatformCatalog": {
+        "type": "object",
+        "required": ["plans", "settings"],
+        "properties": {
+          "plans": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/SubscriptionPlan" }
+          },
+          "settings": { "$ref": "#/components/schemas/SubscriptionSettings" }
+        },
+        "additionalProperties": false
+      },
+      "CreateSubscriptionPlanRequest": {
+        "type": "object",
+        "required": [
+          "code",
+          "name",
+          "monthlyPriceMad",
+          "maxCustomers",
+          "maxStores",
+          "features",
+          "status"
+        ],
+        "properties": {
+          "code": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{1,31}$" },
+          "name": { "type": "string", "minLength": 1, "maxLength": 40 },
+          "monthlyPriceMad": { "type": ["integer", "null"], "minimum": 0, "maximum": 1000000 },
+          "maxCustomers": { "type": ["integer", "null"], "minimum": 1, "maximum": 10000000 },
+          "maxStores": { "type": ["integer", "null"], "minimum": 1, "maximum": 10000 },
+          "features": {
+            "type": "array",
+            "maxItems": 8,
+            "items": { "type": "string", "minLength": 1, "maxLength": 80 }
+          },
+          "status": { "type": "string", "enum": ["DRAFT", "PUBLISHED", "ARCHIVED"] }
+        },
+        "additionalProperties": false
+      },
+      "UpdateSubscriptionPlanRequest": {
+        "type": "object",
+        "required": [
+          "name",
+          "monthlyPriceMad",
+          "maxCustomers",
+          "maxStores",
+          "features",
+          "status",
+          "expectedVersion"
+        ],
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 40 },
+          "monthlyPriceMad": { "type": ["integer", "null"], "minimum": 0, "maximum": 1000000 },
+          "maxCustomers": { "type": ["integer", "null"], "minimum": 1, "maximum": 10000000 },
+          "maxStores": { "type": ["integer", "null"], "minimum": 1, "maximum": 10000 },
+          "features": {
+            "type": "array",
+            "maxItems": 8,
+            "items": { "type": "string", "minLength": 1, "maxLength": 80 }
+          },
+          "status": { "type": "string", "enum": ["DRAFT", "PUBLISHED", "ARCHIVED"] },
+          "expectedVersion": { "type": "integer", "minimum": 1 }
+        },
+        "additionalProperties": false
+      },
+      "UpdateSubscriptionSettingsRequest": {
+        "type": "object",
+        "required": [
+          "trialDays",
+          "semiannualDiscountPercent",
+          "annualDiscountPercent",
+          "postTrialPlanId",
+          "expectedVersion"
+        ],
+        "properties": {
+          "trialDays": { "type": ["integer", "null"], "minimum": 0, "maximum": 365 },
+          "semiannualDiscountPercent": { "type": ["integer", "null"], "minimum": 0, "maximum": 90 },
+          "annualDiscountPercent": { "type": ["integer", "null"], "minimum": 0, "maximum": 90 },
+          "postTrialPlanId": { "type": ["string", "null"], "format": "uuid" },
+          "expectedVersion": { "type": "integer", "minimum": 1 }
+        },
+        "additionalProperties": false
+      },
+      "AssignSubscriptionRequest": {
+        "type": "object",
+        "required": ["planId", "billingPeriod", "status", "expectedVersion"],
+        "properties": {
+          "planId": { "type": "string", "format": "uuid" },
+          "billingPeriod": { "type": "string", "enum": ["MONTHLY", "SEMIANNUAL", "ANNUAL"] },
+          "status": { "type": "string", "enum": ["TRIAL", "ACTIVE", "SUSPENDED", "CANCELLED"] },
+          "trialEndsAt": { "type": ["string", "null"], "format": "date-time" },
+          "expectedVersion": { "type": ["integer", "null"], "minimum": 1 }
+        },
+        "additionalProperties": false
+      },
+      "RecordSubscriptionPaymentRequest": {
+        "type": "object",
+        "required": ["amountMad", "method", "receivedAt"],
+        "properties": {
+          "amountMad": { "type": "integer", "minimum": 1, "maximum": 10000000 },
+          "method": { "type": "string", "enum": ["VIREMENT", "ESPECES", "AUTRE"] },
+          "reference": { "type": ["string", "null"], "maxLength": 80 },
+          "receivedAt": { "type": "string", "format": "date-time" }
+        },
+        "additionalProperties": false
+      },
+      "MerchantSubscription": {
+        "type": "object",
+        "required": ["tenantId", "subscription", "status", "trialEndsAt", "payments"],
+        "properties": {
+          "tenantId": { "type": "string", "format": "uuid" },
+          "subscription": {
+            "type": ["object", "null"],
+            "required": [
+              "planId",
+              "billingPeriod",
+              "priceMad",
+              "status",
+              "trialEndsAt",
+              "paidUntil",
+              "version"
+            ],
+            "properties": {
+              "planId": { "type": "string", "format": "uuid" },
+              "billingPeriod": { "type": "string", "enum": ["MONTHLY", "SEMIANNUAL", "ANNUAL"] },
+              "priceMad": { "type": ["integer", "null"], "minimum": 0, "maximum": 1000000 },
+              "status": { "type": "string", "enum": ["TRIAL", "ACTIVE", "SUSPENDED", "CANCELLED"] },
+              "trialEndsAt": { "type": ["string", "null"], "format": "date-time" },
+              "paidUntil": { "type": ["string", "null"], "format": "date-time" },
+              "version": { "type": "integer", "minimum": 1 }
+            },
+            "additionalProperties": false
+          },
+          "status": {
+            "type": "string",
+            "enum": ["TRIAL", "ACTIVE", "PAST_DUE", "SUSPENDED", "CANCELLED"]
+          },
+          "trialEndsAt": { "type": ["string", "null"], "format": "date-time" },
+          "payments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "amountMad",
+                "method",
+                "reference",
+                "receivedAt",
+                "coveredUntil",
+                "recordedAt",
+                "cancelledAt"
+              ],
+              "properties": {
+                "id": { "type": "string", "format": "uuid" },
+                "amountMad": { "type": "integer", "minimum": 1, "maximum": 10000000 },
+                "method": { "type": "string", "enum": ["VIREMENT", "ESPECES", "AUTRE"] },
+                "reference": { "type": ["string", "null"], "minLength": 1, "maxLength": 80 },
+                "receivedAt": { "type": "string", "format": "date-time" },
+                "coveredUntil": { "type": "string", "format": "date-time" },
+                "recordedAt": { "type": "string", "format": "date-time" },
+                "cancelledAt": { "type": ["string", "null"], "format": "date-time" }
+              },
+              "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "BusinessActivity": {
+        "type": "string",
+        "enum": [
+          "CAFE",
+          "BARBER",
+          "BEAUTY_INSTITUTE",
+          "DRY_CLEANING",
+          "BAKERY",
+          "CAR_WASH",
+          "GYM",
+          "OTHER"
+        ]
+      },
+      "MerchantSignupRequest": {
+        "type": "object",
+        "required": ["businessName", "activity", "city", "whatsappPhone"],
+        "properties": {
+          "businessName": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "activity": { "$ref": "#/components/schemas/BusinessActivity" },
+          "city": { "type": "string", "minLength": 1, "maxLength": 80 },
+          "district": { "type": ["string", "null"], "maxLength": 80 },
+          "whatsappPhone": {
+            "type": "string",
+            "minLength": 9,
+            "maxLength": 20,
+            "description": "Numéro marocain du commerce, normalisé en +212XXXXXXXXX."
+          }
+        },
+        "additionalProperties": false
+      },
+      "MerchantSignup": {
+        "type": "object",
+        "required": ["tenantId", "tenantName", "slug", "profile", "createdAt"],
+        "properties": {
+          "tenantId": { "type": "string", "format": "uuid" },
+          "tenantName": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "slug": { "type": "string", "minLength": 3, "maxLength": 63 },
+          "profile": {
+            "type": "object",
+            "required": ["activity", "city", "district", "whatsappPhone"],
+            "properties": {
+              "activity": { "$ref": "#/components/schemas/BusinessActivity" },
+              "city": { "type": "string", "minLength": 1, "maxLength": 80 },
+              "district": { "type": ["string", "null"], "minLength": 1, "maxLength": 80 },
+              "whatsappPhone": { "type": "string", "pattern": "^\\+212[5-7][0-9]{8}$" }
+            },
+            "additionalProperties": false
+          },
           "createdAt": { "type": "string", "format": "date-time" }
         },
         "additionalProperties": false
-      }
-    }
-  },
-  "additionalProperties": false
-},
-"StoreTerminalActivation": {
-  "type": "object",
-  "required": [
-    "credential",
-    "terminalId",
-    "tenantId",
-    "storeId",
-    "label",
-    "tenantName",
-    "storeName",
-    "activatedAt"
-  ],
-  "properties": {
-    "credential": {
-      "type": "string",
-      "pattern": "^fdt_[A-Za-z0-9_-]{43}$"
-    },
-    "terminalId": {
-      "type": "string",
-      "format": "uuid"
-    },
-    "tenantId": {
-      "type": "string",
-      "format": "uuid"
-    },
-    "storeId": {
-      "type": "string",
-      "format": "uuid"
-    },
-    "label": {
-      "type": "string",
-      "minLength": 1,
-      "maxLength": 60
-    },
-    "tenantName": {
-      "type": "string",
-      "minLength": 1
-    },
-    "storeName": {
-      "type": "string",
-      "minLength": 1
-    },
-    "activatedAt": {
-      "type": "string",
-      "format": "date-time"
-    }
-  },
-  "additionalProperties": false
-},
+      },
+      "PendingMerchantSignups": {
+        "type": "object",
+        "required": ["items"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["tenantId", "tenantName", "createdAt"],
+              "properties": {
+                "tenantId": { "type": "string", "format": "uuid" },
+                "tenantName": { "type": "string", "minLength": 1, "maxLength": 120 },
+                "createdAt": { "type": "string", "format": "date-time" }
+              },
+              "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "StoreTerminalActivation": {
+        "type": "object",
+        "required": [
+          "credential",
+          "terminalId",
+          "tenantId",
+          "storeId",
+          "label",
+          "tenantName",
+          "storeName",
+          "activatedAt"
+        ],
+        "properties": {
+          "credential": {
+            "type": "string",
+            "pattern": "^fdt_[A-Za-z0-9_-]{43}$"
+          },
+          "terminalId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "tenantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "storeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "tenantName": {
+            "type": "string",
+            "minLength": 1
+          },
+          "storeName": {
+            "type": "string",
+            "minLength": 1
+          },
+          "activatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false
+      },
       "Liveness": {
         "type": "object",
         "required": ["status", "service", "stage"],
@@ -9462,10 +9636,7 @@
           },
           "failureCode": { "type": ["string", "null"], "pattern": "^[A-Z][A-Z0-9_]{0,63}$" },
           "components": {
-            "oneOf": [
-              { "$ref": "#/components/schemas/WorkerComponentMetrics" },
-              { "type": "null" }
-            ]
+            "oneOf": [{ "$ref": "#/components/schemas/WorkerComponentMetrics" }, { "type": "null" }]
           },
           "runbookRef": { "const": "OPS-WORKER-STALLED" }
         },
@@ -11724,6 +11895,94 @@
         },
         "additionalProperties": false
       },
+      "WalletCardDesign": {
+        "type": "object",
+        "required": ["cardColor", "stampColor", "font", "pattern", "stampIcon"],
+        "additionalProperties": false,
+        "properties": {
+          "cardColor": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$"
+          },
+          "stampColor": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$"
+          },
+          "font": {
+            "type": "string",
+            "enum": ["AFFICHE", "ELEGANT", "MANUSCRIT", "MODERNE", "ROND", "ARABE"]
+          },
+          "pattern": {
+            "type": "string",
+            "enum": ["UNI", "VAGUES", "ZELLIGE", "POIS"]
+          },
+          "stampIcon": {
+            "type": "string",
+            "enum": ["ETOILE", "COEUR", "TASSE", "PAIN", "CISEAUX", "VOITURE", "HALTERE", "PATTE"]
+          }
+        }
+      },
+      "WalletCardDesignUpdate": {
+        "type": "object",
+        "required": ["cardColor", "stampColor", "font", "pattern", "stampIcon"],
+        "additionalProperties": false,
+        "properties": {
+          "cardColor": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$"
+          },
+          "stampColor": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$"
+          },
+          "font": {
+            "type": "string",
+            "enum": ["AFFICHE", "ELEGANT", "MANUSCRIT", "MODERNE", "ROND", "ARABE"]
+          },
+          "pattern": {
+            "type": "string",
+            "enum": ["UNI", "VAGUES", "ZELLIGE", "POIS"]
+          },
+          "stampIcon": {
+            "type": "string",
+            "enum": ["ETOILE", "COEUR", "TASSE", "PAIN", "CISEAUX", "VOITURE", "HALTERE", "PATTE"]
+          },
+          "logoPngBase64": {
+            "type": ["string", "null"],
+            "description": "Absent : logo inchangé. null : logo retiré. Sinon PNG en base64, 300 Ko et 1024 pixels au plus.",
+            "minLength": 1,
+            "maxLength": 409600
+          }
+        }
+      },
+      "WalletCardDesignState": {
+        "type": "object",
+        "required": ["tenantId", "merchantName", "version", "design", "logoPngBase64", "updatedAt"],
+        "additionalProperties": false,
+        "properties": {
+          "tenantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "merchantName": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "design": {
+            "$ref": "#/components/schemas/WalletCardDesign"
+          },
+          "logoPngBase64": {
+            "type": ["string", "null"]
+          },
+          "updatedAt": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          }
+        }
+      },
       "WalletReminderSettings": {
         "type": "object",
         "required": [
@@ -11972,12 +12231,37 @@
           "from": { "type": "string", "format": "date" },
           "to": { "type": "string", "format": "date" },
           "timezone": { "type": "string" },
-          "visits": { "type": "integer", "minimum": 0, "description": "Activités acceptées (passages en caisse ou achats POS)" },
-          "activeMembers": { "type": "integer", "minimum": 0, "description": "Membres avec au moins un passage" },
-          "returningMembers": { "type": "integer", "minimum": 0, "description": "Membres venus au moins deux jours différents" },
-          "returnRate": { "type": ["number", "null"], "minimum": 0, "maximum": 1, "description": "returningMembers / activeMembers, null sans membre actif" },
-          "newMembers": { "type": "integer", "minimum": 0, "description": "Membres dont le tout premier passage tombe dans la période" },
-          "rewardsFulfilled": { "type": "integer", "minimum": 0, "description": "Récompenses remises" },
+          "visits": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Activités acceptées (passages en caisse ou achats POS)"
+          },
+          "activeMembers": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Membres avec au moins un passage"
+          },
+          "returningMembers": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Membres venus au moins deux jours différents"
+          },
+          "returnRate": {
+            "type": ["number", "null"],
+            "minimum": 0,
+            "maximum": 1,
+            "description": "returningMembers / activeMembers, null sans membre actif"
+          },
+          "newMembers": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Membres dont le tout premier passage tombe dans la période"
+          },
+          "rewardsFulfilled": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Récompenses remises"
+          },
           "daily": {
             "type": "array",
             "items": {
@@ -12020,7 +12304,16 @@
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["storeId", "name", "visits", "activeMembers", "returningMembers", "returnRate", "newMembers", "rewardsFulfilled"],
+              "required": [
+                "storeId",
+                "name",
+                "visits",
+                "activeMembers",
+                "returningMembers",
+                "returnRate",
+                "newMembers",
+                "rewardsFulfilled"
+              ],
               "properties": {
                 "storeId": { "type": "string", "format": "uuid" },
                 "name": { "type": "string" },
@@ -12583,14 +12876,14 @@
       "ApiErrorCode": {
         "type": "string",
         "enum": [
-        "CAMPAIGN_INVALID",
-        "CAMPAIGN_NOT_FOUND",
-        "CAMPAIGN_ACCESS_DENIED",
-        "CAMPAIGN_VERSION_CONFLICT",
-        "CAMPAIGN_SOURCE_CHANGED",
-        "CAMPAIGN_STATE_CONFLICT",
-        "CAMPAIGN_AUDIENCE_LIMIT",
-        "CAMPAIGN_UNAVAILABLE",
+          "CAMPAIGN_INVALID",
+          "CAMPAIGN_NOT_FOUND",
+          "CAMPAIGN_ACCESS_DENIED",
+          "CAMPAIGN_VERSION_CONFLICT",
+          "CAMPAIGN_SOURCE_CHANGED",
+          "CAMPAIGN_STATE_CONFLICT",
+          "CAMPAIGN_AUDIENCE_LIMIT",
+          "CAMPAIGN_UNAVAILABLE",
           "ADJUSTMENT_ACTIVITY_NOT_FOUND",
           "ADJUSTMENT_INVALID",
           "ADJUSTMENT_SOURCE_CONFLICT",
@@ -12652,6 +12945,7 @@
           "BIRTHDAY_CONSENT_REQUIRED",
           "WALLET_MESSAGE_TOO_SOON",
           "WALLET_MESSAGE_NO_AUDIENCE",
+          "WALLET_CARD_IMAGE_NOT_FOUND",
           "CUSTOMER_IMPORT_DISABLED",
           "CUSTOMER_CONTACT_LIMIT_REACHED",
           "CUSTOMER_CONTACT_NOT_FOUND",
@@ -12767,14 +13061,14 @@
           "WALLET_CARD_SCOPE_INVALID"
         ],
         "x-fideleo-statuses": {
-        "CAMPAIGN_INVALID": [422],
-        "CAMPAIGN_NOT_FOUND": [404],
-        "CAMPAIGN_ACCESS_DENIED": [403],
-        "CAMPAIGN_VERSION_CONFLICT": [412],
-        "CAMPAIGN_SOURCE_CHANGED": [409],
-        "CAMPAIGN_STATE_CONFLICT": [409],
-        "CAMPAIGN_AUDIENCE_LIMIT": [422],
-        "CAMPAIGN_UNAVAILABLE": [503],
+          "CAMPAIGN_INVALID": [422],
+          "CAMPAIGN_NOT_FOUND": [404],
+          "CAMPAIGN_ACCESS_DENIED": [403],
+          "CAMPAIGN_VERSION_CONFLICT": [412],
+          "CAMPAIGN_SOURCE_CHANGED": [409],
+          "CAMPAIGN_STATE_CONFLICT": [409],
+          "CAMPAIGN_AUDIENCE_LIMIT": [422],
+          "CAMPAIGN_UNAVAILABLE": [503],
           "ADJUSTMENT_ACTIVITY_NOT_FOUND": [404],
           "ADJUSTMENT_INVALID": [422],
           "ADJUSTMENT_SOURCE_CONFLICT": [409],
@@ -12836,6 +13130,7 @@
           "BIRTHDAY_CONSENT_REQUIRED": [409],
           "WALLET_MESSAGE_TOO_SOON": [409],
           "WALLET_MESSAGE_NO_AUDIENCE": [409],
+          "WALLET_CARD_IMAGE_NOT_FOUND": [404],
           "CUSTOMER_IMPORT_DISABLED": [409],
           "CUSTOMER_CONTACT_LIMIT_REACHED": [409],
           "CUSTOMER_CONTACT_NOT_FOUND": [404],
@@ -12999,18 +13294,10 @@
           },
           "status": {
             "type": "string",
-            "enum": [
-              "CURRENT",
-              "STALE",
-              "UNAVAILABLE"
-            ]
+            "enum": ["CURRENT", "STALE", "UNAVAILABLE"]
           }
         },
-        "required": [
-          "asOf",
-          "sourceAsOf",
-          "status"
-        ]
+        "required": ["asOf", "sourceAsOf", "status"]
       },
       "Customer360Profile": {
         "type": "object",
@@ -13022,18 +13309,11 @@
           },
           "status": {
             "type": "string",
-            "enum": [
-              "ACTIVE",
-              "SUSPENDED",
-              "CLOSED"
-            ]
+            "enum": ["ACTIVE", "SUSPENDED", "CLOSED"]
           },
           "customerStatus": {
             "type": "string",
-            "enum": [
-              "ACTIVE",
-              "CLOSED"
-            ]
+            "enum": ["ACTIVE", "CLOSED"]
           },
           "verifiedEmail": {
             "anyOf": [
@@ -13089,18 +13369,10 @@
           },
           "access": {
             "type": "string",
-            "enum": [
-              "MINIMAL",
-              "CRM"
-            ]
+            "enum": ["MINIMAL", "CRM"]
           }
         },
-        "required": [
-          "items",
-          "nextCursor",
-          "asOf",
-          "access"
-        ]
+        "required": ["items", "nextCursor", "asOf", "access"]
       },
       "CustomerNote": {
         "type": "object",
@@ -13174,11 +13446,7 @@
             "format": "date-time"
           }
         },
-        "required": [
-          "items",
-          "nextCursor",
-          "asOf"
-        ]
+        "required": ["items", "nextCursor", "asOf"]
       },
       "CreateCustomerNote": {
         "type": "object",
@@ -13191,9 +13459,7 @@
             "description": "Texte trim, sans contrôles ni caractères de formatage. Aucun HTML interprété."
           }
         },
-        "required": [
-          "body"
-        ]
+        "required": ["body"]
       },
       "EditCustomerNote": {
         "type": "object",
@@ -13211,10 +13477,7 @@
             "maximum": 2147483646
           }
         },
-        "required": [
-          "body",
-          "expectedRevision"
-        ]
+        "required": ["body", "expectedRevision"]
       },
       "Customer360Timeline": {
         "type": "object",
@@ -13256,12 +13519,7 @@
                   ]
                 }
               },
-              "required": [
-                "id",
-                "kind",
-                "occurredAt",
-                "quantity"
-              ]
+              "required": ["id", "kind", "occurredAt", "quantity"]
             }
           },
           "nextCursor": {
@@ -13279,11 +13537,7 @@
             "format": "date-time"
           }
         },
-        "required": [
-          "items",
-          "nextCursor",
-          "asOf"
-        ]
+        "required": ["items", "nextCursor", "asOf"]
       },
       "Customer360Detail": {
         "type": "object",
@@ -13294,10 +13548,7 @@
           },
           "access": {
             "type": "string",
-            "enum": [
-              "MINIMAL",
-              "CRM"
-            ]
+            "enum": ["MINIMAL", "CRM"]
           },
           "freshness": {
             "$ref": "#/components/schemas/Customer360Freshness"
@@ -13310,10 +13561,7 @@
                 "properties": {
                   "unit": {
                     "type": "string",
-                    "enum": [
-                      "POINTS",
-                      "VISITS"
-                    ]
+                    "enum": ["POINTS", "VISITS"]
                   },
                   "balance": {
                     "type": "string"
@@ -13331,14 +13579,7 @@
                     "$ref": "#/components/schemas/Customer360Freshness"
                   }
                 },
-                "required": [
-                  "unit",
-                  "balance",
-                  "available",
-                  "debt",
-                  "activeHolds",
-                  "freshness"
-                ]
+                "required": ["unit", "balance", "available", "debt", "activeHolds", "freshness"]
               },
               {
                 "type": "null"
@@ -13355,10 +13596,7 @@
                     "anyOf": [
                       {
                         "type": "string",
-                        "enum": [
-                          "GRANTED",
-                          "DENIED"
-                        ]
+                        "enum": ["GRANTED", "DENIED"]
                       },
                       {
                         "type": "null"
@@ -13380,11 +13618,7 @@
                     "$ref": "#/components/schemas/Customer360Freshness"
                   }
                 },
-                "required": [
-                  "decision",
-                  "decidedAt",
-                  "freshness"
-                ]
+                "required": ["decision", "decidedAt", "freshness"]
               },
               {
                 "type": "null"
@@ -13445,13 +13679,7 @@
                             "items": {
                               "type": "object",
                               "additionalProperties": false,
-                              "required": [
-                                "id",
-                                "name",
-                                "startsAt",
-                                "endsAt",
-                                "qualifyingUnits"
-                              ],
+                              "required": ["id", "name", "startsAt", "endsAt", "qualifyingUnits"],
                               "properties": {
                                 "id": {
                                   "type": "string",
@@ -13584,12 +13812,7 @@
                     }
                   }
                 },
-                "required": [
-                  "freshness",
-                  "tier",
-                  "challenges",
-                  "streaks"
-                ]
+                "required": ["freshness", "tier", "challenges", "streaks"]
               },
               {
                 "type": "null"
@@ -13609,18 +13832,10 @@
                   },
                   "level": {
                     "type": "string",
-                    "enum": [
-                      "UNKNOWN",
-                      "LOW",
-                      "MEDIUM",
-                      "HIGH"
-                    ]
+                    "enum": ["UNKNOWN", "LOW", "MEDIUM", "HIGH"]
                   },
                   "score": {
-                    "type": [
-                      "integer",
-                      "null"
-                    ],
+                    "type": ["integer", "null"],
                     "minimum": 0,
                     "maximum": 100
                   },
@@ -13637,10 +13852,7 @@
                         "minimum": 0
                       },
                       "daysSinceLastVisit": {
-                        "type": [
-                          "integer",
-                          "null"
-                        ],
+                        "type": ["integer", "null"],
                         "minimum": 0
                       },
                       "visitsLast30Days": {
@@ -13665,13 +13877,7 @@
                     "format": "date-time"
                   }
                 },
-                "required": [
-                  "version",
-                  "level",
-                  "score",
-                  "factors",
-                  "asOf"
-                ]
+                "required": ["version", "level", "score", "factors", "asOf"]
               },
               {
                 "type": "null"
@@ -13702,20 +13908,13 @@
                 "type": "array",
                 "items": {
                   "type": "string",
-                  "enum": [
-                    "ACTIVE",
-                    "SUSPENDED",
-                    "CLOSED"
-                  ]
+                  "enum": ["ACTIVE", "SUSPENDED", "CLOSED"]
                 },
                 "minItems": 1,
                 "maxItems": 3
               }
             },
-            "required": [
-              "field",
-              "values"
-            ],
+            "required": ["field", "values"],
             "additionalProperties": false
           },
           {
@@ -13734,11 +13933,7 @@
                 "format": "date-time"
               }
             },
-            "required": [
-              "field",
-              "from",
-              "to"
-            ],
+            "required": ["field", "from", "to"],
             "additionalProperties": false
           },
           {
@@ -13755,17 +13950,10 @@
               },
               "mode": {
                 "type": "string",
-                "enum": [
-                  "WITHIN",
-                  "NOT_WITHIN"
-                ]
+                "enum": ["WITHIN", "NOT_WITHIN"]
               }
             },
-            "required": [
-              "field",
-              "days",
-              "mode"
-            ],
+            "required": ["field", "days", "mode"],
             "additionalProperties": false
           },
           {
@@ -13791,12 +13979,7 @@
                 "maximum": 1000000
               }
             },
-            "required": [
-              "field",
-              "days",
-              "min",
-              "max"
-            ],
+            "required": ["field", "days", "min", "max"],
             "additionalProperties": false
           },
           {
@@ -13807,17 +13990,11 @@
                 "const": "tier"
               },
               "tierDefinitionId": {
-                "type": [
-                  "string",
-                  "null"
-                ],
+                "type": ["string", "null"],
                 "format": "uuid"
               }
             },
-            "required": [
-              "field",
-              "tierDefinitionId"
-            ],
+            "required": ["field", "tierDefinitionId"],
             "additionalProperties": false
           },
           {
@@ -13831,20 +14008,13 @@
                 "type": "array",
                 "items": {
                   "type": "string",
-                  "enum": [
-                    "GRANTED",
-                    "DENIED",
-                    "UNSET"
-                  ]
+                  "enum": ["GRANTED", "DENIED", "UNSET"]
                 },
                 "minItems": 1,
                 "maxItems": 3
               }
             },
-            "required": [
-              "field",
-              "values"
-            ],
+            "required": ["field", "values"],
             "additionalProperties": false
           }
         ],
@@ -13860,10 +14030,7 @@
             "const": 1
           },
           "storeIds": {
-            "type": [
-              "array",
-              "null"
-            ],
+            "type": ["array", "null"],
             "items": {
               "type": "string",
               "format": "uuid"
@@ -13880,11 +14047,7 @@
             "maxItems": 6
           }
         },
-        "required": [
-          "version",
-          "storeIds",
-          "rules"
-        ],
+        "required": ["version", "storeIds", "rules"],
         "additionalProperties": false,
         "description": "AND borné, une règle par famille. Fenêtres UTC inclusives. Scope magasin rattaché par activité qualifiante nette365j, distinct de la fenêtre métrique. Tier/consentement refusés hors Owner/Manager allStores, même pour un count. UNSET distingue absence de décision EMAIL et DENIED. Dates from<=to, fréquence min<=max."
       },
@@ -13900,10 +14063,7 @@
             "$ref": "#/components/schemas/SegmentDefinition"
           }
         },
-        "required": [
-          "name",
-          "definition"
-        ],
+        "required": ["name", "definition"],
         "additionalProperties": false
       },
       "Segment": {
@@ -13932,14 +14092,7 @@
             "format": "date-time"
           }
         },
-        "required": [
-          "id",
-          "name",
-          "version",
-          "definition",
-          "createdAt",
-          "updatedAt"
-        ],
+        "required": ["id", "name", "version", "definition", "createdAt", "updatedAt"],
         "additionalProperties": false
       },
       "SegmentList": {
@@ -13952,21 +14105,14 @@
             }
           },
           "nextCursor": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "asOf": {
             "type": "string",
             "format": "date-time"
           }
         },
-        "required": [
-          "items",
-          "nextCursor",
-          "asOf"
-        ],
+        "required": ["items", "nextCursor", "asOf"],
         "additionalProperties": false
       },
       "SegmentPreviewQuery": {
@@ -13987,9 +14133,7 @@
             "maxLength": 4096
           }
         },
-        "required": [
-          "definition"
-        ],
+        "required": ["definition"],
         "additionalProperties": false
       },
       "SegmentCapabilities": {
@@ -13997,11 +14141,7 @@
         "properties": {
           "access": {
             "type": "string",
-            "enum": [
-              "CRM",
-              "MINIMAL",
-              "AGGREGATE"
-            ]
+            "enum": ["CRM", "MINIMAL", "AGGREGATE"]
           },
           "allStores": {
             "type": "boolean"
@@ -14019,10 +14159,7 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "id",
-                "name"
-              ],
+              "required": ["id", "name"],
               "additionalProperties": false
             }
           },
@@ -14039,10 +14176,7 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "id",
-                "name"
-              ],
+              "required": ["id", "name"],
               "additionalProperties": false
             }
           },
@@ -14050,13 +14184,7 @@
             "type": "boolean"
           }
         },
-        "required": [
-          "access",
-          "allStores",
-          "stores",
-          "tierDefinitions",
-          "canFilterTenantFacts"
-        ],
+        "required": ["access", "allStores", "stores", "tierDefinitions", "canFilterTenantFacts"],
         "additionalProperties": false
       },
       "SegmentPreview": {
@@ -14064,11 +14192,7 @@
         "properties": {
           "access": {
             "type": "string",
-            "enum": [
-              "CRM",
-              "MINIMAL",
-              "AGGREGATE"
-            ]
+            "enum": ["CRM", "MINIMAL", "AGGREGATE"]
           },
           "items": {
             "type": "array",
@@ -14081,52 +14205,31 @@
                 },
                 "status": {
                   "type": "string",
-                  "enum": [
-                    "ACTIVE",
-                    "SUSPENDED",
-                    "CLOSED"
-                  ]
+                  "enum": ["ACTIVE", "SUSPENDED", "CLOSED"]
                 },
                 "customerStatus": {
                   "type": "string",
-                  "enum": [
-                    "ACTIVE",
-                    "CLOSED"
-                  ]
+                  "enum": ["ACTIVE", "CLOSED"]
                 },
                 "joinedAt": {
                   "type": "string",
                   "format": "date-time"
                 }
               },
-              "required": [
-                "membershipId",
-                "status",
-                "customerStatus",
-                "joinedAt"
-              ],
+              "required": ["membershipId", "status", "customerStatus", "joinedAt"],
               "additionalProperties": false
             }
           },
           "total": {
-            "type": [
-              "integer",
-              "null"
-            ],
+            "type": ["integer", "null"],
             "minimum": 0
           },
           "totalKind": {
             "type": "string",
-            "enum": [
-              "EXACT",
-              "UNAVAILABLE"
-            ]
+            "enum": ["EXACT", "UNAVAILABLE"]
           },
           "nextCursor": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": ["string", "null"]
           },
           "freshness": {
             "$ref": "#/components/schemas/Customer360Freshness"
@@ -14136,10 +14239,7 @@
             "const": 365
           },
           "storeIds": {
-            "type": [
-              "array",
-              "null"
-            ],
+            "type": ["array", "null"],
             "items": {
               "type": "string",
               "format": "uuid"
@@ -14179,10 +14279,7 @@
                 "format": "uuid"
               }
             },
-            "required": [
-              "source",
-              "membershipId"
-            ],
+            "required": ["source", "membershipId"],
             "additionalProperties": false
           },
           {
@@ -14202,11 +14299,7 @@
                 "maximum": 2147483647
               }
             },
-            "required": [
-              "source",
-              "segmentId",
-              "segmentVersion"
-            ],
+            "required": ["source", "segmentId", "segmentVersion"],
             "additionalProperties": false
           }
         ]
@@ -14227,13 +14320,7 @@
           },
           "status": {
             "type": "string",
-            "enum": [
-              "QUEUED",
-              "PROCESSING",
-              "READY",
-              "FAILED",
-              "EXPIRED"
-            ]
+            "enum": ["QUEUED", "PROCESSING", "READY", "FAILED", "EXPIRED"]
           },
           "createdAt": {
             "type": "string",
@@ -14285,12 +14372,7 @@
             "type": "array",
             "items": {
               "type": "string",
-              "enum": [
-                "membershipId",
-                "status",
-                "joinedAt",
-                "verifiedEmail"
-              ]
+              "enum": ["membershipId", "status", "joinedAt", "verifiedEmail"]
             }
           },
           "canDownload": {
@@ -14336,11 +14418,7 @@
             "format": "date-time"
           }
         },
-        "required": [
-          "items",
-          "nextCursor",
-          "asOf"
-        ],
+        "required": ["items", "nextCursor", "asOf"],
         "additionalProperties": false
       },
       "CrmAuditEvent": {
@@ -14447,11 +14525,7 @@
             "format": "date-time"
           }
         },
-        "required": [
-          "items",
-          "nextCursor",
-          "asOf"
-        ],
+        "required": ["items", "nextCursor", "asOf"],
         "additionalProperties": false
       },
       "CrmExportDocument": {
@@ -14480,12 +14554,7 @@
             "type": "array",
             "items": {
               "type": "string",
-              "enum": [
-                "membershipId",
-                "status",
-                "joinedAt",
-                "verifiedEmail"
-              ]
+              "enum": ["membershipId", "status", "joinedAt", "verifiedEmail"]
             }
           },
           "items": {
@@ -14499,11 +14568,7 @@
                 },
                 "status": {
                   "type": "string",
-                  "enum": [
-                    "ACTIVE",
-                    "SUSPENDED",
-                    "CLOSED"
-                  ]
+                  "enum": ["ACTIVE", "SUSPENDED", "CLOSED"]
                 },
                 "joinedAt": {
                   "type": "string",
@@ -14520,11 +14585,7 @@
                   ]
                 }
               },
-              "required": [
-                "membershipId",
-                "status",
-                "joinedAt"
-              ],
+              "required": ["membershipId", "status", "joinedAt"],
               "additionalProperties": false
             },
             "maxItems": 10000
@@ -14613,12 +14674,7 @@
                 ]
               }
             },
-            "required": [
-              "notes",
-              "noteRevisions",
-              "audit",
-              "exportMetadata"
-            ],
+            "required": ["notes", "noteRevisions", "audit", "exportMetadata"],
             "additionalProperties": false
           },
           "canReadAudit": {
@@ -14653,11 +14709,7 @@
           },
           "status": {
             "type": "string",
-            "enum": [
-              "ACTIVE",
-              "SUSPENDED",
-              "CLOSED"
-            ]
+            "enum": ["ACTIVE", "SUSPENDED", "CLOSED"]
           },
           "search": {
             "type": "string",
@@ -14683,13 +14735,7 @@
           },
           "category": {
             "type": "string",
-            "enum": [
-              "FOOD",
-              "RETAIL",
-              "BEAUTY",
-              "SERVICES",
-              "OTHER"
-            ]
+            "enum": ["FOOD", "RETAIL", "BEAUTY", "SERVICES", "OTHER"]
           },
           "tenantId": {
             "type": "string",
@@ -14718,12 +14764,7 @@
                 "const": true
               }
             },
-            "required": [
-              "latitude",
-              "longitude",
-              "radiusKm",
-              "consent"
-            ],
+            "required": ["latitude", "longitude", "radiusKm", "consent"],
             "additionalProperties": false
           },
           "limit": {
@@ -14748,13 +14789,7 @@
           },
           "category": {
             "type": "string",
-            "enum": [
-              "FOOD",
-              "RETAIL",
-              "BEAUTY",
-              "SERVICES",
-              "OTHER"
-            ]
+            "enum": ["FOOD", "RETAIL", "BEAUTY", "SERVICES", "OTHER"]
           },
           "city": {
             "type": "string",
@@ -14797,10 +14832,7 @@
           },
           "visibility": {
             "type": "string",
-            "enum": [
-              "ALWAYS",
-              "OPEN_ONLY"
-            ]
+            "enum": ["ALWAYS", "OPEN_ONLY"]
           }
         },
         "required": [
@@ -14825,7 +14857,14 @@
             "items": {
               "type": "object",
               "additionalProperties": false,
-              "required": ["code", "name", "monthlyPriceMad", "maxCustomers", "maxStores", "features"],
+              "required": [
+                "code",
+                "name",
+                "monthlyPriceMad",
+                "maxCustomers",
+                "maxStores",
+                "features"
+              ],
               "properties": {
                 "code": { "type": "string", "minLength": 2, "maxLength": 32 },
                 "name": { "type": "string", "minLength": 1, "maxLength": 40 },
@@ -14850,13 +14889,7 @@
         "properties": {
           "category": {
             "type": "string",
-            "enum": [
-              "FOOD",
-              "RETAIL",
-              "BEAUTY",
-              "SERVICES",
-              "OTHER"
-            ]
+            "enum": ["FOOD", "RETAIL", "BEAUTY", "SERVICES", "OTHER"]
           },
           "city": {
             "type": "string",
@@ -14928,10 +14961,7 @@
                     "type": "string"
                   }
                 },
-                "required": [
-                  "opensAt",
-                  "closesAt"
-                ],
+                "required": ["opensAt", "closesAt"],
                 "additionalProperties": false
               }
             }
@@ -14964,18 +14994,10 @@
               },
               "mode": {
                 "type": "string",
-                "enum": [
-                  "POINTS",
-                  "VISITS"
-                ]
+                "enum": ["POINTS", "VISITS"]
               }
             },
-            "required": [
-              "id",
-              "name",
-              "version",
-              "mode"
-            ],
+            "required": ["id", "name", "version", "mode"],
             "additionalProperties": false
           }
         },
@@ -15022,11 +15044,7 @@
             "format": "date-time"
           }
         },
-        "required": [
-          "items",
-          "nextCursor",
-          "asOf"
-        ],
+        "required": ["items", "nextCursor", "asOf"],
         "additionalProperties": false
       },
       "DirectorySettings": {
@@ -15053,10 +15071,7 @@
                 },
                 "status": {
                   "type": "string",
-                  "enum": [
-                    "ACTIVE",
-                    "SUSPENDED"
-                  ]
+                  "enum": ["ACTIVE", "SUSPENDED"]
                 },
                 "version": {
                   "type": "integer",
@@ -15072,13 +15087,7 @@
                         },
                         "category": {
                           "type": "string",
-                          "enum": [
-                            "FOOD",
-                            "RETAIL",
-                            "BEAUTY",
-                            "SERVICES",
-                            "OTHER"
-                          ]
+                          "enum": ["FOOD", "RETAIL", "BEAUTY", "SERVICES", "OTHER"]
                         },
                         "city": {
                           "type": "string",
@@ -15121,10 +15130,7 @@
                         },
                         "visibility": {
                           "type": "string",
-                          "enum": [
-                            "ALWAYS",
-                            "OPEN_ONLY"
-                          ]
+                          "enum": ["ALWAYS", "OPEN_ONLY"]
                         }
                       },
                       "required": [
@@ -15145,22 +15151,12 @@
                   ]
                 }
               },
-              "required": [
-                "id",
-                "name",
-                "status",
-                "version",
-                "publication"
-              ],
+              "required": ["id", "name", "status", "version", "publication"],
               "additionalProperties": false
             }
           }
         },
-        "required": [
-          "published",
-          "version",
-          "stores"
-        ],
+        "required": ["published", "version", "stores"],
         "additionalProperties": false
       },
       "DirectoryTenantSave": {
@@ -15175,10 +15171,7 @@
             "type": "boolean"
           }
         },
-        "required": [
-          "version",
-          "published"
-        ],
+        "required": ["version", "published"],
         "additionalProperties": false
       },
       "DirectoryStoreSave": {
@@ -15193,10 +15186,7 @@
             "$ref": "#/components/schemas/DirectoryStoreInput"
           }
         },
-        "required": [
-          "version",
-          "publication"
-        ],
+        "required": ["version", "publication"],
         "additionalProperties": false
       },
       "DirectorySaved": {
@@ -15207,9 +15197,7 @@
             "const": true
           }
         },
-        "required": [
-          "updated"
-        ],
+        "required": ["updated"],
         "additionalProperties": false
       },
       "CampaignContent": {
@@ -15226,10 +15214,7 @@
             "maxLength": 10000
           }
         },
-        "required": [
-          "subject",
-          "body"
-        ],
+        "required": ["subject", "body"],
         "additionalProperties": false
       },
       "SaveCampaign": {
@@ -15257,21 +15242,11 @@
             "maximum": 2147483647
           },
           "scheduledAt": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": ["string", "null"],
             "format": "date-time"
           }
         },
-        "required": [
-          "name",
-          "channel",
-          "content",
-          "segmentId",
-          "segmentVersion",
-          "scheduledAt"
-        ],
+        "required": ["name", "channel", "content", "segmentId", "segmentVersion", "scheduledAt"],
         "additionalProperties": false
       },
       "CampaignAction": {
@@ -15305,10 +15280,7 @@
             "maximum": 2147483647
           },
           "scheduledAt": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": ["string", "null"],
             "format": "date-time"
           },
           "id": {
@@ -15325,13 +15297,7 @@
           },
           "status": {
             "type": "string",
-            "enum": [
-              "DRAFT",
-              "APPROVED",
-              "SCHEDULED",
-              "PREPARED",
-              "PAUSED"
-            ]
+            "enum": ["DRAFT", "APPROVED", "SCHEDULED", "PREPARED", "PAUSED"]
           },
           "definition": {
             "$ref": "#/components/schemas/SegmentDefinition"
@@ -15341,31 +15307,19 @@
             "const": "NOT_CONFIGURED"
           },
           "approvedAt": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": ["string", "null"],
             "format": "date-time"
           },
           "audienceAsOf": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": ["string", "null"],
             "format": "date-time"
           },
           "audienceCount": {
-            "type": [
-              "integer",
-              "null"
-            ],
+            "type": ["integer", "null"],
             "minimum": 0
           },
           "preparedAt": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": ["string", "null"],
             "format": "date-time"
           },
           "createdAt": {
@@ -15416,10 +15370,7 @@
             }
           },
           "nextAfter": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": ["string", "null"],
             "format": "uuid"
           },
           "asOf": {
@@ -15432,12 +15383,7 @@
             "description": "Opaque actor/role/store-context fingerprint. A changed value requires clearing previous protected UI state; never an authorization token."
           }
         },
-        "required": [
-          "items",
-          "nextAfter",
-          "asOf",
-          "accessContext"
-        ],
+        "required": ["items", "nextAfter", "asOf", "accessContext"],
         "additionalProperties": false
       },
       "CampaignPreview": {
@@ -15468,14 +15414,7 @@
             "description": "Opaque actor/role/store-context fingerprint. A changed value requires clearing previous protected UI state; never an authorization token."
           }
         },
-        "required": [
-          "content",
-          "channel",
-          "totalCandidates",
-          "asOf",
-          "delivery",
-          "accessContext"
-        ],
+        "required": ["content", "channel", "totalCandidates", "asOf", "delivery", "accessContext"],
         "additionalProperties": false
       }
     }

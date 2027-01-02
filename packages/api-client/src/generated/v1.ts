@@ -1656,6 +1656,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/public/wallet-card-images/{tenantId}/{version}/{file}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Image publique de la carte Wallet (FID-114)
+     * @description PNG du nom, du logo ou du bandeau de tampons, lu par Apple, Google et Passinstance (ADR-026). Aucune donnée de client.
+     */
+    get: operations['getWalletCardImage'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/tenants': {
     parameters: {
       query?: never;
@@ -2460,6 +2480,30 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/tenants/{tenantId}/wallet-card-design': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Apparence de la carte Wallet du commerce (FID-114)
+     * @description Audience Staff. Requiert stores.manage avec un accès tous magasins (ADR-026). Aucune donnée de client.
+     */
+    get: operations['getWalletCardDesign'];
+    /**
+     * Enregistre l'apparence de la carte Wallet du commerce (FID-114)
+     * @description Audience Staff. Requiert stores.manage avec un accès tous magasins (ADR-026). Aucune donnée de client.
+     */
+    put: operations['updateWalletCardDesign'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/tenants/{tenantId}/wallet-messages': {
     parameters: {
       query?: never;
@@ -2635,6 +2679,7 @@ export interface components {
       | 'BIRTHDAY_CONSENT_REQUIRED'
       | 'WALLET_MESSAGE_TOO_SOON'
       | 'WALLET_MESSAGE_NO_AUDIENCE'
+      | 'WALLET_CARD_IMAGE_NOT_FOUND'
       | 'CUSTOMER_IMPORT_DISABLED'
       | 'CUSTOMER_CONTACT_LIMIT_REACHED'
       | 'CUSTOMER_CONTACT_NOT_FOUND'
@@ -5319,6 +5364,54 @@ export interface components {
       storeId: string;
       /** Format: uuid */
       tenantId: string;
+    };
+    WalletCardDesign: {
+      cardColor: string;
+      /** @enum {string} */
+      font: 'AFFICHE' | 'ELEGANT' | 'MANUSCRIT' | 'MODERNE' | 'ROND' | 'ARABE';
+      /** @enum {string} */
+      pattern: 'UNI' | 'VAGUES' | 'ZELLIGE' | 'POIS';
+      stampColor: string;
+      /** @enum {string} */
+      stampIcon:
+        | 'ETOILE'
+        | 'COEUR'
+        | 'TASSE'
+        | 'PAIN'
+        | 'CISEAUX'
+        | 'VOITURE'
+        | 'HALTERE'
+        | 'PATTE';
+    };
+    WalletCardDesignState: {
+      design: components['schemas']['WalletCardDesign'];
+      logoPngBase64: string | null;
+      merchantName: string;
+      /** Format: uuid */
+      tenantId: string;
+      /** Format: date-time */
+      updatedAt: string | null;
+      version: number;
+    };
+    WalletCardDesignUpdate: {
+      cardColor: string;
+      /** @enum {string} */
+      font: 'AFFICHE' | 'ELEGANT' | 'MANUSCRIT' | 'MODERNE' | 'ROND' | 'ARABE';
+      /** @description Absent : logo inchangé. null : logo retiré. Sinon PNG en base64, 300 Ko et 1024 pixels au plus. */
+      logoPngBase64?: string | null;
+      /** @enum {string} */
+      pattern: 'UNI' | 'VAGUES' | 'ZELLIGE' | 'POIS';
+      stampColor: string;
+      /** @enum {string} */
+      stampIcon:
+        | 'ETOILE'
+        | 'COEUR'
+        | 'TASSE'
+        | 'PAIN'
+        | 'CISEAUX'
+        | 'VOITURE'
+        | 'HALTERE'
+        | 'PATTE';
     };
     WalletConsent: {
       decision: components['schemas']['ConsentDecision'];
@@ -9644,6 +9737,40 @@ export interface operations {
       };
     };
   };
+  getWalletCardImage: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        file: string;
+        tenantId: components['parameters']['TenantId'];
+        version: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Image PNG */
+      200: {
+        headers: {
+          'Cache-Control'?: string;
+          [name: string]: unknown;
+        };
+        content: {
+          'image/png': string;
+        };
+      };
+      /** @description Image inconnue */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+    };
+  };
   createTenant: {
     parameters: {
       query?: never;
@@ -12523,6 +12650,96 @@ export interface operations {
         };
       };
       /** @description Identifiant invalide */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      503: components['responses']['IdentityProviderProblem'];
+    };
+  };
+  getWalletCardDesign: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tenantId: components['parameters']['TenantId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Apparence actuelle */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['WalletCardDesignState'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['AuthorizationProblem'];
+      /** @description Commerce introuvable */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Paramètres invalides */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      503: components['responses']['IdentityProviderProblem'];
+    };
+  };
+  updateWalletCardDesign: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tenantId: components['parameters']['TenantId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['WalletCardDesignUpdate'];
+      };
+    };
+    responses: {
+      /** @description Apparence actuelle */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['WalletCardDesignState'];
+        };
+      };
+      401: components['responses']['AuthenticationProblem'];
+      403: components['responses']['AuthorizationProblem'];
+      /** @description Commerce introuvable */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['Problem'];
+        };
+      };
+      /** @description Réglages invalides */
       422: {
         headers: {
           [name: string]: unknown;

@@ -9,6 +9,7 @@ import {
   parseApiEnvironment,
   parseGoogleWalletEnvironment,
   parsePassinstanceEnvironment,
+  parseWalletImageOrigin,
 } from '@fideleo/config';
 import {
   parseBusinessWalletCardResolutionRequest,
@@ -79,13 +80,18 @@ export class WalletCardDependencies implements WalletCardOperations, OnModuleDes
     this.pool = apiPool(environment);
     const googleWallet = parseGoogleWalletEnvironment(process.env);
     const appleWallet = parsePassinstanceEnvironment(process.env);
+    const imageOrigin = parseWalletImageOrigin(process.env);
     const dependencies = {
       repository: new PostgresWalletCardRepository(this.pool),
       newId: randomUUID,
       now: () => new Date(),
       codeSecret: environment.WALLET_CARD_CODE_SECRET,
-      googleWallet: googleWallet ? createGoogleWalletCardProvider(googleWallet, fetch) : null,
-      appleWallet: appleWallet ? createPassinstanceCardProvider(appleWallet, fetch) : null,
+      googleWallet: googleWallet
+        ? createGoogleWalletCardProvider({ ...googleWallet, imageOrigin }, fetch)
+        : null,
+      appleWallet: appleWallet
+        ? createPassinstanceCardProvider(appleWallet, fetch, imageOrigin)
+        : null,
     };
     this.issueCard = new IssueWalletCard(dependencies);
     this.revokeCards = new RevokeWalletCards(dependencies);

@@ -10,6 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PostgresActivityCommandGateway } from './activities';
 import { PostgresLoyaltyLedgerRepository } from './loyalty-ledger';
 import { withCustomerTransaction, withTenantTransaction } from './tenant-context';
+import { PostgresWalletCardDesignRepository } from './wallet-card-design';
 import { PostgresWalletCardSyncRepository } from './wallet-card-sync';
 import { PostgresWalletCardRepository } from './wallet-cards';
 
@@ -248,6 +249,7 @@ describe('PostgreSQL Wallet card sync (FID-78)', () => {
       holderDisplayName: null,
       brandColor: '#00838F',
       logoUrl: null,
+      designVersion: 0,
       cardCode: null,
       withdrawalCode: expect.stringMatching(/^[0-9]{4}$/u),
       storeLocations: [],
@@ -319,6 +321,73 @@ describe('PostgreSQL Wallet card sync (FID-78)', () => {
       now: now(),
       completion: { outcome: 'SYNCED', stateHash: stateHash('after-credit') },
     });
+  });
+
+  it('stores the design per business and resyncs every card when it changes (FID-114)', async () => {
+    const designs = new PostgresWalletCardDesignRepository(runtimePool);
+    const staffId = randomUUID();
+    const membershipId = randomUUID();
+    await ownerPool.query(
+      `INSERT INTO staff_user (id, provider, subject, display_name, status, created_at, updated_at)
+       VALUES ($1, 'workos', $2, 'Design', 'ACTIVE', $3, $3)`,
+      [staffId, `${testPrefix}-designer`, setupTime],
+    );
+    await ownerPool.query(
+      `INSERT INTO staff_membership (id, tenant_id, staff_user_id, role, status, all_stores,
+         created_at, updated_at)
+       VALUES ($1, $2, $3, 'OWNER', 'ACTIVE', true, $4, $4)`,
+      [membershipId, tenantId, staffId, setupTime],
+    );
+    const card = await issue(customerX, membershipX);
+    await register(customerX, card, 'GOOGLE_WALLET', true);
+    await expect(designs.find(tenantId)).resolves.toMatchObject({
+      merchantName: 'Café Sync',
+      version: 0,
+      design: { cardColor: '#00838F' },
+      logoPng: null,
+    });
+    await expect(designs.find(randomUUID())).resolves.toBeNull();
+
+    const design = {
+      cardColor: '#3B2116',
+      stampColor: '#F4C98B',
+      font: 'ELEGANT',
+      pattern: 'ZELLIGE',
+      stampIcon: 'TASSE',
+    } as const;
+    const logoPng = Buffer.from([1, 2, 3]);
+    const input = { tenantId, design, staffMembershipId: membershipId };
+    await expect(designs.save({ ...input, logoPng, now: now() })).resolves.toMatchObject({
+      version: 1,
+      design,
+      logoPng,
+    });
+    expect(await syncRow(card)).toMatchObject({ dirty_version: '2', due: true });
+    const claim = await claimFor(card);
+    if (!claim) throw new Error('expected claim');
+    await expect(sync.loadSource(claim, now())).resolves.toMatchObject({
+      brandColor: '#3B2116',
+      designVersion: 1,
+    });
+    await sync.complete({
+      claim,
+      owner,
+      now: now(),
+      completion: { outcome: 'SYNCED', stateHash: stateHash('design') },
+    });
+    // Sans logo dans la demande, le logo reste ; null le retire.
+    await expect(designs.save({ ...input, logoPng: undefined, now: now() })).resolves.toMatchObject(
+      { version: 2, logoPng },
+    );
+    await expect(designs.save({ ...input, logoPng: null, now: now() })).resolves.toMatchObject({
+      version: 3,
+      logoPng: null,
+    });
+    // Un autre commerce ne lit rien.
+    await withTenantTransaction(runtimePool, randomUUID(), async (client) => {
+      expect((await client.query('SELECT 1 FROM wallet_card_design')).rows).toEqual([]);
+    });
+    await ownerPool.query('DELETE FROM wallet_card_design WHERE tenant_id = $1', [tenantId]);
   });
 
   it('carries the active stores located in the directory and resyncs when they change (FID-84)', async () => {

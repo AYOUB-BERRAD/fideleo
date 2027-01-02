@@ -1,11 +1,12 @@
 'use client';
 
 import { colors, radii, spacing, typography } from '@fideleo/design-tokens';
-import type {
-  MerchantOnboardingDraft,
-  MerchantOnboardingResponse,
-  OnboardingReadinessResponse,
-  ProgramPreviewResponse,
+import {
+  readableTextColor,
+  type MerchantOnboardingDraft,
+  type MerchantOnboardingResponse,
+  type OnboardingReadinessResponse,
+  type ProgramPreviewResponse,
 } from '@fideleo/contracts';
 import {
   Button,
@@ -442,7 +443,7 @@ export function MerchantOnboardingWizard({
               style={{
                 background: draft.brand.primaryColor,
                 borderRadius: radii.lg,
-                color: '#FFFFFF',
+                color: readableTextColor(draft.brand.primaryColor),
                 padding: spacing.lg,
               }}
             >
@@ -470,32 +471,24 @@ function BrandStep({ draft, setDraft }: StepProps) {
   const brand = draft.brand!;
   return (
     <div style={{ display: 'grid', gap: spacing.md }}>
-      <TextField
-        label="Couleur principale"
-        required
-        value={brand.primaryColor}
-        onChange={(event) =>
-          setDraft({ ...draft, brand: { ...brand, primaryColor: event.target.value } })
-        }
-      />
-      <TextField
-        label="Couleur secondaire (optionnelle)"
-        value={brand.secondaryColor ?? ''}
-        onChange={(event) =>
-          setDraft({
-            ...draft,
-            brand: { ...brand, secondaryColor: event.target.value || undefined },
-          })
-        }
-      />
-      <TextField
-        label="Logo HTTPS (optionnel)"
-        type="url"
-        value={brand.logoUrl ?? ''}
-        onChange={(event) =>
-          setDraft({ ...draft, brand: { ...brand, logoUrl: event.target.value || undefined } })
-        }
-      />
+      <label style={{ alignItems: 'center', display: 'flex', gap: spacing.sm }}>
+        <input
+          type="color"
+          value={brand.primaryColor.toLowerCase()}
+          onChange={(event) =>
+            setDraft({
+              ...draft,
+              brand: { ...brand, primaryColor: event.target.value.toUpperCase() },
+            })
+          }
+          style={{ blockSize: 44, inlineSize: 52 }}
+        />
+        Couleur de ton enseigne
+      </label>
+      <p style={{ margin: 0 }}>
+        Ta carte de fidélité démarre avec cette couleur. Une fois ton commerce publié, ouvre « Ma
+        carte » pour choisir ton logo, le style du nom, le motif et les tampons.
+      </p>
     </div>
   );
 }

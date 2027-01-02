@@ -167,6 +167,7 @@ describe('FID-35 migration upgrade from FID-34', () => {
         '0063_fid_103_loyalty_account_deadlock.sql',
         '0064_fid_107_customer_contact_import.sql',
         '0065_fid_112_published_prices.sql',
+        '0066_fid_114_wallet_card_design.sql',
       ],
       pending: [],
     });
