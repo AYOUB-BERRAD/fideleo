@@ -261,6 +261,7 @@ describe('FID-42 worker lock ordering and additive upgrade', () => {
       '0063_fid_103_loyalty_account_deadlock.sql',
       '0064_fid_107_customer_contact_import.sql',
       '0065_fid_112_published_prices.sql',
+      '0066_fid_114_wallet_card_design.sql',
     ]);
     expect((await owner.query(preservedSql)).rows).toEqual(preserved.rows);
     expect(await runMigrations(owner, directory)).toEqual({ applied: [], pending: [] });

@@ -92,15 +92,18 @@ export async function loadWalletCardSource(
     merchant_name: string;
     brand_color: string;
     logo_url: string | null;
+    design_version: number;
   }>(
     `SELECT card.membership_id, membership.status AS membership_status,
             card.revoked_at IS NOT NULL AS revoked,
             tenant.name AS merchant_name,
-            tenant.brand_config ->> 'primaryColor' AS brand_color,
+            COALESCE(design.card_color, tenant.brand_config ->> 'primaryColor') AS brand_color,
+            COALESCE(design.version, 0) AS design_version,
             tenant.brand_config ->> 'logoUrl' AS logo_url
      FROM wallet_card card
      JOIN membership ON membership.tenant_id = card.tenant_id AND membership.id = card.membership_id
      JOIN tenant ON tenant.id = card.tenant_id
+     LEFT JOIN wallet_card_design design ON design.tenant_id = card.tenant_id
      WHERE card.tenant_id = $1 AND card.id = $2`,
     [tenantId, walletCardId],
   );
@@ -148,6 +151,7 @@ export async function loadWalletCardSource(
     holderDisplayName: null,
     brandColor: row.brand_color,
     logoUrl: row.logo_url,
+    designVersion: row.design_version,
     cardCode: null,
     withdrawalCode: withdrawal.rows[0]?.code ?? null,
     storeLocations: locations.rows.map((location) => ({

@@ -391,6 +391,13 @@ lié à un avis (RG-13).
 `GET /tenants/{tenantId}/results/analytics` (mêmes paramètres et permission, ADR-019 §6) renvoie
 `returnCohort` (cohorte dont les 30 jours sont écoulés) et `stores`, une ligne par magasin autorisé.
 
+## FID-114 — apparence de la carte Wallet (ADR-026, accepté)
+
+`GET|PUT /tenants/{tenantId}/wallet-card-design` (Staff, `stores.manage` avec accès à tous les magasins) lit et
+enregistre l'apparence de la carte Wallet (FID-114, ADR-026) : couleurs, style du nom, motif, tampon et logo PNG en
+base64. `GET /public/wallet-card-images/{tenantId}/{version}/{file}` sert les images publiques de la carte, sans donnée
+de client ; le site les expose sous `/images-carte/...`.
+
 ## FID-88 — relances Wallet automatiques (ADR-020, accepté)
 
 `GET|PUT /tenants/{tenantId}/wallet-reminders` (Staff, `reminders.manage` : OWNER, MANAGER,

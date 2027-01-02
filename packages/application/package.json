@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
+    "@fideleo/contracts": "workspace:*",
     "@fideleo/domain": "workspace:*"
   }
 }

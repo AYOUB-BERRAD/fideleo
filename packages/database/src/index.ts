@@ -25,6 +25,10 @@ export { PostgresStoreTerminalRepository } from './store-terminals';
 export { PostgresMerchantSignupRepository } from './merchant-signup';
 export { PostgresPlatformRepository } from './platform-subscriptions';
 export { PostgresWalletCardRepository } from './wallet-cards';
+export {
+  PostgresWalletCardDesignRepository,
+  type StoredWalletCardDesign,
+} from './wallet-card-design';
 export { PostgresWalletCardSyncRepository, readReadyReward } from './wallet-card-sync';
 export {
   PostgresMembershipBirthdayRepository,

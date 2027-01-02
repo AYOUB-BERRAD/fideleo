@@ -141,6 +141,20 @@ export function parseWorkOsEnvironment(
   return workOsEnvironmentSchema.parse(environment);
 }
 
+/**
+ * Adresse publique des images de la carte (FID-114) : Apple, Google et Passinstance les lisent
+ * depuis Internet. Vide, par exemple en local : la carte garde ses textes, sans image.
+ */
+export function parseWalletImageOrigin(
+  environment: Record<string, string | undefined>,
+): string | null {
+  const value = (environment.WALLET_IMAGE_ORIGIN ?? '').trim();
+  if (value === '') return null;
+  if (!/^https:\/\/[A-Za-z0-9.-]+(?::\d+)?$/u.test(value))
+    throw new Error('WALLET_IMAGE_ORIGIN must be an https origin without a path.');
+  return value;
+}
+
 const passinstanceKeys = ['PASSINSTANCE_API_KEY', 'PASSINSTANCE_TEMPLATE_ID'] as const;
 
 const passinstanceEnvironmentSchema = z.object({

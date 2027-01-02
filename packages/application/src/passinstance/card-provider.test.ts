@@ -85,13 +85,19 @@ describe('PassinstanceCardProvider (FID-91)', () => {
         barcodeAltText: code,
         locations: [{ latitude: 31.63, longitude: -8 }],
         attributes: {
-          balanceValue: '3\u2060',
-          balanceLabel: 'Tampons',
-          balanceLabelAr: 'الطوابع',
-          nextReward: 'Café offert : encore 2 tampons',
-          nextRewardAr: 'Café offert · الطوابع المتبقية: 2',
-          withdrawalCode: 'Pas de récompense à retirer',
-          withdrawalCodeAr: 'لا توجد مكافأة للاستلام',
+          merchantName: 'Café Atlas',
+          programName: 'Carte café',
+          headerLabel: 'Tampons',
+          headerValue: '3 / 5\u2060',
+          mainLabel: 'Tampons',
+          mainValue: '3\u2060',
+          rewardLabel: 'Prochaine récompense',
+          rewardName: 'Café offert',
+          extraLabel: 'Encore',
+          extraValue: '2 tampons',
+          reviewUrl: '',
+          reviewLabel: '',
+          qrText: code,
         },
       },
     });
@@ -164,10 +170,16 @@ describe('PassinstanceCardProvider (FID-91)', () => {
       'attributes',
       'backgroundColor',
       'foregroundColor',
+      'labelColor',
       'locations',
     ]);
     expect(calls[1]?.body).toMatchObject({
-      attributes: { balanceValue: '5\u2060', nextReward: 'Café offert : disponible' },
+      attributes: {
+        headerValue: '5 / 5\u2060',
+        rewardLabel: 'Récompense prête',
+        rewardName: 'Café offert',
+        extraValue: '',
+      },
     });
 
     const missing = recorder([{ status: 404 }]);
@@ -175,6 +187,32 @@ describe('PassinstanceCardProvider (FID-91)', () => {
       new PassinstanceCardProvider(config, missing.fetch).upsert({ content, revision: 4n }),
     ).resolves.toEqual({ outcome: 'REJECTED', retryable: false, code: 'WALLET_CARD_NOT_ISSUED' });
     expect(missing.calls).toHaveLength(1);
+  });
+
+  it('sends the merchant logo, the drawn stamps and readable colours (FID-114)', () => {
+    const provider = new PassinstanceCardProvider(
+      config,
+      recorder([]).fetch,
+      'https://fideleoo.ma',
+    );
+    const base = `https://fideleoo.ma/images-carte/${source.tenantId}/2`;
+    const light = { ...source, brandColor: '#F3E3C8', designVersion: 2 };
+    expect(provider.updateBody(buildWalletCardContent(light))).toMatchObject({
+      foregroundColor: '#111111',
+      labelColor: '#111111',
+      images: {
+        logo: `${base}/nom.png`,
+        icon: `${base}/pastille.png`,
+        strip: `${base}/tampons-3-5.png`,
+      },
+      // Les tampons sont dessinés : pas de gros chiffre par-dessus.
+      attributes: { headerValue: '3 / 5\u2060', mainLabel: '', mainValue: '' },
+    });
+    const points = buildWalletCardContent({ ...light, mode: 'POINTS' });
+    expect(provider.updateBody(points)).toMatchObject({
+      images: { strip: `${base}/motif.png` },
+      attributes: { mainLabel: 'Points', mainValue: '3\u2060' },
+    });
   });
 
   it('voids the Apple card of a revoked card, and ignores a card never created', async () => {

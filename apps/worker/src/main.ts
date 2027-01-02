@@ -7,6 +7,7 @@ import {
 import {
   parseGoogleWalletEnvironment,
   parsePassinstanceEnvironment,
+  parseWalletImageOrigin,
   parseWorkerEnvironment,
 } from '@fideleo/config';
 import {
@@ -119,17 +120,18 @@ async function bootstrap() {
   // FID-78 / FID-91 : chaque fournisseur seulement si ses secrets sont configurés.
   const googleWallet = parseGoogleWalletEnvironment(process.env);
   const appleWallet = parsePassinstanceEnvironment(process.env);
+  const imageOrigin = parseWalletImageOrigin(process.env);
   const walletProviders = new Map<WalletCardProviderKind, WalletCardProvider>([
     [
       'GOOGLE_WALLET',
       googleWallet
-        ? createGoogleWalletCardProvider(googleWallet, fetch)
+        ? createGoogleWalletCardProvider({ ...googleWallet, imageOrigin }, fetch)
         : new DisabledWalletCardProvider('GOOGLE_WALLET'),
     ],
     [
       'APPLE_WALLET',
       appleWallet
-        ? createPassinstanceCardProvider(appleWallet, fetch)
+        ? createPassinstanceCardProvider(appleWallet, fetch, imageOrigin)
         : new DisabledWalletCardProvider('APPLE_WALLET'),
     ],
   ]);

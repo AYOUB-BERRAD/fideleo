@@ -87,12 +87,11 @@ describe('GoogleWalletCardProvider', () => {
     expect(payload.loyaltyObjects[0]).toMatchObject({
       id: `${config.issuerId}.${content.cardId}`,
       state: 'ACTIVE',
-      loyaltyPoints: { label: 'Tampons', balance: { string: '3' } },
+      loyaltyPoints: { label: 'Tampons', balance: { string: '3 / 5' } },
       barcode: { type: 'QR_CODE', value: content.barcode!.value },
       textModulesData: [
-        { id: 'stamps', body: '●●●○○' },
-        { id: 'next_reward', body: 'Café offert : encore 2 tampons' },
-        { id: 'withdrawal_code', body: 'Pas de récompense à retirer' },
+        { id: 'reward', header: 'Prochaine récompense', body: 'Café offert' },
+        { id: 'extra', header: 'Encore', body: '2 tampons' },
       ],
     });
     // Traduction arabe (FID-90) : Google choisit selon la langue du téléphone.
@@ -110,24 +109,22 @@ describe('GoogleWalletCardProvider', () => {
         {
           localizedHeader: {
             translatedValues: [
-              { language: 'ar', value: 'البطاقة' },
-              { language: 'ar-MA', value: 'الكارط' },
+              { language: 'ar', value: 'المكافأة القادمة' },
+              { language: 'ar-MA', value: 'الكادو الجاي' },
             ],
           },
         },
         {
-          localizedBody: {
+          localizedHeader: {
             translatedValues: [
-              { language: 'ar', value: 'Café offert · الطوابع المتبقية: 2' },
-              { language: 'ar-MA', value: 'Café offert · الطوابع اللي باقيين: 2' },
+              { language: 'ar', value: 'المتبقي' },
+              { language: 'ar-MA', value: 'باقي ليك' },
             ],
           },
-        },
-        {
           localizedBody: {
             translatedValues: [
-              { language: 'ar', value: 'لا توجد مكافأة للاستلام' },
-              { language: 'ar-MA', value: 'ما كاين حتى كادو دابا' },
+              { language: 'ar', value: '2' },
+              { language: 'ar-MA', value: '2' },
             ],
           },
         },
@@ -152,10 +149,17 @@ describe('GoogleWalletCardProvider', () => {
     };
     for (const statuses of [
       [200, 200],
-      [409, 409],
+      [409, 200, 409],
     ]) {
-      const { url, paths } = await link(statuses);
-      expect(paths).toEqual(['/walletobjects/v1/loyaltyClass', '/walletobjects/v1/loyaltyObject']);
+      const { url, paths } = await link([...statuses]);
+      // Classe déjà chez Google (409) : le nom, la couleur et le logo y sont remis à jour.
+      expect(paths).toEqual([
+        '/walletobjects/v1/loyaltyClass',
+        ...(statuses[0] === 409
+          ? [`/walletobjects/v1/loyaltyClass/${config.issuerId}.tenant-${content.tenantId}`]
+          : []),
+        '/walletobjects/v1/loyaltyObject',
+      ]);
       expect(url.length).toBeLessThan(1_800);
       expect(claimsOf(url)).toEqual({
         loyaltyObjects: [
@@ -215,7 +219,7 @@ describe('GoogleWalletCardProvider', () => {
       content: { ...reviewed, reviewLink: null },
       revision: 4n,
     });
-    expect(transport.calls[0]?.body.linksModuleData).toEqual({ uris: [] });
+    expect(transport.calls[1]?.body.linksModuleData).toEqual({ uris: [] });
   });
 
   it('puts store locations on the object for nearby notifications', async () => {
@@ -240,7 +244,7 @@ describe('GoogleWalletCardProvider', () => {
       content: located,
       revision: 3n,
     });
-    expect(transport.calls[0]?.body.merchantLocations).toEqual([
+    expect(transport.calls[1]?.body.merchantLocations).toEqual([
       { latitude: 31.5085, longitude: -9.7595 },
     ]);
     // Code de retrait affiché seulement quand la récompense est disponible (FID-85).
@@ -263,7 +267,7 @@ describe('GoogleWalletCardProvider', () => {
     expect(
       new GoogleWalletCardProvider(config).loyaltyObject(ready).textModulesData,
     ).toContainEqual({
-      id: 'withdrawal_code',
+      id: 'extra',
       header: 'Code de retrait',
       localizedHeader: {
         defaultValue: { language: 'fr', value: 'Code de retrait' },
@@ -273,6 +277,13 @@ describe('GoogleWalletCardProvider', () => {
         ],
       },
       body: '0427',
+      localizedBody: {
+        defaultValue: { language: 'fr', value: '0427' },
+        translatedValues: [
+          { language: 'ar', value: '0427' },
+          { language: 'ar-MA', value: '0427' },
+        ],
+      },
     });
     // Jamais de position sur la classe : elle n'est pas renvoyée aux mises à jour.
     expect(new GoogleWalletCardProvider(config).loyaltyClass(located)).not.toHaveProperty(
@@ -315,16 +326,18 @@ describe('GoogleWalletCardProvider', () => {
       providerReference: `${config.issuerId}.${content.cardId}`,
     });
     expect(transport.calls.map((call) => `${call.method} ${call.path}`)).toEqual([
+      `PATCH /walletobjects/v1/loyaltyClass/${config.issuerId}.tenant-${content.tenantId}`,
       `PATCH /walletobjects/v1/loyaltyObject/${config.issuerId}.${content.cardId}`,
     ]);
   });
 
   it('creates class and object when the card does not exist yet, tolerating an existing class', async () => {
-    const transport = new RecordingTransport([404, 409, 200]);
+    const transport = new RecordingTransport([404, 404, 409, 200]);
     await expect(
       new GoogleWalletCardProvider(config, transport).upsert({ content, revision: 1n }),
     ).resolves.toMatchObject({ outcome: 'APPLIED' });
     expect(transport.calls.map((call) => `${call.method} ${call.path}`)).toEqual([
+      `PATCH /walletobjects/v1/loyaltyClass/${config.issuerId}.tenant-${content.tenantId}`,
       `PATCH /walletobjects/v1/loyaltyObject/${config.issuerId}.${content.cardId}`,
       'POST /walletobjects/v1/loyaltyClass',
       'POST /walletobjects/v1/loyaltyObject',
@@ -334,8 +347,8 @@ describe('GoogleWalletCardProvider', () => {
   it.each([
     [[429], { outcome: 'REJECTED', retryable: true, code: 'GOOGLE_WALLET_HTTP_429' }],
     [[503], { outcome: 'REJECTED', retryable: true, code: 'GOOGLE_WALLET_HTTP_503' }],
-    [[400], { outcome: 'REJECTED', retryable: false, code: 'GOOGLE_WALLET_HTTP_400' }],
-    [[404, 403], { outcome: 'REJECTED', retryable: false, code: 'GOOGLE_WALLET_HTTP_403' }],
+    [[200, 400], { outcome: 'REJECTED', retryable: false, code: 'GOOGLE_WALLET_HTTP_400' }],
+    [[404, 404, 403], { outcome: 'REJECTED', retryable: false, code: 'GOOGLE_WALLET_HTTP_403' }],
     [[new Error('socket hang up')], { outcome: 'UNKNOWN', code: 'WALLET_TRANSPORT_FAILED' }],
   ] as const)('maps provider responses %#', async (statuses, expected) => {
     const transport = new RecordingTransport([...statuses]);
@@ -345,21 +358,27 @@ describe('GoogleWalletCardProvider', () => {
   });
 
   it('re-applies the content when the object appeared between the 404 and the insert', async () => {
-    const transport = new RecordingTransport([404, 200, 409, 200]);
+    const transport = new RecordingTransport([404, 404, 200, 409, 200]);
     await expect(
       new GoogleWalletCardProvider(config, transport).upsert({ content, revision: 1n }),
     ).resolves.toMatchObject({ outcome: 'APPLIED' });
-    expect(transport.calls.map((call) => call.method)).toEqual(['PATCH', 'POST', 'POST', 'PATCH']);
-    expect(transport.calls[3]!.body).toMatchObject({ state: 'ACTIVE' });
+    expect(transport.calls.map((call) => call.method)).toEqual([
+      'PATCH',
+      'PATCH',
+      'POST',
+      'POST',
+      'PATCH',
+    ]);
+    expect(transport.calls[4]!.body).toMatchObject({ state: 'ACTIVE' });
 
-    const failing = new RecordingTransport([404, 200, 409, 503]);
+    const failing = new RecordingTransport([404, 404, 200, 409, 503]);
     await expect(
       new GoogleWalletCardProvider(config, failing).upsert({ content, revision: 1n }),
     ).resolves.toMatchObject({ outcome: 'REJECTED', retryable: true });
   });
 
   it('refuses an older revision instead of overwriting newer card state', async () => {
-    const transport = new RecordingTransport([200, 200]);
+    const transport = new RecordingTransport([200, 200, 200]);
     const provider = new GoogleWalletCardProvider(config, transport);
     const inactive = { ...content, state: 'INACTIVE' as const };
     await expect(provider.upsert({ content: inactive, revision: 2n })).resolves.toMatchObject({
@@ -373,8 +392,9 @@ describe('GoogleWalletCardProvider', () => {
     await expect(provider.upsert({ content: inactive, revision: 2n })).resolves.toMatchObject({
       outcome: 'APPLIED',
     });
-    expect(transport.calls).toHaveLength(2);
-    expect(transport.calls.every((call) => call.body.state === 'INACTIVE')).toBe(true);
+    // La classe n'est envoyée qu'une fois tant qu'elle ne change pas.
+    expect(transport.calls).toHaveLength(3);
+    expect(transport.calls.slice(1).every((call) => call.body.state === 'INACTIVE')).toBe(true);
   });
 
   it('updates without touching the QR and never creates a card without QR', async () => {
@@ -390,13 +410,49 @@ describe('GoogleWalletCardProvider', () => {
     await expect(
       new GoogleWalletCardProvider(config, patched).upsert({ content: update, revision: 1n }),
     ).resolves.toMatchObject({ outcome: 'APPLIED' });
-    expect(patched.calls[0]!.body).not.toHaveProperty('barcode');
+    expect(patched.calls[1]!.body).not.toHaveProperty('barcode');
 
-    const missing = new RecordingTransport([404]);
+    const missing = new RecordingTransport([404, 404]);
     await expect(
       new GoogleWalletCardProvider(config, missing).upsert({ content: update, revision: 1n }),
     ).resolves.toEqual({ outcome: 'REJECTED', retryable: true, code: 'WALLET_CARD_NOT_SAVED_YET' });
-    expect(missing.calls).toHaveLength(1);
+    expect(missing.calls).toHaveLength(2);
+  });
+
+  it('shows the drawn stamps and the merchant logo when images are reachable (FID-114)', async () => {
+    const provider = new GoogleWalletCardProvider({
+      ...config,
+      imageOrigin: 'https://fideleoo.ma',
+    });
+    const designed = { ...content, designVersion: 3 };
+    const base = `https://fideleoo.ma/images-carte/${content.tenantId}/3`;
+    expect(provider.loyaltyClass(designed)).toMatchObject({
+      programLogo: { sourceUri: { uri: `${base}/pastille.png` } },
+    });
+    expect(provider.loyaltyObject(designed)).toMatchObject({
+      heroImage: { sourceUri: { uri: `${base}/tampons-large-3-5.png` } },
+    });
+    expect(provider.loyaltyObject({ ...designed, mode: 'POINTS', stamps: null })).toMatchObject({
+      heroImage: { sourceUri: { uri: `${base}/motif-large.png` } },
+      loyaltyPoints: { balance: { string: '3' } },
+    });
+  });
+
+  it('resends the class only when the design changes, and never blocks the balance (FID-114)', async () => {
+    const transport = new RecordingTransport([200, 200, 200, 400, 200]);
+    const provider = new GoogleWalletCardProvider(config, transport);
+    await provider.upsert({ content, revision: 1n });
+    await provider.upsert({ content, revision: 2n });
+    await expect(
+      provider.upsert({ content: { ...content, brandColor: '#3B2116' }, revision: 3n }),
+    ).resolves.toMatchObject({ outcome: 'APPLIED' });
+    expect(transport.calls.map(({ path }) => path.split('/')[3])).toEqual([
+      'loyaltyClass',
+      'loyaltyObject',
+      'loyaltyObject',
+      'loyaltyClass',
+      'loyaltyObject',
+    ]);
   });
 
   it('adds a notifying message to the back of the card (FID-88)', async () => {

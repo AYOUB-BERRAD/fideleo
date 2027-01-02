@@ -22,6 +22,7 @@ export * from './store-terminals';
 export * from './merchant-signup';
 export * from './platform';
 export * from './wallet-cards';
+export * from './wallet-card-design';
 export * from './customer-contacts';
 const hexColorSchema = z
   .string()
@@ -1978,6 +1979,7 @@ export const apiErrorCodeValues = [
   'BIRTHDAY_CONSENT_REQUIRED',
   'WALLET_MESSAGE_TOO_SOON',
   'WALLET_MESSAGE_NO_AUDIENCE',
+  'WALLET_CARD_IMAGE_NOT_FOUND',
   'CUSTOMER_IMPORT_DISABLED',
   'CUSTOMER_CONTACT_LIMIT_REACHED',
   'CUSTOMER_CONTACT_NOT_FOUND',
@@ -2167,6 +2169,7 @@ export const apiErrorStatuses = {
   BIRTHDAY_CONSENT_REQUIRED: [409],
   WALLET_MESSAGE_TOO_SOON: [409],
   WALLET_MESSAGE_NO_AUDIENCE: [409],
+  WALLET_CARD_IMAGE_NOT_FOUND: [404],
   CUSTOMER_IMPORT_DISABLED: [409],
   CUSTOMER_CONTACT_LIMIT_REACHED: [409],
   CUSTOMER_CONTACT_NOT_FOUND: [404],

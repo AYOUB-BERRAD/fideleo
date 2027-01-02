@@ -105,6 +105,7 @@ describe('FID-74 merchant onboarding migration', () => {
         '0063_fid_103_loyalty_account_deadlock.sql',
         '0064_fid_107_customer_contact_import.sql',
         '0065_fid_112_published_prices.sql',
+        '0066_fid_114_wallet_card_design.sql',
       ],
       pending: [],
     });
@@ -252,7 +253,7 @@ describe('FID-74 merchant onboarding migration', () => {
   it('migrates fresh through 0029 with one active draft and narrow runtime rights', async () => {
     const result = await runMigrations(freshPool, migrationsDirectory);
     expect(result.applied.at(0)).toBe('0001_l0_baseline.sql');
-    expect(result.applied.at(-1)).toBe('0065_fid_112_published_prices.sql');
+    expect(result.applied.at(-1)).toBe('0066_fid_114_wallet_card_design.sql');
     const proof = await freshPool.query(`SELECT
       (SELECT relforcerowsecurity FROM pg_class WHERE oid='merchant_onboarding'::regclass) forced,
       has_table_privilege('fideleo_app','merchant_onboarding','INSERT') app_insert,

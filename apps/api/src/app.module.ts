@@ -91,6 +91,12 @@ import {
   type WalletCardOperations,
 } from './wallet-cards.controller';
 import {
+  PublicWalletCardImagesController,
+  WalletCardDesignController,
+  WalletCardDesignDependencies,
+  type WalletCardDesignOperations,
+} from './wallet-card-design.controller';
+import {
   CustomerDataRightsController,
   CustomerDataRightsDependencies,
   type CustomerDataRightsOperations,
@@ -220,6 +226,7 @@ export class AppModule {
       birthdayOperations?: BirthdayOperations;
       customerQrOperations?: CustomerQrOperations;
       walletCardOperations?: WalletCardOperations;
+      walletCardDesignOperations?: WalletCardDesignOperations;
       storeTerminalOperations?: StoreTerminalOperations;
       customerDataRightsOperations?: CustomerDataRightsOperations;
       activityOperations?: ActivityOperations;
@@ -272,6 +279,8 @@ export class AppModule {
         PlatformController,
         BusinessResultsController,
         WalletRemindersController,
+        WalletCardDesignController,
+        PublicWalletCardImagesController,
         WalletMerchantMessagesController,
         CustomerContactsController,
         TenantsController,
@@ -388,6 +397,9 @@ export class AppModule {
         options.customerQrOperations
           ? { provide: CustomerQrDependencies, useValue: options.customerQrOperations }
           : CustomerQrDependencies,
+        options.walletCardDesignOperations
+          ? { provide: WalletCardDesignDependencies, useValue: options.walletCardDesignOperations }
+          : WalletCardDesignDependencies,
         options.walletCardOperations
           ? { provide: WalletCardDependencies, useValue: options.walletCardOperations }
           : WalletCardDependencies,
