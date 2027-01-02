@@ -82,6 +82,9 @@ const themes = [
   { name: 'Blanc', cardColor: '#FFFFFF', stampColor: '#04191B' },
 ] as const;
 
+/** En ligne : la règle générale des champs impose sinon toute la largeur. */
+const colorField = { blockSize: 44, flex: 'none', inlineSize: 52, padding: 3 } as const;
+
 type Message = { tone: 'success' | 'warning'; text: string };
 
 export function CardDesignPanel({
@@ -305,6 +308,7 @@ export function CardDesignPanel({
             <label className={styles.color}>
               <input
                 type="color"
+                style={colorField}
                 value={design.cardColor.toLowerCase()}
                 onChange={(event) => change({ cardColor: event.target.value.toUpperCase() })}
               />
@@ -313,6 +317,7 @@ export function CardDesignPanel({
             <label className={styles.color}>
               <input
                 type="color"
+                style={colorField}
                 value={design.stampColor.toLowerCase()}
                 onChange={(event) => change({ stampColor: event.target.value.toUpperCase() })}
               />
